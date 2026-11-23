@@ -34,6 +34,10 @@ phase dependencies
 echo "==> Install dependencies"
 npm ci --include=dev
 
+phase pdf_runtime
+echo "==> Verify Chrome and PDF generation as deploy user"
+node scripts/check-pdf-runtime.cjs
+
 phase migrations
 echo "==> Apply database migrations"
 npx --no-install prisma migrate deploy

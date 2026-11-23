@@ -3267,3 +3267,16 @@ Dodati agencijski i portalski grupisani izvještaji nad validiranim istorijskim 
 ### 2026-11-20 — avansi i lokalno korišćenje
 
 Dodati agencijski i portalski izvještaji odvojeni od prodajnog prometa. Izvorni avansi po periodu/godini; lokalne veze konačnih računa svih godina iste firme. Potvrđeno korišćenje, zasebno umanjenje i nepotvrđene veze bez izmišljanja rezervacija ili raspoloživog salda. Storno/obrisane/neusklađene veze traže provjeru. RepeatableRead i limit povezanih korišćenja prije čitanja, paginacija po 50, XLSX/CSV/A4/browser PDF. TSC/ESLint i 48 regresija prolaze. Nema migracija, poslovnih upisa ili API poziva; stvarni API saldo/obnova i vizuelni QA preostaju.
+
+
+### 2026-11-21 — PDF runtime dijagnostika
+Produkcijski PDF kvar nije reprodukovan lokalno uz stvarni Chrome (izvještaj 15 strana, faktura 1). Dodata deploy provjera Chrome/PDF runtime-a prije builda i dijagnostika renderera. Produkcijski uzrok i popravka čekaju rezultat serverske provjere; nema izmjena fiskalnih podataka.
+
+## 2026-11-23 — Bruto bilans PDF
+
+- Zajednički HTML/CSS za štampu i serverski PDF, isti filteri, backend export prava i audit. Bez migracije, commit-a ili slanja mejla. Ciljani regresioni testovi i vizuelna provjera sintetičkog višestraničnog PDF-a.
+
+## 2026-11-23 — PDF knjigovodstvenih štampi
+
+- Izdvojeni postojeći print prikazi u zajedničke server komponente i dodate scoped PDF rute za dnevnik, nalog, karticu konta i KIF/KUF. HTML se renderuje bez klijentskih kontrola i bez HTTP loopback-a; isti filteri, provjere pristupa i podaci, uz export provjeru i audit.
+- Ispravljena naslijeđena veličina ćelija u štampi. Tri nove regresije i postojeći testovi dnevnika/bruto bilansa prolaze; produkcioni build prolazi (ranija lint/CSS upozorenja i lokalna baza nedostupna tokom builda). PDF/PNG provjera koristi sintetičke podatke, bez poslovnih upisa i slanja.

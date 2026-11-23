@@ -23,6 +23,10 @@ export async function htmlPdf(html:string,landscape=true) {
     const bytes=await page.pdf({format:"A4",landscape,printBackground:true,displayHeaderFooter:true,headerTemplate:"<span></span>",footerTemplate:'<div style="font:9px Arial;width:100%;text-align:center;color:#53667c">Strana <span class="pageNumber"></span> / <span class="totalPages"></span></div>',margin:{top:"14mm",bottom:"18mm",left:"12mm",right:"12mm"},timeout:60000});
     if(bytes.length>10_485_760)throw Error("PDF_PREVELIK");
     return Buffer.from(bytes);
+  } catch (error) {
+    // Renderer diagnostics only: never log invoice HTML, customer data or API payloads.
+    console.error("[fiscal-pdf] Chrome render failed", error instanceof Error ? error.message : "Unknown renderer error");
+    throw error;
   } finally {try{await browser?.close();}finally{busy=false;}}
 }
 export function fiscalReportHtml(report:DirectPortalReport,company:{naziv:string;pib:string|null},at:Date,kind:DirectPortalReportKind) {

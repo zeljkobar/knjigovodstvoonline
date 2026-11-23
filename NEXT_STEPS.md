@@ -651,3 +651,9 @@ Osnovni KUF tok je implementiran lokalno. Provjere na stvarnom OneDrive-u su izn
 - Pri deployu primijeniti i migraciju `20261003170000_otkazi_o_radu`. Predlošci otkaza prilagođeni su iz moj-sajt uz ispravke pozivanja na zakon (čl. 164–166); potpisivanje/ovjera i dostavljanje obavljaju se van programa.
 
 - Završeno: dinamička šema kalkulacije po PDV stopama (uključujući ulazni i ukalkulisani PDV); pri deployu primijeniti već dodatu migraciju `20261007140000_invoice_rate_posting_rules`.
+
+- 2026-11-23: PDF bruto bilansa lokalno dodat; provjeriti preuzimanje na serveru nakon objave. Posebno preostaje povezivanje računovodstvenih izvještaja sa potvrđenom mail dostavom.
+
+## 2026-11-23 — Knjigovodstveni PDF
+
+- Lokalno završeni PDF dnevnika, naloga, kartice konta i KIF/KUF iz postojeće štampe. Poslije objave provjeriti preuzimanje sa stvarnim firmama i filterima; direktno slanje ovih knjigovodstvenih priloga mejlom ostaje odvojena dorada.

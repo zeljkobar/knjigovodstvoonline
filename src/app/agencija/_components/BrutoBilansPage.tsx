@@ -384,9 +384,10 @@ export async function BrutoBilansPage({
         <div>
           <h1>Bruto bilans</h1>
         </div>
-        <Link className="secondary-button" href={printHref(params)} target="_blank">
-          Štampa
-        </Link>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <Link className="secondary-button" href={printHref(params)} target="_blank">Štampa</Link>
+          <a className="secondary-button" href={printHref(params).replace("/stampa/bruto-bilans", "/stampa/bruto-bilans/pdf")}>Preuzmi PDF</a>
+        </div>
       </header>
 
       <section className="stats-grid">

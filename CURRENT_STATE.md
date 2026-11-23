@@ -1,5 +1,20 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## 2026-11-23 — PDF knjigovodstvenih izvještaja
+
+- Dnevnik knjiženja, nalog, kartica konta i KIF/KUF imaju „Preuzmi PDF“ u postojećoj štampi. Jedan autorizovani print prikaz služi i HTML-u i serverskom PDF-u; filteri, scope, dodjele firmi i view/export prava ostaju u postojećim loaderima. PDF preuzimanje ima audit i private/no-store odgovor.
+- Usklađene kompaktne veličine ćelija za štampu/PDF. Provjereni sintetički višestranični dokumenti sa ponavljanjem zaglavlja i zbirovima. Bez migracije, poslovnih upisa ili slanja mejla.
+
+## 2026-11-23 — PDF bruto bilansa
+
+- Pregled i postojeća štampa imaju „Preuzmi PDF“. HTML i serverski A4 landscape PDF dijele isti šablon i CSS, sa svim postojećim filterima i ponovljenim zaglavljem. Backend provjerava firmu/godinu i view/export prava; preuzimanje se auditira. Samo POSTED stavke, računanje u centima.
+- Ovo je preuzimanje priloga; direktna mail dostava bruto bilansa još nije povezana sa fiskalnim outbox-om. Bez promjene baze i bez stvarnog slanja.
+
+## 2026-11-21 — Dijagnostika produkcionog PDF renderera
+
+- Produkcioni Chrome je naknadno instaliran, dopunjene su sistemske biblioteke i podešen sandbox. Korisnik je potvrdio uspješno preuzimanje PDF-a računa.
+- Deploy sada prije builda provjerava stvarno pokretanje Chrome-a i generisanje sintetičkog PDF-a (`node scripts/check-pdf-runtime.cjs`), uz postojeći sandbox. Renderer bilježi grešku bez sadržaja računa. Potrebno izvršiti provjeru na serveru kao deploy korisnik i otkloniti prijavljeni runtime uzrok.
+
 ## 2026-11-21 — Ispravka SQL ograničenja brisanja dokumentacije
 
 - Uzrok produkcione greške je propuštena migracija CHECK ograničenja statusa. Ranija tvrdnja „bez migracije“ nije bila tačna. Migracija `20261121120000_incoming_document_removal_status` dozvoljava BRISANJE i UKLONJENO uz sve stare statuse; obavezna je pri deploy-u.

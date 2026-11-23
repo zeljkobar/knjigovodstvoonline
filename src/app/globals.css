@@ -11030,3 +11030,23 @@ button.kuf-delete-icon:focus-visible { outline: 3px solid var(--border, #93c5fd)
 .fiscal-access-fields { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; padding: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
 .fiscal-access-fields > p { grid-column: 1 / -1; margin: 0; }
 .fiscal-access-fields .api-checkbox { display: flex; align-items: flex-start; }
+
+/* Accounting print tables must inherit their compact document font, not the
+   application's 15px table-cell size. Applies equally to print and PDF. */
+@media print {
+  .account-card-print-table th,
+  .account-card-print-table td,
+  .ledger-print-table th,
+  .ledger-print-table td,
+  .journal-print-table th,
+  .journal-print-table td {
+    font-size: inherit;
+    line-height: 1.25;
+  }
+  .ledger-print-table tbody td:nth-child(n + 7),
+  .ledger-print-table tfoot td:not(:first-child) {
+    overflow-wrap: normal;
+    word-break: normal;
+    white-space: nowrap;
+  }
+}
