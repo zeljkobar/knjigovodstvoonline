@@ -35,6 +35,8 @@
     "db:seed": "node prisma/seed.mjs",
     "test:imap": "tsc -p tests/tsconfig.imap.json && node --conditions=react-server --test .test-build/tests/imap-connection.test.js .test-build/tests/imap-mail.test.js .test-build/tests/company-mail-rules.test.js .test-build/tests/mail-import-policy.test.js",
     "imap:check": "tsc -p tests/tsconfig.imap.json && node --conditions=react-server scripts/check-imap.cjs",
+    "test:mail-documents": "node --test tests/mail-document-reception.test.cjs",
+    "test:mail-documents-db": "node scripts/check-mail-document-reception.cjs",
     "test:mail-import-db": "node --conditions=react-server scripts/check-mail-import.cjs",
     "test": "node scripts/run-tests.cjs",
     "test:all": "node scripts/run-tests.cjs --all",

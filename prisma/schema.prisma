@@ -34,6 +34,7 @@ enum KomitentScope {
 }
 
 model Agencija {
+  mailDokumenti MailDokumentPrijem[]
   fiskalniKontakti FiskalniKontakt[]
   fiskalneDostave FiskalnaDostava[]
   komitentIzmjene AgencijaKomitentIzmjena[]
@@ -216,6 +217,7 @@ model AgencijaBankovniRacun {
 }
 
 model Firma {
+  mailDokumenti MailDokumentPrijem[]
   fiskalniKontakti FiskalniKontakt[]
   fiskalneDostave FiskalnaDostava[]
   arhive_izvoda BankStatementArchiveFolder[]
@@ -614,6 +616,7 @@ model AktivnostDogadjaj {
 }
 
 model PoslovnaGodina {
+  mailDokumenti MailDokumentPrijem[]
   arhive_izvoda BankStatementArchiveFolder[]
   primljeniDokumenti PrimljeniDokument[]
   porez_dobit_podaci Json?
@@ -3776,6 +3779,8 @@ model AgencijaMailNalog {
 }
 
 model FirmaMailPodesavanje {
+  prijem_dokumenata Boolean @default(false)
+  dokumenti_od DateTime? @db.Date
   mail_nalog_id String? @db.Uuid
   mail_nalog AgencijaMailNalog? @relation(fields: [agencija_id, mail_nalog_id], references: [agencija_id, id], onDelete: Restrict)
   id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4237,6 +4242,9 @@ model DokumentaFolder {
 }
 
 model PrimljeniDokument {
+  // Izvor CHECK: PORTAL, ONEDRIVE, MAIL; provenijencija bez pristupnih tajni.
+  mail_kljuc String? @unique
+  mail_podaci Json?
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id String @db.Uuid
   firma_id String @db.Uuid
@@ -4357,4 +4365,28 @@ model FiskalnaDostava {
   @@index([status,queued_at])
   @@index([agencija_id,firma_id,created_at])
   @@map("fiskalne_dostave")
+}
+
+model MailDokumentPrijem {
+  podaci Json?
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id String @db.Uuid
+  agencija Agencija @relation(fields:[agencija_id],references:[id])
+  firma_id String @db.Uuid
+  firma Firma @relation(fields:[firma_id],references:[id])
+  poslovna_godina_id String? @db.Uuid
+  poslovna_godina PoslovnaGodina? @relation(fields:[poslovna_godina_id],references:[id])
+  mail_nalog_id String @db.Uuid
+  poruka_kljuc String
+  status String
+  greska String?
+  primljeno Int @default(0)
+  izvodi Int @default(0)
+  preskoceno Int @default(0)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  updated_by String @db.Uuid
+  @@unique([firma_id,poruka_kljuc])
+  @@index([agencija_id,firma_id,status,updated_at])
+  @@map("mail_dokument_prijemi")
 }

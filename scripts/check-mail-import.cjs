@@ -32,6 +32,7 @@ let verified = false;
       let allowed = true;
       let downloads = 0;
       let mailEnabled = true;
+      let receiveDocuments = false;
       let discovered = 0;
       let xml = '<stmtrs><acctid>530000000012345678</acctid><stmtnumber>186</stmtnumber><ledgerbal><balamt>10.00</balamt><dtasof>2026-09-25</dtasof></ledgerbal><availbal><balamt>15.00</balamt><dtasof>2026-09-25</dtasof></availbal><stmttrn><benefit>credit</benefit><trnamt>5.00</trnamt><dtposted>2026-09-25</dtposted><purpose>Test</purpose></stmttrn></stmtrs>';
       let fixture = () => [{ index: 0, filename: 'statement.xml', content: Buffer.from(xml), contentType: 'application/xml' }];
@@ -59,7 +60,7 @@ let verified = false;
         '@/lib/permissions': { hasPermission: async () => allowed, requirePermissionForUser: async () => { if (!allowed) throw new Error('DENIED'); } },
         '@/lib/work-context': { readWorkContext: async () => context },
         '@/app/agencija/izvodi/imap/access': { requireImapCompany: async (id) => { if (id !== firma.id) throw new Error('DENIED'); return { user, firma }; } },
-        '@/lib/company-mail-settings': { getCompanyMailConfigs: async () => mailEnabled ? [{ firmaId: firma.id, agencyId:agency.id, mailAccountId:mailbox.id, folder:'INBOX', includeInbox:true, rules:[] }] : [] },
+        '@/lib/company-mail-settings': { getCompanyMailConfigs: async () => mailEnabled ? [{ firmaId: firma.id, agencyId:agency.id, mailAccountId:mailbox.id, receiveDocuments, folder:'INBOX', includeInbox:true, rules:[] }] : [] },
         '@/lib/dokumentacija-onedrive': {
           driveItemPath: (drive, folder) => `drives/${drive}/items/${folder}`,
           oneDriveAccess: async (id) => {
@@ -293,6 +294,15 @@ let verified = false;
       } finally { globalThis.fetch = originalFetch; }
       assert.equal(await tx.bankStatementAccountSetting.count({where:{firma_id:firma.id}}),0,'mail/manual import must not copy template mapping');
       const { purgeCompanyData } = load(path.join(root, 'src/lib/company-purge.ts'));
+      // With document receipt enabled, ordinary PDF/XML attachments never enter financial import.
+      receiveDocuments = true;
+      fixture = () => [{index:0,filename:'racun.pdf',content:Buffer.from('%PDF-invoice'),contentType:'application/pdf',matchesRules:true},
+        {index:1,filename:'kartica.xml',content:Buffer.from('<invoice>not a bank statement</invoice>'),contentType:'application/xml',matchesRules:true}];
+      const financialBefore=await tx.bankStatement.count({where:{firma_id:firma.id}});
+      const documentsOnly=await actions.importBankStatementMailMessage({...ref,uid:903});
+      assert.ok(documentsOnly.every(row=>row.status==='SKIPPED'));
+      assert.equal(await tx.bankStatement.count({where:{firma_id:firma.id}}),financialBefore);
+      receiveDocuments = false;
       const purged = await purgeCompanyData(tx, { agencijaId: user.agencija_id, firmaId: firma.id, potvrdaNaziva: firma.naziv, korisnikId: user.id });
       assert.ok(purged.obrisano.mail_izvod_obrade > 0);
       assert.equal(purged.obrisano.izvodi_arhiva_folderi, 1);

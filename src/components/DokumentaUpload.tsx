@@ -193,7 +193,7 @@ export function DokumentaUpload({ yearId, categories, supplement }: {
     <label>Kategorija<select value={category} disabled={Boolean(supplement)} onChange={event => setCategory(event.target.value)}>
       {categories.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
     </select></label>
-    <label>Odaberi fajlove<input type="file" multiple={!supplement} accept=".pdf,.tif,.tiff,.jpg,.jpeg,.png,.xml,.htm,.html"
+    <label>Odaberi fajlove<input type="file" multiple={!supplement} accept=".pdf,.tif,.tiff,.jpg,.jpeg,.png,.xml,.htm,.html,.xls,.xlsx,.csv,.doc,.docx,.txt,.ods,.odt"
       onChange={event => { setFiles(Array.from(event.target.files ?? [], file => ({ file, status: "" }))); }} /></label>
     {mobile && <>
       <button className="secondary-button" type="button" onClick={() => documentInput.current?.click()}>

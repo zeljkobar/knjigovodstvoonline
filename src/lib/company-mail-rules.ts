@@ -3,6 +3,7 @@ export type CompanyMailConfig = {
   agencyId?: string; mailAccountId?: string;
   firmaId: string; folder: string | null; includeSubfolders: boolean; includeInbox: boolean;
   rules: MailRule[];
+  receiveDocuments?: boolean; documentsFrom?: string; version?: string;
 };
 export type MailMetadata = { senders: string[]; subject: string; filenames: string[] };
 

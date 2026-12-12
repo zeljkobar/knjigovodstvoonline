@@ -1,5 +1,11 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+## Mail dokumentacija — nakon implementacije (12.12.2026)
+
+- Završeno lokalno: nezavisan opt-in/datum prijema ostalih mail priloga, ručni prijem i Node worker, OneDrive Primljeno, porijeklo/ishod/greške, duplikati i oporavak, bez automatskog knjiženja. Migracija `20261212160000_mail_documents_incoming`; lokalno primijenjena i provjerena na svježoj izolovanoj bazi.
+- Prije stvarne aktivacije izabrati početni datum i provjeriti zasebne folder mape po firmama. Ispraviti Trans Cargo osnovni OneDrive folder (trenutno izabran folder godine), uz postojeće zabrane promjene mapiranja ako postoje dokumenti. Uključivanje prijema dokumenata ne zahtijeva uključivanje automatskog knjiženja izvoda.
+- Poslije produkcijskog deploy-a provesti kontrolisanu probu sa jednim mejlom koji sadrži izvod + račun/karticu + potpis: izvod nastavlja stari tok, dokumenti idu u Primljeno i čekaju korisničku obradu. Potvrditi realan prekid/retry, porijeklo i postojeće premještanje nakon knjiženja. Lokalni testovi koriste simulirane IMAP/Graph servise, bez stvarnog preuzimanja/slanja.
+
 ## Euro model 2027 — nastavak nakon datiranih stopa (12.12.2026)
 
 - Završeno lokalno: nove datirane poreske/doprinosne stope, izbor prema mjesecu zarade u obračunu/kopiranju, snapshot i pregled Pravila po periodima. Migracija `20261212120000_payroll_euro_2027`; testovi i izolovane DB regresije prolaze.

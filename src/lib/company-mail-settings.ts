@@ -12,6 +12,7 @@ export async function getCompanyMailConfigs(agencyId: string, automationOnly = f
     agencyId, mailAccountId: setting.mail_nalog_id!,
     firmaId: setting.firma_id, folder: setting.folder,
     includeSubfolders: setting.ukljuci_podfoldere, includeInbox: setting.ukljuci_inbox,
+    receiveDocuments:setting.prijem_dokumenata, documentsFrom:setting.dokumenti_od?.toISOString().slice(0,10), version:setting.updated_at.toISOString(),
     rules: parseMailRules(setting.pravila)
   }));
 }

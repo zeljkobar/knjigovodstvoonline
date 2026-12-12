@@ -26,6 +26,9 @@ type PodesavanjaIzvodaPageProps = {
 const messages: Record<string, string> = {
   arhiva_sacuvana: "OneDrive podešavanje izvoda je sačuvano.",
   arhiva_greska: "Folder nije sačuvan. Provjerite OneDrive vezu i da li je folder već dodijeljen drugom računu ili godini.",
+  dokumenti_primljeni: "Provjera mail dokumenata je završena. Pogledajte Dokumentaciju i evidenciju prijema ispod.",
+  dokumenti_provjera: "Dio poruka čeka provjeru. Pogledajte evidenciju prijema dokumenata ispod.",
+  dokumenti_greska: "Prijem nije pokrenut. Provjerite zaseban mail folder, OneDrive vezu, prava i podešavanja.",
   mail_sacuvana: "Mail podešavanja su sačuvana. Otvorite Mailovi za pregled filtriranih poruka.",
   godina_zakljucena: "Poslovna godina je zaključena.",
   podesavanja_greska: "Podešavanja nije moguće sačuvati.",
@@ -48,6 +51,7 @@ export default async function PodesavanjaIzvodaPage({
   const mailSettings = mailEnabled ? await prisma.firmaMailPodesavanje.findFirst({
     where: { firma_id: firma.id, agencija_id: user.agencija_id, is_deleted: false }
   }) : null;
+  const documentReceipts = mailEnabled ? await prisma.mailDokumentPrijem.findMany({where:{firma_id:firma.id,agencija_id:user.agencija_id!},orderBy:{updated_at:"desc"},take:20}) : [];
   const [bankAccounts, settings, baseAccounts, companyOverrides, journalTypes] =
     await Promise.all([
       prisma.firmaBankovniRacun.findMany({
@@ -328,9 +332,14 @@ export default async function PodesavanjaIzvodaPage({
         </>}
       </section>
       {mailEnabled && <MailSettingsForm key={`${firma.id}-${mailSettings?.updated_at.toISOString() || "new"}`} firmaId={firma.id} godinaId={godina.id} accounts={mailAccounts.map(a => ({ id: a.id, naziv: a.naziv, username: a.korisnicko_ime }))}
-        initial={{ mailAccountId: mailSettings?.mail_nalog_id ?? "", folder: mailSettings?.folder || "", subfolders: mailSettings?.ukljuci_podfoldere || false,
+        initial={{ receiveDocuments:mailSettings?.prijem_dokumenata ?? false,documentsFrom:mailSettings?.dokumenti_od?.toISOString().slice(0,10) ?? "",mailAccountId: mailSettings?.mail_nalog_id ?? "", folder: mailSettings?.folder || "", subfolders: mailSettings?.ukljuci_podfoldere || false,
           inbox: mailSettings?.ukljuci_inbox ?? true, active: mailSettings?.aktivno ?? true,
           rules: parseMailRules(mailSettings?.pravila || []), version: mailSettings?.updated_at.toISOString() || "" }} />}
+      {mailEnabled && documentReceipts.length > 0 && <section className="admin-panel"><h3>Prijem ostalih dokumenata iz maila</h3>
+        <div className="table-wrapper"><table className="data-table"><thead><tr><th>Poruka</th><th>Primljeno</th><th>Za tok izvoda</th><th>Preskočeno</th><th>Stanje</th></tr></thead><tbody>
+        {documentReceipts.map(row=>{const meta=row.podaci as {subject?:string;from?:string;received?:string}|null;return <tr key={row.id}><td>{meta?.subject || "Mail poruka"}<small>{meta?.from}</small></td><td>{row.primljeno}</td><td>{row.izvodi}</td><td>{row.preskoceno}</td><td>{row.status==="DONE" ? "Završeno" : row.greska || "Čeka ponovni pokušaj"}</td></tr>;})}
+        </tbody></table></div></section>}
+
     </div>
   );
 }

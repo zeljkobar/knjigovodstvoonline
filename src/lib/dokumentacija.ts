@@ -1,4 +1,5 @@
 import "server-only";
+import { incomingDocumentPattern } from "./mail-document-policy";
 import { randomUUID } from "node:crypto";
 import type { Prisma, PrimljeniDokument } from "@prisma/client";
 import { prisma } from "./prisma";
@@ -13,7 +14,7 @@ export const dokumentaKategorije = [
 ] as const;
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const supportedFile = /\.(pdf|tiff?|jpe?g|png|xml|html?)$/i;
+const supportedFile = incomingDocumentPattern;
 const maxSize = 20 * 1024 * 1024;
 
 export type DokumentaScope = { agencija_id: string; firma_id: string; poslovna_godina_id: string };

@@ -139,6 +139,9 @@ export async function purgeCompanyData(
   );
 
   await izvrsi("izvodi_arhiva_folderi", Prisma.sql`DELETE FROM izvodi_arhiva_folderi WHERE firma_id = ${firmaId}::uuid`);
+  // Mail prijem ima direktne FK ka firmi/godini; briše se prije obje.
+  // Provenijencija na primljeni_dokumenti je JSON/ključ, bez dodatnih FK.
+  await izvrsi("mail_dokument_prijemi", Prisma.sql`DELETE FROM mail_dokument_prijemi WHERE firma_id = ${firmaId}::uuid`);
   await izvrsi("mail_izvod_obrade", Prisma.sql`DELETE FROM mail_izvod_obrade WHERE firma_id = ${firmaId}::uuid`);
 
   // Agencijski mail nalozi ostaju; njihove veze i obrade firme su uklonjene iznad.

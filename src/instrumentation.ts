@@ -10,6 +10,8 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
     const {startFiscalDeliveryWorker}=await import("./lib/fiscal-delivery-worker");
     startFiscalDeliveryWorker();
+    const { startMailDocumentReception } = await import("./lib/mail-document-reception");
+    startMailDocumentReception();
     const { startDocumentationMaintenance } = await import("./lib/dokumentacija-arhiva");
     startDocumentationMaintenance();
     const { startBankStatementArchive } = await import("./lib/bank-statement-archive");

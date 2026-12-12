@@ -1,5 +1,15 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## 2026-12-12 — Ostali mail prilozi u Dokumentaciju / Primljeno
+
+- Postojeće mapiranje mail foldera firme ima odvojeni opt-in `prijem_dokumenata` i datum `dokumenti_od`, uz ručno „Preuzmi dokumente sada“. Dokumenti se čitaju samo iz zasebnog foldera firme/odabranih podfoldera, bez zajedničkog INBOX-a i bez bankovnog message filtera. Pravila izvoda se zatim primjenjuju po prilogu, uz prepoznavanje bankovnog sadržaja; ostalo se prima kao dokumentacija. Prijem je nezavisan od checkbox-a automatskog knjiženja izvoda u 10:00.
+- Original ide u `[osnovni folder firme]/[godina IMAP prijema u Europe/Podgorica]/primljeno`; otvorena poslovna godina je obavezna, datum iz naziva računa ne određuje odredište. Podržani su PDF/slike/XML/HTML i Excel/CSV/Word/TXT/ODS/ODT; ugrađene slike potpisa i nepodržani prilozi se preskaču. Postojeći limit cijelog mejla je 10 MB, dodatno najviše 100 priloga i 25 poruka po ciklusu.
+- `MAIL` izvor u Primljeno prikazuje pošiljaoca, naslov i datum; JSON čuva izvorni nalog/folder/UID/UIDVALIDITY, Message-ID, indeks i SHA-256 bez pristupnih tajni. Stabilni ključ dokumenta sprečava ponovni prijem, uključujući pomjeranje poruke sa istim Message-ID-om. Arhivirani/uklonjeni dokumenti se ne oživljavaju.
+- Trajna UPLOAD namjera sa jedinstvenim odredištem prethodi slanju bajtova. Ponovni pokušaj i audit/DB greška poslije cloud slanja nastavljaju isti fajl uz provjeru kolizije. `mail_dokument_prijemi` čuva ishod/grešku, sa ručnim retry-jem bez čekanja i pozadinskim odmakom 10 minuta za greške. Postojeće arhiviranje poslije KUF knjiženja ostaje isto. Novi prijem ne kreira KUF, izvod, nalog niti knjiženje.
+- Produkcijska Node pozadina provjerava prijem svakih 60 sekundi samo za firme sa eksplicitnim opt-in-om. `MAIL_DOCUMENTS_ENABLED=false` isključuje ovu pozadinu; lokalno je za pozadinu potreban true. Migracija `20261212160000_mail_documents_incoming` je primijenjena lokalno i na svježoj izolovanoj bazi (150 migracija); SQL CHECK prihvata novi izvor MAIL. Prisma regenerisan, dev restartovan. Postojećim firmama prijem je ostao isključen i stvarni mail/cloud fajlovi nijesu obrađivani tokom provjera.
+- Sedam novih policy/MIME testova i 28 IMAP testova prolaze. Standardni npm test prolazi (jedan postojeći skipped), TSC/ESLint/purge čisti; purge pokriva 92 firmne tabele. Izolovane DB regresije potvrđuju mješovite priloge, prava/scope/verziju, datum/godinu, stabilni retry/duplikate, očuvanje izvoda, nula finansijskih upisa i stvarni purge sintetičke firme uz očuvanje zajedničkog naloga/cloud originala.
+- OneDrive root koji je greškom izabran kao folder godine odbija se prije slanja. Ranije pronađeno lokalno mapiranje Trans Cargo na `firme/TRANS CARGO/2026` nije mijenjano; za prijem treba osnovni `firme/TRANS CARGO`. Produkcijska objava i kontrolisana stvarna proba nakon uključivanja ostaju.
+
 ## 2026-12-12 — Kontrola minimalne neto zarade
 
 - Radna mjesta imaju datiranu istoriju zahtijevanog nivoa I–VIII. Unos u postojećem šifarniku čuva agencijski/globalni scope, verziju i atomski audit; lično obrazovanje se ne koristi za minimum.

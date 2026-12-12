@@ -1,5 +1,12 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## 2026-12-12 — Mail prilozi kao ulaz Dokumentacije
+
+- Dodata zasebna postavka po firmi i početni datum, uz ručni prijem i produkcijsku pozadinu. Bankovna pravila se čuvaju; svaki prilog ima svoju klasifikaciju. PDF/slike i kartice/ostali dokumenti idu u godinu IMAP prijema/primljeno i čekaju ručnu obradu. Prijem je nezavisan od automatskog knjiženja izvoda.
+- Trajna namjera i stabilni ključ sprečavaju dupliranje nakon retry-ja, pomjeranja mejla ili audit/DB greške. Očuvani tombstones, porijeklo dokumenta i pregled grešaka. Dodata zaštita od pogrešnog foldera godine i preklopa firmi. Bez kreiranja finansijskih zapisa u novom toku.
+- Migracija 20261212160000 (uključujući SQL CHECK za MAIL) provjerena od početka na izolovanoj bazi, pa lokalno primijenjena; Prisma generisan i dev restartovan. Sedam policy/MIME i 28 IMAP testova, standardni npm test, ciljane DB regresije izvoda/mail naloga/Dokumentacije/prijema i purge prolaze; TSC/ESLint čisti. Purge 92 tabele, stvarno testiran uz rollback i simulirani cloud.
+- Nijednoj stvarnoj firmi prijem nije uključen. Stvarni mejlovi/cloud dokumenti i Trans Cargo mapiranje nijesu mijenjani. Produkcija/commit/push nijesu dio ove sesije. Planer dopunjen iz CSV-a.
+
 ## 2026-12-12 — Minimalac i završna regresiona kontrola
 
 - Dodata datirana kvalifikacija radnog mjesta i mjesečni osnov/snapshot minimalca. I–II 1.000 EUR, III–IV 1.250 EUR, V+ 1.400 EUR; zaštita istorijskog nivoa samo u 2027. Nepuno vrijeme/dio mjeseca i naknade traže potvrđen osnov. Relevantni neto i isplata su odvojeni; korekcija ide postojećim ulazima bez promjene ugovorene plate.

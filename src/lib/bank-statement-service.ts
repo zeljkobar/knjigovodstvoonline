@@ -5,6 +5,7 @@ import { postBankSettlements, bankSettlementProposals } from "@/lib/bank-settlem
 import { BankStatementError, assertBankStatementAccess, assertBankJournalOwnership, lockBankStatement, refreshBankInvoicePayment, refreshBankPaymentStatuses, reopenBankStatement, syncLegacyBankStatementDraft } from "@/lib/bank-statement-lifecycle";
 import { effectiveBankRules, effectiveBankSetting } from "@/lib/posting-template";
 import "server-only";
+import { classifyMailAttachment } from "./mail-document-policy";
 import { completedMailKeys } from "@/lib/mail-import-completion";
 
 import { attachmentHash, assertStatementAccount, normalizeStatementAccount, MailImportError, mailSourceKey, supportedStatementAttachment } from "@/lib/mail-import-policy";
@@ -4023,13 +4024,20 @@ export async function importBankStatementMailMessage(input: { firmaId: string; y
   };
   try {
     const attachments = (await getMailImportAttachments(input.uid, input.validity, input.folder, config))
-      .filter(attachment => supportedStatementAttachment(attachment.filename));
+      .filter(attachment => supportedStatementAttachment(attachment.filename) && attachment.matchesRules !== false);
     // Logos/body-only messages are not import attempts: no persistent record or audit.
     if (attachments.length === 0) return [{ filename: "Poruka", status: "SKIPPED", reason: "Nema PDF, XML ili HTM/HTML priloga za uvoz.", statementId: null }];
     // Mark before importing any supported attachment so partial imports remain retryable.
     await record(-1, "Poruka", null, "ERROR", "Obrada nije završena. Ponovite uvoz.", null);
     results.pop();
     for (const attachment of attachments) {
+      if (config.receiveDocuments) {
+        const kind = await classifyMailAttachment(attachment, async () => {
+          try { const info=await inspectBankStatementFile(new File([new Uint8Array(attachment.content)],attachment.filename,{type:attachment.contentType}),"");return Boolean(info?.account); }
+          catch { return false; }
+        });
+        if (kind !== "BANK") { await record(attachment.index,attachment.filename,attachmentHash(attachment.content),"SKIPPED","Prilog pripada prijemu dokumentacije, bez automatskog knjiženja.",null);continue; }
+      }
       const hash = attachmentHash(attachment.content);
       try {
         const data = new FormData();

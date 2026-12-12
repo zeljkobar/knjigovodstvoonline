@@ -88,7 +88,8 @@ export default async function DokumentacijaPage({ searchParams }: {
           const status = doc.status === "BRISANJE" ? "Brisanje sa OneDrive-a čeka potvrdu" : doc.greska_arhive ?? (doc.status === "ARHIVIRANO" ? "Obrađeno" : posted ? "Proknjiženo · čeka premještanje" :
             entry ? "Uneseno u KUF" : doc.status === "DOPUNA" ? "Potrebna dopuna" : "Primljeno");
           return <tr key={doc.id}>
-            <td><strong>{doc.naziv}</strong><small>{dokumentaKategorije.find(([id]) => id === doc.kategorija)?.[1]} · {doc.izvor === "PORTAL" ? "Klijentski portal" : "OneDrive"}</small>
+            <td><strong>{doc.naziv}</strong><small>{dokumentaKategorije.find(([id]) => id === doc.kategorija)?.[1]} · {doc.izvor === "PORTAL" ? "Klijentski portal" : doc.izvor === "MAIL" ? "Mail" : "OneDrive"}</small>
+              {doc.izvor === "MAIL" && doc.mail_podaci && (()=>{const mail=doc.mail_podaci as {from?:string;subject?:string;received?:string};return <small>{mail.from} · {mail.subject} · {mail.received ? new Date(mail.received).toLocaleDateString("sr-Latn",{timeZone:"Europe/Podgorica"}) : ""}</small>;})()}
               {doc.dopuna_za_id && <small>Dopuna</small>}
               {doc.napomena && <small>{doc.napomena}</small>}
               <a href={`/api/dokumentacija/original?id=${doc.id}`} target="_blank" rel="noreferrer">{doc.item_id ? "Otvori original" : "Otvori fiskalni link"}</a></td>

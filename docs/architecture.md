@@ -727,6 +727,57 @@ serverski kontekst nije njihov argument. `bank-automation.ts` pokreće produkcij
 instrumentacija uz runtime flag, lokalni raspored, advisory lock i audit po firmi/danu.
 Nema dodatnih tabela; evidencija koristi postojeći audit i postojeći company purge.
 
+### Ostali mail prilozi → Dokumentacija (2026-12-12)
+
+`firma_mail_podesavanja.prijem_dokumenata/dokumenti_od` čuvaju eksplicitni firmni
+opt-in i početni datum; postojeći nalog/folder/podfolderi i pravila izvoda ostaju
+na istom ekranu. Prijem ne koristi zajednički INBOX. Preklop foldera sa drugom
+firmom se odbija pri čuvanju i u runtime-u. Prijem dokumenata je nezavisan od
+`agencija_mail_nalozi.automatska_obrada` (knjiženje izvoda u 10:00).
+
+`mail-document-reception.ts` koristi read-only IMAP i zasebni firmni folder bez
+bankovnog message filtera. Po prilogu se provjerava izričito pravilo naziva i
+prepoznati bankovni sadržaj; ostali podržani prilozi idu u Dokumentaciju.
+`bank-statement-service.ts` primjenjuje pravila po pojedinačnom prilogu i, uz
+uključen prijem dokumenata, preskače obične račune umjesto finansijskog uvoza.
+Novi servis nikad ne poziva import/post računa, izvoda ili naloga.
+
+Odredište je `[osnovni folder firme]/[IMAP godina prijema Europe/Podgorica]/primljeno`.
+Datum računa nije automatski poreski period. Nedostajući IMAP datum ili zatvorena/
+nepostojeća godina ostavlja prijem za provjeru. Podržani su PDF/TIFF/JPG/PNG/XML/
+HTML/XLS/XLSX/CSV/DOC/DOCX/TXT/ODS/ODT. Ugrađene slike potpisa i nepodržani
+prilozi se preskaču; originali se ne izvršavaju i ne renderuju kao aktivni HTML.
+Postojeći maksimum cijelog mejla je 10 MB; najviše 100 priloga/poruci i 25 poruka
+po ciklusu, sa vremenskim budžetom. Folder godine greškom izabran kao osnovni
+OneDrive folder odbija se prije kreiranja upload namjere.
+
+`primljeni_dokumenti.mail_kljuc/mail_podaci` čuvaju stabilnu firmnu/mailnu referencu,
+Message-ID/folder/UID/UIDVALIDITY/indeks/hash i pošiljaoca/naslov/datum. MAIL je
+posebna vrijednost SQL CHECK-a za izvor. Dokument ima trajnu UPLOAD namjeru,
+jedinstveni cloud naziv i roditelja prije slanja bajtova. Zatim se šalje uz
+zabranu prepisivanja i provjeru SHA-256 na koliziji, a tek nakon potvrde postaje
+PRIMLJENO. Retry koristi isti dokument/fajl; arhivirani i uklonjeni zapisi ostaju
+tombstones. Postojeći OneDrive sync može dovršiti potvrdu prekinutog slanja.
+
+`mail_dokument_prijemi` čuva firmni ishod poruke DONE/RETRY i brojeve primljenih,
+bankovnih i preskočenih priloga. PostgreSQL advisory lock koordinira isti izvor.
+Aktuelni admin, aktivna firma/agencija/nalog, verzija podešavanja, prava izvodi/manage
+i dokumentacija/create i otvorena godina provjeravaju se prije upisa i cloud slanja.
+Potvrda dokumenta i audit su jedna DB transakcija; namjera ostaje za oporavak ako
+cloud uspije a kasniji upis ne uspije. Tajne i bajtovi nijesu u evidenciji prijema.
+Purge briše novu tabelu prije firme/godine i postojeće dokumente; nema nove
+podređene tabele bez firma_id ili brisanja cloud originala/zajedničkog sandučeta.
+
+Node instrumentacija u produkciji pokreće provjeru svakih 60 sekundi samo za firme
+sa uključenim prijemom. `MAIL_DOCUMENTS_ENABLED=false` isključuje pozadinu, a
+lokalno je za nju potreban true. Greške automatski čekaju 10 minuta prije retry-ja;
+ručno „Preuzmi dokumente sada“ pokušava odmah. Dokumenti ostaju PRIMLJENO dok
+korisnik ne pokrene postojeći tok obrade i knjiženja; kasnija KUF arhiva je postojeća.
+Migracija: `20261212160000_mail_documents_incoming`. Provjere:
+`npm run test:mail-documents`, `npm run test:imap`,
+`npm run test:mail-documents-db` (obavezan izolovani TEST_DATABASE_URL), postojeći
+mail-import/mail-accounts/dokumentacija DB testovi i standardni test runner.
+
 ### Klijentska dokumentacija na OneDrive-u
 
 Microsoft OAuth aplikacija treba podržati tip naloga agencije i imati delegirana prava `Files.ReadWrite` i `offline_access`. Callback je `/api/dokumentacija/callback`. Vrijednosti su opisane u `.env.example`. Ključ za šifrovanje tokena je 32 nasumična bajta u base64 i čuva se odvojeno od baze. Nastavak pristupa nakon obnove baze zahtijeva isti ključ. Admin agencije povezuje disk i folder aktivne firme, a pristup klijentima dodjeljuje kroz matricu Dokumentacija.

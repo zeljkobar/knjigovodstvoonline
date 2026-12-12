@@ -8,6 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { auditLogInTransaction } from "@/lib/audit";
 import { listMailFolders, MailError } from "@/lib/imap-mail";
 import { mailAccountOptions } from "@/lib/mail-accounts";
+import { mailFoldersOverlap } from "@/lib/mail-document-policy";
+import { receiveCompanyMailDocuments } from "@/lib/mail-document-reception";
+import { requirePermissionForUser } from "@/lib/permissions";
 import { parseMailRules } from "@/lib/company-mail-rules";
 
 export async function loadCompanyMailFolders(accountId: string) {
@@ -25,6 +28,14 @@ export async function saveCompanyMailSettings(_previous: { message: string; ok: 
   try { await mailAccountOptions(user.agencija_id!, accountId); } catch { return { ok: false, message: "Izaberite aktivni mail nalog svoje agencije." }; }
   const folder = String(form.get("folder") || "").trim() || null;
   if (folder && (folder.length > 1024 || /[\x00\r\n]/.test(folder))) return { ok: false, message: "Neispravan folder." };
+  const receiveDocuments = form.get("prijem_dokumenata") === "on";
+  const fromRaw=String(form.get("dokumenti_od") || "");
+  const documentsFrom=fromRaw ? new Date(`${fromRaw}T00:00:00Z`) : null;
+  if (receiveDocuments && (!folder || folder.toUpperCase()==="INBOX" || !documentsFrom || Number.isNaN(documentsFrom.getTime()) || documentsFrom.toISOString().slice(0,10)!==fromRaw)) return {ok:false,message:"Za prijem dokumenata izaberite zaseban folder firme i ispravan početni datum."};
+  if (receiveDocuments) {
+    await requirePermissionForUser(user,{firmaId:firma.id,modul:"dokumentacija",akcija:"create"});
+    if (!await prisma.dokumentaFolder.count({where:{firma_id:firma.id,agencija_id:user.agencija_id!}})) return {ok:false,message:"Prvo povežite osnovni OneDrive folder firme u Dokumentaciji."};
+  }
   const includeInbox = form.get("ukljuci_inbox") === "on";
   if (!folder && !includeInbox) return { ok: false, message: "Izaberite folder ili uključite INBOX." };
   let rules;
@@ -38,7 +49,7 @@ export async function saveCompanyMailSettings(_previous: { message: string; ok: 
       const folders = await listMailFolders(user.agencija_id!, accountId);
       if (!folders.some((item) => item.path === folder)) return { ok: false, message: "Folder nije pronađen na mail serveru. Ponovo učitajte foldere." };
     }
-    const data = { mail_nalog_id: accountId, folder, ukljuci_inbox: includeInbox, ukljuci_podfoldere: form.get("ukljuci_podfoldere") === "on",
+    const data = { prijem_dokumenata:receiveDocuments,dokumenti_od:receiveDocuments ? documentsFrom : null,mail_nalog_id: accountId, folder, ukljuci_inbox: includeInbox, ukljuci_podfoldere: form.get("ukljuci_podfoldere") === "on",
       aktivno: form.get("aktivno") === "on", pravila: rules, updated_by: user.id };
     await prisma.$transaction(async (tx) => {
       // Coordinate with company purge and verify tenant again before writing.
@@ -48,6 +59,10 @@ export async function saveCompanyMailSettings(_previous: { message: string; ok: 
       if (!year) throw new Error("year");
       const account = await tx.agencijaMailNalog.findFirst({ where: { id: accountId, agencija_id: user.agencija_id!, aktivan: true, is_deleted: false } });
       if (!account) throw new Error("account");
+      if (receiveDocuments) {
+        const others=await tx.firmaMailPodesavanje.findMany({where:{agencija_id:user.agencija_id!,mail_nalog_id:accountId,firma_id:{not:firma.id},aktivno:true,is_deleted:false}});
+        if(others.some(other=>mailFoldersOverlap({folder,includeSubfolders:data.ukljuci_podfoldere},{folder:other.folder,includeSubfolders:other.ukljuci_podfoldere}))) throw new Error("overlap");
+      }
       const old = await tx.firmaMailPodesavanje.findUnique({ where: { firma_id: firma.id } });
       if (old && old.agencija_id !== user.agencija_id) throw new Error("scope");
       if ((old?.updated_at.toISOString() || "") !== String(form.get("version") || "")) throw new Error("stale");
@@ -65,4 +80,15 @@ export async function saveCompanyMailSettings(_previous: { message: string; ok: 
     return { ok: false, message: error instanceof MailError ? error.message : "Podešavanja nijesu sačuvana ili potvrđena. Osvježite stranicu i provjerite kontekst i posljednje izmjene." };
   }
   redirect("/agencija/izvodi/podesavanja?poruka=mail_sacuvana");
+}
+
+export async function receiveMailDocumentsNow(form:FormData) {
+  const {user,firma}=await requireImapCompany(String(form.get("firma_id") || "missing"));
+  await requirePermissionForUser(user,{firmaId:firma.id,modul:"dokumentacija",akcija:"create"});
+  let message="dokumenti_primljeni";
+  try { const result=await receiveCompanyMailDocuments({userId:user.id,agencyId:user.agencija_id!,companyId:firma.id}); if(result.errors)message="dokumenti_provjera"; }
+  catch {message="dokumenti_greska";}
+  revalidatePath("/agencija/dokumentacija");
+  revalidatePath("/agencija/izvodi/podesavanja");
+  redirect(`/agencija/izvodi/podesavanja?poruka=${message}`);
 }

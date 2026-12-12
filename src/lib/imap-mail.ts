@@ -1,4 +1,5 @@
 import "server-only";
+import { attachmentRuleFlags } from "./mail-document-policy";
 import { ImapFlow, type FetchMessageObject, type MessageStructureObject } from "imapflow";
 import { simpleParser } from "mailparser";
 import { matchesMailRules, matchesMailFolder, type CompanyMailConfig, type MailMetadata } from "./company-mail-rules";
@@ -88,7 +89,7 @@ export async function listMailFolders(agencyId: string, mailAccountId: string) {
   })));
 }
 
-export async function listCompanyInbox(config: CompanyMailConfig, requestedPage: number, completed: ReadonlySet<string> = new Set()) {
+export async function listCompanyInbox(config: CompanyMailConfig, requestedPage: number, completed: ReadonlySet<string> = new Set(), since?: Date) {
   return withMailClient(config, async (client) => {
     const folders = await client.list();
     if (config.folder && !folders.some((folder) => folder.path === config.folder)) throw new MailError("Podešeni folder više ne postoji. Provjerite podešavanja firme.");
@@ -103,8 +104,9 @@ export async function listCompanyInbox(config: CompanyMailConfig, requestedPage:
       // Search only narrows by sender; final exact-address and Unicode substring checks run below.
       // Subject matching is local to avoid server charset differences. Attachment names come from BODYSTRUCTURE.
       const senders = config.rules.map((rule) => rule.sender).filter(Boolean);
-      const query = config.rules.length > 0 && senders.length === config.rules.length
+      const filter = config.rules.length > 0 && senders.length === config.rules.length
         ? (senders.length === 1 ? { from: senders[0] } : { or: senders.map((from) => ({ from })) }) : { all: true };
+      const query = {...filter,...(since ? {since} : {})};
       const found = await client.search(query, { uid: true });
       const uids = (Array.isArray(found) ? found : []).filter(uid => !completed.has(mailSourceKey(folder.path, mailbox.uidValidity.toString(), uid, config.mailAccountId)));
       scanned += uids.length;
@@ -130,7 +132,7 @@ export async function listCompanyInbox(config: CompanyMailConfig, requestedPage:
     const count = messages.length;
     const pages = Math.max(1, Math.ceil(count / MAIL_PAGE_SIZE));
     const page = Math.min(mailPage(requestedPage), pages);
-    return { count, page, pages, references: messages.map(({ uid, validity, folder }) => ({ uid, validity, folder, mailAccountId: config.mailAccountId! })), messages: messages.slice((page - 1) * MAIL_PAGE_SIZE, page * MAIL_PAGE_SIZE) };
+    return { count, page, pages, references: messages.map(({ uid, validity, folder, received, date, subject, from }) => ({ uid, validity, folder, received, date, subject, from, mailAccountId: config.mailAccountId! })), messages: messages.slice((page - 1) * MAIL_PAGE_SIZE, page * MAIL_PAGE_SIZE) };
   });
 }
 
@@ -188,6 +190,18 @@ export async function getMailImportAttachments(uid: number, validity: string, fo
   const parsed = await readMail(uid, validity, folder, config);
   return parsed.attachments.map((attachment, index) => ({
     index, filename: attachment.filename || `prilog-${index + 1}`,
-    content: attachment.content, contentType: attachment.contentType
+    content: attachment.content, contentType: attachment.contentType,
+    inline: Boolean(attachment.related || attachment.contentDisposition === "inline" || attachment.cid),
+    ...attachmentRuleFlags(config.rules,{senders:parsed.from?.value.map(sender=>sender.address || "") ?? [],subject:parsed.subject || ""},attachment.filename || `prilog-${index+1}`)
   }));
+}
+
+export async function getMailDocumentMessage(uid:number,validity:string,folder:string,config:CompanyMailConfig) {
+  const parsed=await readMail(uid,validity,folder,config);
+  return {messageId:parsed.messageId ?? null,subject:(parsed.subject || "(Bez naslova)").slice(0,1000),
+    from:(parsed.from?.text || "Nepoznat pošiljalac").slice(0,2000),
+    senders:parsed.from?.value.map(sender=>sender.address || "") ?? [],
+    attachments:parsed.attachments.map((attachment,index)=>({index,filename:attachment.filename || `prilog-${index+1}`,
+      content:attachment.content,contentType:attachment.contentType,
+      inline:Boolean(attachment.related || attachment.contentDisposition === "inline" || attachment.cid)}))};
 }
