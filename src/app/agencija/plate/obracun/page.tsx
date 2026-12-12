@@ -1,3 +1,5 @@
+import { payrollMinimumControls } from "@/lib/payroll-minimum-control";
+import { PayrollMinimumPanel } from "./PayrollMinimumPanel";
 import {
   addPayrollWorkerToCalculation,
   addPayrollCalculationLine,
@@ -57,6 +59,10 @@ const messages: Record<string, string> = {
   obracun_obrisan: "Obračun je obrisan.",
   obracun_porez_promijenjen: "Potrebno je osvježiti mjesečni obračun poreza. Kliknite Obračunaj, pa ponovite knjiženje.",
   osnovica_nepodrzana: "Izabrana osnova zahtijeva nepodržan način računanja. Obračun nije sačuvan; provjerite pravila osnove.",
+  minimalac_provjera: "Minimalna zarada nije potvrđena ili relevantni neto ne dostiže minimum. Provjerite kontrolu minimalca.",
+  minimalac_podaci: "Provjerite podatke i potvrdu osnova minimalne zarade.",
+  minimalac_zastarjelo: "Podaci su promijenjeni. Osvježite prikaz prije čuvanja.",
+  minimalac_sacuvan: "Osnov kontrole je sačuvan. Ponovite obračun.",
   kontrole_greske: "Obračun nije moguće obraditi dok postoje blokirajuće kontrole.",
   radnici_prazno: "Nema aktivnih zaposlenih za obračun.",
   radnik_dodat_u_obracun: "Radnik je dodat u obračun. Obračun je vraćen u nacrt.",
@@ -532,6 +538,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
           })
         )
       : eligibleEmployeesForControls.flatMap(employeePreparationIssues);
+  const minimumControls = selected ? await payrollMinimumControls(selected) : [];
   const blockingControlCount = controlIssues.filter((issue) => issue.level === "error").length;
   const warningControlCount = controlIssues.filter((issue) => issue.level === "warning").length;
   const editable = selected
@@ -774,6 +781,8 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
               <strong>{money(totals.trosak)}</strong>
             </div>
           </div>
+
+          <PayrollMinimumPanel controls={minimumControls} calculationId={selected.id} editable={editable && !context.godina.zakljucena && await hasPermission(context.user, { firmaId: context.firma.id, modul: "plate", akcija: "update" })}/>
 
           <section className="embedded-panel payroll-controls-panel">
             <div className="panel-header compact-panel-header">

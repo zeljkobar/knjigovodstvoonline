@@ -3198,6 +3198,7 @@ model PlateVrstaObracuna {
 }
 
 model PlatePorezRazred {
+  // Datirane globalne stope; aplikacija bira mjesec zarade (Euro model od 2027-01).
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sifra      String
   naziv      String
@@ -3215,6 +3216,7 @@ model PlatePorezRazred {
 }
 
 model PlateDoprinosStopa {
+  // Nulta stopa je eksplicitno pravilo, a ne nedostajuća konfiguracija.
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   sifra      String
   naziv      String
@@ -3601,6 +3603,8 @@ model PlateObracun {
 }
 
 model PlateObracunRadnik {
+  minimalac_podaci    Json?
+  minimalac_kontrola  Json?
   id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id        String       @db.Uuid
   firma_id           String       @db.Uuid
@@ -3978,6 +3982,7 @@ model FirmaRokZadatak {
 /// Globalni katalog (agencija_id null) i agencijske verzije; data migracije
 /// dopunjavaju opise globalnih redova uz očuvanje ID-jeva i postojećih veza.
 model RadnoMjesto {
+ kvalifikacije Json @default("[]")
  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
  agencija_id String? @db.Uuid
  agencija Agencija? @relation(fields:[agencija_id],references:[id])

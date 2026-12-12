@@ -1,5 +1,13 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+## Euro model 2027 — nastavak nakon datiranih stopa (12.12.2026)
+
+- Završeno lokalno: nove datirane poreske/doprinosne stope, izbor prema mjesecu zarade u obračunu/kopiranju, snapshot i pregled Pravila po periodima. Migracija `20261212120000_payroll_euro_2027`; testovi i izolovane DB regresije prolaze.
+- Prije produkcijske primjene potvrditi usvojene/objavljene EPA 1275/1278 i zasebna pravila poreza, doprinosa i IOPPD-a za decembar isplaćen u januaru, podijeljene isplate i korekcije. Trenutni izbor po mjesecu je zahtjev korisnika za pripremu, ne pravni zaključak.
+- Završeno lokalno: kontrola minimalca po datiranoj kvalifikaciji radnog mjesta, potvrđena istorijska zaštita u 2027, potvrđena srazmjera i poseban osnov naknada, prikaz po radnicima i ponovna server kontrola prije knjiženja. Migracija `20261212140000_payroll_minimum_control`; ugovorena plata se ne mijenja. Kopije čekaju novu mjesečnu potvrdu.
+- Za konačne propise posebno potvrditi sastav relevantnog neta, srazmjeru, porodiljsko/roditeljsko započeto prije 2027. i refundaciju. Sada je naknada kontrolisana prema eksplicitno potvrđenim iznosima/osnovu, bez automatskog određivanja refundacije. Promjena kvalifikacije unutar mjeseca trenutno blokira automatsku kontrolu.
+- Potvrditi konačni IOPPD format i odvojeno provjeriti ranije prijavljene XML rizike 047/048/097 prije pune aktivacije.
+
 ## 2026-11-21 — Ispravka SQL ograničenja brisanja dokumentacije
 
 - Uzrok produkcione greške je propuštena migracija CHECK ograničenja statusa. Ranija tvrdnja „bez migracije“ nije bila tačna. Migracija `20261121120000_incoming_document_removal_status` dozvoljava BRISANJE i UKLONJENO uz sve stare statuse; obavezna je pri deploy-u.

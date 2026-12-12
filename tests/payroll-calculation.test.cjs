@@ -92,3 +92,60 @@ test('monthly history separates workers and linear income',()=>{
  assert.deepEqual(m.payrollTaxHistory(rows,'missing'),{baseCents:0,taxCents:0,surtaxCents:0});
  assert.equal(m.payrollHistoryKey(rows,'one'),m.payrollHistoryKey(rows.slice().reverse(),'one'));
 });
+
+function datedEuroFixture({missingPio=false,overlap=false}={}) {
+ const from=new Date('2027-01-01'), queries=[];
+ const p={plateDoprinosStopa:{findMany:async({where})=>{
+  queries.push(where.valid_from.lte.toISOString().slice(0,10));
+  const euro=where.valid_from.lte>=from;
+  return [{sifra:'EMPLOYEE_PIO',stopa:euro?0:.1},{sifra:'EMPLOYEE_UNEMPLOYMENT',stopa:euro?0:.005},{sifra:'EMPLOYER_UNEMPLOYMENT',stopa:euro?0:.005},{sifra:'LABOR_FUND',stopa:.002},{sifra:'UNION',stopa:.002},{sifra:'CHAMBER',stopa:.0027}].filter(r=>!missingPio||r.sifra!=='EMPLOYEE_PIO');
+ }},platePorezRazred:{findMany:async({where})=>{
+  const brackets=where.valid_from.lte>=from?[{bruto_od:0,bruto_do:70000,stopa:0},{bruto_od:70000,bruto_do:null,stopa:.09}]:[{bruto_od:0,bruto_do:70000,stopa:0},{bruto_od:70000,bruto_do:100000,stopa:.09},{bruto_od:100000,bruto_do:null,stopa:.15}];
+  return overlap?[...brackets,brackets[1]]:brackets;
+ }},platePrirezStopa:{findMany:async()=>[{opstina:'Bar',stopa:.13}]},plateOsnovaObracuna:{findFirst:async()=>null}};
+ return {calculator:sourceLoader({'@/lib/prisma':{prisma:p}})('src/lib/payroll.ts'),queries};
+}
+test('salary period chooses December rules even when calculated in January',async()=>{
+ const {calculator,queries}=datedEuroFixture();
+ const r=await calculator.calculatePayrollLine(input({calculationDate:new Date('2027-01-05'),earningPeriod:{year:2026,month:12},grossAmountCents:120000}));
+ assert.equal(r.personalIncomeTaxCents,5700);assert.equal(r.employeePioCents,12000);assert.equal(r.netAmountCents,100959);
+ assert.deepEqual(queries,['2026-12-01']);assert.equal(r.details.ruleSelection.ruleDate,'2026-12-01');
+});
+for(const[gross,tax,net]of [[69999,0,69999],[70000,0,70000],[70001,0,70001],[70006,1,70005],[100000,2700,96949],[101000,2790,97847],[120000,4500,114915]])test(`Euro 2027 gross ${gross}: 9% above 700, zero social contributions`,async()=>{
+ const{calculator}=datedEuroFixture();const r=await calculator.calculatePayrollLine(input({calculationDate:new Date('2027-02-05'),earningPeriod:{year:2027,month:1},grossAmountCents:gross}));
+ assert.equal(r.personalIncomeTaxCents,tax);assert.equal(r.netAmountCents,net);assert.equal(r.employeePioCents,0);assert.equal(r.employeeUnemploymentCents,0);assert.equal(r.employerUnemploymentCents,0);
+ assert.equal(r.details.ruleSelection.ruleDate,'2027-01-01');assert.equal(r.details.ruleSelection.contributions.find(r=>r.code==='EMPLOYEE_PIO').rate,0);
+});
+test('Euro net to gross and cumulative supplements use the same period rules',async()=>{
+ const{calculator}=datedEuroFixture();const period={calculationDate:new Date('2027-02-05'),earningPeriod:{year:2027,month:1}};
+ for(const net of [69999,70000,70001,96949,114915]){const r=await calculator.calculatePayrollLine(input({...period,netAmountCents:net,calculationType:{input_type:'NET',algoritam:'NET_TO_GROSS'}}));assert.ok(Math.abs(r.netAmountCents-net)<=1);}
+ const{history}=await monthly([60000,30000,30000].map(grossAmountCents=>input({...period,grossAmountCents})),undefined,calculator);
+ assert.equal(history.taxCents,4500);assert.equal(history.surtaxCents,585);
+ const coeff=await calculator.calculatePayrollLine(input({...period,fixedPartCents:50000,complexityCoefficient:2,usesSeniority:true,seniorityYears:10,calculationType:{input_type:'GROSS',koristi_koeficijent:true,koristi_minuli_rad:true,seniority_mode:'ADD_TO_GROSS'}}));
+ assert.equal(coeff.grossAmountCents,105000);assert.equal(coeff.personalIncomeTaxCents,3150);
+});
+test('zero contribution is valid, missing configuration and overlapping brackets are rejected',async()=>{
+ const args=input({earningPeriod:{year:2027,month:1}});
+ await assert.rejects(()=>datedEuroFixture({missingPio:true}).calculator.calculatePayrollLine(args),/PAYROLL_CONTRIBUTION_CONFIGURATION/);
+ await assert.rejects(()=>datedEuroFixture({overlap:true}).calculator.calculatePayrollLine(args),/PAYROLL_TAX_BRACKET_CONFIGURATION/);
+ assert.throws(()=>datedEuroFixture().calculator.payrollRuleDate({calculationDate:new Date(),earningPeriod:{year:2027,month:13}}),/PAYROLL_INVALID_EARNING_PERIOD/);
+});
+
+test('zero special contribution does not require guessing a descriptive basis',async()=>{
+ const rule={...linearRule,osnovica_pio_tip:'OPISNO',osnovica_pio_proc:100,stope:[...linearRule.stope,{tip:'PIO',teret:'ZAPOSLENI',stopa:0,osnovica_tip:'OSNOVICA_PIO'}]};
+ const r=await fixture({rule}).calculatePayrollLine(input({incomeType:{sifra:'079'}}));
+ assert.equal(r.employeePioCents,0);assert.equal(r.personalIncomeTaxCents,10500);
+ const charged={...rule,stope:[...linearRule.stope,{tip:'PIO',teret:'ZAPOSLENI',stopa:.1,osnovica_tip:'OSNOVICA_PIO'}]};
+ await assert.rejects(()=>fixture({rule:charged}).calculatePayrollLine(input({incomeType:{sifra:'079'}})),/PAYROLL_UNSUPPORTED_BASIS/);
+});
+
+test('period settings show validity dates and deny queries without payroll view permission',async()=>{
+ const {renderToStaticMarkup}=require('react-dom/server');let allowed=true,queries=0;
+ const p={platePorezRazred:{findMany:async()=>{queries++;return[{id:'tax',naziv:'Euro model 2027',bruto_od:70000,bruto_do:null,stopa:.09,valid_from:new Date('2027-01-01'),valid_to:null}];}},plateDoprinosStopa:{findMany:async()=>[{id:'pio',naziv:'PIO 2027',stopa:0,valid_from:new Date('2027-01-01'),valid_to:null}]}};
+ const load=sourceLoader({'@/lib/prisma':{prisma:p},'@/lib/auth':{requireRole:async()=>{}},'@/app/agencija/plate/_shared':{getPlateContext:async()=>({firma:{id:'f'},godina:{id:'y'},user:{agencija_id:'a'},allowed}),MissingPlateContext:()=>null},'@/app/agencija/plate/actions':{},'@/lib/account-plan':{mergeCompanyAccountPlan:()=>[]},'@/components/PostingTemplateNotice':{PostingTemplateNotice:()=>null}});
+ const page=load('src/app/agencija/plate/podesavanja/page.tsx').default;
+ const html=renderToStaticMarkup(await page({searchParams:Promise.resolve({sekcija:'pravila'})}));
+ assert.match(html,/Pravila po periodima/);assert.match(html,/2027-01-01/);assert.match(html,/9.00%/);assert.match(html,/0.00%/);assert.match(html,/predlogu/);
+ allowed=false;const denied=renderToStaticMarkup(await page({searchParams:Promise.resolve({sekcija:'pravila'})}));
+ assert.match(denied,/Nemate pravo/);assert.equal(queries,1);
+});

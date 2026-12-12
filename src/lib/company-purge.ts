@@ -1,5 +1,9 @@
 import { Prisma } from "@prisma/client";
 
+// Minimalac: JSON podaci/kontrola pripadaju plate_obracun_radnici i brišu se
+// postojećim korakom prije plate_obracuni. Datirane kvalifikacije radna_mjesta
+// su globalni/agencijski šifarnik, bez nove firmne tabele ili podređenog FK.
+
 export type CompanyPurgeErrorCode =
   | "COMPANY_NOT_FOUND"
   | "COMPANY_NAME_MISMATCH";

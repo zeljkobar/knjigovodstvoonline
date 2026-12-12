@@ -77,7 +77,7 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const context = await getPlateContext("view");
   const activeSection =
-    params?.sekcija === "ioppd" || params?.sekcija === "knjizenje"
+    params?.sekcija === "ioppd" || params?.sekcija === "knjizenje" || params?.sekcija === "pravila"
       ? params.sekcija
       : null;
   const postingCategory =
@@ -97,6 +97,18 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
     );
   }
 
+  const [taxRules, contributionRules] = activeSection === "pravila"
+    ? await Promise.all([
+        prisma.platePorezRazred.findMany({
+          where: { sifra: "REGULAR_SALARY", aktivan: true },
+          orderBy: [{ valid_from: "desc" }, { bruto_od: "asc" }]
+        }),
+        prisma.plateDoprinosStopa.findMany({
+          where: { aktivan: true },
+          orderBy: [{ valid_from: "desc" }, { sifra: "asc" }]
+        })
+      ])
+    : [[], []];
   const payrollBases =
     activeSection === "ioppd"
       ? await prisma.plateOsnovaObracuna.findMany({
@@ -231,6 +243,16 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
 
       <section className="payroll-settings-menu" aria-label="Grupe podešavanja plata">
         <Link
+          className={`payroll-settings-option${activeSection === "pravila" ? " active" : ""}`}
+          href="/agencija/plate/podesavanja?sekcija=pravila"
+        >
+          <span className="payroll-settings-option-icon">%</span>
+          <span>
+            <strong>Pravila po periodima</strong>
+            <small>Poreski razredi i doprinosi sa datumima važenja.</small>
+          </span>
+        </Link>
+        <Link
           className={`payroll-settings-option${activeSection === "ioppd" ? " active" : ""}`}
           href="/agencija/plate/podesavanja?sekcija=ioppd"
         >
@@ -272,6 +294,34 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
       {params?.poruka === "godina_zakljucena" ? (
         <section className="status-banner error">
           Poslovna godina je zaključana i podešavanja se ne mogu mijenjati.
+        </section>
+      ) : null}
+
+      {activeSection === "pravila" ? (
+        <section className="admin-panel">
+          <h3>Pravila po periodima zarade</h3>
+          <p>Stope se biraju prema mjesecu na koji se zarada odnosi, sa datumom prvog dana mjeseca.
+            Datum obračuna i datum isplate vode se odvojeno. Ranije sačuvani obračuni zadržavaju svoje iznose.</p>
+          <p className="muted-text">Euro model 2027 je pripremljen prema predlogu EPA 1275/1278.
+            Prije produkcijske primjene potrebno je potvrditi objavljeni propis i pravila prelaza.
+            Posebne poreske osnove prikazane su u podešavanjima IOPPD šifri.</p>
+          <h4>Porez na zaradu</h4>
+          <div className="table-wrapper"><table className="data-table">
+            <thead><tr><th>Pravilo</th><th>Osnovica od (€)</th><th>Do (€)</th><th>Stopa</th><th>Važi od</th><th>Važi do</th></tr></thead>
+            <tbody>{taxRules.map(rule => (
+              <tr key={rule.id}><td>{rule.naziv}</td><td>{(rule.bruto_od / 100).toFixed(2)}</td>
+                <td>{rule.bruto_do === null ? "Bez gornje granice" : (rule.bruto_do / 100).toFixed(2)}</td>
+                <td>{percentValue(rule.stopa, 100)}%</td><td>{dateInput(rule.valid_from)}</td><td>{dateInput(rule.valid_to) || "Do izmjene"}</td></tr>
+            ))}</tbody>
+          </table></div>
+          <h4>Doprinosi i druga davanja</h4>
+          <div className="table-wrapper"><table className="data-table">
+            <thead><tr><th>Pravilo</th><th>Stopa</th><th>Važi od</th><th>Važi do</th></tr></thead>
+            <tbody>{contributionRules.map(rule => (
+              <tr key={rule.id}><td>{rule.naziv}</td><td>{percentValue(rule.stopa, 100)}%</td>
+                <td>{dateInput(rule.valid_from)}</td><td>{dateInput(rule.valid_to) || "Do izmjene"}</td></tr>
+            ))}</tbody>
+          </table></div>
         </section>
       ) : null}
 

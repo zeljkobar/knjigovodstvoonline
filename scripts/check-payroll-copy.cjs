@@ -61,7 +61,7 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_PAYROLL_COPY'),date=s=>new 
  results=await failing.copyPayrollMonths(actor,'2026-08','2026-09',[choice(await fresh())]);assert.equal(results[0].ok,false);assert.equal(await tx.plateObracun.count({where:{firma_id:b.firm.id,mjesec:9}}),0,'audit failure rolls back header, workers and results');
  // A target in a different year uses that firm's year, never the top-bar selection.
  const cross=await service.payrollCopyPreview(actor,'2026-08','2027-01');results=await service.copyPayrollMonths(actor,'2026-08','2027-01',[choice(cross.find(r=>r.companyId===b.firm.id))]);assert.equal(results[0].ok,true);
- const january=await tx.plateObracun.findUniqueOrThrow({where:{id:results[0].calculations[0].id}});assert.equal(january.poslovna_godina_id,b.years[1].id);assert.equal(january.datum_do.toISOString().slice(0,10),'2027-01-31');
+ const january=await tx.plateObracun.findUniqueOrThrow({where:{id:results[0].calculations[0].id}});assert.equal(january.status,'DRAFT');const januaryWorker=await tx.plateObracunRadnik.findFirstOrThrow({where:{obracun_id:january.id}});assert.equal(januaryWorker.minimalac_podaci,null);assert.equal(januaryWorker.minimalac_kontrola.status,'MISSING');assert.equal(january.poslovna_godina_id,b.years[1].id);assert.equal(january.datum_do.toISOString().slice(0,10),'2027-01-31');
 
  const sourceLine=await tx.plateObracunStavka.findFirstOrThrow({where:{obracun_id:b.source.id}});
  const {id:oldId,obracun_id:oldCalculation,obracun_radnik_id:oldWorker,...lineFields}=sourceLine;assert.ok(oldId&&oldCalculation);assert.ok(oldWorker===null||typeof oldWorker==='string');
@@ -69,7 +69,7 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_PAYROLL_COPY'),date=s=>new 
  const february=await service.payrollCopyPreview(actor,'2026-08','2027-02');assert.equal(february.find(r=>r.companyId===b.firm.id).count,2);
  results=await service.copyPayrollMonths(actor,'2026-08','2027-02',[choice(february.find(r=>r.companyId===b.firm.id))]);assert.equal(results[0].ok,true);assert.equal(results[0].calculations.length,2);
  const both=await tx.plateObracun.findMany({where:{id:{in:results[0].calculations.map(c=>c.id)}},include:{stavke:true},orderBy:{broj:'asc'}});
- assert.equal(both.flatMap(c=>c.stavke).reduce((s,l)=>s+l.neto_cent,0),70000);assert.ok(both.every(c=>c.status==='CALCULATED'&&c.datum_do.toISOString().startsWith('2027-02-28')));
+ assert.equal(both.flatMap(c=>c.stavke).reduce((s,l)=>s+l.neto_cent,0),70000);assert.ok(both.every(c=>c.status==='DRAFT'&&c.datum_do.toISOString().startsWith('2027-02-28')));
  assert.ok(both[1].stavke[0].detalji.monthlyHistoryKey.includes(both[0].stavke[0].id),'supplementary calculation remembers the copied preceding monthly lines');
  await tx.plateObracunStavka.updateMany({where:{obracun_id:supplement.id},data:{vrsta_obracuna_id:randomUUID()}});
  const march=await service.payrollCopyPreview(actor,'2026-08','2027-03');results=await service.copyPayrollMonths(actor,'2026-08','2027-03',[choice(march.find(r=>r.companyId===b.firm.id))]);assert.equal(results[0].ok,false);assert.equal(await tx.plateObracun.count({where:{firma_id:b.firm.id,godina:2027,mjesec:3}}),0,'failure in the second source rolls back the first copy as well');
@@ -83,5 +83,5 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_PAYROLL_COPY'),date=s=>new 
  const form=new FormData();form.set('obracun_id',copied.id);await assert.rejects(actions.postPayrollCalculation(form),/obracun_proknjizen/);
  assert.equal((await tx.plateObracun.findUniqueOrThrow({where:{id:copied.id}})).status,'POSTED','copied calculations remain compatible with the ordinary posting workflow');
 
- console.log('PASS: selected agency payroll copy, month ends and next year, fresh calculations/rates, no draft/journal, scope/rights, duplicate/version/period guards and audit rollback');throw rollback;
+ console.log('PASS: selected agency payroll copy, month ends and next year, fresh calculations/rates, 2027 pending minimum, no journal, scope/rights, duplicate/version/period guards and audit rollback');throw rollback;
 },{timeout:60000})}catch(e){if(e!==rollback)throw e}finally{await db.$disconnect()}})().catch(e=>{console.error(e);process.exitCode=1});

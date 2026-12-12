@@ -897,6 +897,61 @@ Audit čuva broj uklonjenih redova bez payload-a. Purge briše preostale redove 
 firme/godine. Nema djece/FK prema KUF zapisu. Ponovni uvoz nakon brisanja KUF
 nacrta zahtijeva novo MAPR čitanje jer je privremeni snapshot već potrošen.
 
+### Datirana pravila plata — Euro model 2027
+
+Porez i doprinosi ostaju u postojećim globalnim tabelama `plate_porez_razredi`,
+`plate_doprinos_stope` i `plate_osnova_stope`. Migracija `20261212120000_payroll_euro_2027`
+zatvara prethodne razrede/PIO/ZZZ redove 31.12.2026. i dodaje predložene stope
+od 01.01.2027: porez 0% do 700 EUR, 9% iznad, PIO/ZZZ 0%. Ostala davanja i
+porezi posebnih osnova ostaju prethodni. Nema novih tabela niti promjena company-purge FK redoslijeda.
+
+`payrollRuleDate` bira prvi dan mjeseca zarade koji aplikacija izričito šalje u
+`calculatePayrollLine`, uključujući kopiranje. Datum obračuna/isplate i IOPPD
+period ostaju posebna postojeća polja; ovim paketom nije promijenjena logika
+izvještajnog perioda. Direktni pozivi bez perioda zadržavaju eksplicitni datum
+radi kompatibilnosti. `detalji.ruleSelection` čuva period, datum izbora, datum
+obračuna, poreske razrede i stope doprinosa/prireza; posebna osnova već ima
+snapshot pravila/stope. Ranije sačuvani rezultati se ne prepisuju. Nulta stopa
+ne znači nedostajući red. Konfiguracija sa prazninom/preklopljenim razredima ili
+nedostajućim/duplim potrebnim globalnim doprinosom odbija se prije računanja.
+Opisna osnovica bez nenulte obaveze ne zahtijeva pretpostavku o iznosu.
+
+Podešavanja → Pravila po periodima imaju pregled globalnih redova sa datumima
+važenja. `npm run test:payroll-euro-db` zahtijeva izolovani `TEST_DATABASE_URL`.
+Provjerava stvarnu migraciju, ponavljanje i posebne osnove 047/048/065/066/079;
+postojeći payroll lifecycle i copy DB testovi provjeravaju tokove aplikacije.
+
+Izvori provjereni 12.12.2026: [EPA 1275](https://zakoni.skupstina.me/akta/a-26938495-50a3-486a-904b-12398647adb4)
+i [EPA 1278](https://zakoni.skupstina.me/akta/a-0f1e0ef8-201e-48c8-b946-e3aa2f1ed8d3), oba u proceduri.
+Izbor prema mjesecu je izričit zahtjev korisnika za ovu pripremu. Prije
+produkcijske primjene potvrditi konačne zakone, datum i zakonski prelaz po
+svakoj obavezi. Kontrola minimalca je dodata zasebnom migracijom `20261212140000_payroll_minimum_control`.
+`radna_mjesta.kvalifikacije` je datirana JSON istorija zahtijevanog nivoa, sa agencijskim
+override-om kroz postojeći šifarnik i audit. `plate_obracun_radnici.minimalac_podaci`
+čuva potvrdu odgovorne osobe i pravni/dokumentarni osnov; `minimalac_kontrola` čuva
+primijenjeni nivo/datum, zaštitu, fond/sate, relevantni neto, isplatu i razliku.
+Nema novih tabela/FK; postojeći purge briše podatke obračunskog radnika.
+
+`payroll-minimum.ts` računa minimum u centima. Standardni relevantni neto je osnovna
+zarada 001 uz prethodne POSTED iznose istog mjeseca; dodaci po podšiframa se ne uključuju
+automatski. Sastav se eksplicitno potvrđuje; relevantni neto se može dodatno umanjiti
+za potvrđene isključene komponente, ali ne povećati iznad stvarne osnovne zarade 001. Zaštita koristi veći od trenutnog i
+potvrđenog istorijskog nivoa iz 31.08.2026, uz potvrdu istih poslova/ponovnog zaposlenja,
+i prestaje u kontroli poslije 2027. Proporcija koristi postojeći raspored radnika i fond
+tek poslije potvrde. Naknade zahtijevaju poseban potvrđen minimum/neto/osnov; relevantni
+neto ne može preći stvarni obračunati mjesečni neto. Refundacija se ne određuje automatski.
+Promjena kvalifikacije unutar mjeseca blokira automatsku kontrolu.
+
+`payroll-minimum-control.ts` učitava firmni scope i efektivno agencijsko radno mjesto.
+Obračun sa nedostatkom/manjkom ostaje DRAFT; iznosi ostaju za pregled i korekciju.
+Knjiženje ponavlja kontrolu pod zaključavanjima, pa ne vjeruje ranijem statusu/snapshotu.
+Potvrda zahtijeva plate/update, verziju, otvorenu godinu/PDV i audit u istoj transakciji.
+POSTED/LOCKED prikaz koristi sačuvani snapshot. Kopiranje ne nasljeđuje mjesečnu potvrdu,
+pa ciljni obračuni od 2027. čekaju novu kontrolu. `npm run test:payroll-minimum-db`
+izvršava stvarne akcije i purge sintetičke firme uz rollback na izolovanoj bazi.
+
+Konačni IOPPD zahtjevi i zakonski prelaz i dalje ostaju za potvrdu prije produkcije.
+
 ### Grupno kopiranje plata
 
 `/agencija/plate/kopiranje` koristi izričite mjesece i servis `payroll-copy.ts`,

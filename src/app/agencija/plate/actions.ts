@@ -1,5 +1,6 @@
 "use server";
 import { employeeSnapshot, payrollBlockingIssuesForLine } from "@/lib/payroll-calculation-input";
+import { payrollMinimumControls } from "@/lib/payroll-minimum-control";
 import { payrollLineResultData } from "@/lib/payroll-line-data";
 import { assertPayrollJournalAccess } from "@/lib/payroll-journal";
 import { requireAnyRole } from "@/lib/auth";
@@ -987,6 +988,9 @@ export async function postPayrollCalculation(formData: FormData) {
       const periods = await tx.$queryRaw<Array<{status:string}>>`SELECT status FROM pdv_periodi WHERE firma_id=${context.firma.id}::uuid AND datum_od<=${calculation.datum_obracuna}::date AND datum_do>=${calculation.datum_obracuna}::date FOR UPDATE`;
       if (periods.some(p => p.status === "LOCKED")) throw new Error("pdv_period_zakljucan");
       const monthlyHistory = await postedMonthlyPayrollLines(tx, calculation);
+      const minimumControls = await payrollMinimumControls(calculation, tx, true);
+      if (minimumControls.some(control => control.result.issues.length)) throw new Error("minimalac_provjera");
+      for (const control of minimumControls) await tx.plateObracunRadnik.update({where:{id:control.workerId},data:{minimalac_kontrola:JSON.parse(JSON.stringify(control.result))}});
       for (const line of calculation.stavke) {
         const details = line.detalji as Record<string, unknown> | null;
         if (details?.monthlyHistoryKey !== payrollHistoryKey(monthlyHistory, line.radnik_id)) {
@@ -1223,6 +1227,7 @@ export async function postPayrollCalculation(formData: FormData) {
         entitetId: postedCalculation.id,
         novaVrijednost: {
           obracun: postedCalculation,
+          minimumControls,
           nalog: journal,
           dugujeCent: debitTotalCents,
           potrazujeCent: creditTotalCents
@@ -1239,6 +1244,7 @@ export async function postPayrollCalculation(formData: FormData) {
     const knownMessages = new Set([
       "godina_zakljucena", "prava", "pdv_period_zakljucan",
       "obracun_porez_promijenjen",
+      "minimalac_provjera",
       "obracun_ne_postoji",
       "obracun_vec_proknjizen",
       "obracun_nije_obradjen",
@@ -2447,6 +2453,7 @@ export async function calculatePayrollCalculation(formData: FormData) {
     redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=kontrole_greske`);
   }
 
+  let minimumBlocked = false;
   await prisma.$transaction(async (tx) => {
     const years = await tx.$queryRaw<Array<{ zakljucena: boolean }>>(
       Prisma.sql`SELECT zakljucena FROM poslovne_godine WHERE id = ${context.godina.id}::uuid FOR UPDATE`
@@ -2482,6 +2489,7 @@ export async function calculatePayrollCalculation(formData: FormData) {
       const line = await calculatePayrollLine({
         monthlyTaxHistory: histories.get(existingLine.radnik_id),
         calculationDate: calculation.datum_obracuna,
+        earningPeriod: { year: calculation.godina, month: calculation.mjesec },
         incomeType,
         calculationType,
         netAmountCents: existingLine.input_neto_cent,
@@ -2514,12 +2522,21 @@ export async function calculatePayrollCalculation(formData: FormData) {
       });
     }
 
+    const minimumControls = await payrollMinimumControls(calculation, tx, true);
+    minimumBlocked = minimumControls.some(control => control.result.issues.length > 0);
+    for (const control of minimumControls) {
+      await tx.plateObracunRadnik.update({ where: { id: control.workerId }, data: {
+        minimalac_kontrola: JSON.parse(JSON.stringify(control.result)),
+        status: control.result.issues.length ? payrollStatuses.draft : payrollStatuses.calculated
+      } });
+    }
+
     await tx.plateObracun.update({
       where: {
         id: calculation.id
       },
       data: {
-        status: payrollStatuses.calculated,
+        status: minimumBlocked ? payrollStatuses.draft : payrollStatuses.calculated,
         calculated_at: new Date(),
         calculated_by: context.user.id,
         updated_by: context.user.id
@@ -2535,7 +2552,7 @@ export async function calculatePayrollCalculation(formData: FormData) {
       tipEntiteta: "PlateObracun",
       entitetId: calculation.id,
       novaVrijednost: {
-        lines: lineCount
+        lines: lineCount, minimumControls
       }
     });
     return lineCount;
@@ -2550,5 +2567,46 @@ export async function calculatePayrollCalculation(formData: FormData) {
   });
 
   revalidatePath("/agencija/plate/obracun");
-  redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=obracun_obradjen`);
+  redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=${minimumBlocked ? "minimalac_provjera" : "obracun_obradjen"}`);
+}
+
+export async function savePayrollMinimumInput(formData: FormData) {
+  const context = await requirePlateActionContext("update", "/agencija/plate/obracun");
+  const calculationId = text(formData.get("obracun_id")), workerId = text(formData.get("obracun_radnik_id"));
+  const destination = `/agencija/plate/obracun?obracun=${encodeURIComponent(calculationId)}`;
+  const kind = text(formData.get("minimalac_vrsta")), protection = text(formData.get("minimalac_zastita"));
+  const evidence = text(formData.get("minimalac_osnov"));
+  const historicalLevel = numberValue(formData.get("minimalac_istorijski_nivo"));
+  const relevantNetRaw = text(formData.get("minimalac_neto"));
+  const relevantNetCents = parseMoneyToCents(relevantNetRaw);
+  const benefitMinimumCents = parseMoneyToCents(text(formData.get("minimalac_naknada_minimum")));
+  if (!/^[a-f0-9-]{36}$/i.test(calculationId) || !/^[a-f0-9-]{36}$/i.test(workerId) ||
+    !["STANDARD","EKVIVALENT_PUNOG","NAKNADA"].includes(kind) || !["DA","NE"].includes(protection) ||
+    !evidence || evidence.length > 2000 || formData.get("minimalac_potvrda") !== "on" ||
+    (relevantNetRaw && (relevantNetCents === null || !Number.isSafeInteger(relevantNetCents))) ||
+    (protection === "DA" && (!Number.isInteger(historicalLevel) || historicalLevel < 1 || historicalLevel > 8 || formData.get("minimalac_isti_poslovi") !== "on")) ||
+    (kind === "NAKNADA" && (!text(formData.get("minimalac_neto")) || !Number.isSafeInteger(relevantNetCents) || relevantNetCents === null || !Number.isSafeInteger(benefitMinimumCents) || benefitMinimumCents === null || benefitMinimumCents <= 0)))
+    redirect(`${destination}&poruka=minimalac_podaci`);
+  await prisma.$transaction(async tx=>{
+    const years = await tx.$queryRaw<Array<{zakljucena:boolean}>>`SELECT zakljucena FROM poslovne_godine WHERE id=${context.godina.id}::uuid AND firma_id=${context.firma.id}::uuid FOR UPDATE`;
+    if (!years.length || years[0].zakljucena) redirect(`${destination}&poruka=godina_zakljucena`);
+    await tx.$queryRaw`SELECT id FROM plate_obracuni WHERE id=${calculationId}::uuid AND agencija_id=${context.agencijaId}::uuid AND firma_id=${context.firma.id}::uuid FOR UPDATE`;
+    const calculation = await tx.plateObracun.findFirst({where:{id:calculationId,agencija_id:context.agencijaId,firma_id:context.firma.id,poslovna_godina_id:context.godina.id,is_deleted:false}});
+    if (!calculation || calculation.godina < 2027 || calculation.kategorija !== "REDOVAN_RAD" || calculation.nalog_id || ["POSTED","LOCKED"].includes(calculation.status)) redirect(`${destination}&poruka=obracun_zakljucan`);
+    const periods = await tx.$queryRaw<Array<{status:string}>>`SELECT status FROM pdv_periodi WHERE firma_id=${context.firma.id}::uuid AND datum_od<=${calculation.datum_obracuna}::date AND datum_do>=${calculation.datum_obracuna}::date FOR UPDATE`;
+    if (periods.some(period=>period.status === "LOCKED")) redirect(`${destination}&poruka=pdv_period_zakljucan`);
+    const old = await tx.plateObracunRadnik.findFirst({where:{id:workerId,obracun_id:calculation.id,agencija_id:context.agencijaId,firma_id:context.firma.id}});
+    if (!old || old.updated_at.toISOString() !== text(formData.get("minimalac_verzija"))) redirect(`${destination}&poruka=minimalac_zastarjelo`);
+    const data = {kind,protection,historicalLevel:protection === "DA" ? historicalLevel : null,
+      sameWork:formData.get("minimalac_isti_poslovi") === "on",confirmed:true,
+      proportionalConfirmed:formData.get("minimalac_srazmjera") === "on",evidence,
+      relevantNetCents:relevantNetRaw ? relevantNetCents : null,
+      benefitMinimumCents:kind === "NAKNADA" ? benefitMinimumCents : null,
+      confirmedBy:context.user.id,confirmedAt:new Date().toISOString()};
+    const saved = await tx.plateObracunRadnik.update({where:{id:old.id},data:{minimalac_podaci:data,minimalac_kontrola:Prisma.DbNull,status:"DRAFT",updated_by:context.user.id}});
+    await tx.plateObracun.update({where:{id:calculation.id},data:{status:"DRAFT",updated_by:context.user.id}});
+    await auditLogInTransaction(tx,{korisnikId:context.user.id,agencijaId:context.agencijaId,firmaId:context.firma.id,modul:"plate",akcija:"confirm_payroll_minimum_inputs",tipEntiteta:"PlateObracunRadnik",entitetId:old.id,staraVrijednost:old,novaVrijednost:saved});
+  });
+  revalidatePath("/agencija/plate/obracun");
+  redirect(`${destination}&poruka=minimalac_sacuvan`);
 }

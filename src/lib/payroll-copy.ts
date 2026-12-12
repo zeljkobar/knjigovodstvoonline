@@ -1,11 +1,12 @@
 import "server-only";
+import { payrollMinimumControls } from "./payroll-minimum-control";
 import { createHash } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { auditLogInTransaction } from "./audit";
 import { employeeSnapshot, payrollBlockingIssuesForLine } from "./payroll-calculation-input";
 import { payrollLineResultData } from "./payroll-line-data";
-import { calculatePayrollLine, effectiveSeniorityYears, payrollCategories } from "./payroll";
+import { calculatePayrollLine, effectiveSeniorityYears, payrollCategories, payrollRuleDate } from "./payroll";
 import { appendPayrollTax, payrollHistoryKey, payrollTaxHistory, postedMonthlyPayrollLines } from "./payroll-monthly-tax";
 import { payrollCopyMonth, shiftPayrollCopyDate, type PayrollCopyMonth } from "./payroll-copy-period";
 
@@ -107,7 +108,8 @@ async function copyCompany(a: PayrollCopyActor, from: PayrollCopyMonth, to: Payr
         const lineFrom = shiftPayrollCopyDate(input.datum_od, from, to), lineTo = shiftPayrollCopyDate(input.datum_do, from, to);
         const problems = payrollBlockingIssuesForLine({ employee, line: { ...input, datum_od: lineFrom, datum_do: lineTo }, calculationDate: to.to, calculationFrom: to.from, calculationTo: to.to, requiresEmployment: true });
         if (problems.length) fail(problems[0]);
-        const activeOn = { aktivan: true, valid_from: { lte: calculationDate }, OR: [{ valid_to: null }, { valid_to: { gte: calculationDate } }] };
+        const ruleDate = payrollRuleDate({ calculationDate, earningPeriod: { year: to.year, month: to.month } });
+        const activeOn = { aktivan: true, valid_from: { lte: ruleDate }, OR: [{ valid_to: null }, { valid_to: { gte: ruleDate } }] };
         const income = await db.plateSifraPrimanja.findFirst({ where: { id: input.sifra_primanja_id, AND: [activeOn, { OR: [{ agencija_id: a.agencyId, firma_id: firm.id }, { agencija_id: a.agencyId, firma_id: null }, { agencija_id: null, firma_id: null }] }] } });
         const type = await db.plateVrstaObracuna.findFirst({ where: { id: input.vrsta_obracuna_id, ...activeOn } });
         if (!income || !type) fail("Šifra primanja ili vrsta obračuna više ne važi. Ovu firmu obračunajte posebno.");
@@ -123,15 +125,18 @@ async function copyCompany(a: PayrollCopyActor, from: PayrollCopyMonth, to: Payr
           workerId = worker.id; workerIds.set(employee.id, worker.id);
         }
         const history = histories.get(employee.id)!;
-        const result = await calculatePayrollLine({ monthlyTaxHistory: history, calculationDate, incomeType: income, calculationType: type, netAmountCents: input.input_neto_cent, grossAmountCents: input.input_bruto_cent, fixedPartCents: input.fiksni_dio_cent, complexityCoefficient: Number(input.koeficijent_slozenosti ?? 0), usesSeniority: input.koristi_minuli_rad, seniorityCoefficient: Number(input.koeficijent_minuli_rad), seniorityYears: years, seniorityMonths: originalWorker?.minuli_rad_mjeseci ?? employee.minuli_rad_mjeseci, seniorityDays: originalWorker?.minuli_rad_dana ?? employee.minuli_rad_dana, workingHours: input.ukupno_sati, workingHoursFund: input.fond_sati, municipality: employee.poreska_opstina ?? employee.opstina }, db);
+        const result = await calculatePayrollLine({ monthlyTaxHistory: history, calculationDate, earningPeriod: { year: to.year, month: to.month }, incomeType: income, calculationType: type, netAmountCents: input.input_neto_cent, grossAmountCents: input.input_bruto_cent, fixedPartCents: input.fiksni_dio_cent, complexityCoefficient: Number(input.koeficijent_slozenosti ?? 0), usesSeniority: input.koristi_minuli_rad, seniorityCoefficient: Number(input.koeficijent_minuli_rad), seniorityYears: years, seniorityMonths: originalWorker?.minuli_rad_mjeseci ?? employee.minuli_rad_mjeseci, seniorityDays: originalWorker?.minuli_rad_dana ?? employee.minuli_rad_dana, workingHours: input.ukupno_sati, workingHoursFund: input.fond_sati, municipality: employee.poreska_opstina ?? employee.opstina }, db);
         result.details.monthlyHistoryKey = payrollHistoryKey(monthlyHistory, employee.id);
         appendPayrollTax(history, result);
         const line = await db.plateObracunStavka.create({ data: { agencija_id: a.agencyId, firma_id: firm.id, obracun_id: copied.id, obracun_radnik_id: workerId, radnik_id: employee.id, redni_broj: input.redni_broj, sifra_primanja_id: income.id, ioppd_sifra_id: income.ioppd_sifra_id, vrsta_obracuna_id: type.id, sifra_primanja: income.sifra, naziv_primanja: income.naziv, datum_od: lineFrom, datum_do: lineTo, fond_sati: input.fond_sati, ukupno_sati: input.ukupno_sati, procenat: input.procenat, input_neto_cent: input.input_neto_cent, input_bruto_cent: input.input_bruto_cent, fiksni_dio_cent: input.fiksni_dio_cent, koeficijent_slozenosti: input.koeficijent_slozenosti, koristi_minuli_rad: input.koristi_minuli_rad, ...payrollLineResultData(result), status: "CALCULATED", created_by: a.userId, updated_by: a.userId } });
         newHistory.push(line);
       }
       monthlyHistory.push(...newHistory);
-      await db.plateObracun.update({ where: { id: copied.id }, data: { status: "CALCULATED", calculated_at: new Date(), calculated_by: a.userId } });
-      await auditLogInTransaction(db, { korisnikId: a.userId, agencijaId: a.agencyId, firmaId: firm.id, modul: "plate", akcija: "copy_calculated_payroll", tipEntiteta: "PlateObracun", entitetId: copied.id, novaVrijednost: { sourceId: source.id, sourceMonth: from.key, targetMonth: to.key, status: "CALCULATED", workers: workerIds.size, lines: source.stavke.length } });
+      const minimumControls = await payrollMinimumControls(copied, db, true);
+      const copiedStatus = minimumControls.some(control=>control.result.issues.length) ? "DRAFT" : "CALCULATED";
+      for (const control of minimumControls) await db.plateObracunRadnik.update({where:{id:control.workerId},data:{minimalac_kontrola:JSON.parse(JSON.stringify(control.result)),status:control.result.issues.length ? "DRAFT" : "CALCULATED"}});
+      await db.plateObracun.update({ where: { id: copied.id }, data: { status: copiedStatus, calculated_at: new Date(), calculated_by: a.userId } });
+      await auditLogInTransaction(db, { korisnikId: a.userId, agencijaId: a.agencyId, firmaId: firm.id, modul: "plate", akcija: "copy_calculated_payroll", tipEntiteta: "PlateObracun", entitetId: copied.id, novaVrijednost: { sourceId: source.id, sourceMonth: from.key, targetMonth: to.key, status: copiedStatus, workers: workerIds.size, lines: source.stavke.length } });
       created.push({ id: copied.id, yearId: year.id, number: copied.broj });
     }
     return created;
@@ -149,7 +154,7 @@ export async function copyPayrollMonths(a: PayrollCopyActor, source: string, tar
     if (!firm) { results.push({ companyId: selection.companyId, name: "Nedostupna firma", ok: false, message: "Firma nije dostupna ili nemate potrebna prava.", calculations: [] }); continue; }
     try {
       const calculations = await copyCompany(a, from, to, firm.id, selection.version);
-      results.push({ companyId: firm.id, name: firm.naziv, ok: true, message: "Obračuni su kopirani i obračunati.", calculations });
+      results.push({ companyId: firm.id, name: firm.naziv, ok: true, message: to.year >= 2027 ? "Obračuni su kopirani. Prije knjiženja potvrdite kontrolu minimalca u ciljnom mjesecu." : "Obračuni su kopirani i obračunati.", calculations });
     } catch (error) {
       const message = error instanceof PayrollCopyError ? error.message : error instanceof Error && error.message.startsWith("PAYROLL_UNSUPPORTED_BASIS") ? "Osnova zahtijeva nepodržan obračun. Ovu firmu obradite posebno." : "Kopiranje nije završeno. Za ovu firmu nije sačuvana djelimična kopija.";
       results.push({ companyId: firm.id, name: firm.naziv, ok: false, message, calculations: [] });

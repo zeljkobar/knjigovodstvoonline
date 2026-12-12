@@ -144,6 +144,7 @@ export type PayrollTaxHistory = { baseCents: number; taxCents: number; surtaxCen
 export type PayrollLineInput = {
   monthlyTaxHistory?: PayrollTaxHistory;
   calculationDate: Date;
+  earningPeriod?: { year: number; month: number };
   incomeType: IncomeFlags;
   calculationType: CalculationType;
   netAmountCents: number;
@@ -495,23 +496,19 @@ function calculateFromBasisRule({
   surtaxRate: number;
   taxBasePercentOverride?: { toString(): string } | string | number | null;
 }) {
+  function contributionBase(key: "pio" | "rfzo" | "zzz", tip: string | null, percent: BasisRuleLike["osnovica_pio_proc"]) {
+    // Descriptive legacy bases cannot be inferred. A zero rate does not require that inference.
+    const supported = !tip || ["BRUTO", "PROCENAT_BRUTO", "NETO"].includes(tip.toUpperCase());
+    const needed = rule.stope.some(rate => rateNumber(rate) !== 0 &&
+      basisForRate(rate, { bruto: 0, porez: 0, pio: 0, rfzo: 0, zzz: 0, [key]: 1 }) !== 0);
+    if (!supported && !needed) return 0;
+    return basisAmount({ grossCents, tip, percent });
+  }
   const bases = {
     bruto: grossCents,
-    pio: basisAmount({
-      grossCents,
-      tip: rule.osnovica_pio_tip,
-      percent: rule.osnovica_pio_proc
-    }),
-    rfzo: basisAmount({
-      grossCents,
-      tip: rule.osnovica_rfzo_tip,
-      percent: rule.osnovica_rfzo_proc
-    }),
-    zzz: basisAmount({
-      grossCents,
-      tip: rule.osnovica_zzz_tip,
-      percent: rule.osnovica_zzz_proc
-    }),
+    pio: contributionBase("pio", rule.osnovica_pio_tip, rule.osnovica_pio_proc),
+    rfzo: contributionBase("rfzo", rule.osnovica_rfzo_tip, rule.osnovica_rfzo_proc),
+    zzz: contributionBase("zzz", rule.osnovica_zzz_tip, rule.osnovica_zzz_proc),
     porez: basisAmount({
       grossCents,
       tip: rule.osnovica_porez_tip,
@@ -716,10 +713,21 @@ function activeBasisRuleByBasisId(basisId: string, calculationDate: Date, db: Pr
   });
 }
 
+// The application supplies the salary period; legacy direct callers keep their explicit date.
+export function payrollRuleDate(input: Pick<PayrollLineInput, "calculationDate" | "earningPeriod">) {
+  if (!input.earningPeriod) return input.calculationDate;
+  const { year, month } = input.earningPeriod;
+  if (!Number.isInteger(year) || year < 1900 || year > 9999 || !Number.isInteger(month) || month < 1 || month > 12) {
+    throw new Error("PAYROLL_INVALID_EARNING_PERIOD");
+  }
+  return new Date(Date.UTC(year, month - 1, 1));
+}
+
 export async function calculatePayrollLine(input: PayrollLineInput, db: Prisma.TransactionClient = prisma): Promise<PayrollLineResult> {
+  const ruleDate = payrollRuleDate(input);
   const [rates, taxBrackets, surtax, basisRule] = await Promise.all([
     db.plateDoprinosStopa.findMany({
-      where: activeOn(input.calculationDate),
+      where: activeOn(ruleDate),
       orderBy: {
         sifra: "asc"
       },
@@ -731,7 +739,7 @@ export async function calculatePayrollLine(input: PayrollLineInput, db: Prisma.T
     db.platePorezRazred.findMany({
       where: {
         sifra: "REGULAR_SALARY",
-        ...activeOn(input.calculationDate)
+        ...activeOn(ruleDate)
       },
       orderBy: {
         bruto_od: "asc"
@@ -743,15 +751,42 @@ export async function calculatePayrollLine(input: PayrollLineInput, db: Prisma.T
       }
     }),
     input.municipality
-      ? findMunicipalitySurtax(input.municipality, input.calculationDate, db)
+      ? findMunicipalitySurtax(input.municipality, ruleDate, db)
       : null,
-    activeBasisRuleForIncomeType(input.incomeType, input.calculationDate, db)
+    activeBasisRuleForIncomeType(input.incomeType, ruleDate, db)
   ]);
   const surtaxRate = rateNumber(surtax);
   const ruleBasedCalculation =
     input.incomeType.sifra?.split(".")[0] !== "001" && basisRule && basisRule.stope.length > 0
       ? basisRule
       : null;
+  if (!ruleBasedCalculation) {
+    const flags = [
+      ["koristi_zaposleni_pio", contributionCodes.employeePio],
+      ["koristi_zaposleni_zdravstvo", contributionCodes.employeeHealth],
+      ["koristi_zaposleni_nezaposleni", contributionCodes.employeeUnemployment],
+      ["koristi_poslodavac_pio", contributionCodes.employerPio],
+      ["koristi_poslodavac_zdravstvo", contributionCodes.employerHealth],
+      ["koristi_poslodavac_nezaposleni", contributionCodes.employerUnemployment],
+      ["koristi_fond_rada", contributionCodes.laborFund],
+      ["koristi_sindikat", contributionCodes.union],
+      ["koristi_privredna_komora", contributionCodes.chamber]
+    ] as const;
+    for (const [flag, code] of flags) {
+      if (input.incomeType[flag] && rates.filter(rate => rate.sifra === code).length !== 1) {
+        throw new Error(`PAYROLL_CONTRIBUTION_CONFIGURATION: ${code}`);
+      }
+    }
+    if (input.incomeType.koristi_porez && (
+      !taxBrackets.length || taxBrackets[0].bruto_od !== 0 ||
+      taxBrackets[taxBrackets.length - 1].bruto_do !== null ||
+      taxBrackets.some((bracket, index) =>
+        (bracket.bruto_do !== null && bracket.bruto_do <= bracket.bruto_od) ||
+        (index > 0 && taxBrackets[index - 1].bruto_do !== bracket.bruto_od))
+    )) {
+      throw new Error("PAYROLL_TAX_BRACKET_CONFIGURATION");
+    }
+  }
   const workingHours = input.workingHours || input.workingHoursFund;
   const workingHoursFund = input.workingHoursFund || workingHours || 1;
   const usesSeniority =
@@ -854,6 +889,15 @@ export async function calculatePayrollLine(input: PayrollLineInput, db: Prisma.T
     seniorityCoefficient,
     seniorityAmountCents,
     details: {
+      ruleSelection: {
+        basis: input.earningPeriod ? "EARNING_PERIOD" : "CALCULATION_DATE",
+        earningPeriod: input.earningPeriod ?? null,
+        ruleDate: dateInputValue(ruleDate),
+        calculationDate: dateInputValue(input.calculationDate),
+        contributions: rates.map(rate => ({ code: rate.sifra, rate: rateNumber(rate) })),
+        taxBrackets: taxBrackets.map(bracket => ({ fromCents: bracket.bruto_od, toCents: bracket.bruto_do, rate: rateNumber(bracket) })),
+        surtaxRate
+      },
       monthlyProgressiveTax: !ruleBasedCalculation && input.incomeType.koristi_porez,
       inputType: input.calculationType.input_type,
       algorithm: input.calculationType.algoritam,

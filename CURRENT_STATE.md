@@ -1,5 +1,22 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## 2026-12-12 — Kontrola minimalne neto zarade
+
+- Radna mjesta imaju datiranu istoriju zahtijevanog nivoa I–VIII. Unos u postojećem šifarniku čuva agencijski/globalni scope, verziju i atomski audit; lično obrazovanje se ne koristi za minimum.
+- Za redovne obračune od 2027. minimum je 1.000/1.250/1.400 EUR po nivou. Kontrola prikazuje relevantni osnovni neto 001, već proknjižene iznose istog mjeseca, minimum, razliku i odvojenu isplatu poslije obustava. Nepotpun osnov ili manjak ostavljaju zaglavlje DRAFT, uz sačuvane probne rezultate; ugovorena plata se ne mijenja.
+- Odgovorna osoba potvrđuje sastav neta, primjenu/neprimjenu zaštite i dokument. Zaštita 31.08.2026. važi u kontroli samo tokom 2027, uz istorijski nivo i potvrdu istih/pretežno istih poslova, uključujući ponovno zaposlenje. Srazmjera po postojećem fondu/satima i vrijeme izjednačeno sa punim traže posebnu potvrdu. Naknade traže potvrđeni pravni osnov, minimum i relevantni neto, ograničen stvarnim mjesečnim netom; refundacija se ne zaključuje automatski.
+- Backend ponavlja kontrolu u transakciji prije knjiženja. Potvrde imaju pravo plate/update, scope, verziju, godinu/PDV i atomski audit; knjiženje zadržava postojeća prava/lock-ove. Proknjiženi snapshot se ne mijenja naknadnom izmjenom radnog mjesta. Kopije u 2027. čekaju novu mjesečnu potvrdu i kontrolu.
+- Migracija `20261212140000_payroll_minimum_control` dodaje JSON polja postojećim tabelama; nema novih FK. Test stvarnog purge-a uklanja firmu i kontrolne podatke, zajedničko radno mjesto ostaje. Migracija primijenjena na izolovanoj i lokalnoj bazi, ponovni deploy čist; Prisma regenerisan, dev restartovan. 71 payroll testova i ciljane DB regresije prolaze; TSC/ESLint/purge čisti. Puna standardna testna grupa takođe prolazi (raniji jedan skipped).
+- Priprema i dalje prati predlog EPA 1277. Konačni propisi/prelaz/IOPPD i način naknade/refundacije moraju se potvrditi prije produkcije. Promjena kvalifikacije unutar jednog mjeseca blokira automatsku kontrolu i ostaje za posebnu obradu. Nije bilo produkcijske objave ili commita.
+
+## 2026-12-12 — Euro model: datirana pravila plata
+
+- Dodata migracija `20261212120000_payroll_euro_2027`: stari razredi i PIO/ZZZ stope završavaju 31.12.2026; od 01.01.2027 porez je 0% do 700 EUR i 9% iznad, PIO i nezaposlenost 0%. Posebne osnove dobijaju datirane nulte PIO/ZZZ redove; njihovi porezi, zdravstvo, prirez, Fond rada, sindikat i Komora ostaju postojeći.
+- Po izričitom zahtjevu korisnika, aplikacija bira pravila prema mjesecu zarade (prvi dan), u redovnom obračunu i kopiranju. Snapshot stavke čuva mjesec, datum izbora i korišćene stope. Nedostajuća ili preklopljena konfiguracija blokira redovan obračun; eksplicitnih 0% je važeće pravilo. Sačuvani rezultati se ne preračunavaju automatski.
+- Podešavanja plata → Pravila po periodima prikazuju poreske razrede/doprinose i datume važenja. Lokalna migracija primijenjena, Prisma regenerisan i dev restartovan. Nema novih tabela/FK; purge i dalje pokriva 91 tabelu.
+- 46 payroll testova, 2 testa kopiranja, TSC i ciljani ESLint prolaze. Izolovana PostgreSQL baza: svih 148 migracija, ponovni deploy bez izmjena, ponavljanje SQL-a bez novih redova, osnovi 047/048/065/066/079, stari lifecycle sa knjiženjem/XML-om i kopiranje prolaze. Za 079 opisna osnovica ne blokira nulti doprinos; nepoznata potrebna osnovica i dalje blokira naplatu.
+- Ovo je priprema prema predlozima EPA 1275/1278, koji su 12.12.2026. još u proceduri. Izbor po mjesecu je zahtjev korisnika, nije potvrđeno zakonsko prelazno pravilo. Produkcija nije mijenjana. Minimalac po radnom mjestu, istorijska zaštita i posebni prelazni/IOPPD zahtjevi iz specifikacije ostaju zaseban posao prije pune aktivacije.
+
 ## 2026-11-23 — PDF knjigovodstvenih izvještaja
 
 - Dnevnik knjiženja, nalog, kartica konta i KIF/KUF imaju „Preuzmi PDF“ u postojećoj štampi. Jedan autorizovani print prikaz služi i HTML-u i serverskom PDF-u; filteri, scope, dodjele firmi i view/export prava ostaju u postojećim loaderima. PDF preuzimanje ima audit i private/no-store odgovor.

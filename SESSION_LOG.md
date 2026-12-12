@@ -1,5 +1,18 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## 2026-12-12 — Minimalac i završna regresiona kontrola
+
+- Dodata datirana kvalifikacija radnog mjesta i mjesečni osnov/snapshot minimalca. I–II 1.000 EUR, III–IV 1.250 EUR, V+ 1.400 EUR; zaštita istorijskog nivoa samo u 2027. Nepuno vrijeme/dio mjeseca i naknade traže potvrđen osnov. Relevantni neto i isplata su odvojeni; korekcija ide postojećim ulazima bez promjene ugovorene plate.
+- Nedostajući podaci/manjak zadržavaju DRAFT; backend ponavlja kontrolu prije knjiženja. Potvrde se ne prenose automatski u kopirani mjesec. Proknjižen snapshot je nepromjenjiv za naknadne izmjene šifarnika.
+- 71 ciljnih payroll testova; standardni npm test; DB missing/below/correction/post/XML, prava/scope/verzija/godina/audit rollback, stari lifecycle i kopiranje prolaze. Stvarni purge sintetičke firme briše JSON kontrole; nema novih FK. Lokalna migracija 20261212140000 primijenjena, Prisma generisan, dev restartovan. Bez produkcije/commita. Planer regenerisan iz CSV-a.
+- Otvoreno za produkciju: konačni propisi i zakonski prelaz, IOPPD potvrda, naknade/refundacije; automatska obrada promjene nivoa unutar mjeseca nije podržana.
+
+## 2026-12-12 — Pravila plata za Euro model 2027
+
+- Provjeren postojeći izbor po datumu obračuna i lokalni šifarnici od 2026. Dodata datirana migracija novih razreda i nultih PIO/ZZZ stopa, uključujući posebne osnove. Po zahtjevu korisnika obračun i kopiranje biraju mjesec zarade; stope i datum ostaju u snapshotu. Dodat pregled perioda u podešavanjima.
+- Migracija prošla na svježoj izolovanoj bazi, zatim lokalno; Prisma regenerisan i dev restartovan. Prolaze 46 payroll i 2 copy testa, TSC/ESLint/purge, DB posebne osnove i ponavljanje migracije, postojeći lifecycle/izvoz/knjiženje/kopiranje. Nema poslovnih obračuna tokom lokalne primjene, produkcijske objave ili commita.
+- Predlozi EPA 1275/1278 i dalje u proceduri; zakonski prelaz i IOPPD nijesu potvrđeni. Minimalac/istorijska zaštita nijesu dio ove izmjene stopa. Planer ažuriran iz CSV izvora.
+
 ## 2026-11-21 — Ispravka SQL ograničenja brisanja dokumentacije
 
 - Uzrok produkcione greške je propuštena migracija CHECK ograničenja statusa. Ranija tvrdnja „bez migracije“ nije bila tačna. Migracija `20261121120000_incoming_document_removal_status` dozvoljava BRISANJE i UKLONJENO uz sve stare statuse; obavezna je pri deploy-u.
