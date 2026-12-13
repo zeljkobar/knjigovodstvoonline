@@ -24,6 +24,11 @@ firme iste agencije. Regresija `check-agency-partner-overrides.cjs` potvrđuje t
 stvarnim purge-om testne firme unutar rollback transakcije.
 
 ## Tehnološki stek
+
+Ugovori o radu koriste `employment-contract-readiness.ts` za precizne nedostajuće
+podatke zaposlenog/firme. Serverski pregled šalje samo imena polja i opcije
+zaposlenih klijentskom obrascu; isti helper blokira čuvanje nepotpunog nacrta.
+Promjena izbora odmah prikazuje spisak i linkove, bez upisa poslovnih podataka.
 - **Frontend/Backend:** Next.js 15 (App Router, server komponente, server
   actions) + React 19, TypeScript.
 - **ORM:** Prisma 6. **Baza:** PostgreSQL.
@@ -95,6 +100,98 @@ READY u AUTO režimu tek nakon zajedničke matematičke kontrole; ponovno AUTO
 knjiženje gradi isti nalog. MANUAL režim provjerava i knjiži stvarni ledger. Preview koristi banku iz zaglavlja i posebno zbira kontra redove.
 
 ### Browser pomoćnik za IRMS i CBCG
+
+Pri novom uvozu municipality je samo početni predlog za opštinu, poresku opštinu
+i mjesto rada. Klijentski obrazac prikazuje sva tri za provjeru/izmjenu/brisanje;
+server provjerava dužine i upisuje potvrđene vrijednosti. Ne ažurira postojeće.
+
+`workScheduleFromIrmsHours` mapira isključivo poznate sedmične sate na postojeći
+raspored iz `workSchedules`, bez zaključivanja mjesečnog fonda. Mapiranje koristi
+samo novi uvoz; ne postoji akcija ažuriranja rasporeda postojećih radnika.
+
+Selektivni uvoz iz Plate poređenja koristi `payroll-irms-import.ts`: create
+pravo, svježa kompletna IRMS lista, ponovna provjera identiteta/firme/godine i
+jedno aktivno osiguranje po punom JMB-u. U transakciji locks godina pa firma,
+ponovna provjera otvorene godine i postojeći normalizovani JMB svih radnika
+(uključujući obrisane). Ručni save radnika koristi isti redoslijed lockova.
+Uvoz samo kreira i atomski auditira nove; ne ažurira postojeće. Korisnik potvrđuje
+ime/prezime i procenat, početak osiguranja je početni datum rada za provjeru.
+Obračunski podaci zahtijevaju dopunu. Sam pregled ostaje bez upisa.
+
+`/agencija/plate/irms-poredjenje` poredi scoped lokalne radnike i puni IRMS
+registar po 13-cifrenom JMB-u, bez trajne veze ili upisa. Provjerava Plate view
+i IRMS prava/kontekst prije i poslije mreže. Grupisana istorija daje prednost
+aktivnom osiguranju; nejasni identifikatori/dupli lokalni JMB idu na provjeru.
+Za ovaj izričito read-only pregled `readIrmsInsured({audit:false})` preskače
+audit upis; podrazumijevani audit ostalih poziva ostaje uključen. Pretraga i
+paginacija ostaju u React memoriji. Sedmični sati se ne porede sa mjesečnim.
+
+`/agencija/irms/osiguranici` čita kompletni `/tp/{id}/taxpayer/{id}/employees`
+registar. Lookup `/insured-persons` za obrasce nije izvor istorijskog pregleda.
+Statusi hasInsurance=1/2 mapiraju se na Aktivni/Neaktivni, uz nefiltrirani Svi
+radnici. DTO čuva samo kolone prikaza, sa IRMS nazivima i ID-jem zapisa osiguranja;
+ne spaja se istorija prema JMB-u. Backend ponavlja scope/PIB, prava i reviziju
+sertifikata nakon potpune validirane paginacije. Audit sadrži samo zbirne brojeve.
+Imena i JMB nijesu u logu/URL-u/localStorage-u; lokalni filteri i paginacija
+rade nad dozvoljenim DTO-om u React memoriji. Nema uvoza u Plate ili nove tabele.
+
+`/agencija/irms/obaveze` serverski čita cijelu listu obaveza preko
+`/tp/{taxpayerId}/taxpayer/{taxpayerId}/real-time-debits?dateTo=...` uz postojeću
+sertifikatsku sesiju i ovlašćenje firme. Datum je obavezan, početno danas u
+Europe/Podgorica. Otvaranje/Preračunaj dobavlja novi odgovor bez trajnog keša.
+`irms-debts.ts` ponavlja scope/PIB, prava i cert reviziju nakon mreže, pa audit
+čitanja. DTO sadrži samo prihod i četiri novčana iznosa; oni se konvertuju u
+sigurne cijele cente. Greške ne prikazuju lažnu praznu ili djelimičnu listu.
+Saldo se ne čuva i nema poziva za plaćanje niti knjigovodstvenih upisa.
+
+`/agencija/irms/analiticka-kartica` prikazuje originalni PDF izvještaj za izabrani
+period, bez browser portala. Isti autorizovani serverski transport šalje JSON
+POST na `/tp/{taxpayerId}/reports/download-report`, sa PIB-om iz aktivne firme,
+svim prihodima (-1), validiranim datumima i PDF formatom. Za knjiženja prije 2026.
+period ostaje u istoj godini, kao u portalu. Podrazumijeva se aktivna godina i
+današnje dospijeće u Europe/Podgorica; prazno dospijeće znači bez tog filtera.
+Lokalni `/pdf` endpoint ponavlja scope/pravo export i cert reviziju nakon mreže,
+upisuje audit i isporučuje provjereni PDF inline ili attachment/no-store.
+Nema arhiviranja fajlova ili novih tabela.
+
+Poreske prijave na `/agencija/irms/prijave` koriste serverski `irms-client.ts`,
+odvojeno od browser ekstenzije.
+
+Pregled ima podmeni po vrstama na `/agencija/irms/prijave/[vrsta]`; zajedničko
+mapiranje `irms-categories.ts` koristi IOPPD, PR-PDV2, FI i PD, a ostale šifre
+svrstava u Ostalo. Sve zadržava cijelu listu. Filter ne mijenja obim preuzimanja.
+
+Lični šifrovani SEP sertifikat administratora agencije koristi se samo na tačnom
+IRMS mTLS hostu, uz normalnu TLS provjeru.
+OIDC code/PKCE S256, potvrda sertifikata, Bearer i posebni taxpayer authorization
+cookie postoje samo u izolovanoj memoriji zahtjeva. Firma se bira po PIB-u iz
+ovlašćenih firmi portala. Zahtjevi/odgovori su ograničeni vremenom, veličinom
+i najviše 10.000 prijava; svaka strana mora odgovarati firmi, ukupnom broju i
+jedinstvenim ID-jevima.
+
+POST `/agencija/irms/prijave/preuzmi` provjerava origin, prijavu, admin ulogu,
+aktivnu agenciju/firmu, očekivani firma ID i izvjestaji/view/create. Poslije mreže
+ponavlja kontekst; transakcija zaključava firmu, provjerava aktivnog vlasnika
+i verziju sertifikata, odbija rezultat stariji od novije sinhronizacije i radi
+upsert u `irms_prijave` uz audit starih/novih prikaznih vrijednosti.
+Jedinstveni ključ je agencija/firma/PIB/IRMS ID. `irms_sinhronizacije` čuva
+posljednji uspješni datum i broj, uključujući potvrđenu praznu listu.
+Prethodni redovi se ne brišu ako ih portal više ne vrati. Greška vraća transakciju;
+stari pregled ostaje dostupan. Obje tabele su obuhvaćene company purge-om,
+bez podređenih tabela; agencijski lični sertifikat ostaje sačuvan.
+
+Pregled čita trajne podatke i sve godine bez izmjena naloga, PDV-a ili podnošenja.
+Zato zaključane godine ne blokiraju osvježavanje ovog spoljnog registra.
+
+Broj dokumenta otvara `/agencija/irms/prijave/detalji/[id]?firma_id=...`.
+Pripadajući GET `/pdf` provjerava sačuvani scope, aktivni kontekst i export prava,
+ponavlja IRMS prijavu i provjerava stvarni detalj prije originalnog PDF zahtjeva.
+Odgovor mora biti PDF MIME i počinjati sa %PDF-, do 16 MB. Svježe provjere
+sertifikata/pristupa i audit prethode inline/attachment odgovoru, sa no-store i
+same-origin zaštitom. Fajl/tokeni se ne arhiviraju; greške ne mijenjaju sačuvanu listu.
+
+Stari SUMMA_RETURNS browser prototip uklonjen je u paketu pomoćnika 1.2.2;
+javna IRMS pretraga i CBCG su zadržani.
 
 Postojeća MV3 Chrome/Edge ekstenzija `browser-extensions/irms-helper` od 1.1.0
 ima zaseban CBCG protokol uz IRMS. `cbcg-browser-bridge.ts` provjerava source/

@@ -142,6 +142,7 @@ export default async function PlatePage({ searchParams }: PageProps) {
           </p>
         </div>
         <div className="header-actions"><a className="secondary-button" href="/agencija/plate/kopiranje">Kopiraj obračune</a>
+        {context.user.rola === "admin_agencije" ? <a className="secondary-button" href={`/agencija/plate/irms-poredjenje?firma_id=${context.firma.id}`}>Pregled razlika sa IRMS-om</a> : null}
         <a className="primary-button" href={showForm ? closeFormHref : openCreateHref}>
           {showForm ? "Zatvori formu" : "Dodaj radnika"}
         </a></div>

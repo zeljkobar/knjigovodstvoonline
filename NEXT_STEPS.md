@@ -1,5 +1,49 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+- Novi IRMS uvoz predlaže tri lokacijska polja iz opštine osiguranja. Prije
+  uvoza provjeriti opštinu/poresku opštinu/mjesto rada i po potrebi ispraviti.
+
+- IRMS radno vrijeme: automatski raspored samo pri novom uvozu. Naknadna dopuna
+  postojećih uklonjena po zahtjevu. Nepoznate sate provjeriti ručno.
+
+- Ugovori o radu: završen dinamički spisak stvarno nedostajućih podataka po
+  zaposlenom i firmi sa linkovima za dopunu; isti kriterijumi na backendu.
+
+## IRMS prijave — 13.12.2026
+
+- Završeno poređenje u Plate → Radnici: podudaranja po JMB-u, novi aktivni,
+  odjavljeni, samo lokalni i nejasni zapisi. Prikaz nema upise ni izmjene radnika.
+  Dodat selektivni uvoz novih aktivnih uz provjeru imena/prezimena/procenta,
+  svježi IRMS i deduplikaciju svih lokalnih JMB-ova. Postojeće ne ažurira.
+  Poslije uvoza ručno dopuniti obračunske podatke i provjeriti datum početka rada.
+  Ažuriranje postojećih i odjave nijesu dio uvoza.
+
+- Dodati Osiguranici sa punom istorijom i podmenijima Svi radnici/Aktivni/Neaktivni,
+  filterima ime/JMB/opština/osnov i paginacijom. Provjeren glavni employees API,
+  L GROUP 60=5+55; lookup insured-persons iz obrazaca nije potpuna istorija.
+  Pregled je odvojen od Plate modula; uvoz zaposlenih i Excel nijesu dio ovog toka.
+
+- Dodate Obaveze u stvarnom vremenu: direktni API sertifikatom, datum i svježi
+  preračun po prihodima. Stvarni pregled/promjena datuma provjereni, bez plaćanja
+  ili trajnog čuvanja salda. Bez deploya.
+
+- Završena i Analitička kartica u IRMS meniju: period knjiženja/dospijeća,
+  svi prihodi, originalni PDF pregled i preuzimanje sertifikatom bez IRMS taba.
+  Stvarna Chrome proba 2026 završena. Trajna arhiva i Excel nijesu traženi.
+
+- Pristup je premješten u glavni meni IRMS → Poreske prijave; KIF/KUF prečica
+  uklonjena, stara adresa preusmjerava na novi pregled.
+- Dodat podmeni Sve, IOPPD, PDV, Završni računi, Porez na dobit i Ostalo;
+  filteri i prazan rezultat provjereni nad postojećim sačuvanim prijavama.
+- Završeno lokalno: serverska prijava postojećim SEP sertifikatom, ovlašćena firma
+  po PIB-u, potpuno preuzimanje i trajno čuvanje bez duplikata. Stvarna proba:
+  459 prijava, refresh, ponovni uvoz 0 novih/0 izmijenjenih i odvojeni pregled
+  druge firme. Migracija, audit, purge i regresije završeni. Bez deploya.
+- PDF detalj i preuzimanje pojedinačne prijave su povezani sa brojem dokumenta,
+  uz serverski sertifikat i provjere pripadnosti. Original zavisi od dostupnosti
+  IRMS portala; nema trajne arhive fajlova. XML i periodični uvoz ostaju odvojeni.
+  Nova dugmad koriste server; javni IRMS/CBCG browser pomoćnik ostaje odvojen.
+
 ## Mail dokumentacija — nakon implementacije (12.12.2026)
 
 - Završeno lokalno: nezavisan opt-in/datum prijema ostalih mail priloga, ručni prijem i Node worker, OneDrive Primljeno, porijeklo/ishod/greške, duplikati i oporavak, bez automatskog knjiženja. Migracija `20261212160000_mail_documents_incoming`; lokalno primijenjena i provjerena na svježoj izolovanoj bazi.

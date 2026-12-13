@@ -1,5 +1,140 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## 2026-12-13 — IRMS predlozi lokacije pri novom uvozu
+
+- Opština osiguranja predlaže opštinu, poresku opštinu i mjesto rada u obrascu
+  izabranih novih radnika. Sva tri polja su izmjenjiva/brisiva; UI izričito traži
+  provjeru jer IRMS ne potvrđuje njihovu jednakost. Čuvaju se potvrđene vrijednosti.
+- Radno vrijeme ostaje automatsko samo pri novom uvozu; naknadna dopuna uklonjena.
+  Postojeći radnici ostaju nepromijenjeni. Bez migracije ili deploya.
+
+## 2026-12-13 — IRMS automatsko radno vrijeme
+
+- Novi uvoz mapira IRMS sedmične sate 40/30/20/10/5 na postojeće rasporede i
+  procente 100/75/50/25/12.5. Nepoznati sati ostavljaju raspored za ručnu dopunu.
+- Mapiranje se koristi isključivo pri uvozu novih radnika. Po zahtjevu korisnika
+  uklonjeni su dugme i servis naknadne dopune postojećih. Mjesečni fond se ne
+  izračunava iz sedmičnih sati. Bez migracije i deploya.
+
+## 2026-12-13 — Precizna dopuna podataka za ugovor o radu
+
+- Izbor zaposlenog odmah prikazuje samo nedostajuće podatke za nacrt, odvojeno
+  za zaposlenog i firmu, uz linkove za dopunu. Zajednička provjera koristi se u
+  prikazu i server action-u; izbor zaposlenog ostaje poslije validacione greške.
+- Posebno označeni neaktivno radno mjesto, rok određenog ugovora prije početka,
+  neto zarada 0 i nedostajući raspored radnog vremena. Dugme nacrta blokirano
+  dok potrebni podaci nedostaju. Chrome provjera bez čuvanja ugovora/radnika.
+
+## 2026-12-13 — Selektivni uvoz novih aktivnih IRMS radnika
+
+- U Plate pregledu razlika moguće je izabrati nove aktivne, provjeriti ime/
+  prezime i procenat radnog vremena, pa uvesti do 100 osoba. Server ponovo čita
+  IRMS i prihvata samo jednoznačno aktivne nove JMB-ove. Postojeće ne mijenja.
+- U transakciji se zaključavaju godina i firma; isti firm lock koristi ručno
+  čuvanje radnika. Svi postojeći JMB-ovi firme, uključujući neaktivne/obrisane i
+  normalizovane razmake/crtice, blokiraju duplikate. Kreiranje i audit su atomarni.
+- Početak osiguranja prenosi se kao početak rada; UI traži provjeru. Zarada je
+  0; nema automatskog ugovora, poreske opštine, računa ili mjesečnih sati.
+- 38 regresija, TypeScript i ESLint čisti. PostgreSQL test kreiranja/defaulta,
+  ponavljanja, izolacije, zaključane godine i audit rollbacka prolazi; sve QA
+  izmjene poništene. Chrome izbor/polja provjereni bez uvoza stvarnih radnika.
+  Bez nove migracije, commita i deploya.
+
+## 2026-12-13 — Plate: pregled razlika sa IRMS-om
+
+- Plate → Radnici ima dugme Pregled razlika sa IRMS-om. Poređenje po punom
+  JMB-u prikazuje podudaranja, nove aktivne, odjavljene, samo lokalne i zapise
+  za provjeru. Istorija iste osobe grupisana je uz prednost aktivnog osiguranja.
+- Prikazuju se razlike imena, statusa i jednoznačnih datuma; dupli lokalni JMB
+  i neispravni identifikatori zahtijevaju provjeru. Nema povezivanja po imenu.
+- Isključivo čitanje: bez upisa radnika, obračuna, trajnih veza ili audit zapisa
+  ovog pregleda. Ponovne provjere Plate/IRMS prava i aktivne firme poslije mreže.
+- 33 testa i TypeScript/ESLint prolaze. Živa proba L GROUP: 0 lokalnih radnika,
+  5 novih aktivnih i 55 istorijskih odjava; stanje baze ostalo nepromijenjeno.
+  Bez migracije, commita i deploya.
+
+## 2026-12-13 — IRMS osiguranici sa istorijom i filterima
+
+- IRMS → Osiguranici → Svi radnici / Aktivni / Neaktivni. Čita se puni
+  `/taxpayer/{id}/employees` registar, uključujući istorijske odjave. Lookup
+  `/insured-persons` nije glavni registar i ne koristi se za ovaj pregled.
+  Aktivni prate hasInsurance=1, neaktivni=2; ne zaključuje se status iz datuma.
+- Kompletna paginacija i provjere firme, ukupnog broja i jedinstvenog ID-ja
+  zapisa osiguranja. Ista osoba može imati više istorijskih redova. DTO sadrži
+  samo kolone pregleda; imena/JMB nijesu u audit logu, URL-u ili localStorage-u.
+- Filteri ime/JMB/opština/osnov i paginacija 25 redova rade u otvorenom pregledu.
+  Nema automatskog upisa u Plate ili trajne arhive osiguranika. Poslije mreže
+  ponavljaju se scope/PIB i cert revizija, audit bilježi samo zbirne brojeve.
+- Stvarni Chrome L GROUP: 60 zapisa, 5 aktivnih i 55 neaktivnih. Potvrđeni
+  podmeniji, filter bez rezultata, opština/osnov i paginacija istorije. 27 IRMS
+  regresija prolazi. Bez migracije, commita i deploya.
+
+## 2026-12-13 — IRMS obaveze u stvarnom vremenu
+
+- IRMS → Obaveze u stvarnom vremenu: serverski sertifikat, aktivna firma,
+  datum Obaveze do i Preračunaj. Svako otvaranje/preračun čita svježi IRMS
+  odgovor, prikazuje glavnicu, knjižene/neknjižene kamate i ukupno po prihodu.
+  Iznosi se parsiraju u cente bez float aritmetike. Prazna lista je odvojena
+  od greške; neispravni/dupli prihodi ili iznosi ne prikazuju djelimičan rezultat.
+- Isti X509/OIDC i ovlašćenje firme, ponovne kontrole konteksta/PIB-a i cert
+  revizije nakon mreže, audit čitanja bez iznosa. Nema čuvanja salda u bazi,
+  novih tabela, plaćanja, knjiženja ili deploya.
+- Stvarni Chrome: SUMMA SUMMARUM, 11 prihoda; provjeren 12. i 13.12.2026.
+  Prikaz vraćen na današnji datum. 24 IRMS regresije prolaze.
+
+## 2026-12-13 — IRMS analitička kartica
+
+- IRMS meni ima Analitička kartica: period knjiženja i opciono dospijeće do,
+  sve šifre prihoda, originalni PDF pregled i preuzimanje bez IRMS taba.
+  Podrazumijevana godina je iz radnog konteksta, dospijeće današnji datum u
+  Europe/Podgorica. Istorijski period prije 2026. mora ostati u istoj godini.
+- Koristi regularni POST reports/download-report sa serverski vezanim PIB-om,
+  JSON parametrima i ReportFormat=pdf. Ista izolovana sertifikatska sesija,
+  export/scope kontrole, ponovna provjera pristupa/verzije sertifikata i audit;
+  provjera PDF MIME/potpisa/16 MB. Nema čuvanja fajlova u bazi ili migracije.
+- Stvarna proba SUMMA SUMMARUM 2026: original 64.013 bajtova, tri stranice,
+  prikazan u Chrome-u i preuzet u Downloads uz zadržavanje stranice aplikacije.
+  Download atribut dodat i pojedinačnim prijavama. Bez commita i deploya.
+
+## 2026-12-13 — IRMS prijave: serversko preuzimanje i trajno čuvanje
+
+- Broj prijave je link ka lokalnom detalju sa originalnim PDF pregledom i
+  dugmetom Preuzmi PDF. Server provjerava sačuvani zapis/agenciju/firmu/PIB,
+  pravo export, stvarni IRMS detalj/ID/PIB i PDF MIME/potpis do 16 MB. Poslije
+  preuzimanja ponavlja pristup i verziju sertifikata; audit prethodi isporuci.
+  PDF se ne arhivira u bazi/repozitorijumu; sesija ostaje samo u memoriji.
+  Chrome potvrđeni IOPPD pregled i stvarni PDV download, bez IRMS taba.
+  Direktno potvrđeni PDF-ovi PR-PDV2, IOPPD, FI i PD; 28 ciljanih regresija prolazi.
+
+- Glavni meni IRMS → Poreske prijave (`/agencija/irms/prijave`) koristi lični sačuvani SEP PFX/P12 administratora
+  agencije: X509/OIDC PKCE i dodatno ovlašćenje firme; ne otvara IRMS tab.
+  Firma se pronalazi po PIB-u među ovlašćenim firmama, bez fiksnog IRMS ID-ja.
+- Poreske prijave imaju podmeni Sve / IOPPD / PDV / Završni računi / Porez na
+  dobit / Ostalo. Odvojene adrese filtriraju sačuvani DTO po IRMS šiframa
+  IOPPD / PR-PDV2 / FI / PD; nepoznate šifre ostaju u Ostalo. Preuzimanje je
+  uvijek cijele liste. Stvarni Chrome pregled L GROUP: 154/186/13/11/0 = 364.
+- `irms_prijave` i `irms_sinhronizacije` čuvaju podatke po agenciji/firmi/PIB-u.
+  Jedinstveni IRMS ID sprečava duplikate; ponovni uvoz osvježava status/podatke.
+  Čuva se samo dozvoljeni prikazni DTO, bez tokena, sertifikata i originalnih odgovora.
+  Potpuna lista se validira prije atomske transakcije sa auditom; prethodni podaci
+  se ne brišu ako portal zakaže ili neku prijavu više ne vrati.
+- Backend provjerava administratora, aktivnu agenciju/firmu, izvjestaji view/create,
+  očekivani kontekst i PIB, vlasnika/verziju sertifikata i noviju sinhronizaciju.
+  Ovo je odvojeni spoljni registar svih godina, bez izmjena knjigovodstvenih
+  dokumenata, PDV-a ili podnošenja prijava; zaključane godine se ne mijenjaju.
+- Lokalna migracija `20261213170000_irms_prijave` primijenjena; Prisma generisan
+  i dev restartovan. Purge usklađen za obje tabele bez podređenih FK, ukupno 94.
+- Stvarna proba kroz dugme: 459 sačuvanih prijava; refresh zadržava sve;
+  ponovni uvoz 0 novih/0 izmijenjenih i i dalje 459. Druga firma prikazuje svoj
+  prazan pregled, povratak vraća 459. Bez novih IRMS tabova.
+- 20 ciljanih serverskih/CBCG regresija i stvarna PostgreSQL rollback provjera
+  prolaze: scope, upsert/status, promijenjen sertifikat, stale sync, audit rollback,
+  prazna lista, nula naloga i stvarni purge testne firme uz očuvanje sertifikata.
+  TSC i ciljani ESLint čisti. Bez commita i deploya.
+- Suvišni browser prototip za poreske prijave uklonjen. Ekstenzija 1.2.2 ostaje
+  za javnu IRMS pretragu i CBCG, bez dozvole scripting. Postojeća Chrome kopija
+  osvježena na 1.2.2 i potvrđena kao uključena; aplikacija ponovo osvježena.
+
 ## 2026-12-12 — Ostali mail prilozi u Dokumentaciju / Primljeno
 
 - Postojeće mapiranje mail foldera firme ima odvojeni opt-in `prijem_dokumenata` i datum `dokumenti_od`, uz ručno „Preuzmi dokumente sada“. Dokumenti se čitaju samo iz zasebnog foldera firme/odabranih podfoldera, bez zajedničkog INBOX-a i bez bankovnog message filtera. Pravila izvoda se zatim primjenjuju po prilogu, uz prepoznavanje bankovnog sadržaja; ostalo se prima kao dokumentacija. Prijem je nezavisan od checkbox-a automatskog knjiženja izvoda u 10:00.

@@ -1,5 +1,13 @@
 # Summa IRMS i CBCG pretraga — Chrome/Edge ekstenzija
 
+## Poreske prijave odvojene od ekstenzije (1.2.2)
+
+IRMS → Poreske prijave sada koristi serversku prijavu sa sačuvanim SEP
+sertifikatom i trajno čuvanje po firmi. Za ovaj pregled ekstenzija i IRMS tab
+nijesu potrebni. Probni SUMMA_RETURNS protokol i dozvola scripting uklonjeni su.
+Javna IRMS pretraga po PIB-u i CBCG ostaju u ovom pomoćniku. Na već instaliranoj
+kopiji kliknuti Reload u chrome://extensions, pa osvježiti aplikaciju.
+
 Ekstenzija se pokreće nakon klika na **Pretraga IRMS** ili **CBCG** u Summa
 programu. IRMS tok unosi PIB i vraća javne podatke u aktivnu formu firme.
 CBCG tok traži domaći žiro račun iz stavke bankovnog izvoda.

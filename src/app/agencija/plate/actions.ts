@@ -1378,6 +1378,7 @@ async function savePayrollEmployee(formData:FormData,editing:boolean) {
  try {
  await prisma.$transaction(async tx=>{
   await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${context.godina.id}::uuid FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM firme WHERE id=${context.firma.id}::uuid FOR UPDATE`;
   const year=await tx.poslovnaGodina.findFirst({where:{id:context.godina.id,firma_id:context.firma.id,zakljucena:false}});
   const firm=await tx.firma.findFirst({where:{id:context.firma.id,agencija_id:context.agencijaId,is_deleted:false,aktivan:true,...(context.user.rola==="admin_agencije"?{}:{korisnici:{some:{korisnik_id:context.user.id,is_deleted:false}}})}});
   if(!year||!firm)throw new Error("EMPLOYEE_FIELDS");

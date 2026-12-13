@@ -34,6 +34,8 @@ enum KomitentScope {
 }
 
 model Agencija {
+  irmsPrijave IrmsPrijava[]
+  irmsSinhronizacije IrmsSinhronizacija[]
   mailDokumenti MailDokumentPrijem[]
   fiskalniKontakti FiskalniKontakt[]
   fiskalneDostave FiskalnaDostava[]
@@ -185,6 +187,39 @@ model AgencijaSepSertifikat {
   @@map("agencija_sep_sertifikati")
 }
 
+// External read-only register, independent of accounting years and posted documents.
+model IrmsPrijava {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id String @db.Uuid
+  firma_id String @db.Uuid
+  pib String @db.VarChar(8)
+  irms_id String @db.VarChar(18)
+  taxpayer_id String @db.VarChar(18)
+  podaci Json
+  preuzeto_at DateTime @default(now())
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  agencija Agencija @relation(fields: [agencija_id], references: [id])
+  firma Firma @relation(fields: [firma_id], references: [id])
+  @@unique([agencija_id, firma_id, pib, irms_id])
+  @@index([firma_id])
+  @@map("irms_prijave")
+}
+
+model IrmsSinhronizacija {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id String @db.Uuid
+  firma_id String @db.Uuid
+  pib String @db.VarChar(8)
+  ukupno Int
+  preuzeto_at DateTime @default(now())
+  agencija Agencija @relation(fields: [agencija_id], references: [id])
+  firma Firma @relation(fields: [firma_id], references: [id])
+  @@unique([agencija_id, firma_id, pib])
+  @@index([firma_id])
+  @@map("irms_sinhronizacije")
+}
+
 model Pozivnica {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   korisnik_id    String    @db.Uuid
@@ -217,6 +252,8 @@ model AgencijaBankovniRacun {
 }
 
 model Firma {
+  irmsPrijave IrmsPrijava[]
+  irmsSinhronizacije IrmsSinhronizacija[]
   mailDokumenti MailDokumentPrijem[]
   fiskalniKontakti FiskalniKontakt[]
   fiskalneDostave FiskalnaDostava[]

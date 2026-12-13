@@ -225,7 +225,9 @@ export function AgencyTopBar({
         <nav className="section-subtabs" aria-label={`${activeSubItem?.label ?? "Sekcija"} podmeni`}>
           {nestedItems.map((item) => {
             const isActive =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
+              pathname === item.href || (pathname.startsWith(`${item.href}/`) &&
+                !nestedItems.some(other => other.href !== item.href && other.href.startsWith(`${item.href}/`) &&
+                  (pathname === other.href || pathname.startsWith(`${other.href}/`))));
 
             return (
               <Link className={isActive ? "active" : ""} href={item.href} key={item.href}>

@@ -1,5 +1,7 @@
 import type { SessionUser } from "./session";
 import { permissionKey } from "./permission-policy";
+import { irmsCategories } from "./irms-categories";
+import { insuredViews } from "./irms-insured-types";
 
 type Role = SessionUser["rola"];
 
@@ -138,6 +140,14 @@ export const agencyNavigation: NavigationItem[] = [
     permissions: [{ modul: "izvjestaji", akcija: "view" }]
   },
   {
+    href: "/agencija/irms",
+    icon: "▤",
+    label: "IRMS",
+    roles: adminOnly,
+    section: "irms",
+    permissions: [{ modul: "izvjestaji", akcija: "view" }]
+  },
+  {
     href: "/agencija/korisnici",
     icon: "◉",
     label: "Korisnici i prava",
@@ -154,6 +164,12 @@ export const agencyNavigation: NavigationItem[] = [
 ];
 
 export const subNavigation: Record<string, SubNavigationItem[]> = {
+  irms: [{ href: "/agencija/irms/prijave", label: "Poreske prijave", roles: adminOnly,
+    children: irmsCategories.map(({ href, label }) => ({ href, label })) },
+    { href: "/agencija/irms/analiticka-kartica", label: "Analitička kartica", roles: adminOnly },
+    { href: "/agencija/irms/obaveze", label: "Obaveze u stvarnom vremenu", roles: adminOnly },
+    { href: "/agencija/irms/osiguranici", label: "Osiguranici", roles: adminOnly,
+      children: insuredViews.map(({href,label})=>({href,label})) }],
   blagajna: [{ href: "/agencija/blagajna/putni-nalozi", label: "Putni nalozi", children: [
     { href: "/agencija/blagajna/putni-nalozi", label: "Spisak naloga" },
     { href: "/agencija/blagajna/putni-nalozi?novi=1", label: "Novi nalog", permissions: [{ modul: "putni_nalozi", akcija: "create" }] },

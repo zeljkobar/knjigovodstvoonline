@@ -1,0 +1,37 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- Transactional PostgreSQL regression. */
+require('@next/env').loadEnvConfig(process.cwd(),true,{info(){},error(){}});
+const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto'),{PrismaClient}=require('@prisma/client');
+const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cjs');
+const db=new PrismaClient({log:[]}),rollback=Error('ROLLBACK_IRMS_FIXTURES');
+(async()=>{try{await db.$transaction(async tx=>{
+ const agency=await tx.agencija.create({data:{naziv:'IRMS QA'}}),foreign=await tx.agencija.create({data:{naziv:'IRMS other agency'}});
+ const user=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),rola:'admin_agencije',lozinka_hash:'disabled'}});
+ const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'IRMS QA company',pib:'00000020'}});
+ const other=await tx.firma.create({data:{agencija_id:foreign.id,naziv:'IRMS foreign company',pib:'00000020'}});
+ const cert=await tx.agencijaSepSertifikat.create({data:{agencija_id:agency.id,korisnik_id:user.id,naziv:'Synthetic',sifrovani_podaci:'not-real'}});
+ let failAudit=false;
+ const realAudit=sourceLoader({'./prisma':{prisma:tx}})('src/lib/audit.ts');
+ const load=sourceLoader({'./prisma':{prisma:transactionProxy(tx)},'./audit':{auditLogInTransaction:async(...args)=>{if(failAudit)throw Error('AUDIT_FAILED');return realAudit.auditLogInTransaction(...args);}}});
+ const store=load('src/lib/irms-store.ts'),scope={agencyId:agency.id,firm,user};
+ const row={id:'100',type:'PD',number:'D100',period:'2026',model:'Redovna',created:'2026-01-01',submitted:'',amount:'-81.60',actor:'Test',status:'Nacrt'};
+ const result={pib:firm.pib,taxpayerId:'20',total:1,rows:[row]};
+ const save=(value=result,s=scope,c=cert,start=new Date())=>store.saveIrmsReturns(s,c,value,start);
+ assert.equal((await save()).added,1);assert.deepEqual(await save(),{added:0,changed:0,total:1});
+ assert.equal(await tx.irmsPrijava.count({where:{firma_id:firm.id}}),1);
+ const updated={...result,rows:[{...row,status:'Proknjiženo'}]};assert.equal((await save(updated)).changed,1);
+ const snapshot=await store.readSavedIrms(scope);assert.equal(snapshot.rows[0].status,'Proknjiženo');assert(snapshot.syncedAt);
+ assert.equal((await store.readSavedIrms({agencyId:foreign.id,firm})).rows.length,0);
+ await assert.rejects(save(result,{...scope,firm:other}),/CONTEXT_CHANGED/);
+ await assert.rejects(save({...result,pib:'99999999'}),/INVALID_RESULT/);
+ await assert.rejects(save(result,scope,{...cert,updated_at:new Date(0)}),/CERTIFICATE_CHANGED/);
+ await assert.rejects(save(result,scope,cert,new Date(0)),/NEWER_SYNC/);
+ failAudit=true;await assert.rejects(save({...result,rows:[{...row,status:'Changed'}]}),/AUDIT_FAILED/);failAudit=false;
+ assert.equal((await store.readSavedIrms(scope)).rows[0].status,'Proknjiženo');
+ await save({...result,total:0,rows:[]});assert.equal((await store.readSavedIrms(scope)).lastTotal,0);assert.equal((await store.readSavedIrms(scope)).rows.length,1);
+ assert.equal(await tx.nalog.count({where:{firma_id:firm.id}}),0);
+ await load('src/lib/company-purge.ts').purgeCompanyData(tx,{agencijaId:agency.id,firmaId:firm.id,potvrdaNaziva:firm.naziv,korisnikId:user.id});
+ assert.equal(await tx.irmsPrijava.count({where:{firma_id:firm.id}}),0);assert.equal(await tx.irmsSinhronizacija.count({where:{firma_id:firm.id}}),0);
+ assert.equal(await tx.agencijaSepSertifikat.count({where:{id:cert.id}}),1);assert.equal(await tx.firma.count({where:{id:other.id}}),1);
+ console.log('PASS IRMS PostgreSQL: persistence, duplicate upsert, status update, company/agency/PIB isolation, revoked cert, stale sync, atomic audit rollback, zero total preserving history, no journals, real company purge preserving certificate.');
+ throw rollback;
+ },{timeout:60000});}catch(e){if(e!==rollback)throw e;}finally{await db.$disconnect();}})().catch(e=>{console.error(e);process.exitCode=1;});

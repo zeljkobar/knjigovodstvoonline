@@ -83,6 +83,10 @@ export async function purgeCompanyData(
     obrisano[tabela] = await tx.$executeRaw(query);
   };
 
+  // IRMS register/sync metadata have no children; the agency-owned certificate stays.
+  await izvrsi("irms_prijave", Prisma.sql`DELETE FROM irms_prijave WHERE firma_id=${firmaId}::uuid`);
+  await izvrsi("irms_sinhronizacije", Prisma.sql`DELETE FROM irms_sinhronizacije WHERE firma_id=${firmaId}::uuid`);
+
   // Company portal credentials have no child tables; report files are never stored.
   // Delivery attachments and company-scoped address book have no child FK; remove before company/partners.
   await izvrsi("fiskalne_dostave", Prisma.sql`DELETE FROM fiskalne_dostave WHERE firma_id = ${firmaId}::uuid`);

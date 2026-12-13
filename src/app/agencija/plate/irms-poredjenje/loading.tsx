@@ -1,0 +1,1 @@
+export default function LoadingPayrollIrmsPreview(){return <section className="admin-panel"><h1>Poređenje sa IRMS-om</h1><p role="status">Čitam IRMS osiguranike i poredim sa radnicima aktivne firme…</p></section>;}

@@ -83,6 +83,11 @@ function AgencyNavigationIcon({ section }: { section: string }) {
         <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
       </>
     ),
+    irms: (
+      <>
+        <path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h6M9 16h3" />
+      </>
+    ),
     korisnici: (
       <>
         <circle cx="9" cy="8" r="3" />

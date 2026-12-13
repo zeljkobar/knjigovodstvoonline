@@ -6,6 +6,13 @@ export const workSchedules = {
  SKRACENO_1: {label:"Skraćeno — 1 sat dnevno / 5 nedjeljno",daily:1,weekly:5,percentage:12.5}
 } as const;
 export function getWorkSchedule(key: string) { return Object.hasOwn(workSchedules,key) ? workSchedules[key as keyof typeof workSchedules] : null; }
+export function workScheduleFromIrmsHours(value: string | null | undefined) {
+ const text=(value??"").trim().replace(",", ".");
+ if(!/^\d+(?:\.\d+)?$/.test(text))return null;
+ const hours=Number(text);
+ const match=Object.entries(workSchedules).find(([,schedule])=>schedule.weekly===hours);
+ return match?{key:match[0],...match[1]}:null;
+}
 export function strictEmploymentDate(value: string) {
  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
  const date=new Date(`${value}T00:00:00Z`);
