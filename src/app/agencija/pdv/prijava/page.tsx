@@ -4,6 +4,7 @@ import { PdvReturnForm } from "@/components/PdvReturnForm";
 import { money, pdvMonths } from "@/lib/pdv";
 import { findOrCreatePdvPeriod, normalizePdvMonth, requirePdvContext } from "@/lib/pdv-service";
 import { prisma } from "@/lib/prisma";
+import { IrmsVatTransfer } from "@/components/IrmsVatTransfer";
 
 const poruke: Record<string, string> = {
   godina_zakljucana: "Poslovna godina je zaključana.",
@@ -185,6 +186,7 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
               />
             </section>
           </form>
+          {context.user.rola==="admin_agencije"?<IrmsVatTransfer key={`${context.firma.id}:${prijava.id}:${prijava.updated_at.toISOString()}`} input={{firmId:context.firma.id,yearId:context.poslovnaGodina.id,returnId:prijava.id,month}} disabled={frozen}/>:null}
         </>
       )}
     </div>

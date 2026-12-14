@@ -36,7 +36,7 @@ export function normalizeIrmsRow(value: unknown, pib: string, taxpayerId: string
     actor: text(row.requestedByActorName), status: text(row.returnSheetStatusName ?? row.returnSheetStatusCode) };
 }
 type ResponseData = { status: number; location?: string; body: string; bytes?: Buffer; contentType?: string };
-type Options = { body?: string; token?: string; accept?: string; json?: boolean };
+type Options = { body?: string; token?: string; accept?: string; json?: boolean; method?: "GET" | "POST" | "PUT" };
 export type IrmsTransport = (url: string, options?: Options) => Promise<ResponseData>;
 const decode = (value: string) => value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
 const attr = (tag: string, name: string) => decode(tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`, "i"))?.[1] ?? "");
@@ -57,7 +57,7 @@ async function withIrmsTransport<T>(credentials: SepCredentials, work: (request:
     if (url.protocol !== "https:" || url.port && url.port !== "443" || !agents.has(url.hostname) || url.username || url.password) return reject(new IrmsError("UNEXPECTED_DESTINATION"));
     if (Date.now() >= deadline) return reject(new IrmsError("TIMEOUT"));
     const body = options.body ?? "";
-    const req = https.request(url, { method: body ? "POST" : "GET", agent: agents.get(url.hostname), headers: {
+    const req = https.request(url, { method: options.method ?? (body ? "POST" : "GET"), agent: agents.get(url.hostname), headers: {
       Accept: options.accept ?? "application/json", ...(options.token && url.hostname === HOST ? { Authorization: `Bearer ${options.token}` } : {}),
       ...(cookies.get(url.hostname)?.size ? { Cookie: [...cookies.get(url.hostname)!].map(([k,v]) => `${k}=${v}`).join("; ") } : {}),
       ...(body ? { "Content-Type": options.json ? "application/json" : "application/x-www-form-urlencoded", "Content-Length": Buffer.byteLength(body) } : {})
@@ -143,6 +143,10 @@ async function authorizeIrmsCompany(request: IrmsTransport, credentials: SepCred
 
 export async function downloadIrmsReturns(credentials: SepCredentials, pib: string) {
   return withIrmsTransport(credentials, (request, setCookie) => fetchIrmsReturns(request, credentials, pib, setCookie));
+}
+
+export async function withIrmsCompanySession<T>(credentials:SepCredentials,pib:string,work:(request:IrmsTransport,session:{taxpayerId:string;token:string})=>Promise<T>){
+  return withIrmsTransport(credentials,async(request,setCookie)=>work(request,await authorizeIrmsCompany(request,credentials,pib,setCookie)));
 }
 
 export async function fetchIrmsReturns(request: IrmsTransport, credentials: SepCredentials, pib: string, setCookie: (name: string, value: string) => void) {

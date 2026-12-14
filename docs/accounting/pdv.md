@@ -5,6 +5,11 @@
 > Vezano: [`kif.md`](kif.md), [`kuf.md`](kuf.md).
 
 ## Princip
+
+Direktni IRMS prenos šalje isti XML kao izvoz posljednje sačuvane prijave.
+Kreiranje, učitavanje, validacija i čuvanje na IRMS-u nijesu podnošenje: nema
+digitalnog potpisa, knjiženja ili promjene lokalnog statusa predaje. UI prije
+upisa potvrđuje firmu/period/iznose i eventualno prepisivanje nepotpisanog nacrta.
 PDV prijava se **ne formira iz pojedinačnih dokumenata**, nego iz evidencija:
 - **KIF** — knjiga izlaznih faktura → izlazni PDV
 - **KUF** — knjiga ulaznih faktura → ulazni / odbitni / neodbitni PDV

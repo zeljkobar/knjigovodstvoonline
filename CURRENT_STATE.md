@@ -1,5 +1,23 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## 2026-12-14 — Direktni PDV XML prenos i čuvanje na IRMS-u
+
+- PDV prijava ima Provjeri i pripremi za IRMS pa eksplicitnu potvrdu Prenesi,
+  validiraj i sačuvaj — bez podnošenja. Koristi isti builder kao XML izvoz,
+  posljednje sačuvane iznose i serverski SEP sertifikat bez taba/lokalnog fajla.
+- Kreiranje traži returnSheetTypeCode; šifarnici perioda/vrste čitaju se sa IRMS-a.
+  Podržana provjerena PR-PDV2v6/PR_PDV_2025 šema. Schema validation, PUT save i
+  read-back potvrđuju iste iznose, SUBMITTEDVALID i odsustvo digitalnog potpisa.
+- Puna lista sprječava novi duplikat za period; postojeći nepotpisani nacrt može
+  se prepisati tek kroz prikazanu potvrdu. Potpisano/predato/proknjiženo i više
+  aktivnih prijava blokiraju prenos; odbačena se ne koristi. Nema submit poziva.
+- PDV export+update i IRMS view prava, aktivna firma/godina, nezaključani period,
+  hash lokalnog/udaljenog stanja, cert revizija, DB advisory/row locks, intent i
+  završni audit. Ne mijenja lokalni obračun, knjiženje ili evidenciju podnošenja.
+- Stvarna Chrome proba SUMMA 2611: BR-78334/2026 sačuvano bez greške, 898,80 €,
+  nepotpisano i nepodneseno. Ponovna priprema prepoznaje istu prijavu. 50 testova,
+  TypeScript i ESLint prolaze. Bez migracije, commita i deploya.
+
 ## 2026-12-13 — IRMS predlozi lokacije pri novom uvozu
 
 - Opština osiguranja predlaže opštinu, poresku opštinu i mjesto rada u obrascu

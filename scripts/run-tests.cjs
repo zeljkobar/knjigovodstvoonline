@@ -13,7 +13,7 @@ function run(args) {
   if(result.status!==0) process.exit(result.status||1);
 }
 if(!dbOnly) {
-  run(['--test','tests/irms-server.test.cjs','tests/payroll-irms-comparison.test.cjs','tests/payroll-irms-import.test.cjs','tests/employment-contract-readiness.test.cjs']);
+  run(['--test','tests/irms-server.test.cjs','tests/irms-vat.test.cjs','tests/payroll-irms-comparison.test.cjs','tests/payroll-irms-import.test.cjs','tests/employment-contract-readiness.test.cjs']);
   run(['node_modules/typescript/bin/tsc','-p','tests/tsconfig.all.json']);
   const files=fs.readdirSync('tests').filter(f=>f.endsWith('.test.ts')).sort().map(f=>path.join('.test-build/tests',f.replace(/\.ts$/,'.js')));
   run(['--conditions=react-server','--test',...files]);

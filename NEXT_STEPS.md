@@ -1,5 +1,13 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+- Sljedeća sesija: provjeriti i povezati direktni IOPPD XML uvoz na IRMS,
+  po uzoru na PDV tok. Potpisivanje/podnošenje ostaje izvan ovog zadatka.
+
+- Završeno direktno kreiranje/učitavanje XML-a/validacija i čuvanje PR-PDV2 na
+  IRMS-u iz PDV prijave, bez fajla ili taba. Stvarni 2611 sačuvan bez potpisa.
+  Potpisivanje/podnošenje nije implementirano niti dio ovog toka. Prije prenosa
+  sačuvati lokalne izmjene i provjeriti prikazanu firmu, period i iznose.
+
 - Novi IRMS uvoz predlaže tri lokacijska polja iz opštine osiguranja. Prije
   uvoza provjeriti opštinu/poresku opštinu/mjesto rada i po potrebi ispraviti.
 

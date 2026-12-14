@@ -1,5 +1,20 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## 2026-12-14 — PR-PDV2 serverski XML i sačuvano bez greške
+
+- Potvrđeni stvarni API: normal sa šifrom tipa (javni Zod schema ID je zastario),
+  data-entry, validate-xml-schema i PUT return-sheet. Nema potpisivanja/submit-a.
+  PR_PDV_2025 builder dijele izvoz i direktan prenos bez lokalnog XML fajla.
+- Dodata dvostepena UI potvrda sa firmom/periodom/iznosima i jasnim upozorenjem
+  kada se prepisuje postojeća nepotpisana prijava. Hash provjere, prava i scope,
+  cert revizija, zaključavanja i audit intent/outcome. Ne ponavlja mutacije na
+  timeout; nepotvrđen ishod zahtijeva prvo čitanje stanja. Nova tabela nije dodata.
+- Stvarna proba: prethodna ručna BR-78333 je u međuvremenu odbačena na portalu;
+  ne koristi se. Odbijeni API pokušaji nijesu kreirali zapise. Ispravljeni poziv
+  kreirao BR-78334/2026 za SUMMA 2611 i sačuvao bez greške, 898,80 €, bez potpisa
+  ili podnošenja. Ponovna priprema bira isti zapis; potvrda zatvorena bez upisa.
+- 50 regresija, TypeScript i ESLint čisti. Bez migracije, commita ili deploya.
+
 ## 2026-12-13 — IRMS opština kao predlog pri uvozu
 
 - Dodat predlog opštine, poreske opštine i mjesta rada iz municipality aktivnog

@@ -101,6 +101,18 @@ knjiženje gradi isti nalog. MANUAL režim provjerava i knjiži stvarni ledger. 
 
 ### Browser pomoćnik za IRMS i CBCG
 
+Direktni PDV prenos: `pdv-xml.ts` je zajednički builder izvoza/serverskog prenosa.
+`irms-vat-client.ts` dopušta samo normal/create, data-entry, schema validation,
+PUT save i read-back. Nema submit/sign endpointa. Provjerava cijelu listu za
+period, jednu aktivnu normal prijavu, nepodpisano stanje i v6/XML root; hash
+udaljenog stanja štiti od prepisivanja promjene od pripreme. Čuva isti XML iznos.
+`irms-vat.ts` ponavlja PDV/IRMS scope, export+update prava, cert reviziju i lokalni
+hash prije mutacija. Godina/period/prijava i advisory lock serijalizuju naše
+prenose. Audit namjere se potvrđuje prije mrežnog upisa; završni audit je uz DB
+transakciju. IRMS upis nije moguće rollbackovati lokalnim SQL-om: greška/timeout
+zahtijeva čitanje stanja i novu pripremu, bez automatskog ponavljanja mutacije.
+Lokalni status podnošenja/knjiženja se ne mijenja. UI šalje samo sačuvani obrazac.
+
 Pri novom uvozu municipality je samo početni predlog za opštinu, poresku opštinu
 i mjesto rada. Klijentski obrazac prikazuje sva tri za provjeru/izmjenu/brisanje;
 server provjerava dužine i upisuje potvrđene vrijednosti. Ne ažurira postojeće.
