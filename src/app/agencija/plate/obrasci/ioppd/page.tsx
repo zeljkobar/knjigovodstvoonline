@@ -3,6 +3,7 @@ import { getPlateContext, MissingPlateContext } from "../../_shared";
 import { buildIoppdMonthData, ioppdStatusesForPrint } from "@/lib/payroll-ioppd";
 import { money, payrollCategoryLabel } from "@/lib/payroll";
 import { prisma } from "@/lib/prisma";
+import { IrmsIoppdTransfer } from "@/components/IrmsIoppdTransfer";
 
 function monthLabel(godina: number, mjesec: number) {
   return `${String(mjesec).padStart(2, "0")}/${godina}`;
@@ -112,6 +113,7 @@ export default async function PayrollIoppdPage() {
               Jedan IOPPD obuhvata sve obrađene obračune za isti mjesec: zarade, zakup, ugovore o djelu i ostale
               ugovore.
             </p>
+            <p>„Pripremi za IRMS“ prenosi isti XML direktno iz sačuvanih obračuna, bez lokalnog fajla i IRMS taba. Nakon pregleda možete ga validirati i sačuvati bez potpisa i podnošenja.</p>
           </div>
           <strong>{months.length} ukupno</strong>
         </div>
@@ -166,6 +168,7 @@ export default async function PayrollIoppdPage() {
                     >
                       Download XML
                     </Link>
+                    {context.user.rola==="admin_agencije"?<IrmsIoppdTransfer key={`${context.firma!.id}:${context.godina!.id}:${month.mjesec}`} input={{firmId:context.firma!.id,yearId:context.godina!.id,month:month.mjesec}} disabled={context.godina!.zakljucena}/>:null}
                   </div>
                 </td>
               </tr>

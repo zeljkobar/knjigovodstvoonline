@@ -1,5 +1,24 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## 2026-12-14 — IOPPD direktni prenos: lokalna implementacija, čeka stvarnu probu
+
+- Plate → Obrasci → IOPPD ima Pripremi za IRMS uz svaki obrađeni mjesec.
+  Prikazuje firmu/PIB/period, broj lica/obračuna i zbirove, pa traži potvrdu
+  prenosa, validacije i čuvanja bez potpisa/podnošenja. Koristi postojeći XML
+  builder i sve obrađene kategorije istog mjeseca, bez lokalnog fajla ili taba.
+- Sa PDV-om dijeli transport kreiranja/schema/save/read-back, parametrizovan
+  tipom i XML adapterom. PDV v6 provjera ostaje. IOPPD adapter čuva JMB kao tekst,
+  redove kao niz i kontroliše iste vrijednosti prije i poslije čuvanja. Nepoznata
+  struktura/verzija/registri ili promijenjeni podaci blokiraju nastavak.
+- Plate export+update i IRMS view prava, scope/cert revizija, otvorena godina,
+  hash XML-a i revizije obračuna; advisory pa user/year/calculation locks. Audit
+  namjere je prije locks, završni audit u transakciji. Nema izmjene obračuna.
+- 55 regresija i TypeScript prolaze. Stvarno čuvanje i aktuelni IOPPD format
+  nijesu potvrđeni: IRMS čitanje/env timeout, korisnik trenutno nema obračun za
+  probu. Nijedna stvarna IOPPD prijava nije kreirana/izmijenjena. Prvu probu
+  provesti uz kontrolu rezultata; moguća dorada adaptera prema stvarnoj šemi.
+  Bez migracije, commita i deploya.
+
 ## 2026-12-14 — Direktni PDV XML prenos i čuvanje na IRMS-u
 
 - PDV prijava ima Provjeri i pripremi za IRMS pa eksplicitnu potvrdu Prenesi,

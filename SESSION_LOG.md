@@ -1,5 +1,22 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## 2026-12-14 — IOPPD lokalni tok bez podnošenja
+
+- Korisnik tražio isti direktni uvoz kao PDV; za stvarnu probu nema obračun.
+  Dodati mjesečni pregled/potvrda u Plate obrascima, server actions i servis sa
+  istim export XML builderom. Transport PDV-a parametrizovan samo za PR-PDV2 i
+  IOPPD; nema submit/sign ruta. Postojeći PDV testovi nastavljaju da prolaze.
+- XML adapter ograničen na postojeću strukturu izvoza; čuva vodeće nule JMB-a,
+  escape imena, niz i poreski red 097. Poslije schema validacije i čuvanja traži
+  iste podatke, nepotpisanu prijavu i SUBMITTEDVALID. Ne izvršava kod iz definicije.
+- Prava export+update, svježi scope/cert/izvorni obračuni, godina i redoslijed
+  user/year/calculation lockova; intent audit prije locks i završni audit u tx.
+  Prazni podaci, nepotpun JMB i nepodržan disability dio ne idu na IRMS.
+- 55 regresija i TypeScript prolaze. Aktuelni IRMS IOPPD format nije utvrđen:
+  read-only sertifikatska provjera i env.js timeout; nije napravljen stvarni
+  IOPPD zapis. Stvarna proba i eventualno usklađivanje adaptera ostaju obavezni.
+  Bez migracije, commita i deploya.
+
 ## 2026-12-14 — PR-PDV2 serverski XML i sačuvano bez greške
 
 - Potvrđeni stvarni API: normal sa šifrom tipa (javni Zod schema ID je zastario),

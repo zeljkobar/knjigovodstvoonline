@@ -101,6 +101,18 @@ knjiženje gradi isti nalog. MANUAL režim provjerava i knjiži stvarni ledger. 
 
 ### Browser pomoćnik za IRMS i CBCG
 
+IOPPD lokalna integracija koristi isti transport nacrta kroz `IrmsDraftCodec` u
+`irms-vat-client.ts`; PDV podrazumijevani codec ostaje v6. IOPPD servis okuplja
+iste mjesečne obračune kao izvoz i koristi `buildIoppdXml`. Ograničeni XML parser
+dozvoljava samo strukturu izvoza, bez DTD-a/eksternih entiteta; JMB ostaje tekst,
+Unos uvijek niz. Vraćena šema mora zadržati iste podatke, inače se ne čuva.
+IOPPD provjerava Plate export+update, IRMS view, firm/year/cert i fingerprint
+XML-a i revizija obračuna. Audit namjere ide prije uzimanja user/year/calculation
+lockova; završni audit je u istom SQL tx. Ne mijenja obračune/status podnošenja.
+Stvarni format/čuvanje IOPPD-a još nijesu potvrđeni zbog IRMS nedostupnosti i
+nedostatka gotovog obračuna. Prije stvarne upotrebe provjeriti šemu i po potrebi
+uskladiti adapter; runtime odbija nepoznate strukture/registre/različite podatke.
+
 Direktni PDV prenos: `pdv-xml.ts` je zajednički builder izvoza/serverskog prenosa.
 `irms-vat-client.ts` dopušta samo normal/create, data-entry, schema validation,
 PUT save i read-back. Nema submit/sign endpointa. Provjerava cijelu listu za

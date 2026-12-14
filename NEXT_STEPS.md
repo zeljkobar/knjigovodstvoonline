@@ -1,7 +1,11 @@
 # NEXT_STEPS.md — šta dalje raditi
 
-- Sljedeća sesija: provjeriti i povezati direktni IOPPD XML uvoz na IRMS,
-  po uzoru na PDV tok. Potpisivanje/podnošenje ostaje izvan ovog zadatka.
+- IOPPD prenos je povezan lokalno u Plate → Obrasci → IOPPD (Pripremi za IRMS).
+  Obavezna sljedeća provjera: kada postoji gotov stvarni obračun i IRMS proradi,
+  pročitati aktuelnu IOPPD verziju/strukturu, po potrebi uskladiti adapter i
+  potvrditi validaciju, trajno čuvanje i iste podatke read-back-om. Trenutno nema
+  lokalnog obračuna za probu, a IRMS/env čitanje završava timeout-om. Ne slati
+  izmišljene obračune. Potpisivanje/podnošenje ostaje izvan ovog toka.
 
 - Završeno direktno kreiranje/učitavanje XML-a/validacija i čuvanje PR-PDV2 na
   IRMS-u iz PDV prijave, bez fajla ili taba. Stvarni 2611 sačuvan bez potpisa.
