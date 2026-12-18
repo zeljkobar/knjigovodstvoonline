@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "crypto";
+import { fiscalInvoicePayload } from "./fiscal-item-name";
 import { fiscalReviewHref, isFiscalUuid, type FiscalQuery } from "./fiscal-review-filters";
 import type {
   FiscalApiRequestReview, FiscalExchangeReview, FiscalInvoiceDetail, FiscalReviewPage, FiscalTurnoverDocument, FiscalTurnoverReport
@@ -372,7 +373,7 @@ export const fiscalAdminApi = {
     return fiscalRequest<FiscalInvoice>("/api/v1/fiscal/invoices", actor, {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(fiscalInvoicePayload(payload))
     });
   },
   getInvoice(invoiceId: string, actor: FiscalActor) {
@@ -382,14 +383,14 @@ export const fiscalAdminApi = {
     return fiscalRequest<FiscalInvoice>(`/api/v1/fiscal/invoices/${originalInvoiceId}/storno`, actor, {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(fiscalInvoicePayload(payload))
     });
   },
   getAdvanceBalance(invoiceId: string, actor: FiscalActor) {
     return fiscalRequest<FiscalAdvanceBalance>(`/api/v1/fiscal/invoices/${invoiceId}/advance-balance`, actor);
   },
   createAdvanceSettlement(invoiceId: string, payload: Record<string, unknown>, key: string, actor: FiscalActor) {
-    return fiscalRequest<FiscalInvoice>(`/api/v1/fiscal/invoices/${invoiceId}/advance-settlements`, actor, { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(payload) });
+    return fiscalRequest<FiscalInvoice>(`/api/v1/fiscal/invoices/${invoiceId}/advance-settlements`, actor, { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(fiscalInvoicePayload(payload)) });
   },
   fiscalizeInvoice(invoiceId: string, confirmation: string, actor: FiscalActor) {
     return fiscalRequest<FiscalInvoiceSubmission>(`/api/v1/fiscal/invoices/${invoiceId}/fiscalize`, actor, {

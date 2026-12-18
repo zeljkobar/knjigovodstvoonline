@@ -1,5 +1,19 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## 2026-12-18 — Automatski fiskalni naziv do 50 znakova
+
+- Puni naziv artikla/usluge ostaje u lokalnom dokumentu i svim postojećim
+  štampama. Samo izlazna kopija `items[].name` za Fiscal API skraćuje se do
+  posljednje cijele riječi unutar 50 Unicode kodnih tačaka; jedna predugačka
+  riječ skraćuje se na 50. Prazna imena blokiraju zahtjev uz broj stavke.
+- Zajednička granica pokriva fakture/POS, storno payload i avansna poravnanja;
+  udaljeni fiskalni nacrt čuva poslati kraći naziv. Nema novih polja/migracije,
+  izmjene lokalnih snapshot-a, cijena, poreza ili idempotency ključeva.
+- Regresije provjeravaju 49/50/51 znak, Unicode, granice riječi i simulirane API
+  zahtjeve bez mreže. Postojeći udaljeni nacrt ne mijenja se ovim kodom;
+  produkcijski deploy i rješavanje ranijeg neuspjelog nacrta ostaju odvojeni.
+
+
 ## 2026-12-14 — IOPPD lokalni tok bez podnošenja
 
 - Korisnik tražio isti direktni uvoz kao PDV; za stvarnu probu nema obračun.

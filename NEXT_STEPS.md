@@ -1,5 +1,11 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+
+- 2026-12-18: Lokalno završeno automatsko skraćivanje izlaznog fiskalnog naziva
+  na 50 Unicode znakova; puni naziv i štampa ostaju. Poslije deploya napraviti
+  novi nacrt uz provjeru statusa prethodnog neuspjelog fiskalnog dokumenta;
+  postojeći udaljeni snapshot ne mijenja se automatski. Bez stvarnog slanja u QA.
+
 - IOPPD prenos je povezan lokalno u Plate → Obrasci → IOPPD (Pripremi za IRMS).
   Obavezna sljedeća provjera: kada postoji gotov stvarni obračun i IRMS proradi,
   pročitati aktuelnu IOPPD verziju/strukturu, po potrebi uskladiti adapter i
