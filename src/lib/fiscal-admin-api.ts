@@ -130,7 +130,7 @@ export type FiscalAdminInvoiceRow = {
   invoiceNumber: string;
   officialInvoiceNumber?: string | null;
   issueDateTime: string;
-  buyer?: { name: string } | null;
+  buyer?: { name: string; identificationType?: string; identificationNumber?: string; country?: string | null } | null;
   status: string;
   totalGrossAmount: string;
   currency: string;

@@ -10,6 +10,7 @@ export interface FiscalInvoiceDetail {
   status: string; environment: string; environmentSource: string; currency: string;
   invoiceType: string; category?: string | null; isInformational: boolean;
   issueDateTime: string; fiscalizedAt?: string | null; supplyPeriodStart?: string | null;
+  createdAt?: string;
   supplyPeriodEnd?: string | null; paymentDeadline?: string | null;
   totalNetAmount: number; totalVatAmount: number; totalGrossAmount: number;
   iic?: string | null; jikr?: string | null; qrCodeData?: string | null;

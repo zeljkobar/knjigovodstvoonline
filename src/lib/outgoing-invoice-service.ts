@@ -1,4 +1,5 @@
 import { confirmedFiscalContext } from "./fiscal-context-snapshot";
+import { fiscalBuyer, ensureFiscalBuyerSnapshot } from "./fiscal-buyer";
 import "server-only";
 
 import { randomUUID } from "crypto";
@@ -258,6 +259,8 @@ async function loadBuyer(
       telefon: true,
       is_foreign: true,
       country_code: true,
+      country_name: true,
+      foreign_tax_number: true,
       firme: {
         where: { firma_id: context.firmaId, aktivan: true },
         select: { rok_placanja_dana: true },
@@ -433,7 +436,7 @@ export async function createOutgoingInvoiceDraft(input: {
     throw new OutgoingInvoiceServiceError("datum");
   }
 
-  if (isAdvance && (!buyer.pib || !firma.fiscalCompanyLink?.fiscal_api_company_id || firma.fiscalCompanyLink.is_suspended)) throw new OutgoingInvoiceServiceError("avans");
+  if (isAdvance && (!(buyer.pib || buyer.pdv_broj || buyer.foreign_tax_number) || !firma.fiscalCompanyLink?.fiscal_api_company_id || firma.fiscalCompanyLink.is_suspended)) throw new OutgoingInvoiceServiceError("avans");
   if (advanceId) {
     const source = await prisma.fiskalniIzlazniRacun.findFirst({ where: { id: advanceId, agencija_id: context.agencijaId, firma_id: context.firmaId, kupac_id: buyerId, vrsta_racuna: "ADVANCE", document_type: "INVOICE", fiscal_status: "Fiscalized", is_deleted: false } });
     if (!source || source.datum_racuna > invoiceDate) throw new OutgoingInvoiceServiceError("avans");
@@ -741,7 +744,7 @@ export async function updateOutgoingInvoiceDraftHeader(input: {
     ? directPaymentMethod
     : requestedPayment || current.nacin_placanja;
   if ((current.vrsta_racuna === "ADVANCE" || current.avansni_racun_id) && payment !== "BANK_TRANSFER") throw new OutgoingInvoiceServiceError("avans");
-  if (current.vrsta_racuna === "ADVANCE" && !buyer.pib) throw new OutgoingInvoiceServiceError("kupac");
+  if (current.vrsta_racuna === "ADVANCE" && !(buyer.pib || buyer.pdv_broj || buyer.foreign_tax_number)) throw new OutgoingInvoiceServiceError("kupac");
   if (!allowedAgencyPaymentMethods.has(payment)) {
     throw new OutgoingInvoiceServiceError("placanje");
   }
@@ -860,7 +863,7 @@ async function preflightOutgoingInvoice(input: {
   await ensurePdvPeriodOpen(context, [invoice.datum_racuna]);
 
   if (invoice.vrsta_racuna === "ADVANCE") {
-    if (!invoice.kupac.pib || invoice.nacin_placanja !== "BANK_TRANSFER") throw new OutgoingInvoiceServiceError("avans");
+    if (!(invoice.kupac.pib || invoice.kupac.pdv_broj || invoice.kupac.foreign_tax_number) || invoice.nacin_placanja !== "BANK_TRANSFER") throw new OutgoingInvoiceServiceError("avans");
     return;
   }
   if (invoice.avansni_racun_id) {
@@ -1466,20 +1469,7 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
           invoiceNumber: "",
           issueDateTime: invoice.issued_at!.toISOString(),
           currency: "EUR",
-          buyer: invoice.kupac.pib
-            ? {
-                identificationType: "Tin",
-                identificationNumber: invoice.kupac.pib,
-                name: invoice.kupac.naziv,
-                address: invoice.kupac.adresa ?? null,
-                town: invoice.kupac.grad ?? null,
-                country:
-                  invoice.kupac.drzava?.toUpperCase() === "CRNA GORA"
-                    ? "MNE"
-                    : invoice.kupac.country_code ?? "MNE",
-                taxIdentificationCode: invoice.kupac.pdv_broj ?? null
-              }
-            : null,
+          buyer: fiscalBuyer(invoice.kupac),
           supplyPeriodStart: invoice.datum_prometa.toISOString().slice(0, 10),
           supplyPeriodEnd: invoice.datum_prometa.toISOString().slice(0, 10),
           paymentDeadline: (invoice.datum_valute ?? invoice.datum_racuna)
@@ -1529,6 +1519,8 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
       ]);
     }
 
+    if (["ReadyForFiscalization", "FiscalizationFailed"].includes(finalInvoice.status))
+      ensureFiscalBuyerSnapshot(finalInvoice, fiscalBuyer(invoice.kupac));
     if (finalInvoice.status !== "Fiscalized") {
       const fiscalConfirmation = company.environment === "Production"
         ? `FISCALIZE_PRODUCTION:${firma.pib}:${remoteInvoiceId}`

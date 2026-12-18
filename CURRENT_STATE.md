@@ -1,5 +1,58 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## Brisanje nacrta nakon neuspjele fiskalizacije
+
+- Lokalno dodato Obriši nacrt u listu izlaznih faktura, sa potvrdom u detaljima.
+- Dozvoljeno samo za nepovezan nacrt i potvrđen neuspjeh. Udaljeni status Failed
+  bez JIKR-a nije dokaz odbijanja: read-only ključ čita cijelu paginiranu istoriju,
+  dva kontrolna prolaza i stanje računa. Svaki pokušaj mora biti Complete/Rejected
+  sa završenim lokalnim čuvanjem i pripadati istom računu, firmi i okruženju.
+  Accepted (i uz LocalCompletion=Failed), timeout, otvoren, nepotpun ili nepoznat
+  pokušaj, duplikati/promjena istorije ili nedostupna dijagnostika blokiraju brisanje.
+- Djelimična operativna pokrivenost prihvata se samo za račun kreiran poslije
+  poznatog početka Live indeksiranja, isključivo sa Live dokazima. Starija ili
+  nepotvrđena istorija zahtijeva zasebnu provjeru. Nema direktnog čitanja XML-a
+  iz sajta niti automatskog oporavka/slanja. Nedostajući read ključ/dozvole
+  `invoices:read` + `exchanges:read` blokiraju brisanje; write ključ ostaje isti.
+- Soft delete i audit čuvaju broj, API ID, lokalne pokušaje i ID-jeve provjerenih
+  razmjena. Dodata 71 regresiona provjera; ispravljen CommonJS lint u test skripti.
+  Bez migracije, stvarnog brisanja, promjene ključeva ili deploya.
+- Provjere ove isporuke: svih 71 deletion provjera i 13 buyer/name testova
+  prolazi; TypeScript i ciljani ESLint prolaze. Cijeli lint nema grešaka,
+  uz pet ranijih upozorenja van izmijenjenih fajlova. `npm test` pokreće nove
+  regresije na početku, pa i dalje pada na starom navigacionom očekivanju
+  16 naspram stvarnih 17 stavki. To nije riješeno ovom isporukom.
+
+## 2026-12-18 — Lokalna ispravka fiskalnog identiteta stranog kupca
+
+- Fakture/avansi i POS (prvo slanje i obje retry putanje) koriste zajednički
+  `fiscal-buyer.ts`: domaći PIB/JMBG ostaje `Tin/MNE`; strani PDV broj ide kao
+  `Vat`, a strani poreski broj bez PDV identifikacije kao `Tax`. Nije svaki
+  inostrani kupac PDV obveznik. Podržana su postojeća `pdv_broj`,
+  `foreign_tax_number` i prepoznatljivi VAT brojevi u starom `pib` polju.
+- ISO alpha-2/alpha-3 šifra ili poznat naziv države mapira se u alpha-3. Nova
+  šifra ima prednost nad starim tekstualnim defaultom Crna Gora. Kod poznatog
+  VAT prefiksa može se odrediti država ako nema eksplicitne šifre; neslaganje
+  eksplicitne države/prefiksa i nepotpuni ino podaci blokiraju slanje, ne MNE
+  fallback. Prefiks i vodeće nule ostaju. Nema provjere registracije u VIES-u.
+- Postojeći udaljeni nacrt sa drugačijim IDType/IDNum/Country blokira se sa
+  `FISCAL_BUYER_SNAPSHOT_MISMATCH`; ne prepravlja se niti zamjenjuje automatski.
+  Uspješan/pending oporavak i serverski storno originala ostaju odvojeni.
+  POS action retry sada ponovo koristi postojeći API ID, umjesto novog nacrta.
+- Read-only izlazi korisnika: IF-2026-0002 (`a4dd0234-0088-4940-92ae-a6415c5a572e`)
+  ima jedan FAILED pokušaj i API ID `9f1ec2bb-5124-460d-af5e-12f425b38792`.
+  Arhiva istog broja/PU endpointa sadrži jednu razmjenu
+  `9a6c436bc94640109a87bae470d2490a`, odbijenu sa Code=11, bez FIC/JIKR-a;
+  poslato Tin/SK2120282813/MNE. Lokalno DRAFT/FiscalizationFailed, bez JIKR-a.
+  To je utvrđeno stanje dostupnih evidencija, ne odobrenje novog slanja.
+- Bez migracije, izmjene stvarnog partnera/snapshot-a/baze, deploya ili slanja
+  računa. Postojeće skraćivanje fiskalnog naziva i puni nazivi štampe ostaju.
+- TypeScript i ciljani ESLint su prošli; svih 13 ciljanih provjera
+  mapiranja/servisa i postojećih fiskalnih naziva prolazi. Kompletni `npm test` nije zelen:
+  postojeći navigacioni test očekuje 16 stavki menija, a aktuelni kod daje 17.
+  Proširene CJS regresije imaju i nepovezane ESM (Node 20.10) / Prisma mock
+  probleme na Windows-u; neizmijenjeni fajlovi tih testova nijesu popravljani.
+
 ## 2026-12-18 — Automatski fiskalni naziv do 50 znakova
 
 - Puni naziv artikla/usluge ostaje u lokalnom dokumentu i svim postojećim

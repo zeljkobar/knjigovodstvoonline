@@ -1,4 +1,5 @@
 import { confirmedFiscalContext } from "./fiscal-context-snapshot";
+import { fiscalBuyer, ensureFiscalBuyerSnapshot } from "./fiscal-buyer";
 import "server-only";
 
 import { randomUUID } from "crypto";
@@ -526,6 +527,8 @@ export async function createAndFiscalizePosSale(inputData: {
               grad: true,
               drzava: true,
               country_code: true,
+              country_name: true,
+              foreign_tax_number: true,
               telefon: true,
               email: true,
               is_foreign: true
@@ -864,20 +867,7 @@ export async function createAndFiscalizePosSale(inputData: {
         invoiceNumber: "",
         issueDateTime: now.toISOString(),
         currency: "EUR",
-        buyer: selectedBuyer?.pib
-          ? {
-              identificationType: "Tin",
-              identificationNumber: selectedBuyer.pib,
-              name: selectedBuyer.naziv,
-              address: selectedBuyer.adresa ?? null,
-              town: selectedBuyer.grad ?? null,
-              country:
-                selectedBuyer.drzava?.toUpperCase() === "CRNA GORA"
-                  ? "MNE"
-                  : selectedBuyer.country_code ?? "MNE",
-              taxIdentificationCode: selectedBuyer.pdv_broj ?? null
-            }
-          : null,
+        buyer: fiscalBuyer(selectedBuyer),
         supplyPeriodStart: day.toISOString().slice(0, 10),
         supplyPeriodEnd: day.toISOString().slice(0, 10),
         paymentDeadline: dueDate.toISOString().slice(0, 10),
@@ -1288,6 +1278,8 @@ export async function retryPosFiscalization(inputData: {
     let remote = remoteInvoiceId
       ? (await fiscalAdminApi.getInvoice(remoteInvoiceId, actor)).data
       : null;
+    if (remote && ["ReadyForFiscalization", "FiscalizationFailed"].includes(remote.status))
+      ensureFiscalBuyerSnapshot(remote, fiscalBuyer(invoice.kupac));
     if (!remote) {
       const created = await fiscalAdminApi.createInvoice({
         companyId: link.fiscal_api_company_id,
@@ -1298,15 +1290,7 @@ export async function retryPosFiscalization(inputData: {
         invoiceNumber: "",
         issueDateTime: issuedAt.toISOString(),
         currency: invoice.valuta,
-        buyer: invoice.kupac.pib ? {
-          identificationType: "Tin",
-          identificationNumber: invoice.kupac.pib,
-          name: invoice.kupac.naziv,
-          address: invoice.kupac.adresa ?? null,
-          town: invoice.kupac.grad ?? null,
-          country: invoice.kupac.drzava?.toUpperCase() === "CRNA GORA" ? "MNE" : invoice.kupac.country_code ?? "MNE",
-          taxIdentificationCode: invoice.kupac.pdv_broj ?? null
-        } : null,
+        buyer: fiscalBuyer(invoice.kupac),
         supplyPeriodStart: invoice.datum_prometa.toISOString().slice(0, 10),
         supplyPeriodEnd: invoice.datum_prometa.toISOString().slice(0, 10),
         paymentDeadline: (invoice.datum_valute ?? invoice.datum_racuna).toISOString().slice(0, 10),

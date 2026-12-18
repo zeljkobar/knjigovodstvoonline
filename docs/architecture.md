@@ -1,5 +1,37 @@
 # Arhitektura sistema
 
+### Fiskalni identitet kupca — lokalna dopuna 18.12.2026.
+
+`fiscal-buyer.ts` je zajednička izlazna granica za fakture/avanse i POS,
+uključujući retry. Domaći PIB/JMBG: Tin; strani PDV broj: Vat; drugi strani
+poreski broj: Tax. Koristi `pdv_broj`, `foreign_tax_number`, odnosno postojeći
+`pib`. Prepoznatljiv VAT prefiks/format u legacy polju nije isto što i samo
+`is_foreign`; običan strani poreski broj se ne pretvara u VAT. Sintaksno
+prepoznavanje ne potvrđuje važenje broja ili registraciju u VIES-u.
+
+Država se uzima iz `country_code`, pa `country_name`, pa poznatog stranog
+teksta `drzava`; alpha-2 se prevodi u alpha-3. Stari tekstualni default Crna
+Gora ne nadjačava eksplicitnu stranu šifru. Kada eksplicitne države nema,
+prepoznatljiv VAT prefiks može dati državu. Eksplicitni konflikt, nepoznata
+država, nedostajući ino identifikator ili neispravan format daju jasne
+`BUYER_COUNTRY_*` / `BUYER_ID_*` greške bez create/slanja računa. Domaći
+anonimni POS ostaje bez Buyer elementa. Ne mijenjaju se stvarni partner,
+lokalni istorijski snapshot, iznosi, PDV obračun, prava niti tenant scope.
+
+Prije ponovnog slanja ReadyForFiscalization/FiscalizationFailed dokumenta
+provjeravaju se tri polja već sačuvanog udaljenog kupca. Ako se razlikuju od
+očekivanog mapiranja, `FISCAL_BUYER_SNAPSHOT_MISMATCH` zaustavlja slanje uz
+postojeći audit greške. Ne kreira se zamjena i ne mijenja se stari API ID.
+Pending/već uspješni odgovori ostaju u postojećem toku provjere/oporavka;
+storno preuzima istorijskog kupca originala u Fiscal API-ju. Promjena partnera
+ne smije retroaktivno mijenjati prihvaćen račun.
+
+Za raniji odbijeni nacrt prvo provjeriti lokalne pokušaje, sve povezane API
+ID-jeve i XML arhivu/odgovore. Tek zasebno odobren podržani postupak može
+riješiti stari nacrt; ne mijenjati bazu ručno, ne brisati fiskalne dokumente,
+ne oslobađati idempotency vezu niti automatski ponavljati slanje. Ova dopuna
+nema migraciju i nije produkcioni deployment.
+
 > Sažetak iz [`PROJEKAT_PLAN.md`](../PROJEKAT_PLAN.md) i
 > [`zadaci/00_MASTER_SPEC_Racunovodstveni_Program_AZURIRAN_KIF_KUF.md`](../zadaci/00_MASTER_SPEC_Racunovodstveni_Program_AZURIRAN_KIF_KUF.md).
 > Implementacioni status ciljano usklađen 2026-08-31.
@@ -1276,3 +1308,22 @@ Operativno: `npm ci` preuzima Puppeteer Chrome (ne preskakati njegov install scr
 Nova migracija je `20261120120000_fiscal_delivery`; obje tabele uklanjaju se prije firme u company purge-u i obuhvaćene su postojećim transferom agencije po firma_id. Uloga klijenta dobija odvojene platformske grupe za mail faktura, mail izvještaja i uređivanje adresara. Postojećim nalozima prava se ne proširuju automatski. Agencijski radnik dobija odgovarajuće module/akcije kroz postojeću matricu; admin agencije koristi svoje postojeće pravo unutar svoje firme.
 
 Provjere: `npm run test:fiscal-pdf` generiše sintetičke PDF-ove i rastere u `/tmp/fiscal-pdf-qa`; `node scripts/check-fiscal-delivery.cjs` provjerava bazu uz potpuni rollback i bez SMTP/API-ja. Nije potrebno dijeliti stvarne račune radi regresija.
+
+- Brisanje neuspjelog fiskalnog nacrta: `outgoing-invoice-delete.ts` provjerava
+  scope, godinu/PDV period i zavisnosti pod advisory/year lock-om. Failed bez
+  JIKR-a nije dovoljan: koristi postojeći read-only ključ za detalj i **sve**
+  stranice razmjena bez outcome/vremenskog filtera. Odbijanje se dokazuje samo
+  stabilnim `Complete/Rejected/Completed` zapisima za isti invoice/company/env.
+  Svaki Accepted (čak i kada je lokalni završetak Failed), timeout, nepoznat ili
+  nepotpun pokušaj, prazan/dupliran/skraćen/promijenjen skup blokira brisanje.
+  Dva prolaza istorije i ponovni detalj otkrivaju promjenu tokom provjere;
+  to nije tvrdnja o distribuiranoj transakciji sa Fiscal API-jem. Ograničenje
+  provjere je 500 zapisa/20 stranica; prekoračenje zahtijeva zasebnu provjeru.
+  Ako je coverage.partial, traže se validna Live granica, CreatedAt dokumenta
+  poslije nje i isključivo Live porijeklo. Stariji/nepotvrđeni dokaz ne daje
+  dozvolu. Odsutan read ključ ili `invoices:read`/`exchanges:read` takođe blokira
+  brisanje, bez fallback-a na write ključ ili automatske promjene prava.
+  Bez udaljenog ID-ja dozvoljene su samo poznate greške prije kreiranja;
+  generička greška/timeout nije dokaz. Soft delete i transakcioni audit čuvaju
+  broj, API ID, pokušaje i provjerene exchange ID-jeve. XML, fiskalni dokument
+  i arhiva na API-ju se ne brišu. Lista vodi na potvrdu u detaljima.

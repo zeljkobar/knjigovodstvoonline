@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { auditLog } from "@/lib/audit";
 import { fiscalAdminApi, FiscalAdminApiError } from "@/lib/fiscal-admin-api";
+import { fiscalBuyer, ensureFiscalBuyerSnapshot } from "@/lib/fiscal-buyer";
 import { posModule, requirePosContext } from "@/lib/pos";
 import {
   createAndFiscalizePosSale as createAndFiscalizePosSaleWithContext,
@@ -186,7 +187,7 @@ export async function retryPosFiscalization(formData: FormData) {
       ? (remoteInvoiceId
         ? await fiscalAdminApi.getInvoice(remoteInvoiceId, actor)
         : await fiscalAdminApi.createInvoiceStorno(invoice.original_invoice?.fiscal_api_invoice_id ?? "", { invoiceNumber: "", issueDateTime: retryIssuedAt.toISOString(), reason: invoice.correction_reason ?? "Ponovni pokušaj storna", confirmation: `CREATE_STORNO:${invoice.original_invoice?.fiscal_api_invoice_id}` }, attemptKey, actor))
-      : await fiscalAdminApi.createInvoice({
+      : remoteInvoiceId ? await fiscalAdminApi.getInvoice(remoteInvoiceId, actor) : await fiscalAdminApi.createInvoice({
       companyId: link.fiscal_api_company_id,
       businessUnitId: invoice.pos_register!.fiscal_business_unit_id,
       deviceId: invoice.pos_register!.fiscal_device_id,
@@ -195,7 +196,7 @@ export async function retryPosFiscalization(formData: FormData) {
       invoiceNumber: "",
       issueDateTime: retryIssuedAt.toISOString(),
       currency: invoice.valuta,
-      buyer: invoice.kupac.pib ? { identificationType: "Tin", identificationNumber: invoice.kupac.pib, name: invoice.kupac.naziv, address: invoice.kupac.adresa ?? null, town: invoice.kupac.grad ?? null, country: invoice.kupac.drzava?.toUpperCase() === "CRNA GORA" ? "MNE" : invoice.kupac.country_code ?? "MNE", taxIdentificationCode: invoice.kupac.pdv_broj ?? null } : null,
+      buyer: fiscalBuyer(invoice.kupac),
       supplyPeriodStart: invoice.datum_prometa.toISOString().slice(0, 10),
       supplyPeriodEnd: invoice.datum_prometa.toISOString().slice(0, 10),
       paymentDeadline: (invoice.datum_valute ?? invoice.datum_racuna).toISOString().slice(0, 10),
@@ -203,6 +204,8 @@ export async function retryPosFiscalization(formData: FormData) {
       payments: invoice.placanja.map((payment) => ({ paymentType: paymentTypes[payment.payment_method] ?? "Other", amount: Number(payment.amount), reference: payment.reference ?? invoice.interni_broj }))
     }, attemptKey, actor);
     remoteInvoiceId = created.data.id;
+    if (invoice.document_type !== "POS_RETURN" && ["ReadyForFiscalization", "FiscalizationFailed"].includes(created.data.status))
+      ensureFiscalBuyerSnapshot(created.data, fiscalBuyer(invoice.kupac));
     const confirmation = company.environment === "Production" ? `FISCALIZE_PRODUCTION:${ctx.firma.pib}:${created.data.id}` : `FISCALIZE_TEST:${created.data.id}`;
     const submitted = await fiscalAdminApi.fiscalizeInvoice(created.data.id, confirmation, actor);
     if (!submitted.data.isSuccess || submitted.data.status !== "Fiscalized" || !submitted.data.jikr) throw new FiscalAdminApiError(submitted.data.faultCode ?? "FISCALIZATION_FAILED", submitted.data.faultMessage ?? "Račun nije fiskalizovan.", submitted.correlationId);

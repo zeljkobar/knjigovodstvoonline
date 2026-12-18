@@ -1,5 +1,48 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## Brisanje neuspjelog fiskalnog nacrta
+
+- Dodata vidljiva akcija u listi i proširena potvrda u detaljima. Postojeća prava, scope, zaključavanja, zavisnosti i transakcioni audit ostaju obavezni.
+- Na pregledu otkriveno da Failed bez JIKR-a ne dokazuje odsustvo uspješnog PU
+  odgovora. Zatvoreno provjerom read-only detalja i svih stranica razmjena;
+  Accepted/LocalCompletion Failed, raniji Accepted iza kasnijeg Rejected,
+  nepotpuna istorija, nepoznat ishod i promjena dokaza zaustavljaju brisanje.
+- Pozitivna odluka traži stabilnu Complete/Rejected istoriju, odgovarajući
+  company/invoice/environment, završeno lokalno čuvanje i dokazanu pokrivenost.
+  Globalno partial istorija dozvoljena samo za dokument poslije Live granice
+  sa isključivo Live dokazima; stariji zapisi ostaju za ručnu provjeru.
+- Soft delete čuva broj i fiskalnu istoriju; audit dobija provjerene exchange
+  ID-jeve. 71 lokalna provjera pokriva i paginaciju, nedostupne dozvole,
+  vremenske/tenant konflikte, promjenu stanja i simulirani audit rollback.
+  CommonJS lint je označen odgovarajućim pravilom za regresioni harness.
+- Koristi se postojeći odvojeni read ključ, bez promjene dozvola ili write
+  ključa. Bez produkcionih upisa, stvarnog brisanja, slanja ili deploya.
+- Završne provjere: 71 deletion provjera, 13 buyer/name testova, `tsc --noEmit`
+  i ciljani ESLint prolaze; cijeli `npm run lint` nema grešaka (pet postojećih
+  upozorenja). `npm test` potvrđuje nove grupe i 55 početnih regresija, ali
+  šira TS grupa ostaje 169/170 zbog navigacije 17/16. Ostali problemi nijesu
+  prepravljani. Planer regenerisan iz CSV-a i provjeren; 42 lista.
+
+## 2026-12-18 — Strani kupac: VAT/TAX i stvarna država
+
+- Prvo povučen čist origin/main `a750653`. Uklonjeno ručno Tin/MNE mapiranje
+  iz faktura i POS-a; zajednički čisti mapper uzima postojeće poreske/PDV
+  podatke i ISO šifru države. VAT prepoznavanje je sintaksno, ne registracija.
+- Dodata zaštita starog udaljenog buyer snapshot-a i reuse postojećeg API ID-ja
+  na POS retry akciji; nema automatskog prepisivanja ili novog nacrta.
+- Direktni SSH BatchMode pristup odbijen; korisnik je dostavio read-only
+  arhivski i READ ONLY Prisma izlaz. Potvrđen jedan odbijeni pokušaj za
+  IF-2026-0002, jedan API ID, Tin/SK2120282813/MNE i bez JIKR-a. Prvi dijagnostički
+  UUID bio je pogrešno prepisan; ispravljen na a4dd0234 i upit ponovljen.
+- Dodati testovi mapiranja, domaće regresije, anonimnog POS-a, nejasnih podataka,
+  starog snapshot-a i stvarnog invoice/advance servisa sa simuliranim API-jem.
+- Nema produkcionih upisa, deploya, novog slanja, migracije ili rješavanja
+  stvarnog udaljenog nacrta. Commit/push ove lokalne isporuke odvojen je od deploya.
+- TypeScript i ESLint čisti. Ciljani buyer/name testovi prolaze. Širi suite
+  nije zelen zbog navigacionog očekivanja 16 naspram 17; dodatne stare CJS
+  grupe imaju ESM/Prisma mock probleme na Windows-u. Tokom rada pojavile su
+  se tuđe paralelne izmjene brisanja/prikaza fakture; ostavljene netaknute.
+
 ## 2026-12-18 — Automatski fiskalni naziv do 50 znakova
 
 - Puni naziv artikla/usluge ostaje u lokalnom dokumentu i svim postojećim

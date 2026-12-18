@@ -1,5 +1,20 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+- Lokalno završeno brisanje nacrta sa potvrđeno neuspjelom fiskalizacijom i
+  provjerom svih stranica istorije razmjena. Poslije posebno odobrenog deploya
+  provjeriti UI i postojeći read ključ (`invoices:read` + `exchanges:read`);
+  bez dostupnih/potpunih dokaza nema brisanja. Stariji slučajevi prije poznate
+  Live pokrivenosti idu na zasebnu provjeru. Stvarne fakture nijesu brisane.
+
+- Fiskalni identitet stranog kupca: lokalno povezano zajedničko mapiranje za
+  fakture, avanse i POS; ciljani testovi/TypeScript/ESLint prolaze. Širi suite
+  ima nepovezane stare padove koje treba riješiti odvojeno; deployment odvojeno.
+  Za IF-2026-0002 read-only evidencije pokazuju jedan odbijeni pokušaj bez
+  JIKR-a. API nacrt sa starim Tin/MNE snapshot-om nije promijenjen: prije
+  zamjene provjeriti aktuelno stanje kroz podržani postupak. Ne ponavljati
+  slanje samo zato što je partner ili mapiranje ispravljeno; nema automatske
+  zamjene, brisanja, novog idempotency ključa niti fiskalizacije.
+
 
 - 2026-12-18: Lokalno završeno automatsko skraćivanje izlaznog fiskalnog naziva
   na 50 Unicode znakova; puni naziv i štampa ostaju. Poslije deploya napraviti
