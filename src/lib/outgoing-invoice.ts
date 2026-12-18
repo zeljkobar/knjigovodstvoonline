@@ -110,6 +110,7 @@ export function calculateOutgoingInvoiceLineFromGross(input: {
   };
 }
 
-export function outgoingInvoiceStatusLabel(status: string) {
+export function outgoingInvoiceStatusLabel(status: string, fiscalStatus?: string) {
+  if (status === "DRAFT" && fiscalStatus === "Fiscalized") return "Fiskalizovana · Neproknjižena";
   return ({ DRAFT: "Nacrt", WAITING_KIF: "Čeka KIF", POSTED: "Prenesena u KIF", CANCELLED: "Stornirana" } as Record<string, string>)[status] ?? status;
 }
