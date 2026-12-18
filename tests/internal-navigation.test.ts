@@ -61,11 +61,51 @@ test("KIF/KUF je vidljiv sa pregledom bilo koje od dvije knjige", () => {
 test("admin agencije zadržava kompletan meni bez eksplicitne matrice", () => {
   const navigation = getAgencyNavigation("admin_agencije");
 
-  assert.equal(navigation.length, 16);
+  assert.equal(navigation.length, 17);
+  assert.equal(new Set(navigation.map((item) => item.section)).size, 17);
   assert.equal(navigation.some((item) => item.section === "dokumentacija"), true);
   assert.equal(navigation.some((item) => item.section === "osnovna-sredstva"), true);
   assert.equal(navigation.some((item) => item.section === "zavrsni-racun"), true);
   assert.equal(navigation.some((item) => item.section === "korisnici"), true);
+  assert.equal(navigation.some((item) => item.section === "irms"), true);
+});
+
+test("admin agencije vidi IRMS i sve njegove podmenije bez eksplicitnih dozvola", () => {
+  const navigation = getAgencyNavigation("admin_agencije", new Set());
+  const irms = navigation.find((item) => item.section === "irms");
+  assert.equal(irms?.href, "/agencija/irms");
+  assert.equal(irms?.label, "IRMS");
+
+  const subNavigation = getSubNavigation("irms", "admin_agencije", new Set());
+  assert.deepEqual(subNavigation.map((item) => item.href), [
+    "/agencija/irms/prijave",
+    "/agencija/irms/analiticka-kartica",
+    "/agencija/irms/obaveze",
+    "/agencija/irms/osiguranici"
+  ]);
+  for (const parent of ["/agencija/irms/prijave", "/agencija/irms/osiguranici"]) {
+    const children = subNavigation.find((item) => item.href === parent)?.children;
+    assert.ok(children?.length, "IRMS podmeni mora imati dostupne kategorije/poglede.");
+    assert.equal(children.every((item) => item.href.startsWith(parent)), true);
+  }
+});
+
+test("radnik ne vidi IRMS meni ni podmenije ni uz prava izvještaja i IRMS/wildcard vrijednosti", () => {
+  for (const permissions of [
+    new Set<string>(),
+    new Set(["izvjestaji:view"]),
+    new Set(["izvjestaji:view", "pdv:view", "plate:view", "irms:view", "irms:manage", "*"])
+  ]) {
+    assert.equal(getAgencyNavigation("korisnik_agencije", permissions).some((item) => item.section === "irms"), false);
+    assert.deepEqual(getSubNavigation("irms", "korisnik_agencije", permissions), []);
+  }
+});
+
+test("klijent ne vidi IRMS meni ni podmenije bez obzira na dostavljenu matricu dozvola", () => {
+  for (const permissions of [new Set<string>(), new Set(["izvjestaji:view", "irms:view", "irms:manage", "*"])]) {
+    assert.equal(getAgencyNavigation("klijent", permissions).some((item) => item.section === "irms"), false);
+    assert.deepEqual(getSubNavigation("irms", "klijent", permissions), []);
+  }
 });
 
 test("blagajna traži pregled putnih naloga; klijent nema ovaj meni", () => {

@@ -1,5 +1,20 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## 2026-12-18 — Ispravka navigacionog očekivanja i IRMS meni testovi
+
+- Ranije dodat IRMS povećao je admin meni sa 16 na 17 stavki. Usklađeno
+  očekivanje i provjereno odsustvo duplikata; produkcijski kod nije mijenjan.
+- Dodata provjera IRMS linka, četiri admin podmenija i njihovih kategorija.
+  Posebne regresije uskraćuju meni/podmenije radniku i klijentu i kada imaju
+  prava izvještaja ili proslijeđena IRMS/wildcard prava. Backend autorizacija
+  ostaje nezavisna i nepromijenjena.
+- Svih 15 ciljanih navigacionih testova, kompletna TypeScript grupa 173/173,
+  `tsc --noEmit` i ESLint testa prolaze. `npm test` nije potpuno zelen:
+  kasnija grupa ima 40/48 prolaznih (5 Node 20/Puppeteer ESM padova,
+  2 mocka osnovnih sredstava i 1 mail mock); runner tu staje.
+  Nema produkcionih upisa,
+  migracije, deploymenta niti ponovnog slanja fiskalnog računa.
+
 ## Brisanje neuspjelog fiskalnog nacrta
 
 - Dodata vidljiva akcija u listi i proširena potvrda u detaljima. Postojeća prava, scope, zaključavanja, zavisnosti i transakcioni audit ostaju obavezni.

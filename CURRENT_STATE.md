@@ -1,5 +1,23 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## 2026-12-18 — Usklađen navigacioni test i IRMS meni regresije
+
+- Očekivanje kompletnog menija administratora usklađeno sa 17 jedinstvenih
+  stavki, uključujući ranije dodati IRMS. Dodatne provjere potvrđuju admin
+  IRMS link, četiri podmenija i njihove kategorije/poglede.
+- Radnik i klijent ne vide IRMS ni njegove podmenije, sa praznom matricom,
+  pravima izvještaja ili proslijeđenim IRMS/wildcard pravima. Ovo su testovi
+  prikaza; nijesu zamjena za serversku autorizaciju. Aplikacijska pravila
+  pristupa, role, baza i meni nijesu mijenjani.
+- `npm run test:internal-navigation`: svih 15 testova prolazi; raniji pad
+  16/17 je riješen. `tsc --noEmit` i ESLint izmijenjenog testa prolaze.
+  U `npm test` prolaze 71 provjera brisanja, 13 fiskalnih, 55 IRMS,
+  173 TypeScript i 43 računovodstvena testa. Runner se zatim zaustavlja
+  na 8 nepovezanih padova od 48 testova sljedeće grupe: 5 PDF testova
+  (`ERR_REQUIRE_ESM`, Puppeteer na Node 20.10.0), 2 mocka osnovnih sredstava
+  i 1 mail mock. Preostale grupe zato nijesu izvršene; puni suite nije zelen.
+  Bez migracije, produkcionih promjena ili deploymenta.
+
 ## Brisanje nacrta nakon neuspjele fiskalizacije
 
 - Lokalno dodato Obriši nacrt u listu izlaznih faktura, sa potvrdom u detaljima.

@@ -1,5 +1,11 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+- Navigacioni pad 16/17 riješen: kompletan admin meni ima 17 jedinstvenih
+  stavki. Dodate IRMS meni/podmeni regresije za admina, radnika i klijenta;
+  ciljana grupa 15/15, kompletna TypeScript grupa 173/173. Posebno riješiti
+  8 padova naredne PDF/osnovna sredstva/mail grupe (Node 20 ESM i mockovi),
+  pa ponoviti puni suite i njegove preostale grupe. Deployment ostaje odvojen.
+
 - Lokalno završeno brisanje nacrta sa potvrđeno neuspjelom fiskalizacijom i
   provjerom svih stranica istorije razmjena. Poslije posebno odobrenog deploya
   provjeriti UI i postojeći read ključ (`invoices:read` + `exchanges:read`);
