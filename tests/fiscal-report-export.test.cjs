@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Export backend access guards. */
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {sourceLoader}=require('./helpers/source-loader.cjs');
+const {sourceLoader,noBrowser}=require('./helpers/source-loader.cjs');
 function route({channels=['OFFICE','POS'],context=true,oversized=false}={}) {
  let writes=0,reads=0,required;
  const load=sourceLoader({
+  puppeteer:noBrowser,
   '@/lib/agency-fiscal-report':{getAgencyFiscalReportContext:async action=>{required=action;return context?{user:{id:'u',agencija_id:'a'},firma:{id:'f',naziv:'Firma',pib:'001'},year:{id:'y'},channels}:null;}},
   '@/lib/direct-portal-reports':{
    parseDirectPortalReportFilters:params=>({periodFrom:'2026-01-01',periodTo:'2026-12-31',invalidPeriod:params.od==='invalid',salesChannel:params.kanal||'',environment:'Production'}),

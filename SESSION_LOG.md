@@ -1,5 +1,25 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## Zaštita brisanja: prva odbijena razmjena i neposlati nacrt
+
+- Zajednička transakcijska provjera za sajt i pregled prije uklanjanja.
+  Posebna potvrda administratora važi samo za otkazivanje neposlatog nacrta.
+  Dva lokalna uklanjanja i audit u jednoj transakciji. Bez fizičkog brisanja.
+- Lokalno prošlo 544/544 testova, 95 provjera brisanja i TypeScript.
+  ESLint bez grešaka, pet ranijih upozorenja. Privatna komanda izvan repoa
+  testirana simulacijom pregleda, primjene, promjene pokušaja, pojave JIKR-a
+  i pada audita. Bez deploya, izmjene produkcije ili slanja računa.
+
+## Lokalna ispravka testnih zavisnosti
+
+- Reprodukovano 8 padova u grupi od 48. Ispravljene Windows putanje u
+  testnom loaderu, izolovano učitavanje Puppeteera i prilagođen test
+  računovodstvene štampe za Node 20.10. U narednoj grupi riješeno još
+  pet padova CSV/XLSX testova zbog iste zavisnosti od Puppeteera.
+- Lokalni `npm test`: 544/544 bez preskakanja, sve dodatne skripte prolaze.
+  Ciljano na Node 24: 66/66. ESLint: 0 grešaka, 5 ranijih upozorenja.
+  Mijenjani su samo testovi i dokumentacija; bez produkcionih radnji.
+
 ## 2026-12-18 — Ispravka navigacionog očekivanja i IRMS meni testovi
 
 - Ranije dodat IRMS povećao je admin meni sa 16 na 17 stavki. Usklađeno

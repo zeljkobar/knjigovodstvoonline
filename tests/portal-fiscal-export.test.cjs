@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Portal XLSX and CSV permission contract. */
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {sourceLoader}=require('./helpers/source-loader.cjs');
+const {sourceLoader,noBrowser}=require('./helpers/source-loader.cjs');
 function fixture({deny=false,invalid=false,large=false}={}) {
  let checks=0,reads=0,audits=[],writtenKind;
  const load=sourceLoader({
+ puppeteer:noBrowser,
  '@/lib/direct-portal':{requireDirectPortalContext:async permission=>{checks++;assert.deepEqual(permission,{modul:'izvjestaji',akcija:'export'});if(deny)throw Error('DENIED');return{user:{id:'u',agencija_id:'a'},firma:{id:'f',naziv:'Firma',pib:'001'},year:{id:'y'}};}},
  '@/lib/fiscal-export-data':{loadBoundedFiscalExport:async(context,filters,kind)=>{reads++;assert(['promet','artikli','placanja','zurnal','korekcije','kupci','operateri','uredjaji','jedinice','avansi'].includes(kind));assert.equal(context.firma.id,'f');assert.equal(filters.environment,'Test');return large?null:{documents:[],advances:[],items:[],payments:[],channels:[]};}},
  '@/lib/direct-portal-reports':{parseDirectPortalReportKind:v=>['promet','artikli','placanja','zurnal','korekcije','kupci','operateri','uredjaji','jedinice','avansi'].includes(v)?v:null,parseDirectPortalReportFilters:()=>({environment:'Test',periodFrom:'2026-10-01',periodTo:'2026-10-31',invalidPeriod:invalid}),directPortalCsv:()=> 'CSV'},

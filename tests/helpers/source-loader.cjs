@@ -4,11 +4,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const ts = require('typescript');
+// Opt in for HTML/CSV/XLSX tests only. The Chromium smoke test uses real Puppeteer.
+exports.noBrowser = Object.freeze({
+  launch() { throw new Error('Unexpected browser launch in a non-rendering test'); }
+});
 exports.sourceLoader = function sourceLoader(mocks = {}) {
   const cache = new Map();
   function load(file) {
     const filename = path.resolve(file);
-    const alias = '@/'+path.relative(path.resolve('src'), filename).replace(/\.tsx?$/, '');
+    // Relative imports and @/ imports must use the same mock key on Windows and POSIX.
+    const alias = '@/'+path.relative(path.resolve('src'), filename).split(path.sep).join('/').replace(/\.tsx?$/, '');
     if (Object.hasOwn(mocks, alias)) return mocks[alias];
     if (cache.has(filename)) return cache.get(filename).exports;
     const mod = new Module(filename, module);

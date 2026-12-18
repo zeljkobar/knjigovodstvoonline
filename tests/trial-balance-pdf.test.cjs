@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {sourceLoader}=require('./helpers/source-loader.cjs');
+const {sourceLoader,noBrowser}=require('./helpers/source-loader.cjs');
 function fixture(allowed=true){
  let query;
  const load=sourceLoader({
+ puppeteer:noBrowser,
  '@/lib/auth':{requireAnyRole:async()=>({id:'u',agencija_id:'a',rola:'admin_agencije'})},
  '@/lib/work-context':{readWorkContext:async()=>({firmaId:'f',poslovnaGodinaId:'y'})},
  '@/lib/permissions':{hasAnyPermissionSet:async()=>allowed},

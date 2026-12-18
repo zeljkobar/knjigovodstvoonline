@@ -523,7 +523,9 @@ export async function deleteOutgoingInvoiceDraft(formData: FormData) {
   const ctx = await context("delete", text(formData.get("firma_id")));
   const id = text(formData.get("faktura_id"));
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) redirect("/agencija/robno/izlazne-fakture?poruka=nije_nacrt");
-  const result = await deleteOutgoingInvoiceDraftDocument({ agencijaId: ctx.user.agencija_id!, firmaId: ctx.firma.id, yearId: ctx.year.id, userId: ctx.user.id }, id);
+  const cancelUnsubmitted = text(formData.get("cancel_unsubmitted")) === id;
+  if (cancelUnsubmitted && ctx.user.rola !== "admin_agencije") detail(id, "prava");
+  const result = await deleteOutgoingInvoiceDraftDocument({ agencijaId: ctx.user.agencija_id!, firmaId: ctx.firma.id, yearId: ctx.year.id, userId: ctx.user.id }, id, cancelUnsubmitted);
   revalidatePath("/agencija/robno/izlazne-fakture");
   revalidatePath(`/agencija/robno/izlazne-fakture/${id}`);
   if (result !== "obrisana") detail(id, result);

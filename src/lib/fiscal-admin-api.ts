@@ -267,6 +267,12 @@ export const fiscalReviewApi = {
 };
 
 export const fiscalAdminApi = {
+  cancelUnsubmitted(actor: FiscalActor, id: string) {
+    const invoiceId = fiscalResourceId(id);
+    return fiscalRequest<FiscalInvoice>("/api/v1/fiscal/invoices/" + invoiceId + "/cancel-unsubmitted", actor, {
+      method: "POST", redirect: "error", body: JSON.stringify({ confirmation: "CANCEL_UNSUBMITTED:" + invoiceId })
+    });
+  },
   listCompanies(actor: FiscalActor) {
     return fiscalRequest<FiscalCompany[]>("/api/v1/admin/companies", actor);
   },

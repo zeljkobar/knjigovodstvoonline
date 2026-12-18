@@ -3,6 +3,16 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const React=require('react');
 const {sourceLoader}=require('./helpers/source-loader.cjs');
+function loadAccountingPrint(load) {
+ const file='src/lib/accounting-print-pdf.tsx';
+ if (process.getBuiltinModule) return load(file);
+ // Older local Node 20 lacks this lookup. Keep the real createRequire and React renderer.
+ process.getBuiltinModule = name => {
+  assert.equal(name, 'module');
+  return require('node:module');
+ };
+ try { return load(file); } finally { delete process.getBuiltinModule; }
+}
 function fixture({allowed=true,ready=true}={}) {
  const calls={audit:[],templates:[],permissions:[],renders:[]};
  const template=kind=>({__esModule:true,default:async props=>{calls.templates.push({kind,props});return React.createElement('main',{'data-pdf-ready':ready},React.createElement('div',{className:'print-toolbar'},React.createElement(()=>{throw Error('Client controls must not render');})),React.createElement('h1',null,'Kupci <test>'));}});
@@ -15,7 +25,7 @@ function fixture({allowed=true,ready=true}={}) {
  '@/lib/audit':{auditLog:async a=>calls.audit.push(a)},
  '@/lib/fiscal-pdf':{htmlPdf:async html=>{calls.renders.push(html);return Buffer.from('%PDF-test');}},
  ...Object.fromEntries(['dnevnik-knjizenja','kartica-konta','kif','kuf','nalozi'].map(kind=>['@/components/accounting-print/'+kind,template(kind)]))
- });return {lib:load('src/lib/accounting-print-pdf.tsx'),calls,load};
+ });return {lib:loadAccountingPrint(load),calls,load};
 }
 test('all accounting exports preserve filters, require export and audit the scoped document',async()=>{
  for(const kind of ['dnevnik-knjizenja','kartica-konta','kif','kuf','nalozi']) {

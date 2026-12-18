@@ -1,5 +1,40 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## Uklanjanje neuspjelih nacrta izlaznih faktura
+
+- U detalju izabrati **Obriši nacrt** i potvrditi. Dokument, interni broj,
+  pokušaji, fiskalne razmjene i audit ostaju sačuvani. Nema slanja PU ni storna.
+- Odbijen dokument: dvije stabilne provjere svih stranica i detalja. P1
+  `availableSince` je prva Live razmjena, ne trenutak kreiranja nacrta.
+  Prije te granice prihvata se samo jedan potpuni Live odgovor na samoj
+  granici (Rejected, Completed, HTTP 500 SOAP_FAULT) uz jedini FAILED
+  pokušaj br. 1, env:CLIENT, isti API dokument, firmu, okruženje, korelaciju,
+  razmjenu i vremena unutar lokalnog pokušaja. IKOF odbijenog zahtjeva
+  nije JIKR. Stariji nepovezani, nepotpuni i nejasni slučajevi ostaju blokirani.
+- Neposlat dokument: svi neuspjeli pokušaji vezani za isti ID, posljednja
+  greška VALIDATION_ERROR, bez IKOF/JIKR, QR-a ili razmjena. Za
+  ReadyForFiscalization administrator agencije mora posebno potvrditi
+  otkazivanje. Samo tada aplikacija koristi postojeći operativni ključ
+  (`invoices:storno` za firmu) za POST `cancel-unsubmitted`.
+  Poseban ključ za čitanje provjerava Cancelled i praznu istoriju.
+  Otkazivanje se ne vraća lokalnim rollbackom. Poslije prekida prvo ponovo
+  provjeriti status. Već potvrđeni Cancelled ne šalje novi POST.
+- Prava, firma, otvorena godina i PDV period, veze sa knjiženjima,
+  zalihama i drugim dokumentima ostaju obavezne provjere.
+
+## Lokalne regresije za štampu, osnovna sredstva i mail
+
+- `npm test` na Windows/Node 20.10.0 prolazi: 544/544 bez preskakanja,
+  uključujući prethodno zaustavljene grupe 48/48 i 212/212. Prolaze i 71
+  provjera brisanja nacrta, matrica prava i provjera pokrivenosti brisanja firme.
+  Na Node 24 dodatno potvrđeno 66/66 ciljanih testova.
+- Testni loader koristi iste `@/` ključeve za relativne importe na Windowsu
+  i POSIX-u. HTML/CSV/XLSX testovi ne pokreću Chromium. Samo pri učitavanju
+  testa računovodstvene štampe na starijem Node 20 koristi se pravi `node:module`
+  kao zamjena za nedostupni `process.getBuiltinModule`. Ovo ne mijenja zahtjeve
+  aplikacije za Node niti zamjenjuje zasebni test stvarnog PDF renderovanja.
+- Nema izmjena aplikacije, baze, produkcije ni fiskalnih dokumenata.
+
 ## 2026-12-18 — Usklađen navigacioni test i IRMS meni regresije
 
 - Očekivanje kompletnog menija administratora usklađeno sa 17 jedinstvenih

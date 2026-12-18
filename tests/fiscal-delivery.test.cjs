@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Durable delivery and privacy regression tests. */
 const {test}=require('node:test'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
-const {sourceLoader}=require('./helpers/source-loader.cjs');
+const {sourceLoader,noBrowser}=require('./helpers/source-loader.cjs');
 const context={surface:'PORTAL',user:{id:'user',agencija_id:'agency'},firma:{id:'firm'},year:{id:'year'},channels:['OFFICE']};
 function queueFixture({allowed=true,auditFails=false}={}){
  let row={id:'draft',agencija_id:'agency',firma_id:'firm',poslovna_godina_id:'year',povrsina:'PORTAL',korisnik_id:'user',status:'DRAFT',prilog:Buffer.from('pdf'),expires_at:new Date(Date.now()+86400000),sha256:'hash',izvor:{type:'invoice',channels:['OFFICE'],partnerKey:'partner'}};let contacts=0;
@@ -35,7 +35,8 @@ test('worker rechecks author rights, never resends a completed claim and preserv
  }finally{for(const key of Object.keys(process.env))if(!(key in env))delete process.env[key];Object.assign(process.env,env);}
 });
 test('PDF report escapes customer strings and renders money from shared Excel sheets with exact decimals',()=>{
- const pdf=sourceLoader()('src/lib/fiscal-pdf.ts');const report={filters:{environment:'Test',periodFrom:'2026-01-01',periodTo:'2026-12-31'},totals:{ordinaryCount:1,correctionCount:0,salesGross:18150n,correctionsGross:0n,base:15000n,vat:3150n,gross:18150n},documents:[{id:'id',localNumber:'001',officialNumber:'official',date:new Date('2026-10-01Z'),documentType:'INVOICE',channel:'OFFICE',register:'',buyer:'<script>x</script>',buyerTaxNumber:'001',base:15000n,vat:3150n,gross:18150n,lines:[]}],taxes:[]};const html=pdf.fiscalReportHtml(report,{naziv:'Firma',pib:'001'},new Date(),'promet');assert.match(html,/181,50/);assert.match(html,/TESTNO OKRUŽENJE/);assert.doesNotMatch(html,/<script>x/);assert.match(html,/&lt;script&gt;/);
+ const pdf=sourceLoader({puppeteer:noBrowser})('src/lib/fiscal-pdf.ts');
+ const report={filters:{environment:'Test',periodFrom:'2026-01-01',periodTo:'2026-12-31'},totals:{ordinaryCount:1,correctionCount:0,salesGross:18150n,correctionsGross:0n,base:15000n,vat:3150n,gross:18150n},documents:[{id:'id',localNumber:'001',officialNumber:'official',date:new Date('2026-10-01Z'),documentType:'INVOICE',channel:'OFFICE',register:'',buyer:'<script>x</script>',buyerTaxNumber:'001',base:15000n,vat:3150n,gross:18150n,lines:[]}],taxes:[]};const html=pdf.fiscalReportHtml(report,{naziv:'Firma',pib:'001'},new Date(),'promet');assert.match(html,/181,50/);assert.match(html,/TESTNO OKRUŽENJE/);assert.doesNotMatch(html,/<script>x/);assert.match(html,/&lt;script&gt;/);
 });
 test('invoice PDF refuses mismatched API identity and unconfirmed or inconsistent amounts before rendering',async()=>{
  const local={fiscal_api_invoice_id:'id',fiscal_environment:'Test',jikr:'jikr',iic:'iic',issuer_snapshot:{naziv:'Firm',pib:'001'},interni_broj:'001',firma:{fiscalCompanyLink:{fiscal_api_company_id:'company'}}};

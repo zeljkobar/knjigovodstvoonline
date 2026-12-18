@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- Historical group and export contracts. */
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {sourceLoader}=require('./helpers/source-loader.cjs');
+const {sourceLoader,noBrowser}=require('./helpers/source-loader.cjs');
 const {fiscalContextRows}=sourceLoader()('src/lib/fiscal-report-context-groups.ts');
 const context=(extra={})=>({apiCompanyId:'company',environment:'Test',businessUnitCode:'UNIT',deviceCode:'001',operatorCode:'OP',...extra});
 const doc=(extra={})=>({id:'i',localNumber:'1',officialNumber:'1',date:new Date('2026-10-01Z'),documentType:'INVOICE',channel:'OFFICE',register:'',buyer:'Kupac',buyerTaxNumber:'001',lines:[],paymentMethods:[],correction:false,base:100n,vat:21n,gross:121n,fiscalContext:context(),...extra});
@@ -57,6 +57,7 @@ test('portal CSV carries grouped codes and totals under its export permission an
   let exported,audit;
   const data=report([doc(),doc({id:'missing',fiscalContext:null})]);
   const load=sourceLoader({
+   puppeteer:noBrowser,
  '@/lib/fiscal-report-detail':{loadReportRegisters:async()=>[]},
    '@/lib/direct-portal':{requireDirectPortalContext:async permission=>{assert.equal(permission.akcija,'export');return{user:{id:'u',agencija_id:'a'},firma:{id:'f'},year:{id:'y'}};}},
    '@/lib/direct-portal-reports':{parseDirectPortalReportKind:v=>v,parseDirectPortalReportFilters:()=>data.filters,directPortalCsv:rows=>{exported=rows;return'CSV';},directPortalReportChannelLabels:{},directPortalReportDocumentLabels:{},directPortalReportPaymentLabels:{}},

@@ -4,6 +4,7 @@ const Module = require('node:module');
 const assert = require('node:assert/strict');
 const ts = require('typescript');
 
+let cancellations = 0, cancelFailure = false;
 let changes = 0, audits = 0, period = null, movement = null;
 let remote = null, remoteAfter = null, remoteError = false, historyError = false, auditError = false;
 let remoteReads = 0, historyReads = 0, coverage = null, history = [], historyPageSize = 25, pageOverride = null;
@@ -44,7 +45,14 @@ mod.require = name => {
     audits++; lastAudit = entry;
   } };
   if (name === './fiscal-admin-api') return {
-    // A writer/PU/mutating call is not even available in this harness.
+    fiscalAdminApi: {
+      cancelUnsubmitted: async (actor, id) => {
+        assert.equal(id, 'remote'); assert.equal(actor.id, 'user'); cancellations++;
+        if (cancelFailure) throw Error('timeout');
+        remote = { ...remote, status: 'Cancelled' };
+        return { data: remote };
+      }
+    },
     fiscalReviewApi: {
       invoice: async (actor, id) => {
         assert.equal(actor.id, 'user'); assert.equal(id, 'remote'); remoteReads++;
@@ -85,16 +93,16 @@ const failed = {
 };
 const rejected = {
   exchangeId: 'exchange', invoiceId: 'remote', companyId: 'company', environment: 'Production',
-  operation: 'RegisterInvoice', startedAt: '2026-10-02T10:01:00Z', completedAt: '2026-10-02T10:01:01Z',
+  correlationId: 'corr', error: { code: 'SOAP_FAULT' }, operation: 'RegisterInvoice', startedAt: '2026-10-02T10:01:00Z', completedAt: '2026-10-02T10:01:01Z',
   outcome: 'Rejected', evidenceState: 'Complete', localCompletion: 'Completed', provenance: 'Live', puHttpStatus: 500
 };
 const remoteFailed = {
   id: 'remote', companyId: 'company', status: 'FiscalizationFailed', jikr: null,
   createdAt: '2026-10-02T10:00:00Z', environment: 'Production', diagnosticsAvailability: 'Indexed',
-  lastAttempt: { outcome: 'Rejected', exchangeId: 'exchange', completedAt: rejected.completedAt }
+  iic: 'iic', lastAttempt: { correlationId: 'corr', startedAt: rejected.startedAt, outcome: 'Rejected', exchangeId: 'exchange', completedAt: rejected.completedAt }
 };
 function resetRemote() {
-  invoice = { ...failed, fiscal_api_invoice_id: 'remote',
+  invoice = { ...failed, fiscal_environment: 'Production', fiscal_api_invoice_id: 'remote',
     fiskalni_pokusaji: [{ ...failed.fiskalni_pokusaji[0], fiscal_api_invoice_id: 'remote' }] };
   remote = remoteFailed; remoteAfter = null; remoteError = false; historyError = false; pageOverride = null;
   remoteReads = 0; historyReads = 0; historyPageSize = 25;
@@ -168,6 +176,65 @@ function resetRemote() {
   resetRemote(); invoice = { ...invoice, fiskalni_pokusaji: [{ status: 'SUCCEEDED', finished_at: new Date() }] }; await blocked();
   resetRemote(); invoice = { ...invoice, fiskalni_pokusaji: [{ status: 'FAILED', finished_at: new Date(), fiscal_api_invoice_id: 'other' }] }; await blocked();
 
+  const scope = { agencijaId: 'agency', firmaId: 'firm', yearId: 'year', userId: 'user' };
+  const check = options => mod.exports.removeDraftInTransaction(tx, scope, 'invoice', options);
+  function boundary() {
+    resetRemote();
+    coverage = { partial: true, availableSince: rejected.startedAt };
+    const a = invoice.fiskalni_pokusaji[0];
+    Object.assign(a, { correlation_id: 'corr', attempt_number: 1, error_code: 'env:CLIENT',
+      started_at: new Date(remote.createdAt), finished_at: new Date(rejected.completedAt) });
+  }
+  boundary(); await deleted();
+  for (const patch of [{ correlationId: 'other' }, { error: null }, { puHttpStatus: 200 },
+    { startedAt: '2026-10-02T10:01:00.0001Z' }, { provenance: 'Backfill' }]) {
+    boundary(); history = [{ ...rejected, ...patch }]; await blocked();
+  }
+  for (const patch of [{ attempt_number: 2 }, { correlation_id: '' }, { started_at: new Date(rejected.startedAt) },
+    { error_code: 'INTERNAL_SERVER_ERROR' }, { finished_at: new Date(remoteFailed.createdAt) }]) {
+    boundary(); Object.assign(invoice.fiskalni_pokusaji[0], patch); await blocked();
+  }
+  boundary(); invoice.fiscal_environment = 'Test'; await blocked();
+  boundary(); invoice.fiskalni_pokusaji.push({ ...invoice.fiskalni_pokusaji[0], attempt_number: 2 });
+  invoice._count = { ...invoice._count, fiskalni_pokusaji: 2 }; await blocked();
+  boundary(); remote = { ...remote, lastAttempt: { ...remote.lastAttempt, correlationId: 'other' } }; await blocked();
+  boundary(); assert.equal(await check({ preview: true, operatorCheck: { exchangeId: 'other', iic: 'iic' } }), 'fiskalni_status_nepotvrdjen');
+  assert.equal(cancellations, 0);
+  function ready() {
+    boundary();
+    remote = { ...remote, status: 'ReadyForFiscalization', iic: null, lastAttempt: null, diagnosticsAvailability: 'NotRecorded' };
+    history = [];
+    const a = invoice.fiskalni_pokusaji[0];
+    a.error_code = 'INTERNAL_SERVER_ERROR';
+    invoice.fiskalni_pokusaji.push({ ...a, correlation_id: 'corr2', attempt_number: 2, error_code: 'VALIDATION_ERROR' });
+    invoice._count = { ...invoice._count, fiskalni_pokusaji: 2 };
+    cancelFailure = false;
+  }
+  const opt = { cancelUnsubmitted: true, operatorCheck: 'unsubmitted' };
+  ready(); await blocked('potvrdi_otkazivanje');
+  const unchanged = [changes, audits];
+  assert.deepEqual(await check({ ...opt, preview: true }), { status: 'ReadyForFiscalization', exchanges: [] });
+  for (const patch of [{ iic: 'signed' }, { jikr: 'ok' }, { lastAttempt: {} }, { lastPuError: {} },
+    { diagnosticsAvailability: 'Partial' }, { qrCodeData: 'qr' }, { environment: 'Test' }]) {
+    ready(); remote = { ...remote, ...patch };
+    assert.equal(await check(opt), 'fiskalni_status_nepotvrdjen'); cases++;
+  }
+  ready(); history = [rejected]; assert.equal(await check(opt), 'fiskalni_status_nepotvrdjen');
+  ready(); invoice.fiskalni_pokusaji[1].error_code = 'FISCAL_API_TIMEOUT';
+  assert.equal(await check(opt), 'fiskalni_status_nepotvrdjen');
+  ready(); pageOverride = (data, n) => n === 2 ? { ...data, totalCount: 1 } : data;
+  assert.equal(await check(opt), 'fiskalni_status_nepotvrdjen');
+  assert.equal(cancellations, 0);
+  ready(); cancelFailure = true; assert.equal(await check(opt), 'fiskalni_status_nepotvrdjen');
+  assert.equal(cancellations, 1);
+  ready(); pageOverride = (data, n) => n === 3 ? { ...data, totalCount: 1 } : data;
+  assert.equal(await check(opt), 'fiskalni_status_nepotvrdjen');
+  assert.deepEqual([changes, audits], unchanged);
+  pageOverride = null; await deleted(); assert.equal(cancellations, 2);
+  ready(); assert.equal(await check(opt), 'obrisana'); assert.equal(cancellations, 3);
+  assert.equal(lastAudit.novaVrijednost.provjereni_udaljeni_status, 'Cancelled');
+  assert.deepEqual(lastAudit.novaVrijednost.provjerene_razmjene, []);
+  cases++;
   resetRemote(); auditError = true;
   const before = [changes, audits]; await assert.rejects(run(), /audit transaction failure/);
   assert.deepEqual([changes, audits], before); auditError = false; cases++;

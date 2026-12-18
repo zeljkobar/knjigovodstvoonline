@@ -1,20 +1,24 @@
 # NEXT_STEPS.md — šta dalje raditi
 
-- Navigacioni pad 16/17 riješen: kompletan admin meni ima 17 jedinstvenih
-  stavki. Dodate IRMS meni/podmeni regresije za admina, radnika i klijenta;
-  ciljana grupa 15/15, kompletna TypeScript grupa 173/173. Posebno riješiti
-  8 padova naredne PDF/osnovna sredstva/mail grupe (Node 20 ESM i mockovi),
-  pa ponoviti puni suite i njegove preostale grupe. Deployment ostaje odvojen.
+- Navigacija, IRMS i raniji padovi PDF/osnovna sredstva/mail testova riješeni.
+  Lokalni `npm test` prolazi do kraja (544/544). Integracioni testovi sa zasebnom
+  testnom bazom i stvarnim Chromiumom nijesu dio ove provjere.
 
 - Lokalno završeno brisanje nacrta sa potvrđeno neuspjelom fiskalizacijom i
   provjerom svih stranica istorije razmjena. Poslije posebno odobrenog deploya
   provjeriti UI i postojeći read ključ (`invoices:read` + `exchanges:read`);
   bez dostupnih/potpunih dokaza nema brisanja. Stariji slučajevi prije poznate
-  Live pokrivenosti idu na zasebnu provjeru. Stvarne fakture nijesu brisane.
+  Live pokrivenosti ostaju blokirani osim strogo povezane prve razmjene.
+  Neposlati nacrt sa završnom greškom validacije zahtijeva potvrđeni Cancelled.
+  Prije operaterskog uklanjanja provjeriti backup i zaustaviti paralelne
+  pokušaje nad istim nacrtima. Iz direktorijuma projekta na serveru koristiti
+  privatnu skriptu preko Node stdin sa --dry-run. Tek poslije provjere oba
+  plana pokrenuti odobreni režim primjene. Potrebni su izvori aplikacije,
+  TypeScript, tests/helpers/source-loader.cjs i oba serverska ključa.
+  Na STOP ne ponavljati fiskalizaciju. Provjeriti API, pokušaje i audit.
 
 - Fiskalni identitet stranog kupca: lokalno povezano zajedničko mapiranje za
-  fakture, avanse i POS; ciljani testovi/TypeScript/ESLint prolaze. Širi suite
-  ima nepovezane stare padove koje treba riješiti odvojeno; deployment odvojeno.
+  fakture, avanse i POS; ciljani testovi i širi `npm test` prolaze. Deployment odvojeno.
   Za IF-2026-0002 read-only evidencije pokazuju jedan odbijeni pokušaj bez
   JIKR-a. API nacrt sa starim Tin/MNE snapshot-om nije promijenjen: prije
   zamjene provjeriti aktuelno stanje kroz podržani postupak. Ne ponavljati
