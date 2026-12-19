@@ -1,5 +1,29 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+- Naredni korak po zahtjevu korisnika: implementirati/završiti pripremljene
+  preostale stranice pronađene pregledom uputstava:
+  - `/agencija/plate/obustave`: funkcionalne obustave i veza sa obračunom.
+  - `/agencija/plate/arhiva`: stvaran pregled arhiviranih obračuna/dokumenata.
+  - `/agencija/fakture` i `/agencija/racuni`: završiti ulaze prema postojećim
+    fakturama/KIF/KUF; ne duplirati već implementirane poslovne postupke.
+  - `/agencija/robno/[...sekcija]`: uvozne kalkulacije, razduženja lagera,
+    povrat kupca i kontrole zaliha; odvojiti navigacione preglede
+    nabavka/prodaja/zalihe od stvarno neimplementiranih funkcija.
+  - `/portal/[...sekcija]`: ukloniti pripremljeni fallback ili definisati
+    podržana preusmjeravanja/404. Konkretne rute portala već postoje.
+  Popis i obuhvat čuvati u `upustva/plan/pokrivenost.json`, polje
+  `sljedeci_korak_implementacija`, i istoj Notion evidenciji. Prioritet između
+  ovih funkcija još nije dogovoren. Implementacija nije dio dopune uputstava.
+
+- Centar za pomoć i nova prijava su lokalno završeni. Pri narednoj isporuci
+  uključiti `upustva/` sa gotovim HTML/PDF datotekama; nove završene stavke
+  postaju dostupne kroz `upustva/plan/evidencija.json`.
+
+
+- Korisnička uputstva: svih 50 planiranih uputstava UP-001 do UP-050 završeno.
+  Nakon promjena programa dopunjavati odgovarajući PDF/HTML i status u
+  `upustva/plan/evidencija.json`, zbirnom planu i postojećoj Notion evidenciji.
+
 - Navigacija, IRMS i raniji padovi PDF/osnovna sredstva/mail testova riješeni.
   Lokalni `npm test` prolazi do kraja (544/544). Integracioni testovi sa zasebnom
   testnom bazom i stvarnim Chromiumom nijesu dio ove provjere.

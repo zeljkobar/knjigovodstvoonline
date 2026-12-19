@@ -43,7 +43,7 @@ export default async function AdminLayout({
         </form>
       </aside>
 
-      <section className="admin-main"><div className="admin-theme-toolbar"><span>{user.korisnicko_ime}</span><ThemePicker/></div>{children}</section>
+      <section className="admin-main"><div className="admin-theme-toolbar"><span>{user.korisnicko_ime}</span><Link href="/pomoc" className="workspace-help-link" target="_blank" rel="noreferrer">Pomoć</Link><ThemePicker/></div>{children}</section>
     </main>
   );
 }

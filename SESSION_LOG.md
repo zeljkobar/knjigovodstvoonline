@@ -1,5 +1,140 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## 2026-12-19 — Završena sva planirana korisnička uputstva (50/50)
+
+- Dodato deset PDF/HTML uputstava UP-041 do UP-050: završni obrasci i XML,
+  finansijski i oblasni izvještaji, IRMS pregledi/prenos, klijentski i direktni
+  fiskalni portal, korisnici/prava, održavanje i platformska fiskalna administracija.
+- UP-041 i UP-050 imaju po šest stranica; ostala po četiri. Još 44 stranice
+  sa ugrađenim demonstracionim slikama, bez poslovnih upisa ili stvarnih slanja.
+- Ukupan početni plan: 18 cjelina, 50 uputstava, 212 stranica. PDF i samostalni
+  HTML su u `upustva/`; nova uputstva ulaze u lokalnu Pomoć kroz evidenciju.
+- Test Pomoći radi i kada nema planiranih stavki; zaseban primjer provjerava
+  da nezavršeno uputstvo sa postojećim fajlom ostaje nedostupno.
+- Notion potvrđen na 50/50 sa putanjama i datumima; obnovljen i pregledan
+  zbirni plan od 11 stranica. Prolaze pet testova pomoći, provjera tipova i
+  ciljani ESLint. Planer regenerisan; privremene PNG slike uklonjene.
+
+## 2026-12-19 — Uputstva UP-033 do UP-040
+
+- Završeno osam PDF/HTML uputstava: mjesečne plate, platne liste i obrasci,
+  ugovori i IRMS, registar i amortizacija, prodaja i poreska amortizacija,
+  PDV periodi i prijava, priprema i zaključna knjiženja završnog računa.
+- Svako ima četiri stranice; ukupno 32 nove stranice i 32 ugrađene slike.
+  PDF-ovi renderovani i vizuelno pregledani; provjereni prelom, znakovi i
+  numeracija. Zasebnih privremenih slika nema u projektu.
+- Ekrani postojećih komponenti koriste memorijske demonstracione podatke,
+  bez upisa probnih poslovnih dokumenata ili slanja na IRMS.
+- Plan i evidencija: 40 završeno / 10 planirano; sljedeće UP-041 — Obrasci
+  i izvoz završnog računa. Nova uputstva dostupna kroz lokalnu Pomoć.
+- Notion usklađen na 40/50; zbirni plan obnovljen i vizuelno pregledan.
+  Četiri testa pomoći i `npx tsc --noEmit` prolaze; planer regenerisan.
+
+## 2026-12-19 — Uputstva UP-023 do UP-032
+
+- Završeno deset PDF/HTML uputstava sa ugrađenim demonstracionim slikama:
+  avansi, fiskalne ispravke/storno, dostava i promet, artikli/magacini,
+  domaća kalkulacija, promet robe/povrat, zalihe, POS prodaja/ispravke,
+  zaposleni i priprema plata. UP-028 ima šest stranica; ostala po četiri.
+- Ukupno 42 nove stranice renderovane i vizuelno pregledane, bez preklapanja;
+  provjereni znakovi, numeracija i 42 ugrađene slike. Zasebnih PNG nema u projektu.
+- Ekrani postojećih komponenti koriste memorijske demonstracione podatke;
+  bez poslovnih upisa, stvarnih fiskalnih API poziva ili slanja mejlova.
+- Evidencija, zbirni plan i Notion: 32 završeno / 18 planirano; sljedeće
+  UP-033 — Mjesečni obračun i knjiženje plata. Nova uputstva ulaze u Pomoć
+  kroz postojeću lokalnu evidenciju. Bez produkcionog deploya ili commita.
+- Test centra za pomoć bira prvu nezavršenu stavku iz evidencije, umjesto
+  fiksne oznake UP-023, pa ostaje primjenjiv nakon dodavanja uputstava.
+
+
+## 2026-12-19 — Početna stranica i centar za pomoć
+
+- Kompaktnija responzivna prijava, jasni nazivi polja i link Pomoć i uputstva.
+- Javni `/pomoc` prikazuje samo završena uputstva iz lokalne evidencije;
+  pretraga bez dijakritike, filter cjeline, čitanje HTML-a i PDF preuzimanje.
+- Čitač koristi sandbox iframe i CSP bez skripti, formi i spoljnih izvora.
+  Fajlovi se biraju isključivo preko oznake završenog uputstva, uz realpath
+  provjeru granice `upustva/`. Plan i proizvoljni putevi nijesu dostupni.
+- Pomoć u toolbarima agencije, admina i oba portala otvara novu karticu.
+  Povratak koristi postojeći izbor radnog prostora prema prijavljenom korisniku.
+- Next file tracing uključuje HTML/PDF izvore za produkcioni paket; pri izradi
+  novih uputstava ažurirati postojeću evidenciju i isporučiti datoteke.
+- Provjereni desktop/mobilni prikazi, pretraga i čitač bez JS grešaka;
+  testirani svi objavljeni PDF/HTML fajlovi, odbijanje nedozvoljenih putanja
+  i povratak za gosta/korisnika. Bez migracije, commita ili deploya.
+
+
+## 2026-12-19 — Uputstva UP-012 do UP-019 i UP-021/022
+
+- Završeno sljedećih deset PDF uputstava po četiri stranice (još 40 stranica),
+  sa samostalnim HTML izvorima i ugrađenim slikama u `upustva/`.
+- Obuhvat: MAPR uvoz; KIF; ispravke i brisanje KIF/KUF; uvoz izvoda;
+  pravila i knjiženje; automatika i kontrole; dostupni obuhvat Blagajne;
+  virmani; izdavanje fakture; ino kupci i fiskalni identifikatori.
+- UP-020 preskočen jer je ranije završen. Blagajna opisana u trenutnom
+  obuhvatu (preusmjeravanje na putne naloge), bez izmišljenog dnevnika.
+- Ekrani postojećih komponenti sa demonstracionim memorijskim podacima;
+  bez poslovnih upisa, API poziva ili fiskalnog slanja. Svih 40 stranica je
+  renderovano, vizuelno pregledano i provjereno za prelom, znakove i brojeve.
+- Plan i Notion evidencija: 22 završeno / 28 planirano. Sljedeće UP-023.
+  Aplikacijski kod i baza bez izmjena; bez commita ili deploya.
+
+
+## 2026-12-19 — Uputstva UP-002 do UP-011
+
+- Završeno deset PDF uputstava po četiri stranice (ukupno 40) sa HTML
+  izvorima i ugrađenim screenshotovima u `upustva/`, po cjelinama.
+- Obuhvat: mjesečni tok; firme/godine; partneri/jedinice; kontni plan/šablon;
+  dokumentacija; mail/OneDrive; početno stanje; unos naloga; otvorene stavke/
+  glavna knjiga; KUF. Opisi provjereni prema aktuelnim komponentama i docs.
+- Slike postojeće aplikacije sa sintetičkim memorijskim podacima, bez mrežnih
+  servisa, prijave ili poslovnih upisa. Nema zasebnih PNG fajlova u projektu.
+- Svih 40 stranica renderovano i vizuelno pregledano; 40 ugrađenih slika,
+  provjera znakova, numeracije i odsustva preklapanja. Posebno ispravljeni
+  kadrovi mail/KUF forme i demonstracioni prelaz početnog stanja 2025→2026.
+- Lokalni i Notion plan: 12 završeno / 38 planirano. Sljedeće UP-012.
+  Aplikacijski kod i baza ostaju bez izmjena; bez commita ili deploya.
+
+
+
+## 2026-12-19 — UP-001 Prvi ulazak i snalaženje
+
+- PDF od sedam stranica i samostalni HTML sa ugrađenim screenshotovima u
+  `upustva/pocetak-rada/`. Prijava, radni prostor, potvrda firme/godine,
+  Dashboard, podmeniji, filteri/statusi i odjava; razlike po ulozi objašnjene.
+- Ekrani su renderovani iz aktuelnih React komponenti sa demonstracionim
+  podacima i zamjenom spoljne infrastrukture; bez upisa u bazu ili prijave.
+- PDF renderovan i sve stranice vizuelno pregledane; ispravljen kadar odjave.
+  Nema zasebnih PNG fajlova u projektu. UP-001 završen u lokalnoj i Notion
+  evidenciji; plan obnovljen na 2 završena / 48 planiranih. Sljedeće UP-002.
+
+
+## 2026-12-19 — Plan i Notion evidencija korisničkih uputstava
+
+- `upustva/plan/`: PDF od 11 stranica, HTML i JSON evidencija 18 cjelina / 50
+  uputstava (UP-001–UP-050), sa obuhvatom, publikom, prioritetom i statusom.
+  UP-020 Putni nalozi završeno; preostalih 49 planirano. Prioriteti su prijedlog.
+- Kreirana privatna Notion stranica sa inline bazom i svih 50 zapisa; pregledi
+  Po cjelinama, Napredak i Prvo radimo - P1. ID stranice:
+  43bee1fc-b958-81aa-8cbd-ff58d0220f96. Lokalni JSON čuva veze na svaki zapis.
+- Provjereno 50 redova bez dodatne paginacije; statusi i obuhvat odgovaraju
+  lokalnom planu. PDF ima svih 50 oznaka, Unicode tekst i funkcionalne linkove;
+  svih 11 stranica renderovano i vizuelno pregledano bez preklapanja.
+- Nema automatske sinhronizacije; buduće promjene evidentirati u oba mjesta.
+  Poslovna baza, aplikacijski kod i postojeći PDF putnih naloga nijesu mijenjani.
+
+
+## 2026-12-19 — PDF uputstvo za putne naloge
+
+- Po zahtjevu korisnika otvoren `upustva/` za sva buduća korisnička uputstva.
+- `upustva/putni-nalozi/` sadrži PDF od sedam stranica, samostalni HTML izvor
+  sa ugrađenim screenshotovima postojećih React ekrana sa sintetičkim podacima. Obuhvaćeni
+  podešavanja, unos, dnevnice/relacije, troškovi, knjiženje, štampa i korekcije.
+- Po potvrdi korisnika zasebne PNG slike uklonjene; slike ostaju ugrađene u
+  PDF i HTML izvor, pa dodatni folder slika nije potreban.
+- Nema izmjena aplikacije, baze ili stvarnih naloga. PDF renderovan i vizuelno
+  pregledan; opis i primjer upoređeni sa aktuelnim komponentama i obračunom.
+
 ## Zaštita brisanja: prva odbijena razmjena i neposlati nacrt
 
 - Zajednička transakcijska provjera za sajt i pregled prije uklanjanja.
@@ -3621,3 +3756,38 @@ Produkcijski PDF kvar nije reprodukovan lokalno uz stvarni Chrome (izvještaj 15
 
 - Izdvojeni postojeći print prikazi u zajedničke server komponente i dodate scoped PDF rute za dnevnik, nalog, karticu konta i KIF/KUF. HTML se renderuje bez klijentskih kontrola i bez HTTP loopback-a; isti filteri, provjere pristupa i podaci, uz export provjeru i audit.
 - Ispravljena naslijeđena veličina ćelija u štampi. Tri nove regresije i postojeći testovi dnevnika/bruto bilansa prolaze; produkcioni build prolazi (ranija lint/CSS upozorenja i lokalna baza nedostupna tokom builda). PDF/PNG provjera koristi sintetičke podatke, bez poslovnih upisa i slanja.
+
+
+### 2026-12-19 — Dopuna uputstava po ekranima (verzija 1.1)
+
+- Svih 50 PDF/HTML uputstava dopunjeno: 203 posebne situacije, povezani ekrani,
+  poruke i nastavak rada; ukupno 512 stranica (300 novih).
+- Statički pregled 309 ruta, sa snimkom 535 izvornih fajlova. Ovo nije izvršavanje
+  svih kombinacija prava, podataka i eksternih servisa. Demonstracioni prikazi
+  ne upisuju poslovne dokumente i ne šalju zahtjeve servisima.
+- Izvještaj pokrivenosti ima 38 stranica, zbirni plan 11. Evidencija i Notion
+  prate verziju 1.1; pripremljene stranice sačuvane su u NEXT_STEPS i Notionu
+  za naredni implementacioni korak. Poslovne funkcije u ovoj dopuni nijesu dodavane.
+- `npm run docs:check-coverage` provjerava mapiranje ruta i zastarjelost izvora.
+  Poslije promjene programa obnoviti pregled i pripadajuća uputstva.
+- Završna kontrola: svih 300 novih stranica i 38 stranica pregleda vizuelno
+  pregledano; zbirni plan pregledan. Provjera sadržaja svih 50 PDF-ova,
+  pet testova Pomoći, tipovi, ciljani ESLint i git diff --check prolaze.
+  Privremene PNG slike uklonjene; HTML zadržava ugrađene slike.
+- Notion: svih 50 stavki dobilo bilješku dopune 1.1; zbirni pregled i lista
+  narednih implementacija usklađeni. Nema commit-a, push-a ili deploya.
+
+## 2026-12-19 — Pregled podešavanja firme
+
+- `/agencija/firme/podesavanja` zamjenjuje placeholder pregledom sačuvanih
+  postavki aktivne firme: OneDrive, mail prijem, knjiženje, SEP automatika,
+  bankovni račun/PDV status i kontakt/Reply-To. Dugmad vode na postojeće obrasce.
+- Samo administrator agencije; firma se potvrđuje unutar agencije prije
+  čitanja postavki. Bez poslovnih upisa, servisnih poziva ili izmjene baze.
+- Tri regresije pokrivaju nedostupan kontekst, scope i obrisan mail nalog.
+  Desktop/mobilni prikaz provjeren demonstracionim podacima, bez horizontalnog
+  prelivanja. Tipovi i ciljani ESLint provjereni; evidencija/uputstvo usklađeni.
+- Završna provjera: 8/8 ciljanih testova, tsc, ESLint, pokrivenost
+  309 ruta/536 izvora i diff check prolaze. Uputstvo UP-003 i pregled
+  pokrivenosti obnovljeni i pregledani; Notion označava stranicu završenom.
+  Bez migracije, commit-a, push-a ili deploya.

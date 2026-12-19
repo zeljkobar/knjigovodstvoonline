@@ -31,6 +31,7 @@
     "partners:import-global": "node scripts/import-global-partners-from-old-site.mjs",
     "planer:dump": "node scripts/planer.mjs dump",
     "planer:build": "node scripts/planer.mjs build",
+    "docs:check-coverage": "node scripts/check-user-guide-coverage.cjs",
     "db:check-company-purge": "node scripts/check-company-purge-coverage.mjs",
     "db:seed": "node prisma/seed.mjs",
     "test:imap": "tsc -p tests/tsconfig.imap.json && node --conditions=react-server --test .test-build/tests/imap-connection.test.js .test-build/tests/imap-mail.test.js .test-build/tests/company-mail-rules.test.js .test-build/tests/mail-import-policy.test.js",

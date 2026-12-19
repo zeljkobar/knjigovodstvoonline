@@ -159,6 +159,21 @@ Ova pravila su rezultat odluka u specifikaciji i ne smiju se kršiti:
 - KIF/KUF moraju imati ispravan PDV period.
 - PDV koristi KIF/KUF, ne direktno fakture.
 
+## Korisnička uputstva
+
+- Sva korisnička uputstva čuvati u folderu `upustva/`, po modulu/postupku.
+  Za PDF uputstva sačuvati i HTML izvor sa ugrađenim slikama; zasebne
+  privremene slike ukloniti poslije provjere PDF-a. Primjeri koriste
+  demonstracione podatke i ne upisuju probne poslovne dokumente u bazu.
+
+- Plan svih uputstava je u `upustva/plan/` (PDF, HTML, `evidencija.json`
+  i Notion veze). Notion evidencija:
+  https://app.notion.com/p/43bee1fcb95881aa8cbdff58d0220f96
+  Jedno uputstvo ima trajnu oznaku UP-xxx. Po izradi/dopuni ažurirati njegov
+  status, putanju i datum u lokalnoj evidenciji i Notionu; HTML plana regenerisati
+  sa `python3 upustva/plan/generisi-plan.py` i obnoviti PDF. Sinhronizacija nije
+  automatska. Statusi označavaju izradu dokumentacije, ne stanje aplikacije.
+
 ## 8. Sigurnost
 
 - OWASP Top 10 na umu; provjera prava na backendu je obavezna.

@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+import styles from "./home.module.css";
 import { login } from "./actions";
 
 type HomeProps = {
@@ -8,10 +10,10 @@ type HomeProps = {
 };
 
 const errorMessages: Record<string, string> = {
-  prazno: "Unesite korisnicko ime i lozinku.",
-  prijava: "Korisnicko ime ili lozinka nisu ispravni.",
+  prazno: "Unesite korisničko ime i lozinku.",
+  prijava: "Korisničko ime ili lozinka nijesu ispravni.",
   sesija: "Sesija je istekla. Prijavite se ponovo.",
-  lozinka_postavljena: "Lozinka je postavljena. Mozete se prijaviti.",
+  lozinka_postavljena: "Lozinka je postavljena. Možete se prijaviti.",
   previse_pokusaja: "Previše neuspješnih pokušaja. Pokušajte ponovo za 15 minuta."
 };
 
@@ -20,7 +22,8 @@ export default async function Home({ searchParams }: HomeProps) {
   const errorMessage = params?.greska ? errorMessages[params.greska] : null;
 
   return (
-    <main className="home">
+    <main className={`home ${styles.page}`}>
+      <nav className={styles.topbar} aria-label="Početna navigacija"><span>Knjigovodstveni portal</span><Link href="/pomoc">Pomoć i uputstva ↗</Link></nav>
       <section className="login-screen">
         <div className="login-intro">
           <Image
@@ -31,18 +34,20 @@ export default async function Home({ searchParams }: HomeProps) {
             height={125}
             priority
           />
-          <p className="eyebrow">Knjigovodstveni portal</p>
-          <h1>Prijava u sistem</h1>
+          <p className="eyebrow">Summa Summarum</p>
+          <h1>Vaše poslovanje.<br />Na jednom mjestu.</h1>
           <p className="lead">
-            Jedan ulaz za administratore, knjigovodstvene agencije i klijente
-            koji pristupaju svojim izvjestajima.
+            Dokumentacija, knjiženje i izvještaji u jednom radnom prostoru.
+            Prijavite se svojim korisničkim nalogom.
           </p>
+          <p className={styles.audience}>Za knjigovodstvene agencije i njihove klijente</p>
+          <Link className={styles.help} href="/pomoc"><strong>Pomoć i uputstva →</strong><span>Pronađite postupak po modulu, pratite korake ili preuzmite PDF.</span></Link>
         </div>
 
         <form className="login-form" action={login}>
           <div className="form-header">
-            <h2>Dobro dosli</h2>
-            <p>Unesite korisnicko ime i lozinku.</p>
+            <h2>Dobro došli</h2>
+            <p>Unesite korisničko ime i lozinku.</p>
           </div>
 
           {errorMessage ? (
@@ -52,12 +57,12 @@ export default async function Home({ searchParams }: HomeProps) {
           ) : null}
 
           <label className="field">
-            <span>Korisnicko ime</span>
+            <span>Korisničko ime</span>
             <input
               type="text"
               name="korisnicko_ime"
               autoComplete="username"
-              placeholder="npr. admin"
+              placeholder="Vaše korisničko ime"
               required
             />
           </label>
@@ -75,14 +80,9 @@ export default async function Home({ searchParams }: HomeProps) {
 
           <button type="submit">Prijava</button>
 
-          <div className="role-note" aria-label="Tipovi korisnika">
-            <span>admin</span>
-            <span>admin agencije</span>
-            <span>korisnik agencije</span>
-            <span>klijent</span>
-          </div>
         </form>
       </section>
+      <p className={styles.footer}>Summa Summarum · Knjigovodstveni portal</p>
     </main>
   );
 }

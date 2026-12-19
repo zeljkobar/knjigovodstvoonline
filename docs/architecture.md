@@ -1,5 +1,17 @@
 # Arhitektura sistema
 
+### Javni centar za pomoć (19.12.2026.)
+
+`/pomoc` koristi `user-guides.ts` i lokalni `upustva/plan/evidencija.json`.
+Prikazuju se samo završena uputstva sa putanjom PDF-a. Javna dokumentacija
+sadrži demonstracione podatke; nema pristupa poslovnim dokumentima.
+`/pomoc/[oznaka]/fajl` bira samo allowlisted HTML/PDF preko oznake, provjerava
+realpath unutar `upustva/` i postavlja nosniff. HTML ima sandbox CSP i prikazuje
+se u sandbox iframe-u bez skripti i formi. Next output file tracing uključuje
+HTML/PDF datoteke; JSON evidencija ulazi kroz import. `/pomoc/povratak` koristi
+postojeći resolver početnog prostora i relativni redirect, ili prijavu za gosta.
+
+
 ### Fiskalni identitet kupca — lokalna dopuna 18.12.2026.
 
 `fiscal-buyer.ts` je zajednička izlazna granica za fakture/avanse i POS,

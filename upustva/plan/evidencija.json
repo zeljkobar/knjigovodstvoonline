@@ -1,0 +1,853 @@
+{
+  "datum": "2026-12-19",
+  "notion_url": "https://app.notion.com/p/43bee1fcb95881aa8cbdff58d0220f96",
+  "notion_database": "43bee1fc-b958-81b7-b2a0-d79623b39b58",
+  "notion_data_source": "collection://43bee1fc-b958-81a8-906b-000b5bcd60db",
+  "cjeline": [
+    {
+      "cjelina": "Početak rada",
+      "items": [
+        {
+          "oznaka": "UP-001",
+          "naziv": "Prvi ulazak i snalaženje u programu",
+          "prioritet": "P1",
+          "publika": "Svi korisnici",
+          "obuhvat": "Prijava; firma i godina; Dashboard; meniji; pretraga i osnovni statusi.",
+          "status": "Završeno",
+          "pdf": "upustva/pocetak-rada/UP-001_Prvi_ulazak_i_snalazenje.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 12,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-002",
+          "naziv": "Tok rada i mjesečne kontrole",
+          "prioritet": "P1",
+          "publika": "Agencija",
+          "obuhvat": "Od prijema dokumenta do knjiženja i izvještaja; provjere i zaključavanje.",
+          "status": "Završeno",
+          "pdf": "upustva/pocetak-rada/UP-002_Tok_rada_i_mjesecne_kontrole.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 7,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 2,
+          "posebne_situacije": 4
+        }
+      ]
+    },
+    {
+      "cjelina": "Firme i osnovni podaci",
+      "items": [
+        {
+          "oznaka": "UP-003",
+          "naziv": "Otvaranje firme i poslovne godine",
+          "prioritet": "P1",
+          "publika": "Administrator agencije",
+          "obuhvat": "Podaci firme; poslovne godine; bankovni računi; klijentski pristup.",
+          "status": "Završeno",
+          "pdf": "upustva/firme/UP-003_Otvaranje_firme_i_poslovne_godine.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 11,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 9,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-004",
+          "naziv": "Partneri i poslovne jedinice",
+          "prioritet": "P1",
+          "publika": "Agencija",
+          "obuhvat": "Pretraga/dodavanje partnera; domaći i ino podaci; poslovne jedinice.",
+          "status": "Završeno",
+          "pdf": "upustva/osnovni-podaci/UP-004_Partneri_i_poslovne_jedinice.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 8,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 4,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-005",
+          "naziv": "Kontni plan i šeme knjiženja",
+          "prioritet": "P2",
+          "publika": "Administrator / knjigovođa",
+          "obuhvat": "Globalna konta i korekcije firme; analitika; šabloni i nasljeđivanje šema.",
+          "status": "Završeno",
+          "pdf": "upustva/osnovni-podaci/UP-005_Kontni_plan_i_seme_knjizenja.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 17,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 11,
+          "posebne_situacije": 6
+        }
+      ]
+    },
+    {
+      "cjelina": "Dokumentacija",
+      "items": [
+        {
+          "oznaka": "UP-006",
+          "naziv": "Prijem i obrada dokumenata",
+          "prioritet": "P1",
+          "publika": "Agencija",
+          "obuhvat": "Primljeno; pregled priloga; dopuna; prenos u KUF; ručno pokretanje obrade.",
+          "status": "Završeno",
+          "pdf": "upustva/dokumentacija/UP-006_Prijem_i_obrada_dokumenata.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 9,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 4,
+          "posebne_situacije": 5
+        },
+        {
+          "oznaka": "UP-007",
+          "naziv": "Mail i OneDrive: podešavanja i tok",
+          "prioritet": "P1",
+          "publika": "Administrator agencije",
+          "obuhvat": "Mapiranje firmi/foldera; pravila izvoda; ostali prilozi; arhiva i greške.",
+          "status": "Završeno",
+          "pdf": "upustva/dokumentacija/UP-007_Mail_i_OneDrive.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 9,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 5
+        }
+      ]
+    },
+    {
+      "cjelina": "Nalozi i glavna knjiga",
+      "items": [
+        {
+          "oznaka": "UP-008",
+          "naziv": "Početno stanje i uvoz",
+          "prioritet": "P2",
+          "publika": "Knjigovođa",
+          "obuhvat": "Priprema početnog stanja; uvoz; partneri; kontrola ravnoteže.",
+          "status": "Završeno",
+          "pdf": "upustva/nalozi/UP-008_Pocetno_stanje_i_uvoz.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 8,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 2,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-009",
+          "naziv": "Unos i knjiženje naloga",
+          "prioritet": "P1",
+          "publika": "Knjigovođa",
+          "obuhvat": "Nacrt; konta i partneri; stavke; knjiženje; podržane ispravke i štampa.",
+          "status": "Završeno",
+          "pdf": "upustva/nalozi/UP-009_Unos_i_knjizenje_naloga.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 11,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 6,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-010",
+          "naziv": "Otvorene stavke i glavna knjiga",
+          "prioritet": "P2",
+          "publika": "Knjigovođa",
+          "obuhvat": "Zatvaranje stavki; kartice; dnevnik; bruto bilans i provjera salda.",
+          "status": "Završeno",
+          "pdf": "upustva/nalozi/UP-010_Otvorene_stavke_i_glavna_knjiga.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 6,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 4,
+          "posebne_situacije": 4
+        }
+      ]
+    },
+    {
+      "cjelina": "KIF/KUF",
+      "items": [
+        {
+          "oznaka": "UP-011",
+          "naziv": "Ulazni računi i KUF",
+          "prioritet": "P1",
+          "publika": "Knjigovođa",
+          "obuhvat": "Knjige po periodu; ručni unos; domaći/ino promet; knjiženje i provjere.",
+          "status": "Završeno",
+          "pdf": "upustva/kif-kuf/UP-011_Ulazni_racuni_i_KUF.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 12,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 7,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-012",
+          "naziv": "Uvoz računa i rad sa MAPR-om",
+          "prioritet": "P1",
+          "publika": "Knjigovođa",
+          "obuhvat": "QR/MAPR; grupni uvoz; duplikati; kontiranje; greške i ponavljanje.",
+          "status": "Završeno",
+          "pdf": "upustva/kif-kuf/UP-012_Uvoz_racuna_i_MAPR.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 7,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 4,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-013",
+          "naziv": "Izlazni računi i KIF",
+          "prioritet": "P1",
+          "publika": "Knjigovođa",
+          "obuhvat": "Ručni unos i preuzimanje iz prodaje; zajednički nalog; PDV tip prometa.",
+          "status": "Završeno",
+          "pdf": "upustva/kif-kuf/UP-013_Izlazni_racuni_i_KIF.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 13,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-014",
+          "naziv": "Ispravke i brisanje u KIF/KUF",
+          "prioritet": "P2",
+          "publika": "Knjigovođa",
+          "obuhvat": "Nacrti i proknjiženi dokumenti; dozvoljene korekcije; period i audit.",
+          "status": "Završeno",
+          "pdf": "upustva/kif-kuf/UP-014_Ispravke_i_brisanje_KIF_KUF.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 14,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 2,
+          "posebne_situacije": 4
+        }
+      ]
+    },
+    {
+      "cjelina": "Izvodi",
+      "items": [
+        {
+          "oznaka": "UP-015",
+          "naziv": "Uvoz i kontrola izvoda",
+          "prioritet": "P1",
+          "publika": "Agencija",
+          "obuhvat": "Datoteka/mail/OneDrive; pregled parsera; žiro račun; duplikati i zbir.",
+          "status": "Završeno",
+          "pdf": "upustva/izvodi/UP-015_Uvoz_i_kontrola_izvoda.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 10,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 4,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-016",
+          "naziv": "Pravila i knjiženje izvoda",
+          "prioritet": "P1",
+          "publika": "Knjigovođa",
+          "obuhvat": "Pravila po firmi; partneri; alokacije; pregled naloga; knjiženje.",
+          "status": "Završeno",
+          "pdf": "upustva/izvodi/UP-016_Pravila_i_knjizenje_izvoda.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 7,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 2,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-017",
+          "naziv": "Automatska obrada i kontrole",
+          "prioritet": "P2",
+          "publika": "Administrator / knjigovođa",
+          "obuhvat": "Uključivanje automatike; red obrade; greške; kartica banke i arhiva.",
+          "status": "Završeno",
+          "pdf": "upustva/izvodi/UP-017_Automatska_obrada_i_kontrole.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 8,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 6,
+          "posebne_situacije": 4
+        }
+      ]
+    },
+    {
+      "cjelina": "Blagajna",
+      "items": [
+        {
+          "oznaka": "UP-018",
+          "naziv": "Pregled blagajne i dostupne cjeline",
+          "prioritet": "P2",
+          "publika": "Agencija",
+          "obuhvat": "Ulaz kroz Blagajnu; putni nalozi i relacije; potvrditi aktuelni obuhvat ekrana.",
+          "status": "Završeno",
+          "pdf": "upustva/blagajna/UP-018_Pregled_blagajne_i_cjeline.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 6,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 1,
+          "posebne_situacije": 2
+        },
+        {
+          "oznaka": "UP-019",
+          "naziv": "Virmani i nalozi za plaćanje",
+          "prioritet": "P2",
+          "publika": "Agencija",
+          "obuhvat": "Dostupni pregledi i štampa virmana; razlika između pripreme i izvršenja uplate.",
+          "status": "Završeno",
+          "pdf": "upustva/blagajna/UP-019_Virmani_i_nalozi_za_placanje.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 7,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 2,
+          "posebne_situacije": 3
+        },
+        {
+          "oznaka": "UP-020",
+          "naziv": "Putni nalozi",
+          "prioritet": "P1",
+          "publika": "Agencija",
+          "obuhvat": "Podešavanja; nalog; dnevnice; relacije; troškovi; knjiženje i štampa. PDF: 7 strana.",
+          "status": "Završeno",
+          "pdf": "upustva/putni-nalozi/Uputstvo_za_putne_naloge.pdf",
+          "broj_stranica": 15,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 5
+        }
+      ]
+    },
+    {
+      "cjelina": "Prodaja i fiskalizacija",
+      "items": [
+        {
+          "oznaka": "UP-021",
+          "naziv": "Izdavanje izlazne fakture",
+          "prioritet": "P1",
+          "publika": "Agencija / prodaja",
+          "obuhvat": "Kupac; artikli/usluge; stavke; nacrt; fiskalizacija; knjiženje i štampa.",
+          "status": "Završeno",
+          "pdf": "upustva/prodaja/UP-021_Izdavanje_izlazne_fakture.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 9,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-022",
+          "naziv": "Ino kupci i poreski podaci fakture",
+          "prioritet": "P1",
+          "publika": "Agencija / prodaja",
+          "obuhvat": "Identifikacija i država kupca; podaci dokumenta; provjera tretmana i grešaka.",
+          "status": "Završeno",
+          "pdf": "upustva/prodaja/UP-022_Ino_kupci_i_poreski_podaci.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 11,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-023",
+          "naziv": "Avansi i konačni računi",
+          "prioritet": "P2",
+          "publika": "Agencija / prodaja",
+          "obuhvat": "Avansni račun; preostali iznos; povezivanje i poravnanje; kontrole.",
+          "status": "Završeno",
+          "pdf": "upustva/prodaja/UP-023_Avansi_i_konacni_racuni.pdf",
+          "broj_stranica": 11,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 7,
+          "posebne_situacije": 3
+        },
+        {
+          "oznaka": "UP-024",
+          "naziv": "Neuspjela fiskalizacija i storno",
+          "prioritet": "P1",
+          "publika": "Agencija / prodaja",
+          "obuhvat": "Provjera ishoda; uklanjanje dozvoljenog nacrta; korekcija; bez duplog slanja.",
+          "status": "Završeno",
+          "pdf": "upustva/prodaja/UP-024_Neuspjela_fiskalizacija_i_storno.pdf",
+          "broj_stranica": 11,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-025",
+          "naziv": "Dostava računa i fiskalni promet",
+          "prioritet": "P2",
+          "publika": "Agencija / prodaja",
+          "obuhvat": "PDF; priprema/slanje mejlom; istorija dostave; fiskalni pregledi i izvoz.",
+          "status": "Završeno",
+          "pdf": "upustva/prodaja/UP-025_Dostava_racuna_i_fiskalni_promet.pdf",
+          "broj_stranica": 9,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 8,
+          "posebne_situacije": 4
+        }
+      ]
+    },
+    {
+      "cjelina": "Robno",
+      "items": [
+        {
+          "oznaka": "UP-026",
+          "naziv": "Artikli i magacini",
+          "prioritet": "P1",
+          "publika": "Agencija / prodaja",
+          "obuhvat": "Roba/usluge; PDV stopa; cijene; grupe; jedinice mjere i magacini.",
+          "status": "Završeno",
+          "pdf": "upustva/robno/UP-026_Artikli_i_magacini.pdf",
+          "broj_stranica": 10,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 8,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-027",
+          "naziv": "Nabavka i domaća kalkulacija",
+          "prioritet": "P2",
+          "publika": "Knjigovođa / robno",
+          "obuhvat": "Ručni unos/MAPR; troškovi; cijene; završavanje; lager i veza sa KUF.",
+          "status": "Završeno",
+          "pdf": "upustva/robno/UP-027_Nabavka_i_domaca_kalkulacija.pdf",
+          "broj_stranica": 12,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 3,
+          "posebne_situacije": 5
+        },
+        {
+          "oznaka": "UP-028",
+          "naziv": "Promet robe i povrat dobavljaču",
+          "prioritet": "P2",
+          "publika": "Knjigovođa / robno",
+          "obuhvat": "Prenos; popis; otpis; nivelacija; domaći povrat; kontrole i štampa.",
+          "status": "Završeno",
+          "pdf": "upustva/robno/UP-028_Promet_robe_i_povrat_dobavljacu.pdf",
+          "broj_stranica": 24,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 16,
+          "posebne_situacije": 6
+        },
+        {
+          "oznaka": "UP-029",
+          "naziv": "Zalihe i robni izvještaji",
+          "prioritet": "P2",
+          "publika": "Knjigovođa / robno",
+          "obuhvat": "Lager; kartica artikla; vrijednost zaliha; objašnjenje odstupanja.",
+          "status": "Završeno",
+          "pdf": "upustva/robno/UP-029_Zalihe_i_robni_izvjestaji.pdf",
+          "broj_stranica": 6,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 3,
+          "posebne_situacije": 3
+        }
+      ]
+    },
+    {
+      "cjelina": "POS / Kasa",
+      "items": [
+        {
+          "oznaka": "UP-030",
+          "naziv": "Priprema kase i prodaja",
+          "prioritet": "P2",
+          "publika": "Operater / administrator",
+          "obuhvat": "Podešavanja; smjena; artikli; korpa; plaćanje; fiskalizacija i račun.",
+          "status": "Završeno",
+          "pdf": "upustva/pos/UP-030_Priprema_kase_i_prodaja.pdf",
+          "broj_stranica": 8,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 3,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-031",
+          "naziv": "POS ispravke i pregledi",
+          "prioritet": "P2",
+          "publika": "Operater / knjigovođa",
+          "obuhvat": "Storno; neuspjeli pokušaji; smjene; dnevni/periodični pregled i štampa.",
+          "status": "Završeno",
+          "pdf": "upustva/pos/UP-031_POS_ispravke_i_pregledi.pdf",
+          "broj_stranica": 10,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 13,
+          "posebne_situacije": 4
+        }
+      ]
+    },
+    {
+      "cjelina": "Plate",
+      "items": [
+        {
+          "oznaka": "UP-032",
+          "naziv": "Radnici i podešavanja obračuna",
+          "prioritet": "P1",
+          "publika": "Obračun zarada",
+          "obuhvat": "Radna mjesta; zaposlenje; radno vrijeme; osnove; konta i pravila po periodu.",
+          "status": "Završeno",
+          "pdf": "upustva/plate/UP-032_Radnici_i_podesavanja_obracuna.pdf",
+          "broj_stranica": 9,
+          "zavrseno_datum": "2026-12-19",
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-033",
+          "naziv": "Mjesečni obračun i knjiženje plata",
+          "prioritet": "P1",
+          "publika": "Obračun zarada",
+          "obuhvat": "Priprema; sati; korekcije; minimalna zarada; kontrola; knjiženje i kopiranje.",
+          "status": "Završeno",
+          "pdf": "upustva/plate/UP-033_Mjesecni_obracun_i_knjizenje.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 12,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 4,
+          "posebne_situacije": 5
+        },
+        {
+          "oznaka": "UP-034",
+          "naziv": "Platne liste i obrasci",
+          "prioritet": "P2",
+          "publika": "Obračun zarada",
+          "obuhvat": "Rekapitulacija; virmani; IOPPD; OPP-ND; M-4; XML i štampa.",
+          "status": "Završeno",
+          "pdf": "upustva/plate/UP-034_Platne_liste_i_obrasci.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 8,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 12,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-035",
+          "naziv": "Ugovori i povezivanje sa IRMS-om",
+          "prioritet": "P2",
+          "publika": "Kadrovska služba / administrator",
+          "obuhvat": "Podaci za ugovor; nacrti; poređenje i selektivni uvoz radnika sa IRMS-a.",
+          "status": "Završeno",
+          "pdf": "upustva/plate/UP-035_Ugovori_i_IRMS.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 8,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 4
+        }
+      ]
+    },
+    {
+      "cjelina": "Osnovna sredstva",
+      "items": [
+        {
+          "oznaka": "UP-036",
+          "naziv": "Registar i obračun amortizacije",
+          "prioritet": "P2",
+          "publika": "Knjigovođa",
+          "obuhvat": "Unos sredstva; podešavanja; nabavka; obračun; knjiženje i pregled.",
+          "status": "Završeno",
+          "pdf": "upustva/osnovna-sredstva/UP-036_Registar_i_amortizacija.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 11,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 6,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-037",
+          "naziv": "Prodaja i poreska amortizacija",
+          "prioritet": "P3",
+          "publika": "Knjigovođa",
+          "obuhvat": "Prodaja/otuđenje; poreski obračun; kontrola i štampa podržanih postupaka.",
+          "status": "Završeno",
+          "pdf": "upustva/osnovna-sredstva/UP-037_Prodaja_i_poreska_amortizacija.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 7,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 3
+        }
+      ]
+    },
+    {
+      "cjelina": "PDV",
+      "items": [
+        {
+          "oznaka": "UP-038",
+          "naziv": "Periodi i kontrola PDV-a",
+          "prioritet": "P1",
+          "publika": "Knjigovođa",
+          "obuhvat": "Ulazni/izlazni podaci iz KIF/KUF; tip prometa; razlike i kontrole.",
+          "status": "Završeno",
+          "pdf": "upustva/pdv/UP-038_Periodi_i_kontrola_PDV.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 7,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 3
+        },
+        {
+          "oznaka": "UP-039",
+          "naziv": "PDV prijava i zaključavanje",
+          "prioritet": "P1",
+          "publika": "Knjigovođa",
+          "obuhvat": "Priprema; korekcije; knjiženje; XML/štampa; arhiva i zaključavanje perioda.",
+          "status": "Završeno",
+          "pdf": "upustva/pdv/UP-039_PDV_prijava_i_zakljucavanje.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 10,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 3,
+          "posebne_situacije": 3
+        }
+      ]
+    },
+    {
+      "cjelina": "Završni račun",
+      "items": [
+        {
+          "oznaka": "UP-040",
+          "naziv": "Priprema i zaključna knjiženja",
+          "prioritet": "P2",
+          "publika": "Knjigovođa",
+          "obuhvat": "Kontrole spremnosti; bruto bilans; predlog zatvaranja; zaključavanje godine.",
+          "status": "Završeno",
+          "pdf": "upustva/zavrsni-racun/UP-040_Priprema_i_zakljucna_knjizenja.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 8,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 4,
+          "posebne_situacije": 3
+        },
+        {
+          "oznaka": "UP-041",
+          "naziv": "Obrasci i izvoz završnog računa",
+          "prioritet": "P2",
+          "publika": "Knjigovođa",
+          "obuhvat": "Bilans stanja/uspjeha; statistički aneks; porez na dobit; korekcije; XML i arhiva.",
+          "status": "Završeno",
+          "pdf": "upustva/zavrsni-racun/UP-041_Obrasci_i_izvoz_zavrsnog_racuna.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 11,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 12,
+          "posebne_situacije": 4
+        }
+      ]
+    },
+    {
+      "cjelina": "Izvještaji",
+      "items": [
+        {
+          "oznaka": "UP-042",
+          "naziv": "Finansijski i partnerski izvještaji",
+          "prioritet": "P1",
+          "publika": "Agencija / knjigovođa",
+          "obuhvat": "Filteri; kartice konta/partnera; kupci/dobavljači; IOS; PDF i Excel.",
+          "status": "Završeno",
+          "pdf": "upustva/izvjestaji/UP-042_Finansijski_i_partnerski_izvjestaji.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 7,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 14,
+          "posebne_situacije": 3
+        },
+        {
+          "oznaka": "UP-043",
+          "naziv": "Pregledi po oblastima i jedinicama",
+          "prioritet": "P2",
+          "publika": "Agencija / rukovodstvo",
+          "obuhvat": "PDV i plate; lager; kartica artikla; rezultat po poslovnim jedinicama.",
+          "status": "Završeno",
+          "pdf": "upustva/izvjestaji/UP-043_Pregledi_po_oblastima_i_jedinicama.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 7,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 5,
+          "posebne_situacije": 3
+        }
+      ]
+    },
+    {
+      "cjelina": "IRMS",
+      "items": [
+        {
+          "oznaka": "UP-044",
+          "naziv": "Pristup i pregledi na IRMS-u",
+          "prioritet": "P2",
+          "publika": "Administrator agencije",
+          "obuhvat": "SEP sertifikat; ovlašćenje firme; prijave/PDF; obaveze; analitička kartica; osiguranici.",
+          "status": "Završeno",
+          "pdf": "upustva/irms/UP-044_Pristup_i_pregledi_na_IRMS.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 9,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 10,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-045",
+          "naziv": "Prenos PDV i IOPPD prijava",
+          "prioritet": "P2",
+          "publika": "Administrator / knjigovođa",
+          "obuhvat": "Priprema; provjera; validacija i čuvanje bez potpisa/podnošenja; provjera stvarne podrške.",
+          "status": "Završeno",
+          "pdf": "upustva/irms/UP-045_Prenos_PDV_i_IOPPD_prijava.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 10,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 2,
+          "posebne_situacije": 4
+        }
+      ]
+    },
+    {
+      "cjelina": "Portali",
+      "items": [
+        {
+          "oznaka": "UP-046",
+          "naziv": "Klijentski portal",
+          "prioritet": "P2",
+          "publika": "Klijent firme",
+          "obuhvat": "Prijava; slanje dokumentacije; dostupni pregledi i ograničenja pristupa.",
+          "status": "Završeno",
+          "pdf": "upustva/portali/UP-046_Klijentski_portal.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 7,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 11,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-047",
+          "naziv": "Direktni fiskalni portal",
+          "prioritet": "P3",
+          "publika": "Direktni fiskalni klijent",
+          "obuhvat": "Kupci; artikli; fakture; POS; dostava; štampa i dostupni izvještaji.",
+          "status": "Završeno",
+          "pdf": "upustva/portali/UP-047_Direktni_fiskalni_portal.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 21,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 36,
+          "posebne_situacije": 5
+        }
+      ]
+    },
+    {
+      "cjelina": "Administracija",
+      "items": [
+        {
+          "oznaka": "UP-048",
+          "naziv": "Korisnici i prava pristupa",
+          "prioritet": "P1",
+          "publika": "Administrator agencije",
+          "obuhvat": "Korisnici; prava po firmi i modulu; uloge; provjera pristupa i audit.",
+          "status": "Završeno",
+          "pdf": "upustva/administracija/UP-048_Korisnici_i_prava_pristupa.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 10,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 7,
+          "posebne_situacije": 4
+        },
+        {
+          "oznaka": "UP-049",
+          "naziv": "Podešavanja i održavanje rada",
+          "prioritet": "P2",
+          "publika": "Administrator agencije",
+          "obuhvat": "Šablon firma; zajednička podešavanja; rokovi/upozorenja; pregled aktivnosti.",
+          "status": "Završeno",
+          "pdf": "upustva/administracija/UP-049_Podesavanja_i_odrzavanje_rada.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 11,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 8,
+          "posebne_situacije": 6
+        },
+        {
+          "oznaka": "UP-050",
+          "naziv": "Platformska fiskalna administracija",
+          "prioritet": "P3",
+          "publika": "Administrator platforme",
+          "obuhvat": "Firma i fiskalni profil; jedinice; ENU; operateri; sertifikati; aktivacija i dijagnostika.",
+          "status": "Završeno",
+          "pdf": "upustva/administracija/UP-050_Platformska_fiskalna_administracija.pdf",
+          "zavrseno_datum": "2026-12-19",
+          "broj_stranica": 21,
+          "verzija": "1.1",
+          "dopunjeno_datum": "2026-12-19",
+          "pregled_ekrana": 15,
+          "posebne_situacije": 6
+        }
+      ]
+    }
+  ],
+  "pregled_pokrivenosti": {
+    "datum": "2026-12-19",
+    "rute": 309,
+    "teme": 203,
+    "izvjestaj": "upustva/plan/Pregled_pokrivenosti_uputstava.pdf"
+  }
+}

@@ -163,7 +163,7 @@ export function AgencyTopBar({
         </div>
         <div className="context-pill user-context">
           <div className="theme-user-identity"><span>Korisnik</span><strong>{userName}</strong></div>
-          <ThemePicker/>
+          <Link href="/pomoc" className="workspace-help-link" target="_blank" rel="noreferrer">Pomoć</Link><ThemePicker/>
         </div>
       </div>
 

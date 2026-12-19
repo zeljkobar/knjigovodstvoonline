@@ -149,7 +149,7 @@ export default async function PortalLayout({
             <span className={`portal-readiness ${readinessTone}`}>
               {context.readiness.label}
             </span>
-            <span className="portal-user">{context.user.korisnicko_ime}</span><ThemePicker/>
+            <span className="portal-user">{context.user.korisnicko_ime}</span><Link href="/pomoc" className="workspace-help-link" target="_blank" rel="noreferrer">Pomoć</Link><ThemePicker/>
           </div>
           <form className="portal-mobile-logout" action={logout}>
             <button type="submit">Odjava</button>

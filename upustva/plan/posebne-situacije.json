@@ -1,0 +1,914 @@
+{
+  "UP-001": [
+    {
+      "situacija": "Pozivnica je istekla ili već iskorišćena",
+      "postupak": "Ne pravite drugi nalog. Administrator provjerava postojeći nalog i ponovo šalje pozivnicu gdje postoji ta opcija. Važećim linkom unesite i potvrdite lozinku od najmanje osam znakova."
+    },
+    {
+      "situacija": "Previše pokušaja ili istek sesije",
+      "postupak": "Kod ograničenja prijave sačekajte prikazanih 15 minuta. Kod isteka sesije prijavite se ponovo; prije ponavljanja upisa provjerite da li je dokument već sačuvan."
+    },
+    {
+      "situacija": "Nalog ili agencija su deaktivirani",
+      "postupak": "Za deaktiviran korisnički nalog kontaktirajte administratora agencije; za deaktiviranu agenciju administratora platforme. Promjena lozinke ne aktivira deaktiviran nalog."
+    },
+    {
+      "situacija": "Pomoć, tema i promijenjen kontekst",
+      "postupak": "Pomoć pretražuje završena uputstva po pojmovima i cjelini. Tema mijenja izgled. Ako druga kartica promijeni firmu/godinu, ponovo otvorite obrazac i provjerite naslov prije čuvanja."
+    }
+  ],
+  "UP-002": [
+    {
+      "situacija": "Statistika nije zbir svih prikazanih brojeva",
+      "postupak": "KUF, KIF i izvodi broje se zasebno uz važeći proknjižen nalog. Ne sabirajte ih sa brojem naloga. Plate se broje po obračunima i mjesecu, ne po broju radnika."
+    },
+    {
+      "situacija": "Crtica, nula i trenutni broj ljudi",
+      "postupak": "Crtica znači nedostupno pravo/podatak; nula je dostupna izmjerena vrijednost. Broj sada aktivnih firmi/radnika nije istorijski broj za svaki izabrani mjesec."
+    },
+    {
+      "situacija": "Dokumenti čekaju obradu na početnoj strani",
+      "postupak": "Otvorite konkretan dokument u njegovom modulu. Uvoz u evidenciju, priprema naloga i knjiženje su odvojeni koraci. Globalni pregled ne zamjenjuje kontrolu izvornog dokumenta."
+    },
+    {
+      "situacija": "Mjesec i firma u statistici",
+      "postupak": "Podesite godinu, mjesec i firmu na samom ekranu i kliknite Prikaži. Uporedite obuhvat sa izvještajem prije zaključka da dokument nedostaje."
+    }
+  ],
+  "UP-003": [
+    {
+      "situacija": "PIB već postoji ili firma koristi direktnu fiskalizaciju",
+      "postupak": "Ne mijenjajte PIB da biste kreirali duplikat. Ako je poslat zahtjev za povezivanje, sačekajte platformsku provjeru. Prebacivanje fiskalne firme na agenciju je zaseban kontrolisan postupak."
+    },
+    {
+      "situacija": "Trajno brisanje firme",
+      "postupak": "Kartica firme ima posebnu destruktivnu radnju i unos potpuno istog naziva. Ona trajno uklanja firmine podatke. Prije potvrde provjerite tačnu firmu, ovlašćenje i obezbijeđenu kopiju; ovo nije deaktivacija."
+    },
+    {
+      "situacija": "Glavni i neaktivan bankovni račun",
+      "postupak": "Prije unosa izvoda/štampe provjerite koji je račun glavni i koji aktivan. Aktivacija ili deaktivacija računa ne ispravlja automatski ranije dokumente."
+    },
+    {
+      "situacija": "Poslovna godina već postoji ili je zaključana",
+      "postupak": "Koristite postojeću godinu. Kontrolisano ponovno otvaranje radite samo iz odgovarajućeg postupka; ne unosite dokument u pogrešnu godinu da biste zaobišli zabranu."
+    }
+  ],
+  "UP-004": [
+    {
+      "situacija": "Globalni partner i izmjena za moju agenciju",
+      "postupak": "Platformski admin uređuje kanonske globalne podatke. Agencijska izmjena globalnog partnera važi samo za tu agenciju i zadržava veze sa dokumentima. Ne pravite novi partner radi drugačijeg naziva."
+    },
+    {
+      "situacija": "Partner je obrisan ili obrazac zastario",
+      "postupak": "Za uklonjenog partnera koristite filter Obrisani i Vrati partnera kada je dostupno. Kod konflikta verzije osvježite obrazac i uporedite vrijednosti prije novog čuvanja."
+    },
+    {
+      "situacija": "Isti PIB je već dostupan",
+      "postupak": "Pretražite postojeće globalne/agencijske/firmine partnere i povežite pravi zapis. Provjerite i status aktivnosti prije pokušaja novog unosa."
+    },
+    {
+      "situacija": "Poslovna jedinica se ne nudi",
+      "postupak": "Provjerite firmu, aktivnost i šifru jedinice. Računovodstvena poslovna jedinica i fiskalna PU jedinica imaju različita podešavanja; jedna ne zamjenjuje drugu."
+    }
+  ],
+  "UP-005": [
+    {
+      "situacija": "Zamjena konta na proknjiženim nalozima",
+      "postupak": "Nalozi → Zamjena konta: izaberite stari/novi konto, vrstu naloga i datume, pa Prikaži stavke. Pregledajte sve pogođene naloge i blokade. Tek zatim Potvrdi zamjenu; izmjena filtera zahtijeva novi pregled."
+    },
+    {
+      "situacija": "Blokirana ili istekla zamjena",
+      "postupak": "Novi konto mora biti aktivan analitički konto; partner i jedinica moraju ispunjavati njegove uslove. Zaključavanja, zavisnosti i odstupanja od izvoda blokiraju cijelu zamjenu. Istekao/promijenjen pregled napravite ponovo."
+    },
+    {
+      "situacija": "Različite šeme za različite dokumente",
+      "postupak": "KIF/KUF, plate, PDV i robni dokumenti imaju zasebne šeme i vrste naloga. Provjerite baš šemu dokumenta koji nije prošao. Zbirne i pojedinačne komponente ne uključujte dvaput."
+    },
+    {
+      "situacija": "Uvoz podešavanja, template i vlastito pravilo",
+      "postupak": "Provjerite izvornu i ciljnu firmu prije uvoza podešavanja. Sopstvena podešavanja imaju prednost nad template firmom. Izbor Izabrano konto zahtijeva konkretan aktivan konto."
+    },
+    {
+      "situacija": "Konto postoji, ali nije ponuđeno",
+      "postupak": "Provjerite globalni i kombinovani plan firme, deaktivaciju i analitički tip. Promjena naziva konta nije zamjena knjiženja, a podrazumijevana konta utiču na odgovarajuće preglede."
+    },
+    {
+      "situacija": "PDV stope i robna konta",
+      "postupak": "Aktivnost i važenje stope provjerite prije dokumenta. Popis traži konto viška klase 6 i manjka klase 5; otpis konto troška klase 5; nivelacija dostupna analitička konta bez obaveznog partnera."
+    }
+  ],
+  "UP-006": [
+    {
+      "situacija": "Ukloni iz evidencije ili izbriši i sa OneDrive-a",
+      "postupak": "Uklanjanje iz evidencije ostavlja fajl u oblaku. Brisanje sa OneDrive-a premješta fajl u korpu ili potvrđuje da nedostaje. Provjerite razliku prije potvrde."
+    },
+    {
+      "situacija": "Brisanje ili premještanje nije potvrđeno",
+      "postupak": "Dokument na čekanju nije slobodan za obradu. Provjerite OneDrive vezu, lokaciju i istoriju. Koristite Ponovi brisanje ili Ponovi premještanje za isti zapis, umjesto ponovnog uvoza."
+    },
+    {
+      "situacija": "Dokument je već povezan sa KUF-om",
+      "postupak": "Otvorite postojeću vezu ili Poveži postojeći račun ako je to stvarni račun. Provjerite dobavljača, broj, datum i fiskalni identitet; naziv fajla sam nije dokaz da je račun novi."
+    },
+    {
+      "situacija": "Dopuna ili promjena foldera",
+      "postupak": "Dopunu tražite uz postojeći dokument. Promjena foldera može biti blokirana postojećim primljenim dokumentima ili dodjelom drugoj firmi; prvo utvrdite postojeće veze."
+    },
+    {
+      "situacija": "Automatski obrađena dokumenta",
+      "postupak": "Provjerite filter perioda i status pojedinačne obrade. Ponovi obradu dodaje firmu u red; status Zakazano nije završeno knjiženje. SEP red se obrađuje nakon prikazanog početnog vremena."
+    }
+  ],
+  "UP-007": [
+    {
+      "situacija": "Izvod i ostali prilozi iz istog maila",
+      "postupak": "Pravila izvoda zadržavaju svoj tok. Ostali dokumenti preuzimaju se u povezani Primljeno folder, uz zaseban firmi dodijeljen folder. Preuzimanje ostalih dokumenata ne pokreće njihovo knjiženje."
+    },
+    {
+      "situacija": "Podfolderi i INBOX",
+      "postupak": "Pravila imaju uslove koji u istom redu važe zajedno; dovoljan je jedan odgovarajući red. Provjerite uključene podfoldere i INBOX prije širokog preuzimanja da ne biste obuhvatili drugu firmu."
+    },
+    {
+      "situacija": "Prilog čeka provjeru ili isti fajl već postoji",
+      "postupak": "Pregledajte evidenciju prijema i konkretan razlog prije ponavljanja. Ne preimenujte isti prilog samo radi ponovnog prijema. Sačuvana evidencija razlikuje preuzet dokument od nejasnog ishoda."
+    },
+    {
+      "situacija": "IMAP nalog i SMTP slanje su različiti",
+      "postupak": "Testiraj IMAP vezu provjerava čitanje sandučeta. Probni email koristi centralni SMTP i sačuvani Reply-To. Promjena jednog ne popravlja automatski drugo."
+    },
+    {
+      "situacija": "Nalog je sačuvan, ali folderi nijesu učitani",
+      "postupak": "Provjerite server, korisničko ime i lozinku, zatim ponovo učitajte foldere. Postojeći server/korisničko ime ne mijenjaju se tim obrascem; za novu vezu koristite odgovarajući nalog."
+    }
+  ],
+  "UP-008": [
+    {
+      "situacija": "Automatski prenos već postoji ili nema salda",
+      "postupak": "Pronađite postojeći nalog početnog stanja. Automatski prenos uzima saldo klasa 0–4; ako nije uravnotežen, prvo završite zaključna knjiženja prethodne godine."
+    },
+    {
+      "situacija": "Uvoz nije odmah proknjižen",
+      "postupak": "Pregledajte fajlove, mapiranja konta i partnera, te zbir prije Uvezi kao nacrt početnog stanja. Nacrt zatim provjerite i proknjižite zasebno."
+    },
+    {
+      "situacija": "Nedostaje partner ili konto u početnom stanju",
+      "postupak": "Povežite tačnog partnera preko pretrage ili kontrolisanog unosa. Analitički saldo se ne smije rasporediti na proizvoljnog partnera samo da bi nalog prošao."
+    },
+    {
+      "situacija": "Razrada otvorenih stavki iz starog početnog stanja",
+      "postupak": "Preneseno zbirno početno stanje nije isto što i razrada faktura za IOS. Koristite podržanu razradu u Zatvaranju stavki i provjerite da ne nastanu duple veze."
+    }
+  ],
+  "UP-009": [
+    {
+      "situacija": "Sačuvaj nije isto što i Proknjiži",
+      "postupak": "F8 čuva stavke, F9 pokreće knjiženje kada je dostupno. Nakon čuvanja provjerite poruku i status; nacrt ne ulazi u bruto bilans."
+    },
+    {
+      "situacija": "Jedna stavka ima obje strane ili nalog nije u ravnoteži",
+      "postupak": "Na pojedinačnoj stavci unesite samo duguje ili samo potražuje. Provjerite zbirove, analitičke partnere i poslovne jedinice; nemojte dodavati izmišljenu stavku za ravnotežu."
+    },
+    {
+      "situacija": "Nalog je nastao iz drugog modula",
+      "postupak": "Izvod ispravite kroz Izvode; kalkulaciju kroz robni dokument; plate kroz obračun. Direktna promjena ili brisanje naloga može biti blokirano radi veza sa izvornim zapisom."
+    },
+    {
+      "situacija": "Vraćanje u nacrt ima zavisnosti",
+      "postupak": "Provjerite zaključanu godinu/PDV i kasnije obračune. Mjesečna poreska istorija ili zavisni obračun plata mogu zahtijevati vraćanje kasnijeg obračuna prije ranijeg."
+    }
+  ],
+  "UP-010": [
+    {
+      "situacija": "Ručno, po tačnom iznosu i po starosti",
+      "postupak": "Prvo izaberite partnera, konto i datum. Pregledajte dug/potraživanje i iznos veze. Predlog po starosti potvrdite tek kada svi predloženi parovi odgovaraju stvarnim dokumentima."
+    },
+    {
+      "situacija": "Djelimično zatvaranje i preplata",
+      "postupak": "Otvoreno je preostali iznos nakon važećih veza, a ne prvobitni iznos dokumenta. Provjerite djelimične veze i preplate u cijeloj kartici prije ponovnog povezivanja."
+    },
+    {
+      "situacija": "Poništi zatvaranje ili sva prikazana zatvaranja",
+      "postupak": "Provjerite filter i istoriju prije poništavanja. Grupna radnja obuhvata prikazane veze; ne poništava sam izvorni račun ili uplatu."
+    },
+    {
+      "situacija": "Izvod ili staro početno stanje nemaju razradu",
+      "postupak": "Uskladi veze izvoda i preuzimanje razrade ranijeg automatskog početnog stanja koristite samo nakon provjere predloga i izvornog dokumenta. Zatim obnovite IOS."
+    }
+  ],
+  "UP-011": [
+    {
+      "situacija": "Razlika ukupno / osnovice / PDV",
+      "postupak": "Uporedite original i svaku stopu, odbitni i neodbitni PDV. Blokirajuća razlika jednog računa može zaustaviti knjiženje knjige; ne korigujte ukupno bez provjere izvora."
+    },
+    {
+      "situacija": "Kalkulacija već postoji u KUF-u",
+      "postupak": "Preuzimanje kalkulacija mora biti za isti mjesec i godinu i sa aktivnim stopama. Pronađite postojeću vezu; ne unosite dobavljačev račun ponovo ručno."
+    },
+    {
+      "situacija": "Novi računi i postojeći nalog",
+      "postupak": "Dodaj na nalog dopunjava samo nove neproknjižene račune i dozvoljeni nacrt naloga. Ako je nalog već proknjižen, provjerite podržan postupak ispravke prije dopune."
+    },
+    {
+      "situacija": "Dupli broj ili fiskalni račun",
+      "postupak": "Pretražite istog dobavljača, broj i datum ili postojeći fiskalni identitet. Duplikat se provjerava i kada se razlikuje zapis URL-a ili naziv fajla."
+    }
+  ],
+  "UP-012": [
+    {
+      "situacija": "QR se ne može pročitati iz fajla",
+      "postupak": "Provjerite čitljivost originala, više strana i pravi PDF/sliku. Pokušajte jasniji snimak ili unesite provjereni MAPR link. CSV grešaka zadržava naziv neuspjelog fajla."
+    },
+    {
+      "situacija": "MAPR je uspio, ali nedostaje dobavljačevo konto",
+      "postupak": "U rezultatu grupišite greške po dobavljaču i izaberite podrazumijevano KUF konto za grupu. Ponovite spremne zapise; sačuvani MAPR podaci izbjegavaju nepotrebno novo čitanje servisa."
+    },
+    {
+      "situacija": "Djelimično uspješan grupni uvoz",
+      "postupak": "Pregledajte uspješne, duplikate i greške odvojeno. Ponovi greške ne znači ponovo uvesti sve uspješne. Uvoz i knjiženje su odvojene radnje."
+    },
+    {
+      "situacija": "SEP Excel i fiskalni portal pazara",
+      "postupak": "SEP preuzimanje koristi lični sertifikat i pravi period. Fiskalni portal pazara ima zasebno povezivanje i izbor kase. Sačuvan izvještaj nije automatski upisana ili podnesena prijava."
+    }
+  ],
+  "UP-013": [
+    {
+      "situacija": "Pazar po kasi i preklapanje perioda",
+      "postupak": "Provjerite kasu i dnevni/mjesečni period. Zbir gotovine, kartica, virmana i ostalog mora dati ukupan pazar. Ne preuzimajte drugi zbir za isti promet."
+    },
+    {
+      "situacija": "Istekao uvoz pazara ili promijenjena konfiguracija",
+      "postupak": "Ponovo preuzmite izvještaj i pregledajte iznose. Kasa i period sačuvanog uvoza ne mijenjaju se proizvoljno; provjerite da pazar već nije upisan."
+    },
+    {
+      "situacija": "Fiskalizovan račun nije ponuđen za KIF",
+      "postupak": "Provjerite mjesec, aktivnu PDV stopu, fiskalni status i već postojeću KIF vezu. Izaberite potrebne račune i potvrdite samo nove."
+    },
+    {
+      "situacija": "Izvoz ili ino konto",
+      "postupak": "Tip prometa čuva dokument. Provjerite izvoznu razradu i konto ino partnera u šemi; samo oznaka stranog kupca ne određuje konačni poreski tretman."
+    }
+  ],
+  "UP-014": [
+    {
+      "situacija": "Brisanje neproknjiženog nacrta",
+      "postupak": "Provjerite da nema aktivne veze sa nalogom i da period/godina nijesu zaključani. Podržani nacrt se može fizički ukloniti i osloboditi broj; to nije opšte pravilo za proknjižene zapise."
+    },
+    {
+      "situacija": "Direktno brisanje proknjiženog KUF računa",
+      "postupak": "Potvrda može ukloniti tačno povezane stavke zajedničkog naloga uz audit, dok proknjiženi račun i eventualno prazan nalog ostaju označeni kao obrisani. Provjerite ravnotežu ostalih računa."
+    },
+    {
+      "situacija": "Brisanje cijele knjige je blokirano",
+      "postupak": "Prvo provjerite rasknjižavanje, zavisne dokumente, zaključavanja i prava. Ne brišite pojedinačne stavke naloga ručno da biste zaobišli ovu kontrolu."
+    },
+    {
+      "situacija": "Ispravka računa koji ima robnu vezu",
+      "postupak": "Utvrditi da li račun potiče iz kalkulacije ili drugog izvora. Ispravku pokrenite iz podržanog izvornog toka i provjerite KUF, nalog i lager zajedno."
+    }
+  ],
+  "UP-015": [
+    {
+      "situacija": "Parser ne nalazi broj, datum ili stanje",
+      "postupak": "Provjerite format banke, izabrani račun i originalni fajl. Ne popunjavajte nepoznate stavke procjenom. Za nepotpun uvoz izaberite podržani format ili korigujte izvor."
+    },
+    {
+      "situacija": "Dio batch uvoza je preskočen",
+      "postupak": "Provjerite po fajlu koji izvodi postoje, koji su duplikati i koji neispravni. Duplikat se veže za račun i broj izvoda; ne mijenjajte broj samo radi novog unosa."
+    },
+    {
+      "situacija": "Zbir/smjer stavki ne odgovara zaglavlju",
+      "postupak": "Uporedite početno i krajnje stanje, priliv/odliv i original. Status Za provjeru znači da taj izvod nije knjižen i kada su ostali u grupi uspješno proknjiženi."
+    },
+    {
+      "situacija": "Kartica banke i naučeni računi",
+      "postupak": "Kartica banke koristi svoj račun/period; naučeni žiro računi služe predlaganju partnera. Provjerite partnera posebno kod promjene računa ili kartičnih stavki bez žiro računa."
+    }
+  ],
+  "UP-016": [
+    {
+      "situacija": "Specifično pravilo naspram opšteg",
+      "postupak": "Provjerite prioritet, opis, račun i šifru plaćanja. Firmi specifično pravilo ima prednost nad zajedničkim; potrebno konto mora postojati u toj firmi."
+    },
+    {
+      "situacija": "Ponovo primijeni pravila ne mijenja sve",
+      "postupak": "Radnja dopunjava neriješene stavke; ručno izabrana konta ne prepisuje. Poruka Bez promjene može značiti da nijedno pravilo ne odgovara preostalim stavkama."
+    },
+    {
+      "situacija": "Ispravka već proknjiženog izvoda",
+      "postupak": "Koristite Vrati u nacrt/Uskladi sa nacrtom u modulu Izvodi kada je dozvoljeno. Ispravite i sačuvajte predlog, pa ponovo proknjižite izvod; ne pravite paralelan ručni nalog."
+    },
+    {
+      "situacija": "Zauzet broj naloga",
+      "postupak": "Provjerite vrstu naloga, postojeći broj i vezu izvoda. Sačuvajte tačan broj bankarskog izvoda; riješite konflikt kroz predviđene postavke i kontrolu postojećih naloga."
+    }
+  ],
+  "UP-017": [
+    {
+      "situacija": "Upozorenja o preskočenim izvodima",
+      "postupak": "Kontrola ide od broja 1 do najvećeg prepoznatog broja i uključuje neproknjižene uvoze. Ne dokazuje da poslije posljednjeg postoji noviji izvod. Početak rada usred godine provjerite prema ranijoj evidenciji."
+    },
+    {
+      "situacija": "Neprepoznate oznake ili nema računa/godine",
+      "postupak": "Oznake koje nijesu brojčano prepoznate provjerite ručno. Bez bankovnih računa ili poslovne godine kontrola nije izvršena; to nije potvrda urednosti."
+    },
+    {
+      "situacija": "SEP automatika je zakazana, zauzeta ili neusaglašena",
+      "postupak": "Provjerite sertifikat, aktivnu KIF vrstu i šemu. Sačekajte postojeći posao; promjena vrste može biti blokirana dok raniji SEP računi nijesu proknjiženi."
+    },
+    {
+      "situacija": "Automatika nije knjižila sve",
+      "postupak": "Otvorite pregled pojedinačne obrade i blokirajuće stavke. Uspješno preuzet dokument, pripremljena knjiga i proknjižen nalog imaju različite rezultate."
+    }
+  ],
+  "UP-018": [
+    {
+      "situacija": "Blagajna otvara putne naloge",
+      "postupak": "Trenutni dostupni tok vodi na putne naloge. Nemojte tražiti nepostojeći puni blagajnički dnevnik u ovom ulazu; koristite funkciju koja je stvarno otvorena."
+    },
+    {
+      "situacija": "Gotovinska isplata nije potvrđena štampom",
+      "postupak": "Virman ili putni račun priprema dokument/obračun; stvarnu isplatu i knjiženje provjerite odvojeno. Detalji su u UP-019 i UP-020."
+    }
+  ],
+  "UP-019": [
+    {
+      "situacija": "Nacrt, šablon i istorija štampe",
+      "postupak": "Šablon je izvor za novi nacrt. Izmjena šablona ne znači da ste promijenili sve ranije naloge. Prije štampe izaberite tačne sačuvane nacrte."
+    },
+    {
+      "situacija": "Pomak na preštampanom obrascu",
+      "postupak": "U štampi provjerite 100% razmjeru, format papira i margine. Podešavanje pomaka koristite za kalibraciju; Vrati 7/7 mm vraća početni pomak, ne bankarske podatke."
+    },
+    {
+      "situacija": "Štampan virman nije izvršena uplata",
+      "postupak": "Sačuvaj i pripremi štampu ili Štampaj izabrane ne šalje nalog banci. Potvrdu uplate provjerite u banci i kasnije u izvodu."
+    }
+  ],
+  "UP-020": [
+    {
+      "situacija": "Putovanje prelazi u novu godinu",
+      "postupak": "Polazak pripada izabranoj godini; za povratak i knjiženje u drugoj godini prethodno otvorite potrebnu godinu firme. Zaključana godina povratka/knjiženja blokira postupak."
+    },
+    {
+      "situacija": "Ručne dnevnice i sopstveno vozilo",
+      "postupak": "Za broj dnevnica dozvoljen je cijeli broj ili polovina. Za sopstveno vozilo unesite cijenu litra goriva i stvarnu kilometražu; provjerite državu i period važenja parametara prije obračuna."
+    },
+    {
+      "situacija": "Nedostaje povratak ili akontacija",
+      "postupak": "Za završen obračun povratak mora biti poslije polaska. Akontacija utiče na razliku za isplatu/povrat; provjerite znak razlike i priloge prije knjiženja."
+    },
+    {
+      "situacija": "Proknjižen nalog se ne može uređivati",
+      "postupak": "Najprije utvrdite status i vezu sa nalogom. Putni nalog sa aktivnim knjiženjem ne mijenja se i ne briše ovim obrascem. Datum knjiženja mora biti na dan povratka ili kasnije."
+    },
+    {
+      "situacija": "Šema traži partnera ili jedinicu",
+      "postupak": "U knjiženju izaberite zaposlenog kao partnera ako konto zahtijeva analitiku i poslovnu jedinicu gdje je obavezna. Sačuvan putni obračun nije sam po sebi proknjižen nalog."
+    }
+  ],
+  "UP-021": [
+    {
+      "situacija": "Brisanje pogrešnog nacrta",
+      "postupak": "Otvorite Brisanje nacrta na detalju. Povezani dokumenti ili potvrđena fiskalizacija blokiraju brisanje. Za pokušaj slanja sa nejasnim ishodom prvo utvrdite udaljeni status i istoriju."
+    },
+    {
+      "situacija": "Neposlati udaljeni nacrt čeka otkazivanje",
+      "postupak": "Administrator agencije potvrđuje zasebno otkazivanje kada ekran to traži. Poslije potvrđenog otkazivanja/odbijanja ponovo provjerite dostupnost brisanja; nemojte pretpostaviti da opšta greška znači bezbjedno brisanje."
+    },
+    {
+      "situacija": "Fiskalizacija uspjela, knjiženje nije",
+      "postupak": "Koristite Završi knjiženje za isti dokument i provjerite šemu, godinu i PDV period. Ne šaljite novu fiskalizaciju već prihvaćenog računa."
+    },
+    {
+      "situacija": "Roba i usluga na istoj fakturi",
+      "postupak": "Usluga ne traži lager, ali roba koja prati zalihe traži magacin i raspoloživo stanje prema pravilima. Aktivna PDV stopa je uslov izbora artikla, ne dokaz ispravnog poreskog tretmana."
+    }
+  ],
+  "UP-022": [
+    {
+      "situacija": "Strani identifikator odbijen kao domaći PIB",
+      "postupak": "Provjerite državu i vrstu identifikatora na kupcu: strani PDV broj i drugi poreski broj nijesu domaći Tin. Ne uklanjajte prefiks ili izmišljajte osmicifren broj radi prolaska."
+    },
+    {
+      "situacija": "Kupac ispravljen poslije neuspjelog pokušaja",
+      "postupak": "Provjerite da li je udaljeni nacrt već sačuvao starog kupca. Poruka o različitom snapshot-u blokira novi pokušaj dok se isti dokument ne riješi podržanim postupkom."
+    },
+    {
+      "situacija": "Ino kupac ne određuje automatski stopu",
+      "postupak": "Provjerite stvarnu vrstu prometa/usluge i izabrani dokument. Faktura, fiskalni identitet i KIF poreska klasifikacija su povezani, ali različiti podaci."
+    },
+    {
+      "situacija": "POS ne podržava ino kupca",
+      "postupak": "Za ovu situaciju koristite klasičnu fakturu sa potpunim podacima stranog kupca. Ne mijenjajte ga u domaćeg ili anonimnog kupca da bi POS prošao."
+    }
+  ],
+  "UP-023": [
+    {
+      "situacija": "Avans ima rezervisan ili iskorišćen iznos",
+      "postupak": "Provjerite preostali raspoloživi iznos i vezane konačne račune. Sačuvan izbor avansa može rezervisati iznos; ne koristite isti dio u drugom računu bez provjere."
+    },
+    {
+      "situacija": "Umanjenje je već pripremljeno",
+      "postupak": "Otvorite postojeće umanjenje i koristite Fiskalizuj/provjeri isto umanjenje. Kreiranje novog zbog prekida veze može napraviti duplu korekciju."
+    },
+    {
+      "situacija": "Konačni račun ima manji iznos ili više avansa",
+      "postupak": "Pregledajte dozvoljeni izbor i granice umanjenja za konkretne avanse. Fiskalizacija avansa, konačne fakture i umanjenja imaju odvojene statuse i računovodstvene veze."
+    }
+  ],
+  "UP-024": [
+    {
+      "situacija": "Greška, obrada u toku i odbijanje nijesu isto",
+      "postupak": "Kod nejasnog ishoda prvo provjerite postojeći račun, JIKR i istoriju razmjena. Opšta greška ili timeout ne dokazuju da PU nije prihvatila dokument."
+    },
+    {
+      "situacija": "Potpuni storno je već nastao",
+      "postupak": "Nastavi isti storno/Provjeri isti storno nastavlja postojeći dokument. Ne kreirajte novu korekciju ako prvi storno čeka konačan status."
+    },
+    {
+      "situacija": "Storno fiskalizovan, računovodstvo nedovršeno",
+      "postupak": "Koristite Završi knjiženje storna, riješite šemu i zaključavanja pa provjerite nalog, KIF i lager gdje su povezani. Fiskalno prihvaćen storno se ne šalje ponovo."
+    },
+    {
+      "situacija": "Povrat kupca nije proizvoljan negativan račun",
+      "postupak": "Koristite podržani tok potpunog storna. Nepostojeće djelimične ispravke ili placeholder Povrat kupca ne opisujemo kao dostupnu funkciju."
+    }
+  ],
+  "UP-025": [
+    {
+      "situacija": "PDF je prevelik ili se već generiše",
+      "postupak": "Sužite period prema prikazanim granicama i sačekajte zauzeti servis. Ne šaljite nepotpun PDF kada podaci nijesu potvrđeni/usaglašeni."
+    },
+    {
+      "situacija": "Prilog je istekao ili je dnevni limit dostignut",
+      "postupak": "Istekli prilog ponovo pripremite iz dokumenta/izvještaja. Limit od 100 priprema/slanja po firmi dnevno ne zaobilazite promjenom naloga."
+    },
+    {
+      "situacija": "Dostava je u redu, nepoznata ili prihvaćena",
+      "postupak": "Predato u red nije isporučeno. Prihvaćeno od servisa nije potvrda primaoca. Nejasan ishod prvo provjerite u istoriji; ponovno slanje traži novu svjesnu potvrdu."
+    },
+    {
+      "situacija": "Adresar kupca i opšti kontakt firme",
+      "postupak": "Kontakt firme se koristi za izvještaje, kontakt kupca uz njegov račun. Provjerite primaoca i kopiju; čuvanje kontakta ne mijenja globalnog partnera."
+    }
+  ],
+  "UP-026": [
+    {
+      "situacija": "Ista šifra/barkod ili neaktivna referenca",
+      "postupak": "Pretražite postojeći artikal i status prije novog unosa. Aktivirajte/izaberite tačnu grupu, jedinicu i stopu; ne mijenjajte identitet artikla samo da biste izbjegli duplikat."
+    },
+    {
+      "situacija": "Cijena zavisi od tipa, magacina i datuma",
+      "postupak": "Provjerite veleprodajnu/maloprodajnu cijenu, PDV, važenje i magacin. Završetak važenja ne može biti prije početka; istorija cijena objašnjava zašto se danas predlaže drugi iznos."
+    },
+    {
+      "situacija": "Pravilo negativnog lagera",
+      "postupak": "Provjerite podrazumijevano pravilo i konkretni magacin. Dopuštanje negativnog stanja je poslovna odluka, a ne ispravka pogrešnog ulaza ili magacina."
+    },
+    {
+      "situacija": "Placeholder sekcije robnog",
+      "postupak": "Uvozne kalkulacije, razduženja lagera, povrat kupca i kontrole zaliha mogu otvoriti pripremljenu stranicu bez aktivnog postupka. Koristite stvarne postojeće rute; ne tumačite meni kao dokaz podrške."
+    }
+  ],
+  "UP-027": [
+    {
+      "situacija": "MAPR stavka nije povezana ili stopa odstupa",
+      "postupak": "Svaka dobavljačeva šifra mora voditi na isti artikal. Provjerite aktivnost, robni tip, PDV i pozitivnu prodajnu cijenu prije potvrde svih stavki."
+    },
+    {
+      "situacija": "Zavisni troškovi mijenjaju raspodjelu",
+      "postupak": "Dodavanje ili uklanjanje troška preračunava raspodjelu po vrijednosti robe. Ponovo provjerite nabavne vrijednosti i zbirove nakon svake izmjene."
+    },
+    {
+      "situacija": "Čeka prenos u KUF ili račun već postoji",
+      "postupak": "Provjerite status kalkulacije i KUF vezu. Preuzimanje u KUF mora odgovarati mjesecu i godini; nemojte istu fakturu dobavljača unositi i ručno."
+    },
+    {
+      "situacija": "Brisanje ima širi uticaj",
+      "postupak": "Provjerite povezana knjiženja, KUF, zalihe i zavisnosti prije potvrde brisanja kalkulacije. Nalog kalkulacije se ne briše odvojeno iz liste naloga."
+    },
+    {
+      "situacija": "Robni dokument je završen, nalog je još nacrt",
+      "postupak": "Domaća kalkulacija, prenos, popis sa razlikama, otpis i nivelacija mogu pripremiti DRAFT računovodstveni nalog iako je robni promet evidentiran. Otvorite povezani nalog, provjerite ga i posebno proknjižite; samo POSTED nalog ulazi u bruto bilans. Domaći povrat dobavljaču ima svoj transakcioni tok sa POSTED nalogom i negativnim KUF zapisom."
+    }
+  ],
+  "UP-028": [
+    {
+      "situacija": "Popis: prazno stvarno stanje nije nula",
+      "postupak": "Unesite svaku stvarnu količinu ili svjesno koristite Prepiši knjigovodstveno u prazna polja. Osvježi knjigovodstveno stanje traži novu provjeru svih razlika. Popis bez razlika ima poseban ishod."
+    },
+    {
+      "situacija": "Otpis ili višak bez nabavne cijene",
+      "postupak": "Za otpis unesite provjerenu procijenjenu cijenu kada nedostaje nabavna; za popisni višak ručnu cijenu ako nema prosjeka. Provjerite osnov za vrijednost prije knjiženja."
+    },
+    {
+      "situacija": "Prenos između magacina",
+      "postupak": "Izaberite dva različita aktivna magacina iste firme. Provjerite količinu i raspoloživu zalihu izvora; isti artikal ne dodajte kao dupli red radi zaobilaženja kontrole."
+    },
+    {
+      "situacija": "Nivelacija i promijenjeno početno stanje",
+      "postupak": "Nivelacija važi za aktivan maloprodajni magacin. Ako su početne vrijednosti zastarjele, osvježite ih i ponovo pregledajte razliku prije knjiženja."
+    },
+    {
+      "situacija": "Povrat dobavljaču i odobrenje",
+      "postupak": "Prije knjiženja provjerite robu, cijene, izvorni prijem i pregled odobrenja. Lager, računovodstveni nalog i odgovarajuća KUF korekcija moraju se kontrolisati zajedno."
+    },
+    {
+      "situacija": "Robni dokument je završen, nalog je još nacrt",
+      "postupak": "Domaća kalkulacija, prenos, popis sa razlikama, otpis i nivelacija mogu pripremiti DRAFT računovodstveni nalog iako je robni promet evidentiran. Otvorite povezani nalog, provjerite ga i posebno proknjižite; samo POSTED nalog ulazi u bruto bilans. Domaći povrat dobavljaču ima svoj transakcioni tok sa POSTED nalogom i negativnim KUF zapisom."
+    }
+  ],
+  "UP-029": [
+    {
+      "situacija": "Trenutna vrijednost i kartica u periodu",
+      "postupak": "Lager/vrijednost zaliha mogu prikazivati trenutno stanje, dok kartica ima datume. Ujednačite magacin, grupu i artikal prije poređenja."
+    },
+    {
+      "situacija": "Negativna ili nulta vrijednost",
+      "postupak": "Provjerite količinu, cijenu i redoslijed stvarnih ulaza/izlaza. Nemojte ručno mijenjati saldo izvještaja; ispravku izvršite kroz izvorni dokument ili popis."
+    },
+    {
+      "situacija": "Usluga se ne pojavljuje na lageru",
+      "postupak": "Usluga bez praćenja zaliha nije robna količina. Provjerite šifarnik i promet usluge u prodaji, umjesto traženja fiktivnog ulaza u magacin."
+    }
+  ],
+  "UP-030": [
+    {
+      "situacija": "Kasu koristi drugi radnik",
+      "postupak": "Provjerite otvorenu smjenu i korisnika. Smjenu treba pravilno zatvoriti sa presjekom prije preuzimanja; ne otvarajte paralelnu smjenu na istoj kasi."
+    },
+    {
+      "situacija": "Depozit i fizička gotovina",
+      "postupak": "Početni iznos smjene i prijava fiskalnog depozita imaju odvojene postupke. Provjerite datum, kasu, okruženje i prethodnu prijavu prije ponavljanja."
+    },
+    {
+      "situacija": "Zahtjev za naplatu je već primljen",
+      "postupak": "Provjerite status postojećeg računa prije nove naplate. Osvježavanje ekrana ili ponovni klik ne smije postati drugi račun za isti promet."
+    },
+    {
+      "situacija": "Nedostaje magacin, cijena ili dozvoljeno plaćanje",
+      "postupak": "Provjerite vezu kase sa magacinom, važeću cijenu i aktivni fiskalni profil. Roba koja prati zalihe i usluga nemaju iste uslove."
+    }
+  ],
+  "UP-031": [
+    {
+      "situacija": "Dnevni i mjesečni zbir se preklapaju",
+      "postupak": "Prije Kreiraj zbir i prenesi u KIF provjerite da period/kasa/jedinica već nije obuhvaćena ručnim ili automatskim pazarom. Obrada uzima samo nove odgovarajuće fiskalizovane račune."
+    },
+    {
+      "situacija": "Virman račun čeka knjiženje",
+      "postupak": "Završi knjiženje rješava računovodstveni dio postojećeg fiskalizovanog računa. Provjerite šemu, konto i zaključan period; ne šaljite račun ponovo."
+    },
+    {
+      "situacija": "Promet i istorijski fiskalni kod",
+      "postupak": "Izvještaji operatera, ENU-a i jedinica koriste istorijske kodove na dokumentima. Promjena današnjih podešavanja ne prepisuje raniji promet."
+    },
+    {
+      "situacija": "Žurnal, storno i avansi",
+      "postupak": "Izaberite pravi tip izvještaja i okruženje. Neto promet poslije korekcija nije isto što i zbir originala; avansi i lokalno korišćenje imaju poseban pregled."
+    }
+  ],
+  "UP-032": [
+    {
+      "situacija": "Obustave i arhiva nijesu aktivni postupci",
+      "postupak": "Rute Obustave - plate i Arhiva obračuna plata trenutno su pripremljene stranice. Nemaju zaseban funkcionalan registar/postupak; koristite stvarne obračune i njihove dokumente."
+    },
+    {
+      "situacija": "Odjava, istek ugovora i kraći otkazni rok",
+      "postupak": "Izaberite stvarnu vrstu prestanka i datume. Istek traži ugovor na određeno i njegov datum; kraći dogovoreni rok mora biti izričito označen kada je primjenjivo."
+    },
+    {
+      "situacija": "Reaktivacija i istorijski obračuni",
+      "postupak": "Reaktivacija vraća zaposlenog u aktivni izbor; ne ispravlja već obrađene mjesece. Provjerite period zaposlenja, ugovor i obuhvat narednog obračuna."
+    },
+    {
+      "situacija": "Radno mjesto i period važenja pravila",
+      "postupak": "Promjena nivoa kvalifikacije mora imati datum važenja. Pravila se biraju prema periodu zarade i kategoriji, a ne prema datumu kada ste otvorili aplikaciju."
+    }
+  ],
+  "UP-033": [
+    {
+      "situacija": "Izmjena stavke vraća obračun u nacrt",
+      "postupak": "Poslije dodavanja/uklanjanja radnika, ručnih sati ili stavke ponovo obradite obračun. Raniji izračun nije dokaz da novo stanje može na knjiženje."
+    },
+    {
+      "situacija": "Minimalac je nepotvrđen ili ispod osnova",
+      "postupak": "Otvorite kontrolu, provjerite kvalifikaciju radnog mjesta, period i relevantni neto. Sačuvajte provjeren osnov i ponovo obračunajte; ne potvrđujte napamet."
+    },
+    {
+      "situacija": "Više obračuna istog mjeseca",
+      "postupak": "Poreska istorija može promijeniti iznos i blokirati ponovno knjiženje ranijeg obračuna. Prvo provjerite kasnije/zavisne obračune i podržani redoslijed vraćanja u nacrt."
+    },
+    {
+      "situacija": "Kopiranje više firmi djelimično uspije",
+      "postupak": "Pregledajte rezultat svake firme. Za već kreiran/obrađen mjesec otvorite postojeći obračun; ponavljajte samo neriješene rezultate nakon ispravke."
+    },
+    {
+      "situacija": "Ručni sati i automatski raspored",
+      "postupak": "Provjerite period stavke unutar mjeseca i zaposlenja. Vrati automatske sate mijenja ručni unos; prije klika sačuvajte osnov za promjenu i potom ponovo obradite."
+    }
+  ],
+  "UP-034": [
+    {
+      "situacija": "M-4 uplata nije automatska iz obračuna",
+      "postupak": "Uplaćeno u cijelosti evidentirajte samo uz stvarnu uplatu. Ručni unos dozvoljava nenegativne iznose; bez obračunatih obaveza nema označavanja pune uplate."
+    },
+    {
+      "situacija": "Obrasci nemaju iste datume/obuhvat",
+      "postupak": "IOPPD, OPP-ND, M-4, platne liste i virmani imaju različite filtere i svrhu. Provjerite mjesec, kategoriju i radnike, pa tek onda uporedite ukupno."
+    },
+    {
+      "situacija": "Štampa i XML nijesu predaja",
+      "postupak": "Čuvanje PDF-a, preuzimanje XML-a i potvrda mjesečnih uplata ne podnose prijavu IRMS-u. Koristite UP-045 i stvarnu potvrdu podnošenja."
+    },
+    {
+      "situacija": "Kalibracija virmana i gotovinska isplata",
+      "postupak": "Vrati podatke obračuna uklanja odgovarajuće ručne izmjene pripreme naloga. Gotovinska isplata nije isti bankarski virman; provjerite ponuđeni dokument i stvarni način isplate."
+    }
+  ],
+  "UP-035": [
+    {
+      "situacija": "Potvrđen ili poništen ugovor",
+      "postupak": "Sačuvani nacrt se može pripremiti i potvrditi; potvrđeni/poništeni ugovori se ne uređuju kao nacrt. Promjenu ugovora riješite podržanim novim dokumentom, bez prepisivanja istorije."
+    },
+    {
+      "situacija": "Preuzimanje podataka zaposlenog u ugovor",
+      "postupak": "Sačuvaj i preuzmi podatke zaposlenog osvježava nacrt prema kartici. Provjerite da stare ručne vrijednosti nijesu nenamjerno zamijenjene prije potvrde."
+    },
+    {
+      "situacija": "IRMS poređenje ima više zapisa osobe",
+      "postupak": "Razlikujte istorijska osiguranja od aktivnog zaposlenog. Selektivni uvoz novih aktivnih lica ne treba da pravi duplikat postojećeg JMB-a."
+    },
+    {
+      "situacija": "Nedostaje podatak za ugovor/otkaz",
+      "postupak": "Otvorite navedenu karticu firme ili zaposlenog i dopunite baš označena polja. Kod zastarjele verzije učitajte novi prikaz prije čuvanja."
+    }
+  ],
+  "UP-036": [
+    {
+      "situacija": "Metoda učinka i nova verzija",
+      "postupak": "Unos učinka mora biti unutar jednog mjeseca i jedne verzije parametara, bez preklapanja. Kapacitet se ne prekoračuje; novu procjenu unesite za budući period."
+    },
+    {
+      "situacija": "Promjena udara u proknjiženu istoriju",
+      "postupak": "Ranije proknjižena amortizacija i kasnije zavisne verzije štite istorijske unose. Prvo provjerite zavisnosti i podržani redoslijed ispravke, umjesto promjene starog datuma."
+    },
+    {
+      "situacija": "Preuzeto stanje usred godine ili zemljište",
+      "postupak": "Preuzeto stanje traži presjek dan prije početka aktivne godine; preuzimanje usred godine nije podržano. Zemljište ne smije imati akumuliranu amortizaciju."
+    },
+    {
+      "situacija": "Nulti obračun, ponovno računanje i brisanje",
+      "postupak": "Nulti rezultat ima posebnu potvrdu. Ponovo obračunaj nacrt osvježava rezultat; proknjiženi obračun prvo vratite u nacrt kada zavisnosti i period dozvole, pa tek onda brišite nacrt."
+    }
+  ],
+  "UP-037": [
+    {
+      "situacija": "Prodaja pripremljena, ali nije isknjiženo",
+      "postupak": "Provjerite prodajni dokument, njegov KIF i nalog. Potvrdi prodaju i isknjiži sredstvo je zaseban završni korak; štampa prodaje nije dokaz isknjiženja."
+    },
+    {
+      "situacija": "Poreski prenos iz prethodne godine",
+      "postupak": "Prenosite iz potvrđenog prethodnog obračuna i pregledajte grupna/pojedinačna stanja. Poništavanje prenosa ili ručne promjene traže razlog i kontrolu kasnijih obračuna."
+    },
+    {
+      "situacija": "Potvrđen poreski obračun treba ispraviti",
+      "postupak": "Vrati u nacrt može biti blokiran zavisnim prenosom ili zaključavanjem. Riješite zavisnost podržanim postupkom, pa ponovo obračunajte/potvrdite. Poreska amortizacija sama ne knjiži glavnu knjigu."
+    }
+  ],
+  "UP-038": [
+    {
+      "situacija": "Period postoji, ali ulaz/izlaz se razlikuju",
+      "postupak": "Provjerite datume knjige/prijema, tip prometa na dokumentu i pravo odbitka. Ne zaključujte uvoz/izvoz samo iz partnera."
+    },
+    {
+      "situacija": "Kontrole glavne knjige pokazuju razliku",
+      "postupak": "Uporedite samo odgovarajuće proknjižene naloge i šeme sa KIF/KUF podacima. Prvo riješite izvorni dokument; korekcija prijave ne popravlja nalog."
+    },
+    {
+      "situacija": "Nove PDV periode treba kreirati",
+      "postupak": "Kreiraj periode koristi aktivnu firmu/godinu. Provjerite PDV status firme i postojeće mjesece; generisanje perioda ne čini prijavu obrađenom ili podnesenom."
+    }
+  ],
+  "UP-039": [
+    {
+      "situacija": "Osvježi iz KIF/KUF mijenja sačuvani nacrt",
+      "postupak": "Prije osvježavanja pregledajte ručne korekcije i njihov osnov. Poslije osvježavanja ponovo provjerite iznose i sačuvajte potrebne obrazložene korekcije."
+    },
+    {
+      "situacija": "Vraćanje prijave i zaključavanje",
+      "postupak": "Vrati u pripremu/otključavanje ima odvojena prava i čuva istorijske verzije. Provjerite prethodni nalog i arhivu; ne brišite trag ranijeg obračuna."
+    },
+    {
+      "situacija": "Nulta prijava i datum predaje",
+      "postupak": "Nema iznosa za knjiženje nije automatski greška podataka. Provjerite nulti rezultat i dostupni tok potvrde. Datum stvarne predaje evidentira se odvojeno od čuvanja/knjiženja."
+    }
+  ],
+  "UP-040": [
+    {
+      "situacija": "Zaključni nalog je samo nacrt",
+      "postupak": "Sačuvaj nacrt zaključnog naloga ne zatvara knjige. Otvorite ga, provjerite konta i ravnotežu, pa proknjižite kroz odgovarajuću radnju."
+    },
+    {
+      "situacija": "Nema salda ili već postoji zaključni nalog",
+      "postupak": "Prvo otvorite postojeći dokument i provjerite status. Nema salda za zatvaranje nije razlog za pravljenje fiktivnih stavki."
+    },
+    {
+      "situacija": "Otvaranje nove godine nije završetak stare",
+      "postupak": "Provjerite amortizaciju, PDV, obračune, otvorene stavke i završne obrasce prije zaključavanja. Automatski prenos početnog stanja zavisi od pravilno završenih salda."
+    }
+  ],
+  "UP-041": [
+    {
+      "situacija": "Promjena šablona važi za agenciju",
+      "postupak": "Sačuvaj za sve firme agencije utiče na odgovarajući šablon, ne samo trenutno otvorenu firmu. Provjerite RBR, AOP, formule, konta i znak prije čuvanja."
+    },
+    {
+      "situacija": "Poreska prijava: sačuvano i ponovo preuzeto",
+      "postupak": "Preuzmi dobit/gubitak mijenja redove 1/2; preuzimanje konta i amortizacije ima svoj obuhvat. Sačuvana prijava zadržava svoje iznose dok ih svjesno ne preuzmete ponovo."
+    },
+    {
+      "situacija": "XML dugme je nedostupno ili verzija zastarjela",
+      "postupak": "Najprije sačuvajte prijavu i uklonite greške iznosa. Kod konflikta verzije osvježite obrazac. XML se preuzima iz sačuvane verzije; nesačuvane izmjene ne ulaze u izvoz."
+    },
+    {
+      "situacija": "Trenutni obrazac i arhivski presjek",
+      "postupak": "Arhiva se ne preračunava sa novim knjigama. Trenutni XML finansijskih iskaza nije izvoz ranijeg arhivskog presjeka; sačuvajte i označite odgovarajuću verziju."
+    }
+  ],
+  "UP-042": [
+    {
+      "situacija": "Filter Bez jedinice i sve jedinice",
+      "postupak": "Bez jedinice izdvaja neraspoređene stavke; Sve jedinice ima širi obuhvat. Ujednačite isti izbor u kartici, bruto bilansu i štampi."
+    },
+    {
+      "situacija": "IOS pokazuje drugačije otvoreno od salda",
+      "postupak": "Provjerite datum presjeka, djelimična zatvaranja, preplate i izbor konta kupaca/dobavljača. IOS i ukupan promet kartice nijesu ista veličina."
+    },
+    {
+      "situacija": "Štampa se ne otvara ili PDF nije dostupan",
+      "postupak": "Provjerite pravo izvoza, firmu/godinu i blokiranje nove kartice u pregledniku. Kod greške servisa sačuvajte filtere i ponovite preuzimanje; izvoz ne mijenja knjiženje."
+    }
+  ],
+  "UP-043": [
+    {
+      "situacija": "Rezultat jedinica ima neraspoređene stavke",
+      "postupak": "Red Bez poslovne jedinice uključite u kontrolu ukupnog rezultata. Promjena šifarnika ne raspoređuje ranije knjižene iznose."
+    },
+    {
+      "situacija": "Lager u klijentskom/agencijskom prikazu",
+      "postupak": "Provjerite pravo i obuhvat magacina. Prazan prikaz može značiti nema podataka za filter, a odbijen pristup nedostajuće pravo; to nijesu isti rezultati."
+    },
+    {
+      "situacija": "Pregledi plata/PDV vode u matični modul",
+      "postupak": "Poštujte status i posebna prava tog modula. Sam ulazak iz Izvještaja ne daje dozvolu izmjene ili podnošenja prijave."
+    }
+  ],
+  "UP-044": [
+    {
+      "situacija": "Prijave su iz svih godina",
+      "postupak": "Globalna poslovna godina ne sužava ovaj arhivski spisak na jednu godinu. Provjerite period samog dokumenta i datum posljednjeg preuzimanja."
+    },
+    {
+      "situacija": "Originalni PDF nije raspoloživ",
+      "postupak": "Provjerite identitet firme, prijave i ovlašćenje. Ne zamjenjujte originalni IRMS PDF lokalnom štampom kao dokazom predaje."
+    },
+    {
+      "situacija": "Osiguranici: nepotpuna lista ili promjena formata",
+      "postupak": "Nepotpuna lista se ne prikazuje kao pouzdan rezultat. Sačekajte, osvježite i provjerite pristup; ranija lokalna lista nije dokaz da su obuhvaćena sva lica."
+    },
+    {
+      "situacija": "Analitička kartica prije 2026.",
+      "postupak": "Za ranija knjiženja koristite datume unutar jedne godine. Prazan datum dospijeća znači sva dospijeća, a ne današnji datum. PDF nije trajno sačuvan u aplikaciji."
+    }
+  ],
+  "UP-045": [
+    {
+      "situacija": "Postoji potpisana ili više aktivnih prijava",
+      "postupak": "Ne prepisujte i ne pravite dodatnu prijavu naslijepo. Provjerite stvarni status i broj na IRMS-u; postojeća zaštićena prijava blokira direktni prenos."
+    },
+    {
+      "situacija": "Prekinuta veza poslije čuvanja",
+      "postupak": "Prijava je možda već sačuvana. Prvo provjerite IRMS i preuzmite status/prijavu; tek poslije utvrđenog ishoda odlučite o nastavku istog postupka."
+    },
+    {
+      "situacija": "Izmijenjeni podaci ili nepodržana verzija",
+      "postupak": "Sačuvajte ispravke i pokrenite novu pripremu. Nepodržanu šemu/verziju ili posebne podatke ne pojednostavljujte da bi prošli; koristite provjeren alternativni postupak."
+    },
+    {
+      "situacija": "Čuvanje nije podnošenje",
+      "postupak": "Prenesi, validiraj i sačuvaj ostavlja nepotpisanu prijavu. Potpis/podnošenje i potvrda u Rokovima traže zasebnu stvarnu završnu provjeru."
+    }
+  ],
+  "UP-046": [
+    {
+      "situacija": "Pristup jednoj firmi i nedostajuća godina",
+      "postupak": "Klijentski nalog sa više dodijeljenih firmi ili bez otvorene godine traži ispravku od agencije. Cookie ili ručno upisan URL ne bira proizvoljnu drugu firmu."
+    },
+    {
+      "situacija": "Fotografije, samo QR i dopuna",
+      "postupak": "Provjerite redoslijed strana, rotaciju i izrez prije slanja. Sam QR/link nije original dokumenta kada je potreban prilog. Dopunu šaljite kroz postojeći zahtjev."
+    },
+    {
+      "situacija": "Greška tokom slanja",
+      "postupak": "Provjerite listu Poslato i status prije ponavljanja. Slanje u folder ne znači knjiženje; tražite od agencije da potvrdi da li je dokument primljen ili traži dopunu."
+    },
+    {
+      "situacija": "Fiskalni ulaz je zaseban",
+      "postupak": "Knjigovodstvena prava ne daju automatski fiskalnu prodaju. Otvori fiskalizaciju je dostupno samo uz zasebno odobrenu firmu i prava."
+    }
+  ],
+  "UP-047": [
+    {
+      "situacija": "Potvrda produkcijske fakture je zastarjela",
+      "postupak": "Ako je nacrt izmijenjen nakon konačnog pregleda, ponovo pregledajte i eksplicitno potvrdite. Faktura direktnog portala može završiti bez knjigovodstvenog KIF-a/naloga; provjerite konkretan režim."
+    },
+    {
+      "situacija": "Operativna podešavanja i depozit",
+      "postupak": "Kontakt i glavni račun za štampu razlikuju se od zaključanog fiskalnog identiteta. Depozit ima zasebno stvarno slanje; provjerite kasu i prethodni ishod."
+    },
+    {
+      "situacija": "Globalni kupac je samo za čitanje",
+      "postupak": "Povežite postojeći globalni zapis. Izmjena globalnih podataka nije dozvoljena iz direktnog portala; obratite se podršci umjesto kreiranja duplikata."
+    },
+    {
+      "situacija": "Širok katalog portalnih izvještaja",
+      "postupak": "Promet, artikli, plaćanja, kupci, ENU, operateri, jedinice, avansi i žurnali imaju posebne filtere. Štampa i Excel moraju zadržati period, kanal i Test/Produkcija."
+    },
+    {
+      "situacija": "Pomoć i podaci za podršku",
+      "postupak": "Kopiraj podatke za podršku priprema tekst za prijavu problema; samo kopiranje ne šalje poruku. Dodajte konkretan opis i Correlation ID bez lozinki ili sertifikata."
+    }
+  ],
+  "UP-048": [
+    {
+      "situacija": "Platformsko kreiranje agencije i admina",
+      "postupak": "Samo platformski admin pravi agenciju i njenog administratora. Poslije kreiranja provjerite aktivnost, email i ishod pozivnice; korisnike agencije zatim uređuje njen admin."
+    },
+    {
+      "situacija": "Pozivnica nije poslata, nalog ipak postoji",
+      "postupak": "Ponovo pošaljite link postojećem nalogu gdje je ponuđeno. Ne pravite drugi nalog sa izmijenjenim korisničkim imenom samo da biste ponovili email."
+    },
+    {
+      "situacija": "Ukinut fiskalni pristup ne briše korisnika",
+      "postupak": "Knjigovodstvena dodjela, fiskalna prava, aktivnost naloga i pristup agenciji su odvojene kontrole. Provjerite sve relevantne nivoe za stvarni zahtjev."
+    },
+    {
+      "situacija": "Prava u pogrešnoj firmi",
+      "postupak": "Matrica se čuva za konkretnog korisnika i firmu. Ponovo provjerite oba imena i testirajte očekivani pregled/radnju prije zaključka da su prava globalno promijenjena."
+    }
+  ],
+  "UP-049": [
+    {
+      "situacija": "Platformski backup: 4/4 i provjera vraćanja",
+      "postupak": "Admin sajta → Backup baze prikazuje četiri produkcijske baze i potvrđenu OneDrive kopiju za svaku. Provjerite raspored, posljednji pokušaj, uspješno slanje i zaseban datum provjere vraćanja."
+    },
+    {
+      "situacija": "Backup u toku, retry ili status nedostupan",
+      "postupak": "Sačekajte postojeći posao i Osvježi status. Prethodna uspješna kopija ne znači da je posljednji pokušaj uspio. Lokalni program nema pristup produkcionim kopijama; ovaj ekran ne nudi opšte vraćanje baze jednim klikom."
+    },
+    {
+      "situacija": "Platformski deploy sajta",
+      "postupak": "Izaberite pravi sajt i provjerite spremnost/razlog blokade prije Pokreni deploy. Prihvaćen zahtjev nije završen deploy. Pratite fazu, ishod i commit; noćni backup je zaseban posao."
+    },
+    {
+      "situacija": "Veza se prekine ili je deploy već pokrenut",
+      "postupak": "Serverski posao nastavlja rad i ako zatvorite stranicu. Prvo osvježite status; ne pokrećite novi posao. Dva minuta razmaka i jedna aktivna isporuka važe prema prikazanim kontrolama."
+    },
+    {
+      "situacija": "Backup prije deploya ima lokalni i cloud ishod",
+      "postupak": "Provjerite oba statusa. Uspjeh deploya, lokalna kopija i potvrđena cloud kopija nijesu isto; upozorenje o slanju kopije zahtijeva zasebnu provjeru."
+    },
+    {
+      "situacija": "Rokovi i aktivnosti",
+      "postupak": "Ručna oznaka Predato mora odgovarati stvarnoj predaji. Audit statistika nije automatska potvrda poreskog portala. Kod promijenjene verzije obnovite prikaz prije čuvanja."
+    }
+  ],
+  "UP-050": [
+    {
+      "situacija": "API aplikacije i rotacija ključa",
+      "postupak": "Samo ovlašćeni platformski admin kreira aplikaciju, odobrava opsege i rotira ključ. Novi ključ sačuvajte kroz predviđeno bezbjedno mjesto i ažurirajte integraciju; ne stavljajte ga u uputstvo, screenshot ili poruku podrške."
+    },
+    {
+      "situacija": "Usaglašavanje i nedostajuće okruženje",
+      "postupak": "Provjerite lokalni dokument, potvrđene API podatke i pokrivenost istorije. Dopuna okruženja je uska ponuđena radnja; ne mijenja proizvoljno iznose ili fiskalni rezultat."
+    },
+    {
+      "situacija": "Zahtjev direktne firme za vezu sa agencijom",
+      "postupak": "Pregledajte PIB, ciljnu agenciju i status zahtjeva prije Odobri/Odbij. Odobravanje povezuje knjigovodstveni pristup bez kreiranja novog fiskalnog identiteta."
+    },
+    {
+      "situacija": "POS kasa je već korišćena",
+      "postupak": "Kasa sa računima, smjenama ili depozitom ne prevezuje se ovim ekranom na druge fiskalne resurse. Provjerite postojeću jedinicu, ENU, operatera i okruženje."
+    },
+    {
+      "situacija": "Fiskalni pristup i pozivnica",
+      "postupak": "Postojeći nalog ostaje isti; fiskalni klijent treba da pripada jednoj firmi. Pozivnica i prava mogu biti sačuvani i kada email nije poslat; koristite ponovno slanje postojećeg linka."
+    },
+    {
+      "situacija": "Nema razlika u pročitanoj istoriji",
+      "postupak": "Zaključak važi samo za stvarno pročitani obuhvat. Prazna/nepotpuna istorija nije dokaz da dokument nije fiskalizovan. Kod nejasnog ishoda sačuvajte ID i uključite podršku."
+    }
+  ]
+}
