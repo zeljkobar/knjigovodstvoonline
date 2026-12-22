@@ -1,3 +1,6 @@
+import { portalSnapshot } from "@/lib/subscription-notices";
+import { AccountingNotice } from "@/components/AccountingNotice";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { ThemePicker } from "@/components/ThemePicker";
 import { redirect } from "next/navigation";
@@ -156,6 +159,8 @@ export default async function PortalLayout({
           </form>
         </header>
 
+        <AccountingNotice portal initial={await portalSnapshot(prisma, context.user.agencija_id!, context.firma.id,
+          context.permissionKeys, Boolean(context.firma.posPodesavanje?.aktivan))}/>
         <div className="portal-content">{children}</div>
       </section>
 

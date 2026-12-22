@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
 
@@ -921,6 +923,7 @@ async function createMaprCalculation(
 }
 
 export async function createCalculation(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/kalkulacije";
   const firmaId = text(formData.get("firma_id"));
   const context = await requireCalculationContext("create", firmaId, path);
@@ -1032,6 +1035,7 @@ export async function createCalculation(formData: FormData) {
 }
 
 export async function updateCalculationHeader(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("kalkulacija_id"));
   const path = detailPath(id);
   const firmaId = text(formData.get("firma_id"));
@@ -1124,10 +1128,12 @@ export async function updateCalculationHeader(formData: FormData) {
 }
 
 export async function addCalculationLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   await saveCalculationLine(formData);
 }
 
 export async function addCalculationLineInline(previous: { saved: number; error?: string }, formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const result = await saveCalculationLine(formData, true);
   return { saved: (Number.isSafeInteger(previous.saved) ? previous.saved : 0) + (result?.error ? 0 : 1), error: result?.error };
 }
@@ -1242,6 +1248,7 @@ async function saveCalculationLine(formData: FormData, inline = false) {
 }
 
 export async function updateCalculationLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("kalkulacija_id"));
   const lineId = text(formData.get("stavka_id"));
   const path = detailPath(id) + "#stavke-kalkulacije";
@@ -1337,6 +1344,7 @@ export async function updateCalculationLine(formData: FormData) {
 }
 
 export async function deleteCalculationLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("kalkulacija_id"));
   const lineId = text(formData.get("stavka_id"));
   const path = detailPath(id) + "#stavke-kalkulacije";
@@ -1370,6 +1378,7 @@ export async function deleteCalculationLine(formData: FormData) {
 }
 
 export async function addDependentCost(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("kalkulacija_id"));
   const path = detailPath(id);
   const firmaId = text(formData.get("firma_id"));
@@ -1410,6 +1419,7 @@ export async function addDependentCost(formData: FormData) {
 }
 
 export async function deleteDependentCost(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("kalkulacija_id"));
   const costId = text(formData.get("trosak_id"));
   const path = detailPath(id);
@@ -1443,6 +1453,7 @@ export async function deleteDependentCost(formData: FormData) {
 }
 
 export async function postCalculation(formData: FormData) {
+  await requireAccountingWrite("ROBNO", "NALOZI");
   const id = text(formData.get("kalkulacija_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);
@@ -1778,6 +1789,7 @@ export async function postCalculation(formData: FormData) {
 }
 
 export async function deleteCalculation(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("kalkulacija_id"));
   const firmaId = text(formData.get("firma_id"));
   const context = await requireCalculationContext("delete", firmaId, detailPath(id));

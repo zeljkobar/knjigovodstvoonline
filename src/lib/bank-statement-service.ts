@@ -1,3 +1,5 @@
+import { requireAutomation, AutomationDenied } from "./automation-access";
+import { requireAccountingAgency } from "./accounting-restriction";
 import { withPartnerAgency } from "./agency-partner-context";
 import { statementIdentity } from "@/lib/bank-statement-identity";
 import { invoiceSettlementPaid } from "@/lib/settlements";
@@ -1737,11 +1739,13 @@ function learnedDescriptionCondition(description: string | null | undefined) {
   return usefulPart || null;
 }
 
-export type ScheduledBankContext = { userId: string; agencyId: string; companyId: string; yearId: string };
+export type ScheduledBankContext = { configVersion?: string; userId: string; agencyId: string; companyId: string; yearId: string };
 
 async function scheduledContext(context: ScheduledBankContext) {
+  await requireAutomation(prisma, context.agencyId, context.companyId, "AUTO_IZVODI");
   const user = await prisma.korisnik.findFirst({ where: { id: context.userId, agencija_id: context.agencyId, rola: "admin_agencije", aktivan: true, is_deleted: false, agencija: { aktivan: true, is_deleted: false } }, include: { agencija: true, firme: { select: { firma_id: true } } } });
-  const config = (await getCompanyMailConfigs(context.agencyId, true)).find(c => c.firmaId === context.companyId);
+  const config = (await getCompanyMailConfigs(context.agencyId, true, context.companyId)).find(c => c.firmaId === context.companyId);
+  if (context.configVersion && context.configVersion !== config?.version) throw new AutomationDenied("Mail podešavanja su promijenjena.");
   if (!user || !config || (!config.folder && !(config.includeInbox && config.rules.length))) throw new Error("Automatska obrada firme nije dostupna.");
   return { user: user, workContext: { firmaId: context.companyId, poslovnaGodinaId: context.yearId } };
 }
@@ -1753,6 +1757,7 @@ async function getActiveContext(action: PermissionAction, scheduled?: ScheduledB
   const automated = scheduled ? await scheduledContext(scheduled) : null;
   const user = automated?.user ?? await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = automated?.workContext ?? await readWorkContext();
+  if (user.agencija_id && !["view", "export"].includes(action)) await requireAccountingAgency(prisma, user.agencija_id);
 
   if (!user.agencija_id || !workContext.firmaId || !workContext.poslovnaGodinaId) {
     return {
@@ -2374,6 +2379,7 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
       }
       const lockedPeriods = await tx.$queryRaw<{status: string}[]>`SELECT status FROM pdv_periodi WHERE firma_id=${firma.id}::uuid AND datum_od<=${validStatementDate} AND datum_do>=${validStatementDate} FOR UPDATE`;
     if (lockedPeriods.some(period => period.status === "LOCKED")) throw new MailImportError("PDV period je zaključan.");
+    if (scheduled) await scheduledContext(scheduled);
     return tx.bankStatement.create({
       data: {
         agencija_id: user.agencija_id!,
@@ -3744,6 +3750,7 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
       const sifra = formatJournalCode(journalType.prefiks, poslovnaGodinaValue, broj);
 
       if (draftJournal) await tx.stavkaNaloga.deleteMany({ where: { nalog_id: draftJournal.id } });
+      if (scheduled) await scheduledContext(scheduled);
       const nalog = draftJournal ? await tx.nalog.update({ where: { id: draftJournal.id }, data: {
         datum: statement.statement_date, poslovna_jedinica_id: statement.poslovna_jedinica_id,
         datum_knjizenja: new Date(), status: journalStatuses.posted,
@@ -3879,6 +3886,7 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
       });
       await postBankSettlements(tx, {agencyId:agencijaId,companyId:firmaId,yearId:poslovnaGodinaId,userId:user.id}, statement.id);
       await refreshBankPaymentStatuses(tx, statement.id, user.id);
+      if (scheduled) await scheduledContext(scheduled);
       await auditLogInTransaction(tx, { korisnikId: user.id, agencijaId, firmaId, modul: "agencija.izvodi", akcija: scheduled ? "AUTO_POST" : "post_statement", tipEntiteta: "BankStatement", entitetId: statement.id, staraVrijednost: draftJournal ?? undefined, novaVrijednost: { journalId: nalog.id, reused: Boolean(draftJournal) }, napomena: scheduled ? "Automatska dnevna obrada" : null });
       postedIds.push(statement.id);
     }
@@ -3979,7 +3987,7 @@ export async function importBankStatementMailMessage(input: { firmaId: string; y
   if (context.poslovnaGodinaId !== input.yearId) throw new Error("Aktivna godina je promijenjena. Osvježite stranicu.");
   const year = await prisma.poslovnaGodina.findFirst({ where: { id: input.yearId, firma_id: firma.id } });
   if (!year || year.zakljucena) throw new Error("Izaberite otvorenu poslovnu godinu.");
-  const config = (await getCompanyMailConfigs(user.agencija_id!)).find((item) => item.firmaId === firma.id);
+  const config = (await getCompanyMailConfigs(user.agencija_id!, !!scheduled, firma.id)).find((item) => item.firmaId === firma.id);
   if (!config) throw new Error("Mail pregled firme nije uključen.");
   if (input.mailAccountId !== config.mailAccountId) throw new Error("Mail nalog firme je promijenjen. Osvježite spisak poruka.");
   mailReference(input.uid, input.validity);
@@ -3992,6 +4000,7 @@ export async function importBankStatementMailMessage(input: { firmaId: string; y
       const index = Number(row.kljuc.slice(sourceKey.length + 1));
       if (row.imap_uid === null && row.sadrzaj_hash && row.izvod_id &&
           Number.isInteger(index) && index >= 0 && row.kljuc === `${sourceKey}:${index}`) {
+        if (scheduled) await scheduledContext(scheduled);
         await prisma.mailIzvodObrada.updateMany({
           where: { ...scope, id: row.id, imap_uid: null },
           data: { imap_uid: BigInt(input.uid), imap_uid_validity: input.validity, imap_folder: input.folder, indeks_priloga: index }
@@ -4013,6 +4022,7 @@ export async function importBankStatementMailMessage(input: { firmaId: string; y
     } : {};
     const resetArchive = prior && (prior.izvod_id !== statementId || prior.sadrzaj_hash !== hash)
       ? { arhiva_status: null, arhiva_greska: null, arhiva_pokusaj_at: null, arhiva_item_id: null } : {};
+    if (scheduled) await scheduledContext(scheduled);
     await prisma.mailIzvodObrada.upsert({ where: {
       firma_id_poslovna_godina_id_kljuc: { firma_id: firma.id, poslovna_godina_id: year.id, kljuc: key }
     }, create: {
@@ -4050,6 +4060,7 @@ export async function importBankStatementMailMessage(input: { firmaId: string; y
           error instanceof MailImportError ? error.message : "Prilog nije moguće uvesti. Provjerite format ili pokušajte ponovo.", null);
       }
     }
+    if (scheduled) await scheduledContext(scheduled);
     if (attachments.length > 0) await prisma.mailIzvodObrada.deleteMany({ where: { ...scope, kljuc: `${sourceKey}:-1` } });
   } catch (error) {
     await record(-1, "Poruka", null, "ERROR", error instanceof MailError ? error.message : "Poruku trenutno nije moguće obraditi. Pokušajte ponovo.", null);

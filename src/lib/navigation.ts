@@ -1,3 +1,4 @@
+import { pathRestriction, type ModuleCode } from "./module-policy";
 import type { SessionUser } from "./session";
 import { permissionKey } from "./permission-policy";
 import { irmsCategories } from "./irms-categories";
@@ -184,6 +185,7 @@ export const subNavigation: Record<string, SubNavigationItem[]> = {
   ],
   dashboard: [
     { href: "/agencija", label: "Pregled" },
+    { href: "/agencija/podesavanja/pretplata", label: "Moja pretplata", roles: adminOnly },
     { href: "/agencija/virmani", label: "Virmani", permissions: [{ modul: "virmani", akcija: "view" }] },
     { href: "/agencija/rokovi", label: "Rokovi" },
     { href: "/agencija/automatski-obradjena-dokumenta", label: "Automatski obrađena dokumenta", roles: adminOnly },
@@ -373,8 +375,10 @@ export const subNavigation: Record<string, SubNavigationItem[]> = {
     { href: "/agencija/korisnici/audit-log", label: "Dnevnik aktivnosti" }
   ],
   podesavanja: [
+    { href: "/agencija/podesavanja/pretplata", label: "Moja pretplata", roles: adminOnly },
     { href: "/agencija/podesavanja/mail-nalozi", label: "Mail nalozi", roles: adminOnly },
     { href: "/agencija/podesavanja/sep", label: "SEP sertifikat", roles: adminOnly },
+    { href: "/agencija/podesavanja/automatizacije", label: "Automatizacije i kvote", roles: adminOnly },
     { href: "/agencija/podesavanja/sep-automatika", label: "SEP automatika", roles: adminOnly },
     { href: "/agencija/podesavanja/agencija", label: "Agencija", roles: adminOnly },
     { href: "/agencija/podesavanja/kontni-plan", label: "Kontni plan" },
@@ -409,14 +413,16 @@ export function canAccessAgencyNavigationItem(
 
 export function getAgencyNavigation(
   rola: Role,
-  permissionKeys: ReadonlySet<string> = new Set()
+  permissionKeys: ReadonlySet<string> = new Set(),
+  blocked: readonly ModuleCode[] = []
 ) {
   return agencyNavigation.filter(
     (item) =>
       item.roles.includes(rola) &&
       (rola === "admin_agencije" ||
         canAccessAgencyNavigationItem(item, permissionKeys))
-  );
+  ).map(item => pathRestriction(item.href, blocked)
+    ? { ...item, label: item.label + " · pregled" } : item);
 }
 
 export function getSectionFromPath(pathname: string) {
@@ -430,10 +436,13 @@ export function getSectionFromPath(pathname: string) {
 function filterSubNavigation(
   items: SubNavigationItem[],
   rola: Role,
-  permissionKeys: ReadonlySet<string>
+  permissionKeys: ReadonlySet<string>,
+  blocked: readonly ModuleCode[]
 ): SubNavigationItem[] {
   return items
     .filter((item) => {
+      if (pathRestriction(item.href, blocked) && (item.label.startsWith("Novi ") ||
+          item.href === "/agencija/racuni/import" || item.href === "/agencija/racuni/sep")) return false;
       if (item.roles && !item.roles.includes(rola)) {
         return false;
       }
@@ -453,7 +462,7 @@ function filterSubNavigation(
     .map((item) => ({
       ...item,
       ...(item.children
-        ? { children: filterSubNavigation(item.children, rola, permissionKeys) }
+        ? { children: filterSubNavigation(item.children, rola, permissionKeys, blocked) }
         : {})
     }));
 }
@@ -461,7 +470,8 @@ function filterSubNavigation(
 export function getSubNavigation(
   section: string,
   rola: Role,
-  permissionKeys: ReadonlySet<string> = new Set()
+  permissionKeys: ReadonlySet<string> = new Set(),
+  blocked: readonly ModuleCode[] = []
 ): SubNavigationItem[] {
-  return filterSubNavigation(subNavigation[section] ?? [], rola, permissionKeys);
+  return filterSubNavigation(subNavigation[section] ?? [], rola, permissionKeys, blocked);
 }

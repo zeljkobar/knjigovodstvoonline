@@ -1,11 +1,12 @@
 "use server";
 
+import { canStartSale } from "@/lib/fiscal-sale-subscription";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditLog } from "@/lib/audit";
 import { posModule, requirePosContext } from "@/lib/pos";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma as prisma } from "@/lib/prisma";
 
 function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
@@ -27,6 +28,9 @@ export async function openPosShift(formData: FormData) {
     where: { id: registerId, agencija_id: ctx.user.agencija_id!, firma_id: ctx.firma.id, aktivan: true, is_deleted: false },
     select: { id: true, naziv: true }
   });
+  if (!await canStartSale(prisma, { agencijaId: ctx.user.agencija_id!, firmaId: ctx.firma.id }, { modul: "pos", kasaId: registerId })) {
+    redirect("/agencija/pos?poruka=pos_licenca");
+  }
   if (!register) redirect("/agencija/pos/smjene?poruka=kasa");
 
   try {

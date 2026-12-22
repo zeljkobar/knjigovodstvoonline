@@ -1,3 +1,4 @@
+import { saleRegisters } from "@/lib/fiscal-sale-subscription";
 import Link from "next/link";
 import { PosTerminal } from "@/app/agencija/pos/PosTerminal";
 import { PortalAutoPrint } from "@/components/PortalAutoPrint";
@@ -58,6 +59,7 @@ function invoiceId(value: string | undefined) {
 
 function validationMessage(code: string) {
   const messages: Record<string, string> = {
+    pos_licenca: "Izabrana kasa nema važeću licencu za novu prodaju. Izaberite drugu kasu ili kontaktirajte administratora.",
     cijena: "Naplata nije pokrenuta. Provjerite aktivne cijene artikala.",
     iznos: "Naplata nije pokrenuta. Ukupan iznos računa nije ispravan.",
     ino_kupac:
@@ -103,7 +105,7 @@ export default async function PortalPosPage({
   };
   const [
     settings,
-    registers,
+    configuredRegisters,
     sourceItems,
     successInvoice,
     failedInvoice,
@@ -238,6 +240,14 @@ export default async function PortalPosPage({
     akcija: "create"
   });
 
+  const registers = await saleRegisters(prisma, { agencijaId: context.user.agencija_id!, firmaId: context.firma.id }, configuredRegisters);
+  if (settings?.aktivan && configuredRegisters.length && !registers.length) {
+    return <section className="admin-panel">
+      <h2>SUMMA POS</h2>
+      <p>Nema kase spremne za novu prodaju. Provjerite licence i fiskalnu vezu.</p>
+      <Link href="/portal/pos/smjene">Smjene</Link> · <Link href="/portal/racuni">Raniji računi</Link>
+    </section>;
+  }
   registers.sort((left, right) => {
     if (left.id === settings?.podrazumijevana_kasa_id) return -1;
     if (right.id === settings?.podrazumijevana_kasa_id) return 1;

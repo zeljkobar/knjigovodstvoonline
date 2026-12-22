@@ -331,6 +331,7 @@ export default async function PodesavanjaIzvodaPage({
           {archiveIssues.some(issue => issue.arhiva_status === "REVIEW") && <p>Nakon što riješite problem, ponovo povežite folder da pokrenete novi pokušaj.</p>}
         </>}
       </section>
+      {mailEnabled && <p>Za automatske izvode, prijem priloga i arhiviranje provjerite <Link href="/agencija/podesavanja/automatizacije">dodjele i kvote firme</Link>.</p>}
       {mailEnabled && <MailSettingsForm key={`${firma.id}-${mailSettings?.updated_at.toISOString() || "new"}`} firmaId={firma.id} godinaId={godina.id} accounts={mailAccounts.map(a => ({ id: a.id, naziv: a.naziv, username: a.korisnicko_ime }))}
         initial={{ receiveDocuments:mailSettings?.prijem_dokumenata ?? false,documentsFrom:mailSettings?.dokumenti_od?.toISOString().slice(0,10) ?? "",mailAccountId: mailSettings?.mail_nalog_id ?? "", folder: mailSettings?.folder || "", subfolders: mailSettings?.ukljuci_podfoldere || false,
           inbox: mailSettings?.ukljuci_inbox ?? true, active: mailSettings?.aktivno ?? true,

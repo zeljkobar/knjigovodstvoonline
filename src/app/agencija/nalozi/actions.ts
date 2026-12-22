@@ -1,5 +1,8 @@
 "use server";
 
+import { requireAccountingAgency } from "@/lib/accounting-restriction";
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
@@ -346,6 +349,7 @@ async function resolveCompanyAccount(
 }
 
 export async function createJournal(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const firmaId = value(formData, "firma_id");
   const poslovnaGodinaId = value(formData, "poslovna_godina_id");
   const vrstaNalogaId = value(formData, "vrsta_naloga_id");
@@ -547,6 +551,7 @@ export async function createJournal(formData: FormData) {
 }
 
 export async function updateDraftJournalLines(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const nalogId = value(formData, "nalog_id");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
 
@@ -680,6 +685,7 @@ export async function updateDraftJournalLines(formData: FormData) {
 }
 
 export async function postJournal(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const nalogId = value(formData, "nalog_id");
   const returnTo = value(formData, "return_to");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
@@ -753,6 +759,7 @@ export async function postJournal(formData: FormData) {
         id: line.poslovna_jedinica_id, firma_id: journal.firma_id, agencija_id: user.agencija_id!, aktivna: true, is_deleted: false
       } }))) return "poslovna_jedinica_obavezna";
     }
+    await requireAccountingAgency(prisma, user.agencija_id!);
     const posted = await tx.nalog.update({ where: { id: journal.id }, data: {
       status: journalStatuses.posted, datum_knjizenja: new Date(), proknjizen_at: new Date(), proknjizen_by: user.id, updated_by: user.id
     }, select: { id: true, firma_id: true, status: true } });
@@ -769,6 +776,7 @@ export async function postJournal(formData: FormData) {
 }
 
 export async function reopenJournal(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const nalogId = value(formData, "nalog_id");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
 
@@ -893,6 +901,7 @@ export async function reopenJournal(formData: FormData) {
 }
 
 export async function deleteJournal(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const nalogId = value(formData, "nalog_id");
   const returnTo = value(formData, "return_to");
   const reason = nullableValue(formData, "delete_reason") ?? "Obrisano iz pregleda naloga";
@@ -1053,6 +1062,7 @@ export async function deleteJournal(formData: FormData) {
 }
 
 export async function createJournalType(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const user = await requireAnyRole(["admin_agencije"]);
   const returnPath =
     value(formData, "return_to") === "/agencija/podesavanja/vrste-naloga"
@@ -1125,6 +1135,7 @@ export async function createJournalType(formData: FormData) {
 }
 
 export async function createPartner(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const firmaId = value(formData, "firma_id");
   const naziv = value(formData, "naziv");
@@ -1274,6 +1285,7 @@ export async function createPartner(formData: FormData) {
 }
 
 export async function updatePartner(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const firmaId = value(formData, "firma_id");
   const partnerId = value(formData, "partner_id");
@@ -1460,6 +1472,7 @@ export async function updatePartner(formData: FormData) {
 }
 
 export async function setPartnerActive(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const firmaId = value(formData, "firma_id");
   const partnerId = value(formData, "partner_id");

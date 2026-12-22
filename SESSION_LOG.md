@@ -1,5 +1,63 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## 2026-12-22 — Lokalno uključivanje pretplata i licenci
+
+- Završene provjere [koraka 12](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#12-testiranje-i-puštanje-u-rad). Testna fiskalizacija je simulirana. Provjereno svih 16 kombinacija licenci, 500 POS računa uz kontrolni OFFICE, ponovna obrada, zaključavanja, deaktivacija i dva prikaza ekrana.
+- Poslije probne obnove kopije i potvrde administratora usklađene su lokalne dodjele i privremeni GRATIS. Obnovljen Prisma klijent i restartovan lokalni Next server. Nema nove migracije ni izmjene produkcije.
+
+## 2026-12-22 — Obavještenja u programu, korak 11
+
+- Dodata stranica „Moja pretplata“ za administratora agencije i obavještenja prema ulozi, firmi i usluzi. Za kontakt služi sistemska adresa ili `SUBSCRIPTION_SUPPORT_EMAIL`.
+- Provjereni rokovi, obnova otvorene stranice, ručno ograničenje, GRATIS, popunjenost mjesta i istek jedne od dvije kase. Izdvojena PostgreSQL baza i Chromium sa širinama 390 i 1440 px za četiri uloge. Bez promjena šeme, slanja emaila ili uključivanja ograničenja za postojeće korisnike.
+
+## 2026-12-22 — Kartica agencije, dopuna koraka 10
+
+Obojeni status i radnja pristupa su u zaglavlju paketa. Kod isteka se bira mjesec ili godina, uz pregled prije potvrde. Test prikaza pokriva aktivnu, ručno ograničenu i isteklu pretplatu i trajni GRATIS. U Chrome-u je provjeren zeleni status i prikaz pregleda promjene. Bez novih pravila pristupa ili promjene podataka od strane agenta.
+
+## 2026-12-22 — Pretplate, korak 10
+
+Dodat je pregled isteka sa pretragom po nazivu i PIB-u, filterima, brzim akcijama i istorijom usluge. U testu je račun prošao simuliranu fiskalizaciju, KIF i knjiženu uplatu. Produžena je samo K1, uz kontrolu filtera, istorije i nepromijenjenih uslova za OFFICE i K2. Provjereni su i promjena datuma, ručno ograničenje, GRATIS i obnova dodataka. Prošli su TypeScript, ciljani ESLint, 18 testova i izdvojene PostgreSQL provjere. U lokalnom Chrome-u nije potvrđena nijedna promjena.
+
+## 2026-12-22 — Dopuna koraka 09
+
+Admin mijenja dodatna mjesta u tabeli, uz pregled i potvrdu više izmjena odjednom. Ispravljeni su pregled pojedinačne stavke i generisani iznos u PostgreSQL-u. Migracija je primijenjena lokalno i razvojni server restartovan. Izdvojena baza pokriva sve četiri doplate, posebnu cijenu, GRATIS, smanjenje na nulu i zastarjelu potvrdu. U Chrome-u je provjeren START sa 0, 1 i 2 SEP mjesta (29, 31 i 33 € mjesečno bez PDV-a) bez čuvanja izmjena. TypeScript, ciljani ESLint i provjera trajnog brisanja firme prošli su uredno.
+
+## 2026-12-22 — Pretplate, korak 09
+
+Dodate su dodjele automatizacija po firmi i provjere pri zauzimanju mjesta, pokretanju, ponavljanju i poslovnim upisima. Usklađeni su prenos i trajno brisanje firme. Nova tabela nema zavisnih podređenih tabela. Lokalni server je restartovan nakon migracije. U izdvojenom PostgreSQL-u provjereni su konkurentna dodjela, PRO 15 + 3, GRATIS, obnova i rad izvoda poslije isteka SEP-a. Chrome provjera obuhvatila je potvrdu proširenja i dodjelu i oslobađanje mjesta. Spoljni servisi su simulirani. Korak 10 nije započet.
+
+## 2026-12-22 — Pretplate, korak 08
+
+Povezani su paket, vremenski ograničeni izuzeci firme i prava korisnika. Kartica agencije prikazuje stavke i razlike po firmama. Na izdvojenom PostgreSQL-u provjereni su GRATIS, istek i obnova, čuvanje prava, direktni zahtjevi, zavisnosti i nezavisne licence sa simuliranim fiskalnim servisom. U Chrome-u su provjereni meni, unos, filteri i kartica agencije. Bez migracije i bez uključivanja ograničenja za postojeće korisnike. Korak 09 nije započet.
+
+## 2026-12-21 — Pretplate, korak 07
+
+Ujednačeno brojanje i uvedena provjera dodatnih mjesta u istoj transakciji sa promjenom. Na izdvojenom PostgreSQL-u provjereni START 10/10, obnova ugovora, dvije istovremene aktivacije firmi i radnika, 150 zaposlenih, fiskalni operater, klijenti, prenos, GRATIS i smanjenje limita. U Chromeu provjerene obje uloge administratora. Lokalna migracija oznake demo firme i Prisma klijent primijenjeni, server ponovo pokrenut, trajno brisanje pokriva svih 97 tabela sa firma_id. Ograničenja postojećim korisnicima ostaju isključena.
+
+## 2026-12-21 — Pretplate, korak 06
+
+Dodat režim „Samo pregled“ sa provjerama poslovnih upisa i upozorenjem u otvorenoj sesiji. Na izdvojenom PostgreSQL-u provjereni prelazak preko ponoći, poništavanje transakcije, direktni zahtjevi, poslovi po firmi, fiskalne licence i obnova. U Chromeu potvrđeni blokada otvorenog naloga, štampa, preuzimanje PDF-a i ponovni rad poslije obnove. Bez migracije i uključivanja ograničenja postojećim korisnicima.
+
+## 2026-12-21 — Pretplate, korak 05
+
+Dodate kartice OFFICE i pojedinačnih POS licenci, podešavanje više kasa, zaštita deaktivacije agencije i nastavak obrade nakon obnove. U Chromeu provjerene potvrde i upozorenje, a u izdvojenoj PostgreSQL bazi sa simuliranim fiskalnim servisom provjereni istek, prodaja, nastavak slanja, povrat, korekcija, KIF i lager. Prošlo 36 ciljanih testova, 9 testova portala, 8 provjera na bazi i TypeScript. Ciljani ESLint bez grešaka, uz ranije upozorenje za neiskorišćeni parametar u uvozu partnera. Glavna baza ostala bez dodijeljenih pretplata i licenci. Ograničenja za postojeće korisnike ostaju isključena.
+
+## 2026-12-21 — Pretplate, korak 04
+
+Dodata kartica pretplate sa potvrdom izmjena, obnovom, pojedinačnim uslovima, ručnom probom, GRATIS-om, režimom pregleda i istorijom. Na izdvojenoj bazi provjerena tri primjera iz plana, zaštita samostalnog GRATIS-a, periodi i izolacija. U Chromeu otklonjeno resetovanje iznosa između pregleda i potvrde. Prošli su testovi pretplata, prenosa i brisanja firme, Prisma, TypeScript i ciljani ESLint. Lokalna migracija primijenjena i server restartovan. Nema dodijeljenih pretplata ni uključenja ograničenja.
+
+## 2026-12-21 — Pretplate, korak 03
+
+Dodat admin meni Pretplate i panel za pakete, cijene, izuzetke i istoriju. Lokalno primijenjena migracija cjenovnika, obnovljen Prisma klijent, dodata tri standardna paketa i restartovan razvojni server. Na izdvojenoj bazi provjereni su čuvanje ranije ugovorenih vrijednosti, promjena pojedine kvote, buduća cijena, ENTERPRISE, povlačenje i audit. U Chromeu provjereni prijava i rad sa ponudama. Prošli su TypeScript, ciljani ESLint, testovi baze i pristupa i provjera brisanja firme. Nema dodjele pretplata ni produkcijskih izmjena.
+
+## 2026-12-21 — Pretplate, korak 02
+
+Dodata centralna provjera pretplate, ugovorenih stavki i nezavisnih licenci. Postojeće provjere korisnika i prava mogu koristiti istu Prisma transakciju. Prošli su TypeScript, ciljani ESLint, sedam testova pravila, devet testova portala i PostgreSQL test sa poništavanjem transakcije. U jednoj sesiji provjereni su istek u ponoć, obnova, opoziv prava, zaključavanja, OFFICE i dvije kase. Nema promjena šeme, aktivacije ograničenja ni administracije paketa.
+
+## 2026-12-21 — Pretplate, korak 01
+
+Proširena evidencija pretplata i dodato pet tabela za katalog, stavke i licence. Migracija provjerena na obnovljenoj kopiji i primijenjena na lokalnoj razvojnoj bazi. Testiran prenos sa očuvanim platiocem i istorijom, trajno brisanje testne firme i poništavanje transakcije. Prošli su Prisma validate/generate/status, provjera brisanja (97 tabela), TypeScript, ciljani ESLint i lokalni HTTP 200. Pristup i produkcija nijesu mijenjani.
+
 ## 2026-12-19 — Završena sva planirana korisnička uputstva (50/50)
 
 - Dodato deset PDF/HTML uputstava UP-041 do UP-050: završni obrasci i XML,
@@ -3791,3 +3849,10 @@ Produkcijski PDF kvar nije reprodukovan lokalno uz stvarni Chrome (izvještaj 15
   309 ruta/536 izvora i diff check prolaze. Uputstvo UP-003 i pregled
   pokrivenosti obnovljeni i pregledani; Notion označava stranicu završenom.
   Bez migracije, commit-a, push-a ili deploya.
+
+### 2026-12-20 — Tekst pregleda Robnog
+
+Uklonjene oznake Implementirano/Sljedeća faza/Dostupno sa kartica pregleda
+Robnog i Prometa robe. Opisi Nabavke, Prodaje i Zaliha navode postojeće
+postupke. Bez promjene ruta, prava ili poslovne logike; snimak pregleda izvora
+uputstava usklađen nakon provjere tekstualne promjene.

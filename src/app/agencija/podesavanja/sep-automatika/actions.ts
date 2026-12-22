@@ -1,4 +1,8 @@
 "use server";
+
+import { accountingChecksEnabled } from "@/lib/module-access";
+import { automationAllowed, AutomationDenied, lockAutomation, setAutomation } from "@/lib/automation-access";
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveInvoiceType } from "@/lib/posting-template";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -12,11 +16,13 @@ const path = "/agencija/podesavanja/sep-automatika";
 const resultsPath = "/agencija/automatski-obradjena-dokumenta";
 function done(message: string, destination = path): never { revalidatePath(path); revalidatePath(resultsPath); redirect(`${destination}?poruka=${message}`); }
 export async function saveSepAutomation(form: FormData) {
+  await requireAccountingWrite();
   const context = await getSepCompany(String(form.get("firma_id") ?? ""));
   const enabled = form.get("aktivna") === "on";
   const certificateId = String(form.get("sertifikat_id") ?? ""), typeId = String(form.get("racun_vrsta_id") ?? "");
   const revision = Number(form.get("revizija") ?? 0);
   const result = await prisma.$transaction(async tx => {
+    if (accountingChecksEnabled()) await lockAutomation(tx, context.agencyId);
     await tx.$queryRaw`SELECT id FROM firme WHERE id=${context.firm.id}::uuid FOR UPDATE`;
     const previous = await tx.sepAutomatikaPodesavanje.findUnique({ where: { firma_id: context.firm.id } });
     if ((previous?.revizija ?? 0) !== revision) return "revizija";
@@ -31,21 +37,28 @@ export async function saveSepAutomation(form: FormData) {
       if (!certificate || !type || !type.aktivna || type.agencija_id !== context.agencyId || type.dokument_tip !== "KIF" || (enabled && (!sepKeyConfigured() || !type.vrsta_naloga_id || !type.kontiranjePravila.length))) return "podaci";
       await tx.sepAutomatikaPodesavanje.upsert({ where: { firma_id: context.firm.id }, create: { agencija_id: context.agencyId, firma_id: context.firm.id, sertifikat_id: certificate.id, racun_vrsta_id: type.id, aktivna: enabled }, update: { sertifikat_id: certificate.id, racun_vrsta_id: type.id, aktivna: enabled, revizija: { increment: 1 } } });
     }
+    if (accountingChecksEnabled()) await setAutomation(tx, context.agencyId, context.firm.id, context.user.id, "SEP_NOCNI", enabled);
     await auditLogInTransaction(tx, { korisnikId: context.user.id, agencijaId: context.agencyId, firmaId: context.firm.id, modul: "sep", akcija: "SAVE_AUTOMATION", tipEntiteta: "Firma", entitetId: context.firm.id, staraVrijednost: previous ? { aktivna: previous.aktivna, sertifikat_id: previous.sertifikat_id, racun_vrsta_id: previous.racun_vrsta_id } : undefined, novaVrijednost: { aktivna: enabled, sertifikat_id: !enabled && previous ? previous.sertifikat_id : certificateId, racun_vrsta_id: !enabled && previous ? previous.racun_vrsta_id : typeId } });
     return "sacuvano";
+  }).catch(error => {
+    if (error instanceof AutomationDenied) return "kvota";
+    throw error;
   });
   done(result);
 }
 export async function retrySepAutomation(form: FormData) {
+  await requireAccountingWrite();
   const context = await getSepCompany(String(form.get("firma_id") ?? ""));
   const { day: today } = sepAutomationDay();
   const day = String(form.get("dan") ?? today);
   const date = new Date(`${day}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day || day > today) done("podaci", resultsPath);
   const result = await prisma.$transaction(async tx => {
+    if (accountingChecksEnabled()) await lockAutomation(tx, context.agencyId);
     await tx.$queryRaw`SELECT id FROM firme WHERE id=${context.firm.id}::uuid FOR UPDATE`;
     const config = await tx.sepAutomatikaPodesavanje.findFirst({ where: { firma_id: context.firm.id, agencija_id: context.agencyId, aktivna: true } });
     if (!config) return "iskljuceno";
+    if (!await automationAllowed(tx, context.agencyId, context.firm.id, "SEP_NOCNI")) return "kvota";
     const run = await tx.sepAutomatikaObrada.findUnique({ where: { firma_id_dan: { firma_id: context.firm.id, dan: date } } });
     if (!run && day !== today) return "podaci";
     if (run?.status === "RUNNING") return "u_toku";

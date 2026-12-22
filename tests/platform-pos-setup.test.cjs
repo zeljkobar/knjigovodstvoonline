@@ -28,3 +28,28 @@ test('admin action denies unauthenticated request before service or API calls',a
 test('disabling POS does not call fiscal API or delete issued documents or register',async()=>{
  const f=fixture();await f.service.savePlatformPosSetup(input);const before=f.state();await f.service.savePlatformPosSetup({...input,enabled:false,version:version});assert.equal(f.state().reads,before.reads);assert.equal(f.state().settings.aktivan,false);assert.equal(f.state().register.id,before.register.id);assert.equal(f.audits.at(-1).akcija,'pos_disabled');
 });
+
+test("Aktivna POS licenca ostaje vezana za konkretnu kasu, firmu i poslovnu jedinicu",async()=>{
+ const {fiscalLicenseState}=sourceLoader()("src/lib/fiscal-license-access.ts");
+ const scope={agencija_id:"a",firma_id:"f"};
+ const register={aktivan:true,fiscal_business_unit_id:"old"};
+ const settings={aktivan:true};
+ const db={
+   posRegister:{findFirst:async({where})=>{assert.deepEqual(where,{...scope,id:"r",is_deleted:false});return register;}},
+   posLicenca:{findFirst:async({where})=>{
+     assert.equal(where.pos_register_id,"r");
+     assert.equal(where.firma_id,scope.firma_id);
+     assert.equal(where.agencija_id,scope.agencija_id);
+     return {vrsta:"GRATIS_TRAJNO",status:"AKTIVNA",pocinje_at:new Date("2026-01-01"),istice_at:null,fiscal_business_unit_id:"old"};
+   }},
+   posPodesavanje:{findFirst:async()=>settings.aktivan?settings:null},
+   fiscalCompanyLink:{findFirst:async()=>({fiscal_api_company_id:"linked",onboarding_status:"TEST_ACTIVE",fiscal_environment:"Test",is_suspended:false})}
+ };
+ const state=()=>fiscalLicenseState(db,scope,{modul:"pos",kasaId:"r"},new Date("2027-01-01"));
+ assert.equal(await state(),"ACTIVE");
+ register.fiscal_business_unit_id="new";
+ assert.equal(await state(),"REGISTER_UNAVAILABLE");
+ register.fiscal_business_unit_id="old";
+ settings.aktivan=false;
+ assert.equal(await state(),"REGISTER_UNAVAILABLE");
+});

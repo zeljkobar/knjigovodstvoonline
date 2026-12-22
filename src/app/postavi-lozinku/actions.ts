@@ -4,7 +4,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { auditLog } from "@/lib/audit";
 import { hashInvitationToken } from "@/lib/invitations";
-import { prisma } from "@/lib/prisma";
+import { rawPrisma as prisma } from "@/lib/prisma";
 
 export async function setInitialPassword(formData: FormData) {
   const token = String(formData.get("token") ?? "").trim();

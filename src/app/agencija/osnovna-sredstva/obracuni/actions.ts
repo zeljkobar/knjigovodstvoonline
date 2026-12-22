@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -82,6 +84,7 @@ async function resolveDepreciationAccount(
 }
 
 export async function calculateDepreciation(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
   const id = value(form, "obracun_id");
   const { user, scope } = await batchContext(form, id ? "update" : "create");
   let resultId: string;
@@ -120,6 +123,7 @@ export async function calculateDepreciation(form: FormData) {
 }
 
 export async function postDepreciation(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA", "NALOZI");
   const id = value(form, "obracun_id");
   const { user, scope } = await batchContext(form, "post");
   try {
@@ -173,6 +177,7 @@ export async function postDepreciation(form: FormData) {
 }
 
 export async function reopenDepreciation(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA", "NALOZI");
   const id = value(form, "obracun_id");
   const reason = value(form, "razlog_vracanja");
   const { user, scope } = await batchContext(form, "post");
@@ -277,6 +282,7 @@ export async function reopenDepreciation(form: FormData) {
 }
 
 export async function deleteDepreciationDraft(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
   const id = value(form, "obracun_id");
   const reason = value(form, "razlog_brisanja");
   const { user, scope } = await batchContext(form, "delete");

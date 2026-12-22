@@ -29,3 +29,27 @@ test('incomplete, wrong-period and ambiguous daylight-saving rows are reported, 
  const result=parseSepAutomationExcel(excel([row({'Datum fiskalizovanja':'2026-10-25 02:30:00'}),row({'IKOF računa':''}),row({'Datum fiskalizovanja':'2026-09-30 12:00:00'})]),'12345678','2026-10-01','2026-10-31');
  assert.equal(result.invoices.length,0);assert.equal(result.errors.length,3);
 });
+
+test("Istek tokom preuzimanja zaustavlja noćni SEP prije prvog poslovnog upisa", async () => {
+  const { AccountingReadOnly } = sourceLoader()("src/lib/accounting-restriction.ts");
+  let expired=false, downloads=0;
+  const db={
+    sepAutomatikaPodesavanje:{count:async()=>1},
+    sepAutomatikaObrada:{upsert:async()=>({id:"run"})},
+    firma:{findFirst:async()=>({id:"f",pib:"12345678"})},
+    agencijaSepSertifikat:{findFirst:async()=>({korisnik_id:"owner",sifrovani_podaci:"test"}),count:async()=>1},
+    poslovnaGodina:{findFirst:async()=>({id:"year",zakljucena:false})}
+  };
+  const load=sourceLoader({
+    "@/lib/prisma":{prisma:db},
+    "@/lib/accounting-restriction":{AccountingReadOnly,requireAccountingAgency:async()=>{}},
+    "@/lib/automation-access":{requireAutomation:async()=>{if(expired)throw new AccountingReadOnly("Istek");}},
+    "@/lib/permissions":{hasPermission:async()=>true},
+    "@/lib/invoice-execution":{invoiceExecutionUser:async()=>({rola:"admin_agencije"})},
+    "@/lib/sep-secrets":{decryptSepCredentials:()=>({})},
+    "@/lib/sep-client":{downloadSepExcel:async()=>{downloads++; expired=true; return {excel:excel([row()])};}}
+  });
+  const {processSepAutomationCompany}=load("src/lib/sep-automation.ts");
+  await assert.rejects(processSepAutomationCompany({agencija_id:"a",firma_id:"f"},"2026-10-16"),AccountingReadOnly);
+  assert.equal(downloads,1);
+});

@@ -1,3 +1,4 @@
+import { canStartSale, needsAccounting, saleAccountingState } from "@/lib/fiscal-sale-subscription";
 import { confirmedFiscalContext } from "./fiscal-context-snapshot";
 import { fiscalBuyer, ensureFiscalBuyerSnapshot } from "./fiscal-buyer";
 import "server-only";
@@ -26,7 +27,7 @@ import {
 } from "@/lib/pos-pricing";
 import { finalizePosTransferAccounting } from "@/lib/pos-transfer-accounting";
 import { posModule } from "@/lib/pos";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma as prisma } from "@/lib/prisma";
 import { podgoricaBusinessDate } from "@/lib/direct-portal-policy";
 import {
   buildPosSaleIdempotencyKey,
@@ -47,6 +48,7 @@ type PosSaleContext = {
 };
 
 type PosSaleValidationCode =
+  | "pos_licenca"
   | "cijena"
   | "iznos"
   | "ino_kupac"
@@ -708,8 +710,8 @@ export async function createAndFiscalizePosSale(inputData: {
     dueDate.setUTCDate(dueDate.getUTCDate() + 7);
   }
   const accountingEnabled =
-    inputData.accountingMode === "CONFIGURED" &&
-    settings.racunovodstvena_integracija;
+    settings.racunovodstvena_integracija &&
+    await needsAccounting(prisma, context.agencijaId, inputData.accountingMode);
 
   const prepared = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${idempotencyKey}))`;
@@ -726,6 +728,9 @@ export async function createAndFiscalizePosSale(inputData: {
     });
     if (duplicate) {
       return { kind: "existing" as const, invoice: duplicate };
+    }
+    if (!await canStartSale(tx, context, { modul: "pos", kasaId: register.id })) {
+      throw new PosSaleValidationError("pos_licenca");
     }
 
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${firma.id}:${year.id}:sales`}))`;
@@ -756,11 +761,7 @@ export async function createAndFiscalizePosSale(inputData: {
     });
     const number = (last?.broj ?? 0) + 1;
     const internal = `POS-${year.godina}-${String(number).padStart(6, "0")}`;
-    const accountingStatus = !accountingEnabled
-      ? "NOT_REQUIRED"
-      : paymentMethod === "BANK_TRANSFER"
-        ? "ACCOUNTING_PENDING"
-        : "WAITING_PAZAR";
+    const accountingStatus = await saleAccountingState(tx, context, accountingEnabled, paymentMethod !== "BANK_TRANSFER");
     const created = await tx.fiskalniIzlazniRacun.create({
       data: {
         agencija_id: context.agencijaId,
@@ -978,6 +979,7 @@ export async function createAndFiscalizePosSale(inputData: {
         data: {
           fiscal_api_invoice_id: created.data.id,
           fiscal_status: "Fiscalized",
+          kif_status: await saleAccountingState(tx, context, accountingEnabled, paymentMethod !== "BANK_TRANSFER"),
           fiscal_environment: environment,
           fiscal_context_snapshot: confirmedFiscalResult!.fiscalContext,
           official_invoice_number: finalInvoice.officialInvoiceNumber,
@@ -1026,7 +1028,7 @@ export async function createAndFiscalizePosSale(inputData: {
     const accountingIssue = await finishTransferAccounting({
       invoiceId: invoice.id,
       paymentMethod,
-      enabled: accountingEnabled,
+      enabled: accountingEnabled && inputData.accountingMode === "CONFIGURED",
       context,
       year: year.godina
     });
@@ -1352,7 +1354,7 @@ export async function retryPosFiscalization(inputData: {
       await tx.fiskalniIzlazniRacunPorez.deleteMany({ where: { fiskalni_izlazni_racun_id: invoice.id } });
       await tx.fiskalniIzlazniRacunPorez.createMany({ data: [...groups.entries()].map(([code, group]) => ({ fiskalni_izlazni_racun_id: invoice.id, vat_rate_code: code, vat_rate_name: group.name, vat_rate_percent: group.percent, tax_base: group.base, output_vat_amount: group.vat, total_with_vat: group.total, created_by: context.userId })) });
       await applyPosInventoryMovement(tx, { agencijaId: context.agencijaId, firmaId: context.firmaId, poslovnaGodinaId: context.poslovnaGodinaId, magacinId: invoice.magacin_id, invoiceId: invoice.id, datumPrometa: invoice.datum_prometa, allowNegative, userId: context.userId });
-      await tx.fiskalniIzlazniRacun.update({ where: { id: invoice.id }, data: { fiscal_api_invoice_id: remoteInvoiceId, fiscal_status: "Fiscalized", fiscal_environment: company.environment, fiscal_context_snapshot: confirmed!.fiscalContext, official_invoice_number: remote.officialInvoiceNumber, broj_racuna: remote.officialInvoiceNumber ?? invoice.broj_racuna, iic: remote.iic, jikr: remote.jikr, qr_code_data: remote.qrCodeData, correlation_id: correlationId, fiscalized_at: new Date(), last_fiscal_attempt_at: new Date(), fiscal_error_code: null, fiscal_error_message: null, ...(inputData.accountingMode === "FISCAL_ONLY" ? { status: "FINALIZED", kif_status: "NOT_REQUIRED", nalog_id: null, kif_entry_id: null } : {}), updated_by: context.userId } });
+      await tx.fiskalniIzlazniRacun.update({ where: { id: invoice.id }, data: { fiscal_api_invoice_id: remoteInvoiceId, fiscal_status: "Fiscalized", fiscal_environment: company.environment, fiscal_context_snapshot: confirmed!.fiscalContext, official_invoice_number: remote.officialInvoiceNumber, broj_racuna: remote.officialInvoiceNumber ?? invoice.broj_racuna, iic: remote.iic, jikr: remote.jikr, qr_code_data: remote.qrCodeData, correlation_id: correlationId, fiscalized_at: new Date(), last_fiscal_attempt_at: new Date(), fiscal_error_code: null, fiscal_error_message: null, kif_status: await saleAccountingState(tx, context, invoice.kif_status !== "NOT_REQUIRED", invoice.nacin_placanja !== "BANK_TRANSFER"), ...(inputData.accountingMode === "FISCAL_ONLY" ? { status: "FINALIZED" } : {}), updated_by: context.userId } });
       await tx.fiscalizationAttempt.update({ where: { idempotency_key: attemptKey }, data: { status: "SUCCEEDED", fiscal_api_invoice_id: remoteInvoiceId, correlation_id: correlationId, finished_at: new Date(), duration_ms: Date.now() - started } });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     await auditLog({ korisnikId: context.userId, agencijaId: context.agencijaId, firmaId: context.firmaId, modul: posModule, akcija: "retry_pos_fiscalization_succeeded", tipEntiteta: "FiskalniIzlazniRacun", entitetId: invoice.id, novaVrijednost: { attemptKey, fiscalInvoiceId: remoteInvoiceId, jikr: remote.jikr, fiscalContext: confirmed.fiscalContext ?? null, recoveredExistingRemote: Boolean(invoice.fiscal_api_invoice_id) } });

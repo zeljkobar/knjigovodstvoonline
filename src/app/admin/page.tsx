@@ -35,6 +35,7 @@ export default async function AdminPage() {
           <p className="eyebrow">Pregled sistema</p>
           <h2>Dobro dosao admin</h2>
         </div>
+        <Link className="table-link" href="/admin/pretplate">Pretplate i isteci</Link>
         <Link className="primary-link" href="/admin/agencije">
           Nova agencija
         </Link>

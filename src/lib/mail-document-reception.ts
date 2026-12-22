@@ -1,3 +1,5 @@
+import { automationAllowed, requireAutomation, AutomationDenied } from "./automation-access";
+import { withPartnerAgency } from "./agency-partner-context";
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
@@ -17,6 +19,7 @@ type Actor = { userId:string; agencyId:string; companyId:string };
 const json = (value:unknown):Prisma.InputJsonValue => JSON.parse(JSON.stringify(value));
 
 async function checkScope(tx:Prisma.TransactionClient, config:Config, actor:Actor, yearId?:string) {
+  await requireAutomation(prisma, actor.agencyId, actor.companyId, "AUTO_DOKUMENTACIJA");
   const company=await tx.$queryRaw<Array<{id:string}>>`SELECT id FROM firme WHERE id=${actor.companyId}::uuid AND agencija_id=${actor.agencyId}::uuid AND aktivan AND NOT is_deleted FOR UPDATE`;
   const setting=await tx.firmaMailPodesavanje.findFirst({where:{firma_id:actor.companyId,agencija_id:actor.agencyId,aktivno:true,is_deleted:false,prijem_dokumenata:true}});
   const account=await tx.agencijaMailNalog.findFirst({where:{id:config.mailAccountId,agencija_id:actor.agencyId,aktivan:true,is_deleted:false}});
@@ -63,7 +66,9 @@ async function receiveAttachment(config:Config,actor:Actor,year:{id:string;godin
     const {token,driveId,folder}=await documentDrive(scope);
     const parent=await ensureDriveFolder(token,driveId,folder.folder_id,[String(year.godina),"primljeno"]);
     if (driveId!==current.drive_id || parent!==current.parent_id || !current.naziv_u_oblaku) throw new Error("Odredište dokumenta je promijenjeno.");
+    await requireAutomation(prisma, actor.agencyId, actor.companyId, "AUTO_DOKUMENTACIJA");
     const itemId=await archiveStatementAttachment(token,driveId,parent,current.naziv_u_oblaku,attachment.content);
+    await requireAutomation(prisma, actor.agencyId, actor.companyId, "AUTO_DOKUMENTACIJA");
     await tx.primljeniDokument.update({where:{id:current.id},data:{item_id:itemId,status:"PRIMLJENO",greska_arhive:null}});
     await auditLogInTransaction(tx,{korisnikId:actor.userId,agencijaId:actor.agencyId,firmaId:actor.companyId,modul:"dokumentacija",akcija:"mail_prijem",tipEntiteta:"PrimljeniDokument",entitetId:current.id,novaVrijednost:{source,attachmentIndex:attachment.index,itemId}});
     return true;
@@ -71,10 +76,21 @@ async function receiveAttachment(config:Config,actor:Actor,year:{id:string;godin
 }
 
 export async function receiveCompanyMailDocuments(actor:Actor, automatic=false) {
-  const configs=await getCompanyMailConfigs(actor.agencyId),config=configs.find(row=>row.firmaId===actor.companyId);
+  return withPartnerAgency(actor.agencyId, () => receiveForCompany(actor, automatic));
+}
+
+async function receiveForCompany(actor: Actor, automatic: boolean) {
+  await requireAutomation(prisma, actor.agencyId, actor.companyId, "AUTO_DOKUMENTACIJA");
+  const [config] = await getCompanyMailConfigs(actor.agencyId, false, actor.companyId);
   if (!config?.receiveDocuments || !config.documentsFrom) throw new Error("Prijem ostalih mail priloga nije uključen za ovu firmu.");
   const documentConfig=documentMailConfig(config);
-  if (configs.some(other=>other.firmaId!==config.firmaId && other.mailAccountId===config.mailAccountId && mailFoldersOverlap(config,other)))
+  // Check folder boundaries even when another company's message rules cannot be parsed.
+  const others = await prisma.firmaMailPodesavanje.findMany({
+    where: { agencija_id: actor.agencyId, mail_nalog_id: config.mailAccountId, firma_id: { not: actor.companyId },
+      aktivno: true, is_deleted: false, firma: { agencija_id: actor.agencyId, aktivan: true, is_deleted: false } },
+    select: { folder: true, ukljuci_podfoldere: true }
+  });
+  if (others.some(other => mailFoldersOverlap(config, { folder: other.folder, includeSubfolders: other.ukljuci_podfoldere })))
     throw new Error("Mail folder se preklapa sa folderom druge firme. Prvo ispravite mapiranje.");
   await prisma.$transaction(tx=>checkScope(tx,config,actor));
   const now=new Date();
@@ -101,6 +117,7 @@ export async function receiveCompanyMailDocuments(actor:Actor, automatic=false) 
       try {
         const day=mailReceivedDay(reference.received || "");
         if (day<config.documentsFrom!) {
+          await requireAutomation(prisma, actor.agencyId, actor.companyId, "AUTO_DOKUMENTACIJA");
           await prisma.mailDokumentPrijem.upsert({where:key,create:{...base,status:"DONE",preskoceno:1,podaci:json(metadata)},update:{status:"DONE",greska:null,preskoceno:1}});
           return;
         }
@@ -126,6 +143,8 @@ export async function receiveCompanyMailDocuments(actor:Actor, automatic=false) 
           await tx.mailDokumentPrijem.upsert({where:key,create:{...base,poslovna_godina_id:year.id,status:"DONE",primljeno:received,izvodi:bank,preskoceno:ignored,podaci:json(metadata)},update:{status:"DONE",greska:null,primljeno:{increment:received},izvodi:bank,preskoceno:ignored,poslovna_godina_id:year.id}});
         });
       } catch(error) {
+        if (error instanceof AutomationDenied) throw error;
+        await requireAutomation(prisma, actor.agencyId, actor.companyId, "AUTO_DOKUMENTACIJA");
         result.errors++;
         // Persist a safe, actionable state; original IMAP data remains untouched for retry.
         const reason=error instanceof Error && ["Datum prijema poruke nije dostupan.","Godina prijema ne postoji ili je zaključena.","Osnovni OneDrive folder firme je folder godine. Ispravite mapiranje prije prijema.","Poruka ima više od 100 priloga. Obradite je ručno.","Dostignuto je ograničenje trajanja prijema. Pokrenite ponovni pokušaj."].includes(error.message) ? error.message : "Prijem nije završen. Provjerite mail/OneDrive vezu, mapiranje i prava; moguć je ponovni pokušaj.";
@@ -141,6 +160,7 @@ export async function runMailDocumentReception() {
   const settings=await prisma.firmaMailPodesavanje.findMany({where:{prijem_dokumenata:true,aktivno:true,is_deleted:false,
     firma:{aktivan:true,is_deleted:false},mail_nalog:{aktivan:true,is_deleted:false}},select:{firma_id:true,agencija_id:true}});
   for (const setting of settings) {
+    if (!await automationAllowed(prisma, setting.agencija_id, setting.firma_id, "AUTO_DOKUMENTACIJA")) continue;
     const user=await prisma.korisnik.findFirst({where:{agencija_id:setting.agencija_id,rola:"admin_agencije",aktivan:true,is_deleted:false,agencija:{aktivan:true,is_deleted:false}},orderBy:{id:"asc"},select:{id:true}});
     if (!user) continue;
     try {await receiveCompanyMailDocuments({userId:user.id,agencyId:setting.agencija_id,companyId:setting.firma_id},true);}

@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -34,6 +36,7 @@ async function change(form: FormData, run: (tx: Prisma.TransactionClient, agency
   finish("sacuvano");
 }
 export async function saveAgencyProfile(form: FormData) {
+  await requireAccountingWrite();
   return change(form,async(tx,id)=>{
     const data = {
       naziv:value(form,"naziv"),pib:value(form,"pib")||null,pdv_broj:value(form,"pdv_broj")||null,
@@ -47,6 +50,7 @@ export async function saveAgencyProfile(form: FormData) {
   });
 }
 export async function saveAgencyBankAccount(form: FormData) {
+  await requireAccountingWrite();
   return change(form,async(tx,agencyId,userId)=>{
     const id=value(form,"racun_id"), bank=value(form,"naziv_banke"), number=value(form,"broj_racuna").replace(/\s/g,"").toUpperCase();
     if(!bank || bank.length>150 || !/^(\d{3}-\d{1,13}-\d{2}|\d{18}|[A-Z]{2}\d{2}[A-Z0-9]{11,30})$/.test(number)) throw new ProfileError("racun");
@@ -61,6 +65,7 @@ export async function saveAgencyBankAccount(form: FormData) {
   });
 }
 export async function deleteAgencyBankAccount(form: FormData) {
+  await requireAccountingWrite();
   return change(form,async(tx,agencyId,userId)=>{
     const id=value(form,"racun_id");
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new ProfileError("racun");
@@ -75,6 +80,7 @@ export async function deleteAgencyBankAccount(form: FormData) {
 }
 
 export async function savePostingTemplate(form: FormData) {
+  await requireAccountingWrite();
   const user = await requireRole("admin_agencije");
   if (!user.agencija_id) finish("nedostaje");
   const companyId = value(form, "template_firma_id");

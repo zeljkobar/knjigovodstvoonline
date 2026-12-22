@@ -1,3 +1,4 @@
+import { moduleDenied } from "@/lib/module-access";
 import { lockPdvPeriod, reopenPdvPeriod, postPdvReturn, refreshPdvReturn, savePdvReturn } from "../actions";
 import { PdvMonthForm, PdvReturnActions, PdvStatusPill } from "../_components";
 import { PdvReturnForm } from "@/components/PdvReturnForm";
@@ -32,7 +33,11 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const month = normalizePdvMonth(params?.mjesec);
   const context = await requirePdvContext("view");
-  const period = await findOrCreatePdvPeriod({
+  const readOnly = await moduleDenied(prisma, context.agencijaId, context.firma.id, ["PDV"]);
+  const period = readOnly ? await prisma.pdvPeriod.findFirst({
+    where: { agencija_id: context.agencijaId, firma_id: context.firma.id,
+      poslovna_godina_id: context.poslovnaGodina.id, mjesec: month }
+  }) : await findOrCreatePdvPeriod({
     agencijaId: context.agencijaId,
     firmaId: context.firma.id,
     poslovnaGodinaId: context.poslovnaGodina.id,
@@ -40,6 +45,10 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
     mjesec: month,
     userId: context.user.id
   });
+  if (!period) return <section className="admin-panel"><h2>PDV prijava</h2>
+    <p>Za izabrani mjesec nije otvoren PDV period.</p>
+    <form method="get"><label>Mjesec <input type="number" name="mjesec" min={1} max={12} defaultValue={month}/></label>
+      <button type="submit">Prikaži</button></form></section>;
   const prijava = await prisma.pdvPrijava.findUnique({
     where: {
       pdv_period_id: period.id

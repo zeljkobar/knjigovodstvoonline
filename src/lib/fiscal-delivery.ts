@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "./prisma";
+import { fiscalPrisma as prisma } from "./prisma";
 import { auditLogInTransaction } from "./audit";
 import { deliveryAllowed,type DeliveryContext } from "./fiscal-delivery-context";
 export const deliveryStatuses:Record<string,string>={DRAFT:"Pripremljen prilog",QUEUED:"U redu za slanje",SENDING:"Slanje je u toku",ACCEPTED:"Prihvaćeno od mail servisa",FAILED:"Slanje odbijeno / neuspjelo",UNKNOWN:"Ishod nije potvrđen - provjerite prije ponavljanja",BLOCKED:"Slanje blokirano"};

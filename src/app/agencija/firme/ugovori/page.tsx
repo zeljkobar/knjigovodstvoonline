@@ -1,3 +1,4 @@
+import { AgencyCapacity } from "@/components/AgencyCapacity";
 import Link from "next/link";
 import { saveCompanyContract } from "../../actions";
 import { requireRole } from "@/lib/auth";
@@ -13,6 +14,7 @@ type UgovoriPageProps = {
 };
 
 const poruke: Record<string, string> = {
+  limit_firmi: "Promjena nije sačuvana. Nema slobodnog mjesta za dodatnu aktivnu firmu.",
   ugovor_sacuvan: "Ugovor i cijena su sacuvani.",
   ugovor_greska: "Ugovor nije sacuvan. Provjerite podatke.",
   valuta_nevalidna: "Valuta nije validna."
@@ -114,6 +116,7 @@ export default async function UgovoriPage({ searchParams }: UgovoriPageProps) {
           Lista firmi
         </Link>
       </header>
+      <AgencyCapacity agency={user.agencija_id} resource="firms"/>
 
       {message ? <p className="admin-message">{message}</p> : null}
 

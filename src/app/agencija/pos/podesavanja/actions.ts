@@ -1,12 +1,15 @@
 "use server";
 
+import { canStartSale } from "@/lib/fiscal-sale-subscription";
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auditLog } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { fiscalAdminApi, FiscalAdminApiError } from "@/lib/fiscal-admin-api";
 import { posModule, requirePosContext } from "@/lib/pos";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma, prisma } from "@/lib/prisma";
 
 function text(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
@@ -20,11 +23,13 @@ function parseDeposit(value: string) {
 }
 
 export async function configureDefaultPosRegister() {
+  await requireAccountingWrite();
   await requireRole("admin_agencije");
   redirect("/agencija/pos/podesavanja?poruka=platform_admin");
 }
 
 export async function updatePosRegisterWarehouse(formData: FormData) {
+  await requireAccountingWrite();
   await requireRole("admin_agencije");
   const ctx = await requirePosContext("manage");
   const registerId = text(formData, "register_id");
@@ -59,6 +64,7 @@ export async function updatePosRegisterWarehouse(formData: FormData) {
 }
 
 export async function updatePosAccountingIntegration(formData: FormData) {
+  await requireAccountingWrite();
   await requireRole("admin_agencije");
   const ctx = await requirePosContext("manage");
   const enabled = formData.get("accounting_integration") === "on";
@@ -121,6 +127,7 @@ export async function updatePosAccountingIntegration(formData: FormData) {
 }
 
 export async function updatePosNegativeStockPolicy(formData: FormData) {
+  await requireAccountingWrite();
   await requireRole("admin_agencije");
   const ctx = await requirePosContext("manage");
   const registerId = text(formData, "register_id");
@@ -142,6 +149,7 @@ export async function registerInitialCashDeposit(formData: FormData) {
   await requireRole("admin_agencije");
   const ctx = await requirePosContext("manage");
   const registerId = text(formData, "register_id");
+  if (!await canStartSale(prisma, { agencijaId: ctx.user.agencija_id!, firmaId: ctx.firma.id }, { modul: "pos", kasaId: registerId })) redirect("/agencija/pos?poruka=pos_licenca");
   const amount = parseDeposit(text(formData, "cash_amount"));
   if (amount === null) redirect("/agencija/pos/podesavanja?poruka=depozit_iznos");
 
@@ -169,7 +177,7 @@ export async function registerInitialCashDeposit(formData: FormData) {
     if (!response.data.isSuccess) {
       redirect(`/agencija/pos/podesavanja?poruka=depozit_greska&kod=${encodeURIComponent(response.data.faultCode ?? "CASH_DEPOSIT_FAILED")}`);
     }
-    await prisma.posRegister.update({
+    await fiscalPrisma.posRegister.update({
       where: { id: register.id },
       data: {
         cash_deposit_amount: amount.toFixed(2),

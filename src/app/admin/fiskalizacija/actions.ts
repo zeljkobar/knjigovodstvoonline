@@ -1,5 +1,7 @@
 "use server";
 
+import { CapacityError, withCapacity } from "@/lib/agency-capacity";
+
 import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
@@ -33,6 +35,7 @@ export async function approveFiscalCompanyAgencyTransfer(formData: FormData) {
     const result = await prisma.$transaction((tx) => approveCompanyAgencyTransfer(tx, requestId, admin.id), { timeout: 30000 });
     await auditLog({ korisnikId: admin.id, agencijaId: result.targetAgencyId, firmaId: result.firmaId, modul: "admin.fiskalizacija", akcija: "agency_transfer_approved", tipEntiteta: "Firma", entitetId: result.firmaId, upisiAktivnost: false });
   } catch (error) {
+    if (error instanceof CapacityError) redirect(error.adminPath);
     console.error("approve fiscal company agency transfer failed", { requestId, error });
     redirect("/admin/fiskalizacija/korisnici?poruka=TRANSFER_GRESKA");
   }
@@ -762,7 +765,7 @@ export async function createFiscalClient(formData: FormData) {
   try {
     result = await prisma.$transaction(async (tx) => {
       const currentYear = new Date().getFullYear();
-      const firma = await tx.firma.create({
+      const firma = await withCapacity(tx, agencija.id, "firms", () => tx.firma.create({
         data: {
           agencija_id: agencija.id, naziv, skraceni_naziv: text(formData, "skraceni_naziv") || null,
           pib, adresa: text(formData, "adresa") || null, grad: text(formData, "grad") || null,
@@ -770,7 +773,7 @@ export async function createFiscalClient(formData: FormData) {
           status_firme: "ACTIVE", created_by: admin.id, updated_by: admin.id
         },
         select: { id: true }
-      });
+      }));
       await tx.poslovnaGodina.create({ data: {
         firma_id: firma.id, godina: currentYear,
         datum_od: new Date(Date.UTC(currentYear, 0, 1)), datum_do: new Date(Date.UTC(currentYear, 11, 31))
@@ -803,6 +806,7 @@ export async function createFiscalClient(formData: FormData) {
       return { firmaId: firma.id, user };
     });
   } catch (error) {
+    if (error instanceof CapacityError) redirect(error.adminPath);
     console.error("createFiscalClient transaction failed", {
       clientType,
       hasEmail: Boolean(email),
@@ -914,8 +918,17 @@ export async function toggleFiscalUser(formData: FormData) {
     where: { id: userId, rola: "korisnik_agencije", firme: { some: { access_type: "FISCAL_OPERATOR", is_deleted: false } } },
     select: { id: true, korisnicko_ime: true, agencija_id: true, aktivan: true, firme: { where: { access_type: "FISCAL_OPERATOR", is_deleted: false }, select: { firma_id: true }, take: 1 } }
   });
-  if (!user) redirect("/admin/fiskalizacija/korisnici?poruka=KORISNIK_NIJE_PRONADJEN");
-  await prisma.korisnik.update({ where: { id: user.id }, data: { aktivan: active, updated_by: admin.id } });
+  const agency = user?.agencija_id;
+  if (!user || !agency) redirect("/admin/fiskalizacija/korisnici?poruka=KORISNIK_NIJE_PRONADJEN");
+  await prisma.$transaction(tx => withCapacity(tx, agency, "users", () =>
+    tx.korisnik.update({
+      where: { id: user.id, agencija_id: agency, is_deleted: false, rola: "korisnik_agencije" },
+      data: { aktivan: active, updated_by: admin.id }
+    })
+  )).catch(error => {
+    if (error instanceof CapacityError) redirect(error.adminPath);
+    throw error;
+  });
   await auditLog({
     korisnikId: admin.id, agencijaId: user.agencija_id, firmaId: user.firme[0]?.firma_id,
     modul: "admin.fiskalizacija", akcija: active ? "fiscal_user_activated" : "fiscal_user_suspended",

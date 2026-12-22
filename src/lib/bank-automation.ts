@@ -1,3 +1,5 @@
+import { automationAllowed, requireAutomation, AutomationDenied } from "./automation-access";
+import { withPartnerAgency } from "./agency-partner-context";
 import { sepAutomationScheduledAt } from "./sep-automation-policy";
 import "server-only";
 import { prisma } from "@/lib/prisma";
@@ -18,11 +20,12 @@ export async function runDailyBankAutomation(now = new Date()) {
     if (!user) continue;
     const configs = await getCompanyMailConfigs(agencyId, true);
     for (const config of configs) {
+      if (!await automationAllowed(prisma, agencyId, config.firmaId, "AUTO_IZVODI")) continue;
       // SEP runs at 04:00 and bank import at 10:00. A slow/recovering invoice
       // queue must finish first; do not mark the deferred bank day completed.
       if (process.env.SEP_AUTOMATION_ENABLED !== "false") {
         const sep = await prisma.sepAutomatikaPodesavanje.findFirst({where:{firma_id:config.firmaId,agencija_id:agencyId,aktivna:true}});
-        if (sep && sep.updated_at <= sepAutomationScheduledAt(day)) {
+        if (sep && sep.updated_at <= sepAutomationScheduledAt(day) && await automationAllowed(prisma, agencyId, config.firmaId, "SEP_NOCNI")) {
           const today = await prisma.sepAutomatikaObrada.findFirst({where:{firma_id:config.firmaId,agencija_id:agencyId,dan:new Date(`${day}T00:00:00Z`)}});
           const pending = await prisma.sepAutomatikaObrada.count({where:{firma_id:config.firmaId,agencija_id:agencyId,dan:{lte:new Date(`${day}T00:00:00Z`)},status:{in:["PENDING","RUNNING"]}}});
           if (!today || pending) continue;
@@ -31,7 +34,7 @@ export async function runDailyBankAutomation(now = new Date()) {
       if (!config.folder && !(config.includeInbox && config.rules.length)) continue;
       // A transaction-scoped advisory lock coordinates multiple Node/PM2 processes.
       // Business operations commit independently, so a crash retries only unfinished work.
-      await prisma.$transaction(async lock => {
+      await withPartnerAgency(agencyId, () => prisma.$transaction(async lock => {
         const key = `bank-auto:${agencyId}:${config.firmaId}`;
         const [lease] = await lock.$queryRaw<{ acquired: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) AS acquired`;
         if (!lease.acquired) return;
@@ -45,8 +48,9 @@ export async function runDailyBankAutomation(now = new Date()) {
           const year = await prisma.poslovnaGodina.findFirst({ where: { firma_id: config.firmaId, datum_od: { lte: date }, datum_do: { gte: date }, zakljucena: false } });
           if (!year) throw new Error("Nema otvorene poslovne godine za današnji datum.");
           const scope = { agencija_id: agencyId, firma_id: config.firmaId, poslovna_godina_id: year.id };
-          const execution = { userId: user.id, agencyId, companyId: config.firmaId, yearId: year.id };
+          const execution = { userId: user.id, agencyId, companyId: config.firmaId, yearId: year.id, configVersion: config.version };
           const completed = await completedMailKeys(scope);
+          await requireAutomation(prisma, agencyId, config.firmaId, "AUTO_IZVODI");
           const { references } = await listCompanyInbox(config, 1, completed);
           for (const ref of references) {
             if (Date.now() > deadline) throw new Error("Dostignuto ograničenje trajanja obrade.");
@@ -62,14 +66,17 @@ export async function runDailyBankAutomation(now = new Date()) {
               const form = new FormData(); form.append("statement_id", statement.id);
               posted += (await postSelectedBankStatements(form, execution))?.length ?? 0;
             } catch (error) {
+              if (error instanceof AutomationDenied) throw error;
               errors.push(`Izvod ${statement.statement_number}: ${error instanceof Error && !error.message.includes("prisma") ? error.message.slice(0, 200) : "Knjiženje nije uspjelo."}`);
             }
           }
-        } catch {
+        } catch (error) {
+          if (error instanceof AutomationDenied) return;
           errors.push("Obrada firme nije završena. Provjerite otvorenu godinu, mail podešavanja i vezu sa serverom.");
         }
+        if (!await automationAllowed(prisma, agencyId, config.firmaId, "AUTO_IZVODI")) return;
         await prisma.auditLog.create({ data: { korisnik_id: user.id, agencija_id: agencyId, firma_id: config.firmaId, modul: "agencija.izvodi", akcija: "AUTO_BANK_RUN", tip_entiteta: "Firma", entitet_id: config.firmaId, nova_vrijednost: { day, imported, posted, review, errors, status: errors.length || review ? "REVIEW" : "DONE" }, napomena: "Dnevna obrada u 10:00 Europe/Podgorica" } });
-      }, { timeout: 30 * 60 * 1000, maxWait: 10000 }).catch(() => { console.error("Automatska obrada izvoda: obrada firme je prekinuta; slijedi ponovni pokušaj."); });
+      }, { timeout: 30 * 60 * 1000, maxWait: 10000 })).catch(() => { console.error("Automatska obrada izvoda: obrada firme je prekinuta; slijedi ponovni pokušaj."); });
     }
   }
 }

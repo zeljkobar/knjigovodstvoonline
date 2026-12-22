@@ -263,7 +263,7 @@ function PaymentOrderList({
         <span>{orders.length} ukupno</span>
       </div>
       {orders.length === 0 ? <p className="empty-state">{empty}</p> : (
-        <form action={printManualPaymentOrders}>
+        <form data-review-allowed="" action={printManualPaymentOrders}>
           <div className="manual-payment-order-list">
             {orders.map((order) => (
               <article key={order.id}>

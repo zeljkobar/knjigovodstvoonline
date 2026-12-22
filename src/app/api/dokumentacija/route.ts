@@ -1,7 +1,10 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { NextRequest, NextResponse } from "next/server";
 import { completeDocument, dokumentaContext, DokumentaError, prepareDocument } from "@/lib/dokumentacija";
 
 export async function POST(request: NextRequest) {
+  const denied = await accountingWriteDenied();
+  if (denied) return denied;
   try {
     const body = await request.json();
     if (typeof body?.yearId !== "string") throw new DokumentaError("Izaberite poslovnu godinu.");

@@ -1,0 +1,18 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import styles from "./catalog.module.css";
+
+export function SubscriptionMenu() {
+  const active = usePathname().startsWith("/admin/pretplate");
+  return <details className={styles.menu} open={active}>
+    <summary><span aria-hidden="true">€</span>Pretplate</summary>
+    <Link href="/admin/pretplate">Pregled i isteci</Link>
+    <Link href="/admin/pretplate?tab=paketi">Paketi i cjenovnik</Link>
+    <Link href="/admin/agencije">Pretplate agencija</Link>
+    <Link href="/admin/pretplate?tab=agencije">Agencije i izuzeci</Link>
+    <Link href="/admin/pretplate/licence">OFFICE i POS licence</Link>
+    <Link href="/admin/pretplate?tab=istorija">Istorija promjena</Link>
+  </details>;
+}

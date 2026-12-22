@@ -1,3 +1,4 @@
+import { requireAccountingAgency } from "./accounting-restriction";
 import "server-only";
 import { prisma } from "./prisma";
 import { auditDocument, documentDrive, DokumentaError, type DokumentaScope } from "./dokumentacija";
@@ -48,6 +49,7 @@ export async function deleteIncomingCloudDocument(scope: DokumentaScope, id: str
           (doc.parent_id && doc.parent_id !== incoming.id)) {
         throw new DokumentaError("Fajl nije u očekivanom folderu Primljeno. Brisanje je zaustavljeno.");
       }
+      await requireAccountingAgency(prisma, scope.agencija_id, scope.firma_id, "DOKUMENTACIJA");
       await graphResponse(token, driveItemPath(driveId, doc.item_id), {
         method: "DELETE", headers: { "If-Match": item.eTag }
       });

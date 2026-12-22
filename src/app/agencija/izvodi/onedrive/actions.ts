@@ -1,11 +1,14 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { revalidatePath } from "next/cache";
 import { importCloudStatement } from "@/lib/bank-statement-cloud";
 import { MailImportError } from "@/lib/mail-import-policy";
 import { getIzvodiContext } from "../_shared";
 
 export async function importOneDriveStatement(input: { firmaId: string; yearId: string; bankId: string; itemId: string; version?: string }) {
+  await requireAccountingWrite("IZVODI");
   const { user, firma, godina } = await getIzvodiContext("create");
   if (!user.agencija_id || !firma || !godina || firma.id !== input.firmaId || godina.id !== input.yearId || godina.zakljucena) {
     return { status: "ERROR", message: "Izaberite istu firmu i otvorenu poslovnu godinu." };

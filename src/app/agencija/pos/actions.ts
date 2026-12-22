@@ -1,5 +1,8 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
+import { saleAccountingState } from "@/lib/fiscal-sale-subscription";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { auditLog } from "@/lib/audit";
@@ -19,7 +22,7 @@ import {
   applyPosInventoryMovement,
   applyPosReturnInventoryMovement
 } from "@/lib/pos-inventory";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma as prisma } from "@/lib/prisma";
 
 const paymentTypes: Record<string, string> = { CASH: "Cash", CARD: "Card", BANK_TRANSFER: "BankAccount", OTHER: "Other" };
 function input(formData: FormData, key: string) { return String(formData.get(key) ?? "").trim(); }
@@ -229,7 +232,7 @@ export async function retryPosFiscalization(formData: FormData) {
     await prisma.$transaction(async (tx) => {
       await tx.fiskalniIzlazniRacunPorez.deleteMany({ where: { fiskalni_izlazni_racun_id: invoice.id } });
       await tx.fiskalniIzlazniRacunPorez.createMany({ data: [...groups.entries()].map(([code, group]) => ({ fiskalni_izlazni_racun_id: invoice.id, vat_rate_code: code, vat_rate_name: group.name, vat_rate_percent: group.percent, tax_base: group.base, output_vat_amount: group.vat, total_with_vat: group.total, created_by: ctx.user.id })) });
-      await tx.fiskalniIzlazniRacun.update({ where: { id: invoice.id }, data: { fiscal_api_invoice_id: created.data.id, fiscal_status: "Fiscalized", fiscal_environment: company.environment, official_invoice_number: finalInvoice.officialInvoiceNumber, broj_racuna: finalInvoice.officialInvoiceNumber ?? invoice.broj_racuna, iic: finalInvoice.iic, jikr: finalInvoice.jikr, qr_code_data: finalInvoice.qrCodeData, correlation_id: submitted.correlationId, fiscalized_at: new Date(), last_fiscal_attempt_at: new Date(), fiscal_error_code: null, fiscal_error_message: null, updated_by: ctx.user.id } });
+      await tx.fiskalniIzlazniRacun.update({ where: { id: invoice.id }, data: { fiscal_api_invoice_id: created.data.id, fiscal_status: "Fiscalized", kif_status: await saleAccountingState(tx, { agencijaId: ctx.user.agencija_id!, firmaId: ctx.firma.id }, invoice.kif_status !== "NOT_REQUIRED", invoice.nacin_placanja !== "BANK_TRANSFER"), fiscal_environment: company.environment, official_invoice_number: finalInvoice.officialInvoiceNumber, broj_racuna: finalInvoice.officialInvoiceNumber ?? invoice.broj_racuna, iic: finalInvoice.iic, jikr: finalInvoice.jikr, qr_code_data: finalInvoice.qrCodeData, correlation_id: submitted.correlationId, fiscalized_at: new Date(), last_fiscal_attempt_at: new Date(), fiscal_error_code: null, fiscal_error_message: null, updated_by: ctx.user.id } });
       if (invoice.document_type === "POS_RETURN" && invoice.original_invoice_id) await tx.fiskalniIzlazniRacun.update({ where: { id: invoice.original_invoice_id }, data: { fiscal_status: "StornoCreated", updated_by: ctx.user.id } });
       await tx.fiscalizationAttempt.update({ where: { idempotency_key: attemptKey }, data: { status: "SUCCEEDED", fiscal_api_invoice_id: created.data.id, correlation_id: submitted.correlationId, finished_at: new Date(), duration_ms: Date.now() - started } });
       if (invoice.document_type === "POS_RETURN" && invoice.original_invoice_id) await applyPosReturnInventoryMovement(tx, { agencijaId: ctx.user.agencija_id!, firmaId: ctx.firma.id, poslovnaGodinaId: ctx.year.id, magacinId: invoice.original_invoice?.magacin_id ?? invoice.magacin_id, correctionInvoiceId: invoice.id, originalInvoiceId: invoice.original_invoice_id, datumPrometa: invoice.datum_prometa, userId: ctx.user.id });
@@ -268,6 +271,7 @@ export async function retryPosFiscalization(formData: FormData) {
 }
 
 export async function completePosTransferAccounting(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI", "NALOZI");
   const ctx = await requirePosContext("post");
   const invoiceId = input(formData, "invoice_id");
   const result = await finishTransferAccounting({ invoiceId, paymentMethod: "BANK_TRANSFER", enabled: true, ctx });

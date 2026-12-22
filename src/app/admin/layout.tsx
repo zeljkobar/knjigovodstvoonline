@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubscriptionMenu } from "./pretplate/SubscriptionMenu";
 import { ThemePicker } from "@/components/ThemePicker";
 import { logout } from "@/app/actions";
 import { requireRole } from "@/lib/auth";
@@ -28,6 +29,7 @@ export default async function AdminLayout({
           <Link href="/admin"><span>▦</span>Pregled</Link>
           <Link href="/admin/agencije"><span>▣</span>Agencije</Link>
           <Link href="/admin/agencijski-korisnici"><span>◉</span>Admini agencija</Link>
+          <SubscriptionMenu />
           <Link href="/admin/fiskalizacija"><span>▤</span>Fiskalna platforma</Link>
           <Link href="/admin/fiskalizacija/korisnici"><span>◎</span>Fiskalni klijenti</Link>
           <Link href="/admin/fiskalizacija/aplikacije"><span>◇</span>API aplikacije</Link>

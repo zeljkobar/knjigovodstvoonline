@@ -1,3 +1,4 @@
+import { requireAccountingAgency } from "./accounting-restriction";
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
@@ -18,6 +19,7 @@ export async function readSavedIrms(scope: Scope): Promise<IrmsSnapshot> {
 // No financial documents are edited: this is a separate external register across all years.
 export async function saveIrmsReturns(scope: Scope & { user: { id: string } }, certificate: { id: string; updated_at: Date }, result: { pib: string; taxpayerId: string; total: number; rows: IrmsReturnRow[] }, startedAt: Date) {
   if (result.pib !== scope.firm.pib || result.total !== result.rows.length || new Set(result.rows.map(r => r.id)).size !== result.total) throw new Error("IRMS_INVALID_RESULT");
+  await requireAccountingAgency(prisma, scope.agencyId, scope.firm.id, "IRMS");
   return prisma.$transaction(async tx => {
     const firm = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id FROM firme WHERE id=${scope.firm.id}::uuid AND agencija_id=${scope.agencyId}::uuid AND pib=${scope.firm.pib} AND aktivan=true AND is_deleted=false FOR UPDATE`);
     if (!firm.length) throw new Error("IRMS_CONTEXT_CHANGED");

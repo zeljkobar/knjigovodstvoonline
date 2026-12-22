@@ -1,3 +1,6 @@
+import { automationAllowed, requireAutomation } from "./automation-access";
+import { AccountingReadOnly, requireAccountingAgency } from "./accounting-restriction";
+import { withPartnerAgency } from "./agency-partner-context";
 import "server-only";
 import type { SepAutomatikaPodesavanje } from "@prisma/client";
 import { prisma } from "./prisma";
@@ -46,6 +49,7 @@ async function ensureBook(execution: InvoiceExecution, typeId: string, from: str
     }
     const last = await tx.kifBook.findFirst({ where: scope, orderBy: { redni_broj: "desc" }, select: { redni_broj: true } });
     const number = (last?.redni_broj ?? 0) + 1;
+    await requireAutomation(prisma, execution.agencyId, execution.companyId, "SEP_NOCNI");
     const book = await tx.kifBook.create({ data: { ...scope, racun_vrsta_id: typeId, redni_broj: number, mjesec: month, kif_date: date,
       internal_kif_number: `KIF-${year.godina}-${String(number).padStart(4, "0")}`, created_by: execution.userId, updated_by: execution.userId } });
     await auditLogInTransaction(tx, { korisnikId: execution.userId, agencijaId: execution.agencyId, firmaId: execution.companyId, modul: "sep", akcija: "AUTO_CREATE_KIF", tipEntiteta: "KifBook", entitetId: book.id, novaVrijednost: { mjesec: month, godina: year.godina, racun_vrsta_id: typeId } });
@@ -54,12 +58,18 @@ async function ensureBook(execution: InvoiceExecution, typeId: string, from: str
 }
 
 export async function processSepAutomationCompany(config: SepAutomatikaPodesavanje, day: string, alive: () => Promise<void> = async () => {}) {
+  return withPartnerAgency(config.agencija_id, () => processCompany(config, day, alive));
+}
+
+async function processCompany(config: SepAutomatikaPodesavanje, day: string, alive: () => Promise<void>) {
   const deadline = Date.now() + 20 * 60 * 1000;
   const result = { preuzeto: 0, uvezeno: 0, duplikati: 0, preskoceno: 0, proknjizeno: 0, greske: [] as string[], periodi: [] as string[] };
   let credentials: ReturnType<typeof decryptSepCredentials> | undefined;
   let ownerId: string | undefined;
   const guard = async () => {
     await alive();
+    await requireAutomation(prisma, config.agencija_id, config.firma_id, "SEP_NOCNI");
+    await requireAccountingAgency(prisma, config.agencija_id, config.firma_id, "IZLAZNI_RACUNI");
     if (Date.now() > deadline) throw new AutomationError("Dostignuto je ograničenje od 20 minuta za firmu. Preostali računi nastavljaju se narednom obradom.");
     const active = await prisma.sepAutomatikaPodesavanje.count({ where: { id: config.id, agencija_id: config.agencija_id, firma_id: config.firma_id, aktivna: true, revizija: config.revizija } });
     if (!active) throw new AutomationError("Postavke automatike su promijenjene ili isključene. Obrada je zaustavljena.");
@@ -132,16 +142,18 @@ export async function processSepAutomationCompany(config: SepAutomatikaPodesavan
           result.proknjizeno += pending.length;
         }
       } catch (error) {
+        if (error instanceof AccountingReadOnly) throw error;
         if (result.greske.length < 100) result.greske.push(error instanceof AutomationError || error instanceof InvoiceImportError ? error.message : error instanceof SepError ? `SEP preuzimanje nije uspjelo (${error.code}).` : "Obrada perioda nije završena. Provjerite SEP pristup, šemu i prava pa ponovite.");
       }
     }
   } catch (error) {
+    if (error instanceof AccountingReadOnly) throw error;
     result.greske.push(error instanceof AutomationError ? error.message : "Obrada firme nije završena. Provjerite SEP sertifikat, godinu i prava.");
   } finally {
     if (credentials) { credentials.pfx = ""; credentials.password = ""; credentials.jmbg = ""; }
   }
   // If the global lock connection was lost, leave RUNNING for recovery; never overlap a new owner.
-  await alive();
+  await guard();
   await prisma.$transaction(async tx => {
     await tx.sepAutomatikaObrada.update({ where: { id: run.id }, data: { status: result.greske.length ? "REVIEW" : "DONE", kraj: new Date(), rezultat: result } });
     await auditLogInTransaction(tx, { korisnikId: ownerId, agencijaId: config.agencija_id, firmaId: config.firma_id, modul: "sep", akcija: "AUTO_SEP_RUN", tipEntiteta: "SepAutomatikaObrada", entitetId: run.id, novaVrijednost: { dan: day, ...result }, upisiAktivnost: false });
@@ -158,17 +170,24 @@ export async function runDailySepAutomation(now = new Date()) {
     for (const config of configs) {
       await alive();
       if (Date.now() > stop) break;
-      const first = `${day.slice(0, 7)}-01`;
-      // If the server was offline on the first, recover that scheduled run first.
-      if (day !== first && config.updated_at <= sepAutomationScheduledAt(first)) await prisma.sepAutomatikaObrada.createMany({ data: { agencija_id: config.agencija_id, firma_id: config.firma_id, dan: dayDate(first) }, skipDuplicates: true });
-      // A firm enabled after today's 04:00 starts next night, unless explicitly queued by its admin.
-      if (config.updated_at <= sepAutomationScheduledAt(day)) await prisma.sepAutomatikaObrada.createMany({ data: { agencija_id: config.agencija_id, firma_id: config.firma_id, dan: dayDate(day) }, skipDuplicates: true });
-      const jobs = await prisma.sepAutomatikaObrada.findMany({ where: { firma_id: config.firma_id, agencija_id: config.agencija_id, dan: { lte: dayDate(day) }, status: { in: ["PENDING", "RUNNING"] } }, orderBy: { dan: "asc" } });
-      for (const job of jobs) {
-        await alive();
-        if (Date.now() > stop) break;
-        try { await processSepAutomationCompany(config, job.dan.toISOString().slice(0, 10), alive); }
-        catch { await alive(); console.error("SEP automatika: obrada firme prekinuta; nezavršeni posao ostaje za nastavak."); }
+      try {
+        if (!await automationAllowed(prisma, config.agencija_id, config.firma_id, "SEP_NOCNI")) continue;
+        await withPartnerAgency(config.agencija_id, async () => {
+          const first = `${day.slice(0, 7)}-01`;
+          // If the server was offline on the first, recover that scheduled run first.
+          if (day !== first && config.updated_at <= sepAutomationScheduledAt(first)) await prisma.sepAutomatikaObrada.createMany({ data: { agencija_id: config.agencija_id, firma_id: config.firma_id, dan: dayDate(first) }, skipDuplicates: true });
+          // A firm enabled after today's 04:00 starts next night, unless explicitly queued by its admin.
+          if (config.updated_at <= sepAutomationScheduledAt(day)) await prisma.sepAutomatikaObrada.createMany({ data: { agencija_id: config.agencija_id, firma_id: config.firma_id, dan: dayDate(day) }, skipDuplicates: true });
+          const jobs = await prisma.sepAutomatikaObrada.findMany({ where: { firma_id: config.firma_id, agencija_id: config.agencija_id, dan: { lte: dayDate(day) }, status: { in: ["PENDING", "RUNNING"] } }, orderBy: { dan: "asc" } });
+          for (const job of jobs) {
+            await alive();
+            if (Date.now() > stop) break;
+            try { await processSepAutomationCompany(config, job.dan.toISOString().slice(0, 10), alive); }
+            catch { await alive(); console.error("SEP automatika: obrada firme prekinuta; nezavršeni posao ostaje za nastavak."); }
+          }
+        });
+      } catch (error) {
+        if (!(error instanceof AccountingReadOnly)) console.warn("SEP automatika: provjera firme nije uspjela.", config.firma_id);
       }
     }
   });

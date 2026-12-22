@@ -1,3 +1,4 @@
+import { moduleDenied } from "@/lib/module-access";
 import {buildPdvXml} from "@/lib/pdv-xml";
 import { NextRequest, NextResponse } from "next/server";
 import { getPdvContextForApi, normalizePdvMonth } from "@/lib/pdv-service";
@@ -53,7 +54,7 @@ export async function GET(request: NextRequest) {
   const versionId=request.nextUrl.searchParams.get("verzija");
   const version=versionId?await prisma.pdvVerzija.findFirst({where:{id:versionId,pdv_period_id:prijava.pdv_period_id}}):null;
   if(versionId&&!version) return NextResponse.json({error:"Verzija ne postoji u izabranom periodu."},{status:404});
-  if(!version) await prisma.pdvPrijava.update({where:{id:prijava.id},data:{xml_generated_at:new Date()}});
+  if(!version && !await moduleDenied(prisma, context.agencijaId, context.firma.id, ["PDV"])) await prisma.pdvPrijava.update({where:{id:prijava.id},data:{xml_generated_at:new Date()}});
   const rows=version?(version.snapshot as {prijava:{stavke:Array<{sifra:string;rucna_vrijednost:string|null;sistemska_vrijednost:string}>}}).prijava.stavke:prijava.stavke;
   const xml=buildPdvXml(rows);
   const fileMonth = String(month).padStart(2, "0");

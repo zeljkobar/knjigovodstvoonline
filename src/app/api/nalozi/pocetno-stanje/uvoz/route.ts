@@ -1,3 +1,4 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { commitOpeningImport, previewOpeningImport, type ImportChoices } from "@/lib/opening-import";
@@ -7,6 +8,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const denied = await accountingWriteDenied("NALOZI");
+  if (denied) return denied;
   // This cookie-authenticated upload endpoint must only accept our own forms.
   let sameOrigin = false;
   try {

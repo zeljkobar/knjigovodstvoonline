@@ -1,3 +1,4 @@
+import { protectAccountingWrites } from "./accounting-restriction";
 import { PrismaClient } from "@prisma/client";
 import { partnerAgencyContext } from "./agency-partner-context";
 import { cache } from "react";
@@ -14,21 +15,34 @@ export const rawPrisma = globalForPrisma.rawPrisma ?? new PrismaClient({
 });
 if (process.env.NODE_ENV !== "production") globalForPrisma.rawPrisma = rawPrisma;
 
-const requestAgency = cache(async () => {
+const requestActor = cache(async () => {
   let session;
   try { session = await readSession(); } catch { return null; }
-  if (!session || session.rola === "admin") return null;
+  if (!session) return null;
+  if (session.rola === "admin") return { platform: true as const };
   const user = await rawPrisma.korisnik.findFirst({
     where: { id: session.korisnikId, rola: session.rola, aktivan: true, is_deleted: false,
       agencija: { aktivan: true, is_deleted: false } },
     select: { agencija_id: true }
   });
-  return user?.agencija_id ?? null;
+  return user?.agencija_id ? { agency: user.agencija_id } : null;
 });
 
-export const prisma = agencyPartnerClient(rawPrisma, async () => partnerAgencyContext() ?? await requestAgency());
+async function actor() {
+  const agency = partnerAgencyContext();
+  return agency ? { agency } : requestActor();
+}
 
-// Background jobs have no session. Their authorised agency must be explicit.
+const scoped = (fiscal = false) => agencyPartnerClient(
+  protectAccountingWrites(rawPrisma, actor, fiscal), async () => (await actor())?.agency ?? null
+);
+
+export const prisma = scoped();
+export const canonicalPrisma = protectAccountingWrites(rawPrisma, actor);
+// For the dedicated sale, return and shift services after their own permission checks.
+export const fiscalPrisma = scoped(true);
+
 export function prismaForAgency(agencijaId: string) {
-  return agencyPartnerClient(rawPrisma, async () => agencijaId);
+  const client = protectAccountingWrites(rawPrisma, async () => ({ agency: agencijaId }));
+  return agencyPartnerClient(client, async () => agencijaId);
 }

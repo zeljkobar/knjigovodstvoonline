@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditLog } from "@/lib/audit";
@@ -61,6 +63,7 @@ function revalidate() {
 }
 
 export async function createBusinessUnit(formData: FormData) {
+  await requireAccountingWrite();
   const firmaId = text(formData, "firma_id");
   const context = await requireContext("create", firmaId);
   const sifra = text(formData, "sifra").toUpperCase();
@@ -105,6 +108,7 @@ export async function createBusinessUnit(formData: FormData) {
 }
 
 export async function updateBusinessUnit(formData: FormData) {
+  await requireAccountingWrite();
   const firmaId = text(formData, "firma_id");
   const unitId = text(formData, "poslovna_jedinica_id");
   const context = await requireContext("update", firmaId);
@@ -160,6 +164,7 @@ export async function updateBusinessUnit(formData: FormData) {
 }
 
 export async function toggleBusinessUnit(formData: FormData) {
+  await requireAccountingWrite();
   const firmaId = text(formData, "firma_id");
   const unitId = text(formData, "poslovna_jedinica_id");
   const aktivna = text(formData, "aktivna") === "true";

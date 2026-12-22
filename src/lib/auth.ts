@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { authenticatedHomePath } from "./direct-portal-policy";
 import { prisma } from "./prisma";
@@ -37,14 +38,14 @@ export function isFiscalPortalUser(
   return isDirectFiscalTenantUser(user) || Boolean(user.firme?.length);
 }
 
-export async function getCurrentUser() {
+export async function getCurrentUser(db: Prisma.TransactionClient = prisma) {
   const session = await readSession();
 
   if (!session) {
     return null;
   }
 
-  const user = await prisma.korisnik.findFirst({
+  const user = await db.korisnik.findFirst({
     where: {
       id: session.korisnikId,
       rola: session.rola,

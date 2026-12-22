@@ -1,8 +1,11 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { readWorkContext } from "@/lib/work-context";
 import { importInvoiceLinks, InvoiceImportError } from "@/lib/invoice-import-service";
 export async function POST(request: NextRequest) {
+  const denied = await accountingWriteDenied();
+  if (denied) return denied;
   const user = await getCurrentUser();
   if (!user?.agencija_id || !["admin_agencije", "korisnik_agencije"].includes(user.rola)) return NextResponse.json({ message: "Niste prijavljeni." }, { status: 401 });
   const work = await readWorkContext();

@@ -1,0 +1,12 @@
+.metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(140px,1fr)); gap: 12px; }
+.metrics a { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 14px; text-decoration: none; }
+.metrics strong { display: block; margin-top: 8px; color: var(--primary-strong); font-size: 26px; }
+.metrics a:hover, .metrics a:focus-visible { border-color: var(--primary); }
+.table.table td, .table.table th { white-space: normal; min-width: 100px; overflow-wrap: anywhere; }
+.table.table th:first-child { min-width: 145px; }
+.table tr[aria-selected=true], .shortcuts a[aria-current] { background: var(--surface-blue); }
+.expired, .table .block { color: var(--danger, #b83b2f); font-weight: 600; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 14px 0; }
+.actions form:has([role=status]) { flex-basis: 100%; order: 1; }
+.event, .kind { padding: 12px 0; font-size: 14px; line-height: 1.6; }
+.event + .event, .kind + .kind { border-top: 1px solid var(--border); }

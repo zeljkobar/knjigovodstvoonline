@@ -1,3 +1,4 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { NextRequest, NextResponse } from "next/server";
 import { getPublicAppUrl } from "@/lib/app-url";
 import { getIrmsCompany } from "@/lib/irms-context";
@@ -11,12 +12,14 @@ export const maxDuration = 180;
 const running = new Set<string>();
 const reply = (data: object, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 export async function POST(request: NextRequest) {
+  const denied = await accountingWriteDenied("IRMS");
+  if (denied) return denied;
   const origin = process.env.NODE_ENV === "production" ? getPublicAppUrl() : new URL(request.url).origin;
   if (request.headers.get("origin") !== origin) return reply({ error: "Zahtjev mora doći sa ovog sajta." }, 403);
   let context: Awaited<ReturnType<typeof getIrmsCompany>>;
   const expected = request.headers.get("x-firma-id") ?? "";
   if (!/^[a-f0-9-]{36}$/i.test(expected)) return reply({ error: "Osvježite stranicu i izaberite firmu." }, 400);
-  try { context = await getIrmsCompany(expected, true); } catch { return reply({ error: "Firma ili pristup su promijenjeni. Osvježite stranicu." }, 403); }
+  try { context = await getIrmsCompany(expected, "import"); } catch { return reply({ error: "Firma ili pristup su promijenjeni. Osvježite stranicu." }, 403); }
   const key = context.agencyId + ":" + context.firm.id;
   if (running.has(key)) return reply({ error: "Preuzimanje za ovu firmu je već u toku." }, 429);
   running.add(key);
@@ -27,7 +30,7 @@ export async function POST(request: NextRequest) {
     if (!cert?.sifrovani_podaci) return reply({ error: "Prvo sačuvajte svoj sertifikat u Podešavanja → SEP sertifikat." }, 400);
     credentials = decryptSepCredentials(cert.sifrovani_podaci, context.scope);
     const result = await downloadIrmsReturns(credentials, context.firm.pib);
-    const fresh = await getIrmsCompany(expected, true);
+    const fresh = await getIrmsCompany(expected, "import");
     if (fresh.scope !== context.scope || fresh.firm.pib !== context.firm.pib) return reply({ error: "Pristup ili PIB su promijenjeni. Ponovite preuzimanje." }, 409);
     const saved = await saveIrmsReturns(context, cert, result, startedAt);
     return reply(saved);

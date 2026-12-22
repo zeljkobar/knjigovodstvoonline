@@ -237,7 +237,7 @@ export function PosTerminal({
       {!canCreate ? (
         <p className="status-banner error">Nemate pravo izdavanja POS računa.</p>
       ) : null}
-      <form action={saleAction} className="pos-checkout-form">
+      <form data-review-allowed="" action={saleAction} className="pos-checkout-form">
         <PartnerSearchInput
           companyOnly={partnerCompanyOnly}
           label={payment === "BANK_TRANSFER" ? "Kupac (obavezan za virman)" : "Kupac (opciono)"}

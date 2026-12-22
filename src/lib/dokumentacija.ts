@@ -1,3 +1,4 @@
+import { requireAccountingAgency } from "./accounting-restriction";
 import "server-only";
 import { incomingDocumentPattern } from "./mail-document-policy";
 import { randomUUID } from "node:crypto";
@@ -117,9 +118,11 @@ export async function prepareDocument(context: Awaited<ReturnType<typeof dokumen
   }
   const { token, driveId, folder: currentFolder } = await documentDrive(scope);
   if (folder.drive_id !== driveId || folder.folder_id !== currentFolder.folder_id) throw new DokumentaError("Odredište dokumenta je promijenjeno.");
+  await requireAccountingAgency(prisma, scope.agencija_id, scope.firma_id, "DOKUMENTACIJA");
   const parent = await ensureDriveFolder(token, driveId, folder.folder_id, [String(year.godina), "primljeno"]);
   const safe = name.replace(/[\\/:*?"<>|#%\x00-\x1F]/g, "_").replace(/^\.+/, "");
   const cloudName = `${id}-${safe}`;
+  await requireAccountingAgency(prisma, scope.agencija_id, scope.firma_id, "DOKUMENTACIJA");
   const session = await graph<{ uploadUrl: string }>(token,
     `${driveItemPath(driveId, parent)}:/${encodeURIComponent(cloudName)}:/createUploadSession`, {
       method: "POST", body: JSON.stringify({ item: { "@microsoft.graph.conflictBehavior": "fail" } })

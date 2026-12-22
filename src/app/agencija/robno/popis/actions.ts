@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
 
@@ -151,6 +153,7 @@ function calculateLineValues(line: {
 }
 
 export async function createInventoryCount(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const firmaId = text(formData.get("firma_id"));
   const context = await requireCountContext("create", firmaId, listPath);
   const warehouseId = text(formData.get("magacin_id"));
@@ -188,6 +191,7 @@ export async function createInventoryCount(formData: FormData) {
 }
 
 export async function updateInventoryCountHeader(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("popis_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);
@@ -202,6 +206,7 @@ export async function updateInventoryCountHeader(formData: FormData) {
 }
 
 export async function updateInventoryCountLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("popis_id"));
   const lineId = text(formData.get("stavka_id"));
   const firmaId = text(formData.get("firma_id"));
@@ -222,6 +227,7 @@ export async function updateInventoryCountLine(formData: FormData) {
 }
 
 export async function fillInventoryCountBookQuantities(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("popis_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);
@@ -255,6 +261,7 @@ export async function fillInventoryCountBookQuantities(formData: FormData) {
 }
 
 export async function refreshInventoryCountSnapshot(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("popis_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);
@@ -289,6 +296,7 @@ export async function refreshInventoryCountSnapshot(formData: FormData) {
 }
 
 export async function deleteInventoryCount(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("popis_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);
@@ -301,6 +309,7 @@ export async function deleteInventoryCount(formData: FormData) {
 }
 
 export async function postInventoryCount(formData: FormData) {
+  await requireAccountingWrite("ROBNO", "NALOZI");
   const id = text(formData.get("popis_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);

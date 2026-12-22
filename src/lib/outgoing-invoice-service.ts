@@ -1,3 +1,4 @@
+import { draftAllowed, accountingPaused, canStartSale, needsAccounting, saleAccountingState, fiscalChecksEnabled } from "@/lib/fiscal-sale-subscription";
 import { confirmedFiscalContext } from "./fiscal-context-snapshot";
 import { fiscalBuyer, ensureFiscalBuyerSnapshot } from "./fiscal-buyer";
 import "server-only";
@@ -23,7 +24,7 @@ import {
   outgoingInvoiceFiscalModes
 } from "@/lib/outgoing-invoice";
 import { applyOutgoingInvoiceInventoryMovement } from "@/lib/pos-inventory";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma as prisma } from "@/lib/prisma";
 
 export type OutgoingInvoiceServiceContext = {
   agencijaId: string;
@@ -66,6 +67,8 @@ export type OutgoingInvoiceFiscalizationResult =
     };
 
 export type OutgoingInvoiceServiceErrorCode =
+  | "pretplata"
+  | "office_licenca"
   | "avans"
   | "artikal"
   | "datum"
@@ -469,6 +472,12 @@ export async function createOutgoingInvoiceDraft(input: {
       select: { id: true }
     });
     if (duplicate) return { invoice: duplicate, existing: true as const };
+    if (mode !== outgoingInvoiceFiscalModes.summa && (!await draftAllowed(tx, context, mode) || await accountingPaused(tx, context.agencijaId))) {
+      throw new OutgoingInvoiceServiceError("pretplata");
+    }
+    if (mode === outgoingInvoiceFiscalModes.summa && !await canStartSale(tx, context, { modul: "fiskalizacija" })) {
+      throw new OutgoingInvoiceServiceError("office_licenca");
+    }
 
     await tx.$executeRaw(
       Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`${context.firmaId}:${year.id}:sales`}))`
@@ -643,9 +652,12 @@ export async function saveOutgoingInvoiceDraft(input: {
     await lockInvoice(tx, invoiceId);
     const current = await tx.fiskalniIzlazniRacun.findFirst({
       where: { id: invoiceId, ...editableInvoiceScope(context) },
-      select: { id: true }
+      select: { id: true, fiskalizacija_rezim: true }
     });
     if (!current) throw new OutgoingInvoiceServiceError("nije_nacrt");
+    if (!await draftAllowed(tx, context, current.fiskalizacija_rezim)) {
+      throw new OutgoingInvoiceServiceError(current.fiskalizacija_rezim === "SUMMA" ? "office_licenca" : "pretplata");
+    }
     await tx.stavkaIzlazneFakture.deleteMany({
       where: { izlazna_faktura_id: invoiceId }
     });
@@ -759,9 +771,12 @@ export async function updateOutgoingInvoiceDraftHeader(input: {
     await lockInvoice(tx, invoiceId);
     const editable = await tx.fiskalniIzlazniRacun.findFirst({
       where: { id: invoiceId, ...editableInvoiceScope(context) },
-      select: { id: true }
+      select: { id: true, fiskalizacija_rezim: true }
     });
     if (!editable) throw new OutgoingInvoiceServiceError("nije_nacrt");
+    if (!await draftAllowed(tx, context, editable.fiskalizacija_rezim)) {
+      throw new OutgoingInvoiceServiceError(editable.fiskalizacija_rezim === "SUMMA" ? "office_licenca" : "pretplata");
+    }
     await tx.fiskalniIzlazniRacun.update({
       where: { id: invoiceId },
       data: {
@@ -980,6 +995,9 @@ async function claimFiscalization(input: {
       orderBy: { attempt_number: "desc" },
       select: { attempt_number: true }
     });
+    if (!lastAttempt && !await canStartSale(tx, context, { modul: "fiskalizacija" })) {
+      throw new OutgoingInvoiceServiceError("office_licenca");
+    }
     const attemptNumber = (lastAttempt?.attempt_number ?? 0) + 1;
     const attemptKey = `${baseKey}:attempt:${attemptNumber}`;
     const issuedAt = current.issued_at ?? new Date();
@@ -987,6 +1005,9 @@ async function claimFiscalization(input: {
       where: { id: current.id },
       data: {
         idempotency_key: baseKey,
+        ...(fiscalChecksEnabled() ? {
+          kif_status: await saleAccountingState(tx, context, await needsAccounting(tx, context.agencijaId, options.accountingMode))
+        } : {}),
         issued_at: issuedAt,
         fiscal_status: "FiscalizationPending",
         fiscal_error_code: null,
@@ -1226,7 +1247,7 @@ async function finalizeFiscalOnlyInvoice(input: {
     if (!invoice || invoice.fiscal_status !== "Fiscalized") {
       throw new OutgoingInvoiceServiceError("lokalni_zavrsetak");
     }
-    if (invoice.status === "FINALIZED") return { alreadyFinalized: true };
+    if (invoice.status !== "DRAFT" || invoice.nalog_id || invoice.kif_entry_id) return { alreadyFinalized: true };
     if (invoice.vrsta_racuna !== "ADVANCE") await applyOutgoingInvoiceInventoryMovement(tx, {
       agencijaId: context.agencijaId,
       firmaId: context.firmaId,
@@ -1243,9 +1264,7 @@ async function finalizeFiscalOnlyInvoice(input: {
       where: { id: invoice.id },
       data: {
         status: "FINALIZED",
-        kif_status: "NOT_REQUIRED",
-        nalog_id: null,
-        kif_entry_id: null,
+        kif_status: await saleAccountingState(tx, context, await needsAccounting(tx, context.agencijaId, "FISCAL_ONLY")),
         updated_by: context.userId
       }
     });
@@ -1582,7 +1601,7 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
     });
     fiscalResultPersisted = true;
 
-    if (options.accountingMode === "FISCAL_ONLY") {
+    if (options.accountingMode === "FISCAL_ONLY" || await accountingPaused(prisma, context.agencijaId, context.firmaId)) {
       await finalizeFiscalOnlyInvoice({ context, invoiceId });
     }
     if (invoice.avansni_racun_id) {

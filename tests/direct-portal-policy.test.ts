@@ -155,3 +155,14 @@ test("POS submission keeps one stable idempotency identity", () => {
     `pos:firma-1:${submissionId}`
   );
 });
+
+test("Lokalna ponoć poslije posljednjeg dana i odvojena prava pregleda i prodaje", () => {
+  const today = (time: string) => podgoricaBusinessDate(new Date(time)).toISOString().slice(0, 10);
+  assert.equal(today("2027-01-31T22:59:59Z"), "2027-01-31");
+  assert.equal(today("2027-01-31T23:00:00Z"), "2027-02-01");
+  const readOnly = new Set(["pos:view", "fiskalizacija:view"]);
+  assert.ok(getDirectPortalNavigation(readOnly, true).some(item => item.href === "/portal/pos"));
+  for (const modul of ["pos", "fiskalizacija"]) {
+    assert.equal(hasDirectPortalPermission(readOnly, { modul, akcija: "create" }), false);
+  }
+});

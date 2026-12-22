@@ -25,7 +25,7 @@ async function run(form: FormData, operation: "link" | "prepare" | "send" | "acc
     const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
     const work = await readWorkContext();
     if (!user.agencija_id || !work.firmaId || !work.poslovnaGodinaId) redirect("/agencija/robno/izlazne-fakture");
-    await requirePermissionForUser(user, { firmaId: work.firmaId, modul: "robno", akcija: operation === "link" ? "update" : operation === "account" ? "post" : "cancel" });
+    await requirePermissionForUser(user, { firmaId: work.firmaId, modul: "robno", sale: true, akcija: operation === "link" ? "update" : operation === "account" ? "post" : "cancel" });
     if (operation !== "account") await requirePermissionForUser(user, { firmaId: work.firmaId, modul: "fiskalizacija", akcija: operation === "link" ? "create" : "post" });
     ctx = { agencijaId: user.agencija_id, firmaId: work.firmaId, poslovnaGodinaId: work.poslovnaGodinaId, userId: user.id, userName: user.korisnicko_ime };
   }

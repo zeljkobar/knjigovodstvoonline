@@ -1,4 +1,7 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
+import { accountingPaused } from "@/lib/fiscal-sale-subscription";
 import { DokumentaError, linkKufDocument, lockDocumentKufTarget, uuidPattern } from "@/lib/dokumentacija";
 import { deleteKufEntryInTransaction, KufDeletionError } from "@/lib/kuf-entry-deletion";
 import { lockAssetLifecycle } from "@/lib/fixed-assets-lifecycle";
@@ -339,6 +342,7 @@ function lastDayOfMonth(year: number, month: number) {
 }
 
 export async function createInvoiceBookType(formData: FormData) {
+  await requireAccountingWrite(value(formData, "dokument_tip").toUpperCase() === "KIF" ? "IZLAZNI_RACUNI" : "ULAZNI_RACUNI");
   const user = await requireRole("admin_agencije");
   const workContext = await readWorkContext();
 
@@ -439,6 +443,7 @@ export async function createInvoiceBookType(formData: FormData) {
 }
 
 export async function saveInvoicePostingRules(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const user = await requireRole("admin_agencije");
   const workContext = await readWorkContext();
 
@@ -709,6 +714,7 @@ export async function saveInvoicePostingRules(formData: FormData) {
 }
 
 export async function saveImportPostingScheme(formData: FormData) {
+  await requireAccountingWrite("ULAZNI_RACUNI");
   const user = await requireRole("admin_agencije");
   const workContext = await readWorkContext();
 
@@ -888,6 +894,7 @@ export async function saveImportPostingScheme(formData: FormData) {
 }
 
 export async function savePazarPostingScheme(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireRole("admin_agencije");
   const workContext = await readWorkContext();
 
@@ -1082,6 +1089,7 @@ async function resolveCopiedJournalTypeId(
 }
 
 export async function importInvoiceSettingsFromCompany(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI", "ULAZNI_RACUNI");
   const user = await requireRole("admin_agencije");
   const workContext = await readWorkContext();
 
@@ -1437,6 +1445,7 @@ export async function importInvoiceSettingsFromCompany(formData: FormData) {
 }
 
 export async function postInvoiceBook(formData: FormData) {
+  await requireAccountingWrite("NALOZI", value(formData, "dokument_tip").toUpperCase() === "KIF" ? "IZLAZNI_RACUNI" : "ULAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const work = await readWorkContext();
   const returnTo = value(formData, "return_to") || "/agencija/racuni/neproknjizeno";
@@ -1453,6 +1462,7 @@ export async function postInvoiceBook(formData: FormData) {
 }
 
 export async function createKufBook(formData: FormData) {
+  await requireAccountingWrite("ULAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -1603,6 +1613,7 @@ export async function createKufBook(formData: FormData) {
 }
 
 export async function createKifBook(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -1753,6 +1764,7 @@ export async function createKifBook(formData: FormData) {
 }
 
 export async function createKufEntry(formData: FormData) {
+  await requireAccountingWrite("ULAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -2177,6 +2189,7 @@ export async function createKufEntry(formData: FormData) {
 }
 
 export async function importCalculationsToKuf(formData: FormData) {
+  await requireAccountingWrite("ULAZNI_RACUNI", "ROBNO");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -2546,6 +2559,7 @@ export async function importCalculationsToKuf(formData: FormData) {
 }
 
 export async function updateKufEntry(formData: FormData) {
+  await requireAccountingWrite("ULAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -2966,6 +2980,7 @@ export async function updateKufEntry(formData: FormData) {
 }
 
 export async function deleteKufEntry(_state: { error?: string; success?: boolean }, formData: FormData): Promise<{ error?: string; success?: boolean }> {
+  await requireAccountingWrite("ULAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const work = await readWorkContext();
   const id = value(formData, "kuf_entry_id"), bookId = value(formData, "kuf_book_id");
@@ -2987,6 +3002,7 @@ export async function deleteKufEntry(_state: { error?: string; success?: boolean
 }
 
 export async function deleteKufBook(formData: FormData) {
+  await requireAccountingWrite("ULAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -3334,6 +3350,7 @@ function pazarDocumentNumber(
 }
 
 export async function createKifPazar(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -3644,6 +3661,7 @@ export async function createKifPazar(formData: FormData) {
 }
 
 export async function updateKifPazar(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -3979,6 +3997,7 @@ export async function updateKifPazar(formData: FormData) {
 }
 
 export async function importFiscalInvoicesToKif(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -4052,6 +4071,7 @@ export async function importFiscalInvoicesToKif(formData: FormData) {
     const periods = await tx.$queryRaw<Array<{status:string}>>`SELECT status FROM pdv_periodi WHERE firma_id=${firma.id}::uuid AND poslovna_godina_id=${poslovnaGodina.id}::uuid AND mjesec=${kifBook.mjesec} FOR UPDATE`;
     if(currentYear?.zakljucena || currentBook?.is_deleted || currentBook?.status!=="OPEN") return {ok:false as const,reason:"kif_fiskalni_greska"};
     if(periods.some(p=>p.status==="LOCKED")) return {ok:false as const,reason:"kif_fiskalni_period"};
+    if (await accountingPaused(tx, user.agencija_id!)) return { ok: false as const, reason: "kif_fiskalni_pretplata" };
     for (const id of [...invoiceIds].sort()) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`outgoing-invoice:${id}`}))`;
     const invoices = await tx.fiskalniIzlazniRacun.findMany({
       where: {
@@ -4061,6 +4081,7 @@ export async function importFiscalInvoicesToKif(formData: FormData) {
         poslovna_godina_id: poslovnaGodina.id,
         status: "WAITING_KIF",
         kif_status: "WAITING_KIF",
+        pos_kif_membership: null,
         kif_entry_id: null,
         nalog_id: { not: null },
         OR: [
@@ -4089,8 +4110,10 @@ export async function importFiscalInvoicesToKif(formData: FormData) {
         return { ok: false as const, reason: "kif_fiskalni_mjesec" };
       }
       const duplicate = await tx.kifEntry.findFirst({
-        where: { firma_id: firma.id, kupac_id: invoice.kupac_id,
-          customer_invoice_number: invoice.broj_racuna, invoice_date: invoice.datum_racuna, is_deleted: false },
+        where: { agencija_id: user.agencija_id!, firma_id: firma.id, is_deleted: false, OR: [
+          { source_type: "OUTGOING_INVOICE", source_id: invoice.id },
+          { kupac_id: invoice.kupac_id, customer_invoice_number: invoice.broj_racuna, invoice_date: invoice.datum_racuna }
+        ] },
         select: { id: true }
       });
       if (duplicate) return { ok: false as const, reason: "kif_fiskalni_duplikat" };
@@ -4143,6 +4166,7 @@ export async function importFiscalInvoicesToKif(formData: FormData) {
 }
 
 export async function createKifEntry(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -4505,6 +4529,7 @@ export async function createKifEntry(formData: FormData) {
 }
 
 export async function updateKifEntry(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -4862,6 +4887,7 @@ export async function updateKifEntry(formData: FormData) {
 }
 
 export async function deleteKifEntry(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -4969,6 +4995,7 @@ export async function deleteKifEntry(formData: FormData) {
 }
 
 export async function deleteKifBook(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 

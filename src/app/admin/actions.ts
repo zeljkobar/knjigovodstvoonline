@@ -1,11 +1,14 @@
 "use server";
 
+import { CapacityError, withCapacity } from "@/lib/agency-capacity";
+
 import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import mysql from "mysql2/promise";
 import { redirect } from "next/navigation";
-import { auditLog } from "@/lib/audit";
+import { protectedCompanies } from "@/lib/fiscal-license-admin";
+import { auditLog, auditLogInTransaction } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import { sendInvitationEmail } from "@/lib/email";
 import {
@@ -75,47 +78,22 @@ export async function toggleAgencija(formData: FormData) {
     redirect("/admin/agencije");
   }
 
-  const staraAgencija = await prisma.agencija.findUnique({
-    where: {
-      id
-    },
-    select: {
-      id: true,
-      naziv: true,
-      aktivan: true
-    }
+  const result = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM agencije WHERE id=${id}::uuid FOR UPDATE`;
+    const select = { id: true, naziv: true, aktivan: true } as const;
+    const before = await tx.agencija.findFirst({ where: { id, is_fiscal_direct_container: false, is_deleted: false }, select });
+    if (!before) return "missing";
+    if (!aktivan && (await protectedCompanies(tx, id)).size) return "licenses";
+    const after = await tx.agencija.update({ where: { id }, data: { aktivan, updated_by: admin.id }, select });
+    await auditLogInTransaction(tx, {
+      korisnikId: admin.id, agencijaId: id, modul: "admin.agencije",
+      akcija: aktivan ? "activate" : "deactivate", tipEntiteta: "Agencija", entitetId: id,
+      staraVrijednost: before, novaVrijednost: after, upisiAktivnost: false
+    });
+    return "ok";
   });
-
-  if (!staraAgencija) {
-    redirect("/admin/agencije");
-  }
-
-  const agencija = await prisma.agencija.update({
-    where: {
-      id
-    },
-    data: {
-      aktivan,
-      updated_by: admin.id
-    },
-    select: {
-      id: true,
-      naziv: true,
-      aktivan: true
-    }
-  });
-
-  await auditLog({
-    korisnikId: admin.id,
-    agencijaId: agencija.id,
-    modul: "admin.agencije",
-    akcija: aktivan ? "activate" : "deactivate",
-    tipEntiteta: "Agencija",
-    entitetId: agencija.id,
-    staraVrijednost: staraAgencija,
-    novaVrijednost: agencija,
-    upisiAktivnost: false
-  });
+  if (result === "licenses") redirect("/admin/agencije?poruka=aktivne_licence");
+  if (result === "missing") redirect("/admin/agencije");
 
   revalidatePath("/admin");
   revalidatePath("/admin/agencije");
@@ -139,7 +117,7 @@ export async function createAgencijskiKorisnik(formData: FormData) {
   let korisnik: { id: string; korisnicko_ime: string; email: string | null };
   try {
     korisnik = await prisma.$transaction(async (tx) => {
-      const noviKorisnik = await tx.korisnik.create({
+      const noviKorisnik = await withCapacity(tx, agencijaId, "users", () => tx.korisnik.create({
         data: {
           korisnicko_ime: korisnickoIme,
           email,
@@ -154,7 +132,7 @@ export async function createAgencijskiKorisnik(formData: FormData) {
           korisnicko_ime: true,
           email: true
         }
-      });
+      }));
 
       await tx.pozivnica.create({
         data: {
@@ -166,7 +144,8 @@ export async function createAgencijskiKorisnik(formData: FormData) {
 
       return noviKorisnik;
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof CapacityError) redirect(error.adminPath);
     redirect("/admin/agencijski-korisnici?poruka=korisnik_greska");
   }
 
@@ -273,36 +252,22 @@ export async function toggleKorisnik(formData: FormData) {
     redirect("/admin/agencijski-korisnici");
   }
 
-  const stariKorisnik = await prisma.korisnik.findUnique({
-    where: {
-      id
-    },
-    select: {
-      id: true,
-      korisnicko_ime: true,
-      agencija_id: true,
-      aktivan: true
-    }
+  const stariKorisnik = await prisma.korisnik.findFirst({
+    where: { id, rola: "admin_agencije", is_deleted: false, agencija: { is_fiscal_direct_container: false } },
+    select: { id: true, korisnicko_ime: true, agencija_id: true, aktivan: true }
   });
+  const agency = stariKorisnik?.agencija_id;
+  if (!agency) redirect("/admin/agencijski-korisnici");
 
-  if (!stariKorisnik) {
-    redirect("/admin/agencijski-korisnici");
-  }
-
-  const korisnik = await prisma.korisnik.update({
-    where: {
-      id
-    },
-    data: {
-      aktivan,
-      updated_by: admin.id
-    },
-    select: {
-      id: true,
-      korisnicko_ime: true,
-      agencija_id: true,
-      aktivan: true
-    }
+  const korisnik = await prisma.$transaction(tx => withCapacity(tx, agency, "users", () =>
+    tx.korisnik.update({
+      where: { id, agencija_id: agency, rola: "admin_agencije", is_deleted: false },
+      data: { aktivan, updated_by: admin.id },
+      select: { id: true, korisnicko_ime: true, agencija_id: true, aktivan: true }
+    })
+  )).catch(error => {
+    if (error instanceof CapacityError) redirect(error.adminPath);
+    throw error;
   });
 
   await auditLog({

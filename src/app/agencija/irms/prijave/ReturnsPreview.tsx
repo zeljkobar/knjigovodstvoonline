@@ -37,7 +37,7 @@ export function ReturnsPreview({ firmaId, initial, category }: { firmaId: string
   const totalPages = Math.max(1, Math.ceil(rows.length / 50));
   const currentPage = Math.min(page, totalPages);
   return <div className="admin-stack">
-    <div className="admin-actions"><button type="button" className="primary-button" disabled={busy || refreshing} onClick={() => { void load(); }}>{busy ? "Preuzimanje…" : "Preuzmi prijave iz IRMS-a"}</button></div>
+    <div className="admin-actions"><button data-accounting-write="" type="button" className="primary-button" disabled={busy || refreshing} onClick={() => { void load(); }}>{busy ? "Preuzimanje…" : "Preuzmi prijave iz IRMS-a"}</button></div>
     {message ? <p className="admin-message" role="status" aria-live="polite">{message}</p> : null}
     <p>PIB {initial.pib} · {category === "sve" ? `Sačuvano ${rows.length} prijava` : `${label}: ${rows.length} od ${initial.rows.length} sačuvanih prijava`} · Sve godine i svi statusi</p>
     <p className="muted-text">{initial.syncedAt ? `Posljednje uspješno preuzimanje: ${date(initial.syncedAt)} (${initial.lastTotal} prijava na IRMS-u).` : "Prijave još nijesu preuzete za ovu firmu."}</p>

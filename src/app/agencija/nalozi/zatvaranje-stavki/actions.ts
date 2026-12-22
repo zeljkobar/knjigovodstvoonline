@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAnyRole } from "@/lib/auth";
@@ -11,6 +13,7 @@ import { oldestSettlementPlan } from "@/lib/settlement-plan";
 import { cancelSettlements, importLegacySettlements, refreshSettlementInvoices, settleInTransaction } from "@/lib/settlements";
 
 export async function settlementAction(form: FormData) {
+  await requireAccountingWrite("NALOZI");
   const user=await requireAnyRole(["admin_agencije","korisnik_agencije"]);
   const context=await readWorkContext();
   if(!user.agencija_id||!context.firmaId||!context.poslovnaGodinaId) redirect("/agencija/nalozi/zatvaranje-stavki");

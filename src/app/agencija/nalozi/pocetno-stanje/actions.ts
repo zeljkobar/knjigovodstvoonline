@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { carrySettlementDetails } from "@/lib/settlements";
 
 import { Prisma } from "@prisma/client";
@@ -43,6 +45,7 @@ const openingBalanceErrors = new Set([
 ]);
 
 export async function generateOpeningBalance(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const firmaId = value(formData, "firma_id");
   const poslovnaGodinaId = value(formData, "poslovna_godina_id");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);

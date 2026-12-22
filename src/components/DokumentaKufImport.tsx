@@ -213,7 +213,7 @@ export function DokumentaKufSelection({ sessionKey, scope, books, documents, chi
         </select>
       </label>
       <div className="table-actions">
-        <button type="button" disabled={busy || !book || !candidates.length}
+        <button data-accounting-write="" type="button" disabled={busy || !book || !candidates.length}
           onClick={() => void runImport(candidates, true)}>Uvezi sve račune</button>
       </div>
       {progress && <p role="status">{progress.done < progress.total
@@ -246,11 +246,11 @@ export function DokumentaKufImport({ document }: { document: ImportDocument }) {
     {supplierTin && <label>Konto dobavljača<input value={account} maxLength={30} disabled={disabled}
       onChange={event => setSupplierAccount(supplierTin, event.target.value)} /></label>}
     {book && <div className="table-actions">
-      <button type="button" disabled={disabled} onClick={() => void importOne(document)}>Uvezi u KUF</button>
-      {supplierTin && <button type="button" disabled={disabled || !account.trim()}
+      <button data-accounting-write="" type="button" disabled={disabled} onClick={() => void importOne(document)}>Uvezi u KUF</button>
+      {supplierTin && <button data-accounting-write="" type="button" disabled={disabled || !account.trim()}
         onClick={() => void importSupplier(supplierTin)}>Uvezi račune ovog dobavljača</button>}
       {!disabled && <Link className="table-button" href={`/agencija/racuni/kuf/${book}?dokument=${document.id}#kuf-entry-form`}>Ručni unos</Link>}
-      {duplicate && <button type="button" disabled={disabled} onClick={() => void importOne(document, duplicate)}>Poveži postojeći račun</button>}
+      {duplicate && <button data-accounting-write="" type="button" disabled={disabled} onClick={() => void importOne(document, duplicate)}>Poveži postojeći račun</button>}
     </div>}
     {activeId === document.id ? <p role="status">Uvoz je u toku…</p> : result && <p role="status">{result.message}</p>}
   </div>;

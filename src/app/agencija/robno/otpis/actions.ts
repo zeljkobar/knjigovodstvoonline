@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
 
@@ -90,6 +92,7 @@ async function calculateDraftValues(input: { firmaId: string; yearId: string; wa
 }
 
 export async function createInventoryWriteOff(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const firmaId = text(formData.get("firma_id"));
   const context = await requireWriteOffContext("create", firmaId, listPath);
   const warehouseId = text(formData.get("magacin_id"));
@@ -111,6 +114,7 @@ export async function createInventoryWriteOff(formData: FormData) {
 }
 
 export async function updateInventoryWriteOffHeader(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("otpis_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireWriteOffContext("update", firmaId, path);
   const date = parseDate(formData.get("datum")); const reason = text(formData.get("razlog")); const reasonDescription = optionalText(formData.get("opis_razloga"));
@@ -124,6 +128,7 @@ export async function updateInventoryWriteOffHeader(formData: FormData) {
 }
 
 export async function addInventoryWriteOffLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("otpis_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireWriteOffContext("update", firmaId, path);
   const itemId = text(formData.get("artikal_id")); const quantity = parseScaledInteger(text(formData.get("kolicina")), 3);
@@ -144,6 +149,7 @@ export async function addInventoryWriteOffLine(formData: FormData) {
 }
 
 export async function updateInventoryWriteOffLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("otpis_id")); const lineId = text(formData.get("stavka_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireWriteOffContext("update", firmaId, path);
   const quantity = parseScaledInteger(text(formData.get("kolicina")), 3); const estimatedRaw = text(formData.get("procijenjena_cijena")); const estimated = estimatedRaw ? parseScaledInteger(estimatedRaw, 4) : null;
@@ -157,6 +163,7 @@ export async function updateInventoryWriteOffLine(formData: FormData) {
 }
 
 export async function deleteInventoryWriteOffLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("otpis_id")); const lineId = text(formData.get("stavka_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireWriteOffContext("update", firmaId, path);
   const line = await prisma.stavkaOtpisaRobe.findFirst({ where: { id: lineId, otpis_robe_id: id, otpis_robe: { agencija_id: context.agencijaId, firma_id: firmaId, poslovna_godina_id: context.godina.id, status: inventoryWriteOffStatuses.draft, is_deleted: false } } });
@@ -167,6 +174,7 @@ export async function deleteInventoryWriteOffLine(formData: FormData) {
 }
 
 export async function deleteInventoryWriteOff(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("otpis_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireWriteOffContext("delete", firmaId, path);
   const current = await prisma.otpisRobe.findFirst({ where: { id, agencija_id: context.agencijaId, firma_id: firmaId, poslovna_godina_id: context.godina.id, status: inventoryWriteOffStatuses.draft, is_deleted: false } });
@@ -177,6 +185,7 @@ export async function deleteInventoryWriteOff(formData: FormData) {
 }
 
 export async function postInventoryWriteOff(formData: FormData) {
+  await requireAccountingWrite("ROBNO", "NALOZI");
   const id = text(formData.get("otpis_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireWriteOffContext("post", firmaId, path);
   const result = await prisma.$transaction(async (tx) => {

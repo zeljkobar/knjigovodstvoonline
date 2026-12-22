@@ -1,3 +1,6 @@
+import { automationAllowed } from "./automation-access";
+import { accountingJobs, type CompanyJob } from "./accounting-restriction";
+import { withPartnerAgency } from "./agency-partner-context";
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { auditLogInTransaction } from "./audit";
@@ -66,57 +69,68 @@ const eligible = Prisma.sql`
 `;
 
 export async function runBankStatementArchive() {
-  const jobs = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT m.id ${eligible}
+  const jobs = await accountingJobs(prisma, 12, (offset, limit) => prisma.$queryRaw<CompanyJob[]>`
+    SELECT m.id, m.agencija_id, m.firma_id ${eligible}
     AND (m.arhiva_pokusaj_at IS NULL OR m.arhiva_pokusaj_at < timezone('UTC', now()) - interval '10 minutes')
-    ORDER BY m.arhiva_pokusaj_at NULLS FIRST, m.created_at LIMIT 12
-  `;
+    ORDER BY m.arhiva_pokusaj_at NULLS FIRST, m.created_at, m.id LIMIT ${limit} OFFSET ${offset}
+  `, "IZVODI", row => automationAllowed(prisma, row.agencija_id, row.firma_id, "ONEDRIVE", "bank"));
   for (const job of jobs) {
-    const [claimed] = await prisma.$queryRaw<{ arhiva_pokusaj_at: Date }[]>`
-      UPDATE mail_izvod_obrade SET arhiva_pokusaj_at = timezone('UTC', clock_timestamp())
-      WHERE id = ${job.id}::uuid AND (arhiva_status IS NULL OR arhiva_status = 'RETRY')
-      AND (arhiva_pokusaj_at IS NULL OR arhiva_pokusaj_at < timezone('UTC', now()) - interval '10 minutes')
-      RETURNING arhiva_pokusaj_at
-    `;
-    if (!claimed) continue;
-    const row = await prisma.mailIzvodObrada.findUnique({ where: { id: job.id } });
-    if (!row?.imap_uid || !row.imap_uid_validity || !row.imap_folder || row.indeks_priloga === null) continue;
-    let result: { arhiva_status: string; arhiva_greska: string | null; arhiva_item_id?: string };
     try {
-      const config = (await getCompanyMailConfigs(row.agencija_id)).find(
-        item => item.firmaId === row.firma_id && item.mailAccountId === row.mail_nalog_id
-      );
-      if (!config) throw new MailError("Podesite izvorni mail nalog firme za preuzimanje priloga.");
-      const original = await getMailAttachment(Number(row.imap_uid), row.imap_uid_validity, row.indeks_priloga, row.imap_folder, config);
-      if (!original.content.length || attachmentHash(original.content) !== row.sadrzaj_hash) {
-        throw new ArchiveReview("Originalni prilog više ne odgovara uvezenom izvodu.");
-      }
-      const { token, driveId } = await oneDriveAccess(row.agencija_id);
-      const [destination] = await prisma.$queryRaw<{ drive_id: string; folder_id: string; statement_number: string }[]>`
-        SELECT a.drive_id, a.folder_id, b.statement_number ${eligible} AND m.id = ${row.id}::uuid
-      `;
-      if (!destination) continue;
-      if (driveId !== destination.drive_id) throw new MailError("Ponovo odaberite folder na povezanom OneDrive nalogu.");
-      const name = statementArchiveName(destination.statement_number, original.filename);
-      const id = await archiveStatementAttachment(token, driveId, destination.folder_id, name, original.content);
-      result = { arhiva_status: "SAVED", arhiva_greska: null, arhiva_item_id: id };
-    } catch (error) {
-      result = error instanceof ArchiveReview
-        ? { arhiva_status: "REVIEW", arhiva_greska: error.message }
-        : { arhiva_status: "RETRY", arhiva_greska: error instanceof MailError ? error.message :
-          error instanceof GraphError ? error.message : "Provjerite dostupnost maila i OneDrive veze." };
+      if (!await automationAllowed(prisma, job.agencija_id, job.firma_id, "ONEDRIVE", "bank")) continue;
+      await withPartnerAgency(job.agencija_id, () => archiveJob(job));
+    } catch {
+      console.warn("OneDrive arhiva izvoda: preskočena obrada.", job.id);
     }
-    await prisma.$transaction(async tx => {
-      const updated = await tx.mailIzvodObrada.updateMany({
-        where: { id: row.id, arhiva_pokusaj_at: claimed.arhiva_pokusaj_at, izvod_id: row.izvod_id }, data: result
-      });
-      if (updated.count && result.arhiva_status !== "RETRY") {
-        await auditLogInTransaction(tx, { agencijaId: row.agencija_id, firmaId: row.firma_id,
-          modul: "agencija.izvodi", akcija: "ONEDRIVE_ARCHIVE", tipEntiteta: "BankStatement",
-          entitetId: row.izvod_id, novaVrijednost: result });
-      }
-    });
   }
+}
+
+async function archiveJob(job: { id: string; agencija_id: string; firma_id: string }) {
+  const [claimed] = await prisma.$queryRaw<{ arhiva_pokusaj_at: Date }[]>`
+    UPDATE mail_izvod_obrade SET arhiva_pokusaj_at = timezone('UTC', clock_timestamp())
+    WHERE id = ${job.id}::uuid AND (arhiva_status IS NULL OR arhiva_status = 'RETRY')
+    AND (arhiva_pokusaj_at IS NULL OR arhiva_pokusaj_at < timezone('UTC', now()) - interval '10 minutes')
+    RETURNING arhiva_pokusaj_at
+  `;
+  if (!claimed) return;
+  const row = await prisma.mailIzvodObrada.findUnique({ where: { id: job.id } });
+  if (!row?.imap_uid || !row.imap_uid_validity || !row.imap_folder || row.indeks_priloga === null) return;
+  let result: { arhiva_status: string; arhiva_greska: string | null; arhiva_item_id?: string };
+  try {
+    const config = (await getCompanyMailConfigs(row.agencija_id, false, row.firma_id)).find(
+      item => item.firmaId === row.firma_id && item.mailAccountId === row.mail_nalog_id
+    );
+    if (!config) throw new MailError("Podesite izvorni mail nalog firme za preuzimanje priloga.");
+    const original = await getMailAttachment(Number(row.imap_uid), row.imap_uid_validity, row.indeks_priloga, row.imap_folder, config);
+    if (!original.content.length || attachmentHash(original.content) !== row.sadrzaj_hash) {
+      throw new ArchiveReview("Originalni prilog više ne odgovara uvezenom izvodu.");
+    }
+    const { token, driveId } = await oneDriveAccess(row.agencija_id);
+    const [destination] = await prisma.$queryRaw<{ drive_id: string; folder_id: string; statement_number: string }[]>`
+      SELECT a.drive_id, a.folder_id, b.statement_number ${eligible} AND m.id = ${row.id}::uuid
+    `;
+    if (!destination) return;
+    if (driveId !== destination.drive_id) throw new MailError("Ponovo odaberite folder na povezanom OneDrive nalogu.");
+    const name = statementArchiveName(destination.statement_number, original.filename);
+    if (!await automationAllowed(prisma, row.agencija_id, row.firma_id, "ONEDRIVE", "bank")) return;
+    const id = await archiveStatementAttachment(token, driveId, destination.folder_id, name, original.content);
+    result = { arhiva_status: "SAVED", arhiva_greska: null, arhiva_item_id: id };
+  } catch (error) {
+    result = error instanceof ArchiveReview
+      ? { arhiva_status: "REVIEW", arhiva_greska: error.message }
+      : { arhiva_status: "RETRY", arhiva_greska: error instanceof MailError ? error.message :
+        error instanceof GraphError ? error.message : "Provjerite dostupnost maila i OneDrive veze." };
+  }
+  await prisma.$transaction(async tx => {
+    if (!await automationAllowed(prisma, row.agencija_id, row.firma_id, "ONEDRIVE", "bank")) return;
+    const updated = await tx.mailIzvodObrada.updateMany({
+      where: { id: row.id, arhiva_pokusaj_at: claimed.arhiva_pokusaj_at, izvod_id: row.izvod_id }, data: result
+    });
+    if (updated.count && result.arhiva_status !== "RETRY") {
+      await auditLogInTransaction(tx, { agencijaId: row.agencija_id, firmaId: row.firma_id,
+        modul: "agencija.izvodi", akcija: "ONEDRIVE_ARCHIVE", tipEntiteta: "BankStatement",
+        entitetId: row.izvod_id, novaVrijednost: result });
+    }
+  });
 }
 
 export function startBankStatementArchive() {

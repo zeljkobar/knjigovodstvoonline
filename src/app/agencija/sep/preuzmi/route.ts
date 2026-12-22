@@ -1,3 +1,4 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { NextRequest, NextResponse } from "next/server";
 import { getSepCompany } from "@/lib/sep-context";
 import { prisma } from "@/lib/prisma";
@@ -15,6 +16,8 @@ export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== allowedOrigin) return failure("Zahtjev mora doći sa ovog sajta.", 403);
   let context: Awaited<ReturnType<typeof getSepCompany>>;
   try { context = await getSepCompany(); } catch { return failure("Nemate pristup ili firma nije izabrana / nema ispravan PIB.", 403); }
+  const denied = await accountingWriteDenied("SEP");
+  if (denied) return denied;
   if (running.has(context.scope)) return failure("Preuzimanje je već u toku. Sačekajte završetak.", 429);
   // Tiny URL-encoded/multipart date form: cap the body before parsing it.
   const reader = request.body?.getReader();

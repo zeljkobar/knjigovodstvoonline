@@ -1,10 +1,11 @@
+import { salesCatalogAvailable } from "@/lib/fiscal-sale-subscription";
 import { NextResponse } from "next/server";
 import { auditLog } from "@/lib/audit";
 import {
   authorizeDirectPortalPartnerAccess,
   DIRECT_PORTAL_PARTNER_CREATE_PERMISSIONS
 } from "@/lib/direct-portal-partners";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma as prisma } from "@/lib/prisma";
 
 const PARTNER_TYPES = new Set([
   "kupac",
@@ -77,6 +78,9 @@ export async function POST(request: Request) {
   const accountNumber = clean(body?.accountNumber);
   const normalizedAccount = normalizeAccountNumber(accountNumber);
   const firmaId = access.context.firma.id;
+  if (!await salesCatalogAvailable(prisma, { agencijaId, firmaId })) {
+    return NextResponse.json({ message: "Za unos je potrebna aktivna OFFICE ili POS licenca." }, { status: 403 });
+  }
 
   if (!naziv) {
     return NextResponse.json(

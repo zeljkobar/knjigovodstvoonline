@@ -1,3 +1,5 @@
+import { accountingSnapshot } from "@/lib/subscription-notices";
+import { AccountingNotice } from "@/components/AccountingNotice";
 import { DokumentaKufWorkspace } from "@/components/DokumentaKufImport";
 import { logout } from "@/app/actions";
 import { AgencyTopBar } from "@/components/AgencyTopBar";
@@ -100,7 +102,9 @@ export default async function AgencijaLayout({
   const permissionKeys = new Set(
     prava.map((pravo) => permissionKey(pravo.modul, pravo.akcija))
   );
-  const navigation = getAgencyNavigation(user.rola, permissionKeys);
+  const snapshot = user.agencija_id ? await accountingSnapshot(prisma, user, activeFirm?.id ?? null) : null;
+  const blocked = snapshot?.blocked ?? [];
+  const navigation = getAgencyNavigation(user.rola, permissionKeys, blocked);
   const activeYear =
     poslovneGodine.find((godina) => godina.id === workContext.poslovnaGodinaId) ??
     poslovneGodine[0] ??
@@ -122,11 +126,13 @@ export default async function AgencijaLayout({
           currentYear={activeYear?.godina ?? new Date().getFullYear()}
           firms={firme}
           navigation={navigation}
+          blocked={blocked}
           permissionKeys={[...permissionKeys]}
           years={poslovneGodine}
           userName={user.korisnicko_ime}
           userRole={user.rola}
         />
+        {snapshot && <AccountingNotice key={activeFirm?.id} initial={snapshot}/>}
         {children}
       </DokumentaKufWorkspace>
     </AgencyWorkspaceShell>

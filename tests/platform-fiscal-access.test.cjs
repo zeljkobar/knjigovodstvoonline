@@ -70,3 +70,24 @@ test('access page scopes candidates to company agency and exposes both account p
  assert.equal(candidatesQuery.where.agencija_id,'agency');assert.equal(candidatesQuery.where.rola,'klijent');assert.equal(candidatesQuery.take,20);
  assert.match(html,/Dodijeli pristup postojećem klijentu/);assert.match(html,/Kreiraj novi nalog/);assert.match(html,/Korisničko ime/);assert.match(html,/Fiskalizacija faktura/);assert.match(html,/Knjigovodstvena|knjigovodstvene/);
 });
+
+test("Portal provjerava važeći kontekst prije čitanja stanja licenci", async () => {
+  let reads=0;
+  const context={state:"READY",workContextMatches:false};
+  const {GET}=sourceLoader({
+    "@/lib/direct-portal":{getDirectPortalContext:async()=>context},
+    "@/lib/prisma":{prisma:{}},
+    "@/lib/subscription-notices":{portalSnapshot:async(_db,agency,company)=>{
+      reads++;
+      assert.equal(agency,"agency");
+      assert.equal(company,"assigned");
+      return {notices:[]};
+    }}
+  })("src/app/api/pretplata/stanje/route.ts");
+  const request=new Request("http://localhost/api/pretplata/stanje?portal=1&firma_id=foreign&agencija_id=foreign");
+  assert.equal((await GET(request)).status,403);
+  assert.equal(reads,0);
+  Object.assign(context,{workContextMatches:true,user:{agencija_id:"agency"},firma:{id:"assigned"},permissionKeys:new Set()});
+  assert.equal((await GET(request)).status,200);
+  assert.equal(reads,1);
+});

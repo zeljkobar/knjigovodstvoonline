@@ -1,9 +1,10 @@
+import { draftAllowed } from "@/lib/fiscal-sale-subscription";
 import "server-only";
 import { readAdvanceSettlementTaxes } from "./advance-invoice-posting";
 import { materializeAdvanceSettlement, finishAdvanceAccounting } from "./advance-invoice-accounting";
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
-import { prisma } from "./prisma";
+import { fiscalPrisma as prisma } from "./prisma";
 import { fiscalAdminApi, FiscalAdminApiError, type FiscalInvoice } from "./fiscal-admin-api";
 import { auditLogInTransaction } from "./audit";
 import { AdvanceWorkflowError, advanceAmount, settlementState, type AdvanceSettlement } from "./advance-invoice";
@@ -26,6 +27,7 @@ export async function setInvoiceAdvance(ctx: OutgoingInvoiceServiceContext, id: 
     await lock(tx, id);
     const invoice = await tx.fiskalniIzlazniRacun.findFirst({ where: { id, ...advanceScope(ctx), poslovna_godina_id: ctx.poslovnaGodinaId, document_type: "INVOICE", sales_channel: "OFFICE" } });
     if (!invoice || invoice.vrsta_racuna === "ADVANCE" || invoice.status !== "DRAFT" || invoice.fiscal_api_invoice_id || !["DRAFT", "NOT_REQUIRED"].includes(invoice.fiscal_status)) fail("Avans se bira samo na neposlatom nacrtu konačnog računa.");
+    if (!await draftAllowed(tx, ctx, invoice.fiskalizacija_rezim)) fail("Nemate aktivnu uslugu za izmjenu nacrta.");
     await requireAdvanceOpenPeriod(tx, ctx, invoice.datum_racuna);
     if (sourceId && !/^[0-9a-f-]{36}$/i.test(sourceId)) fail("Izabrani avans nije ispravan.");
     if (sourceId) {

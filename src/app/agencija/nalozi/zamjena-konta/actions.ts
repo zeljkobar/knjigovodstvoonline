@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { revalidatePath } from "next/cache";
 import { AccountReplacementError, previewAccountReplacement, applyAccountReplacement } from "@/lib/journal-account-replacement";
 
@@ -10,6 +12,7 @@ export type ReplacementState = {
 };
 
 export async function replaceJournalAccount(_previous: ReplacementState, formData: FormData): Promise<ReplacementState> {
+  await requireAccountingWrite("NALOZI");
   try {
     if (formData.get("intent") === "confirm") {
       const result = await applyAccountReplacement(String(formData.get("token") ?? ""));

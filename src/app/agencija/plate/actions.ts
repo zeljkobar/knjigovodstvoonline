@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { employeeSnapshot, payrollBlockingIssuesForLine } from "@/lib/payroll-calculation-input";
 import { payrollMinimumControls } from "@/lib/payroll-minimum-control";
 import { payrollLineResultData } from "@/lib/payroll-line-data";
@@ -585,6 +587,7 @@ async function effectiveCalculationType(calculationTypeId?: string | null) {
 }
 
 export async function savePayrollBasisRule(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   await requireRole("admin_agencije");
   const context = await requirePlateActionContext("manage", "/agencija/plate/podesavanja");
   const basisId = text(formData.get("osnova_id"));
@@ -723,6 +726,7 @@ export async function savePayrollBasisRule(formData: FormData) {
 }
 
 export async function savePayrollPostingSettings(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   await requireRole("admin_agencije");
   const returnPath = "/agencija/plate/podesavanja";
   const context = await requirePlateActionContext("manage", returnPath);
@@ -881,6 +885,7 @@ export async function savePayrollPostingSettings(formData: FormData) {
 }
 
 export async function postPayrollCalculation(formData: FormData) {
+  await requireAccountingWrite("PLATE", "NALOZI");
   const returnPath = "/agencija/plate/obracun";
   const calculationId = text(formData.get("obracun_id"));
   const requestedJournalId = text(formData.get("nalog_id"));
@@ -1271,6 +1276,7 @@ export async function postPayrollCalculation(formData: FormData) {
 }
 
 export async function saveM4MonthlyPayment(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const context = await requirePlateActionContext("update", "/agencija/plate/obrasci/m4");
   const month = numberValue(formData.get("mjesec"));
   const paymentMode = text(formData.get("nacin"));
@@ -1367,8 +1373,12 @@ export async function saveM4MonthlyPayment(formData: FormData) {
   redirect(`/agencija/plate/obrasci/m4?poruka=${message}&mjesec=${month}`);
 }
 
-export async function createPayrollEmployee(formData: FormData) { return savePayrollEmployee(formData,false); }
-export async function updatePayrollEmployee(formData: FormData) { return savePayrollEmployee(formData,true); }
+export async function createPayrollEmployee(formData: FormData) {
+  await requireAccountingWrite("PLATE");
+   return savePayrollEmployee(formData,false); }
+export async function updatePayrollEmployee(formData: FormData) {
+  await requireAccountingWrite("PLATE");
+   return savePayrollEmployee(formData,true); }
 async function savePayrollEmployee(formData:FormData,editing:boolean) {
  const context=await requirePlateActionContext(editing?"update":"create","/agencija/plate");
  const ime=text(formData.get("ime")),prezime=text(formData.get("prezime"));
@@ -1416,6 +1426,7 @@ async function savePayrollEmployee(formData:FormData,editing:boolean) {
 }
 
 export async function deactivatePayrollEmployee(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   let id: string;
   try { id=await createEmploymentTermination(formData); }
   catch(error) {
@@ -1427,6 +1438,7 @@ export async function deactivatePayrollEmployee(formData: FormData) {
 }
 
 export async function reactivatePayrollEmployee(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const context = await requirePlateActionContext("update", "/agencija/plate");
   const employeeId = text(formData.get("radnik_id"));
 
@@ -1484,6 +1496,7 @@ export async function reactivatePayrollEmployee(formData: FormData) {
 }
 
 export async function createPayrollCalculation(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const context = await requirePlateActionContext("create", "/agencija/plate/obracun");
   const category = text(formData.get("kategorija")) || payrollCategories.regularWork;
   const month = numberValue(formData.get("mjesec"));
@@ -1580,6 +1593,7 @@ export async function createPayrollCalculation(formData: FormData) {
 }
 
 export async function deletePayrollCalculation(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const calculationId = text(formData.get("obracun_id"));
   const context = await requirePlateActionContext("delete", "/agencija/plate/obracun");
 
@@ -1840,6 +1854,7 @@ async function preparePayrollLines(calculationId: string, context: Awaited<Retur
 }
 
 export async function preparePayrollCalculation(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const calculationId = text(formData.get("obracun_id"));
   const context = await requirePlateActionContext("update", "/agencija/plate/obracun");
 
@@ -1875,6 +1890,7 @@ export async function preparePayrollCalculation(formData: FormData) {
 }
 
 export async function addPayrollWorkerToCalculation(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const calculationId = text(formData.get("obracun_id"));
   const employeeId = text(formData.get("radnik_id"));
   const context = await requirePlateActionContext("create", "/agencija/plate/obracun");
@@ -1972,6 +1988,7 @@ export async function addPayrollWorkerToCalculation(formData: FormData) {
 }
 
 export async function removePayrollWorkerFromCalculation(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const calculationId = text(formData.get("obracun_id"));
   const employeeId = text(formData.get("radnik_id"));
   const context = await requirePlateActionContext("delete", "/agencija/plate/obracun");
@@ -2049,6 +2066,7 @@ export async function removePayrollWorkerFromCalculation(formData: FormData) {
 }
 
 export async function updatePayrollCalculationLine(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const lineId = text(formData.get("stavka_id"));
   const calculationId = text(formData.get("obracun_id"));
   const context = await requirePlateActionContext("update", "/agencija/plate/obracun");
@@ -2235,6 +2253,7 @@ export async function updatePayrollCalculationLine(formData: FormData) {
 }
 
 export async function addPayrollCalculationLine(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const calculationId = text(formData.get("obracun_id"));
   const workerId = text(formData.get("radnik_id"));
   const context = await requirePlateActionContext("create", "/agencija/plate/obracun");
@@ -2385,6 +2404,7 @@ export async function addPayrollCalculationLine(formData: FormData) {
 }
 
 export async function calculatePayrollCalculation(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const calculationId = text(formData.get("obracun_id"));
   const context = await requirePlateActionContext("update", "/agencija/plate/obracun");
 
@@ -2572,6 +2592,7 @@ export async function calculatePayrollCalculation(formData: FormData) {
 }
 
 export async function savePayrollMinimumInput(formData: FormData) {
+  await requireAccountingWrite("PLATE");
   const context = await requirePlateActionContext("update", "/agencija/plate/obracun");
   const calculationId = text(formData.get("obracun_id")), workerId = text(formData.get("obracun_radnik_id"));
   const destination = `/agencija/plate/obracun?obracun=${encodeURIComponent(calculationId)}`;

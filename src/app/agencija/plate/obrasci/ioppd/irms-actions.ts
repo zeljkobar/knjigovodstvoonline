@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { prepareIrmsIoppd,saveIrmsIoppd,type IoppdTransferInput } from "@/lib/irms-ioppd";
 import type { VatPlan } from "@/lib/irms-vat-client";
 import { IrmsError } from "@/lib/irms-client";
@@ -7,5 +9,9 @@ function message(error:unknown){
  console.error("IRMS IOPPD transfer:",error instanceof IrmsError?error.code:"LOCAL_ACCESS_OR_DATABASE_ERROR");
  return error instanceof IrmsError?messages[error.code]??"IRMS trenutno nije omogućio završetak. Prije ponovnog pokušaja provjerite stanje eventualno kreirane prijave.":"Provjerite prava, firmu, otvorenu godinu i sertifikat. Ako je prenos započeo, prvo provjerite IRMS stanje.";
 }
-export async function prepareIoppdTransfer(input:IoppdTransferInput){try{return{ok:true as const,data:await prepareIrmsIoppd(input)};}catch(e){return{ok:false as const,message:message(e)};}}
-export async function saveIoppdTransfer(input:IoppdTransferInput,plan:VatPlan,localHash:string){try{return{ok:true as const,data:await saveIrmsIoppd(input,plan,localHash)};}catch(e){return{ok:false as const,message:message(e)};}}
+export async function prepareIoppdTransfer(input:IoppdTransferInput){
+  await requireAccountingWrite("PLATE", "IRMS");
+  try{return{ok:true as const,data:await prepareIrmsIoppd(input)};}catch(e){return{ok:false as const,message:message(e)};}}
+export async function saveIoppdTransfer(input:IoppdTransferInput,plan:VatPlan,localHash:string){
+  await requireAccountingWrite("PLATE", "IRMS");
+  try{return{ok:true as const,data:await saveIrmsIoppd(input,plan,localHash)};}catch(e){return{ok:false as const,message:message(e)};}}

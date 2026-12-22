@@ -1,9 +1,12 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { oneDriveConsent } from "@/lib/dokumentacija-onedrive";
 
 export async function GET() {
+  const denied = await accountingWriteDenied("DOKUMENTACIJA");
+  if (denied) return denied;
   const user = await getCurrentUser();
   if (user?.rola !== "admin_agencije" || !user.agencija_id) return new Response(null, { status: 403 });
   const state = randomBytes(32).toString("base64url");

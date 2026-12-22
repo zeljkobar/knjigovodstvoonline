@@ -1,13 +1,16 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireAnyRole } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
-import { rawPrisma } from "@/lib/prisma";
+import { canonicalPrisma as prisma } from "@/lib/prisma";
 import { saveAgencyPartner, AgencyPartnerEditError } from "@/lib/agency-partner-edit";
 
 export async function saveGlobalPartnerForAgency(form: FormData) {
+  await requireAccountingWrite("NALOZI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const text = (key: string) => String(form.get(key) ?? "").trim();
   const nullable = (key: string) => text(key) || null;
@@ -27,7 +30,7 @@ export async function saveGlobalPartnerForAgency(form: FormData) {
   }
   let message = "partner_agencijski";
   try {
-    await rawPrisma.$transaction(tx => saveAgencyPartner(tx, {
+    await prisma.$transaction(tx => saveAgencyPartner(tx, {
       agencijaId: user.agencija_id!, firmaId, userId: user.id, admin: user.rola === "admin_agencije",
       partnerId, version,
       data: {

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS test runner. */
 require('@next/env').loadEnvConfig(process.cwd(),false,{info(){},error(){}});
 const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
 const {PrismaClient}=require('@prisma/client');
@@ -42,11 +43,16 @@ async function call(fn,data){try{await fn(form(data));throw Error('NO_REDIRECT')
  // Submit the rendered confirmation form without relying on a clicked button's value.
  const contractPage=load('src/app/agencija/plate/ugovori/page.tsx').default;
  const tree=await contractPage({});
- const elements=[];
- function walk(node){if(Array.isArray(node))node.forEach(walk);else if(node&&typeof node==='object'&&node.props){elements.push(node);walk(node.props.children);}}
- walk(tree);
- const forms=elements.filter(el=>el.type==='form');
- const payloads=forms.map(f=>{const fields={};function collect(n){if(Array.isArray(n))n.forEach(collect);else if(n&&n.props){if(n.type==='input'&&n.props.type==='hidden')fields[n.props.name]=n.props.defaultValue??n.props.value;collect(n.props.children);}}collect(f);return fields;});
+ // Render child components too. NewContractForm contains its own hidden action.
+ const html=require('react-dom/server').renderToStaticMarkup(tree);
+ const payloads=Array.from(html.matchAll(/<form\b[^>]*>([\s\S]*?)<\/form>/g), ([,body])=>{
+  const fields={};
+  for(const [input] of body.matchAll(/<input\b[^>]*>/g)){
+   const attr=name=>input.match(new RegExp(' '+name+'="([^"]*)"'))?.[1];
+   if(attr('type')==='hidden' && attr('name'))fields[attr('name')]=attr('value');
+  }
+  return fields;
+ });
  const existing=payloads.find(p=>p.akcija==='potvrdi');
  assert.ok(existing,'Confirmation must send its action even when submitter is absent');
  assert.equal(existing.id,contract.id);assert.equal(existing.firma_id,firm.id);assert.equal(existing.godina_id,year.id);

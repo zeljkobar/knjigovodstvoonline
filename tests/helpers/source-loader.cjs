@@ -9,6 +9,12 @@ exports.noBrowser = Object.freeze({
   launch() { throw new Error('Unexpected browser launch in a non-rendering test'); }
 });
 exports.sourceLoader = function sourceLoader(mocks = {}) {
+  // All scoped clients must use the caller's isolated fixture, including fiscal flows.
+  mocks = { ...mocks };
+  for (const key of ["@/lib/prisma", "./prisma"]) {
+    const db = mocks[key];
+    if (db?.prisma) mocks[key] = { fiscalPrisma: db.prisma, canonicalPrisma: db.prisma, ...db };
+  }
   const cache = new Map();
   function load(file) {
     const filename = path.resolve(file);

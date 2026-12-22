@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { createAndFiscalizeOfficeStorno, OfficeStornoError } from "@/lib/outgoing-invoice-storno";
 
 export async function submitOfficeStorno(form: FormData) {
-  const ctx = await getInventoryContext(["view", "cancel", "post"]);
+  const ctx = await getInventoryContext(["view", "cancel", "post"], true);
   const id = String(form.get("original_id") ?? "");
   if (!ctx.allowed || !ctx.firma || !ctx.user.agencija_id) redirect("/agencija/robno/izlazne-fakture?poruka=prava");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || String(form.get("firma_id")) !== ctx.firma.id) redirect("/agencija/robno/izlazne-fakture?poruka=prava");

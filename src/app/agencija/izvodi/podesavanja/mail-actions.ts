@@ -1,5 +1,9 @@
 "use server";
 
+import { accountingChecksEnabled } from "@/lib/module-access";
+import { AutomationDenied, lockAutomation, setAutomation } from "@/lib/automation-access";
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireImapCompany, requireImapAgency } from "../imap/access";
@@ -20,6 +24,7 @@ export async function loadCompanyMailFolders(accountId: string) {
 }
 
 export async function saveCompanyMailSettings(_previous: { message: string; ok: boolean }, form: FormData) {
+  await requireAccountingWrite("IZVODI");
   const { user, firma } = await requireImapCompany(String(form.get("firma_id") || "missing"));
   const context = await getIzvodiContext("manage");
   if (!context.godina || context.firma?.id !== firma.id || String(form.get("godina_id")) !== context.godina.id) return { ok: false, message: "Radni kontekst je promijenjen. Osvježite stranicu." };
@@ -52,6 +57,7 @@ export async function saveCompanyMailSettings(_previous: { message: string; ok: 
     const data = { prijem_dokumenata:receiveDocuments,dokumenti_od:receiveDocuments ? documentsFrom : null,mail_nalog_id: accountId, folder, ukljuci_inbox: includeInbox, ukljuci_podfoldere: form.get("ukljuci_podfoldere") === "on",
       aktivno: form.get("aktivno") === "on", pravila: rules, updated_by: user.id };
     await prisma.$transaction(async (tx) => {
+      if (accountingChecksEnabled()) await lockAutomation(tx, user.agencija_id!);
       // Coordinate with company purge and verify tenant again before writing.
       const scope = await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM firme WHERE id = ${firma.id}::uuid AND agencija_id = ${user.agencija_id}::uuid AND aktivan = true AND is_deleted = false FOR UPDATE`;
       if (!scope.length) throw new Error("scope");
@@ -66,6 +72,11 @@ export async function saveCompanyMailSettings(_previous: { message: string; ok: 
       const old = await tx.firmaMailPodesavanje.findUnique({ where: { firma_id: firma.id } });
       if (old && old.agencija_id !== user.agencija_id) throw new Error("scope");
       if ((old?.updated_at.toISOString() || "") !== String(form.get("version") || "")) throw new Error("stale");
+      if (accountingChecksEnabled() && (receiveDocuments !== !!old?.prijem_dokumenata || data.aktivno !== !!old?.aktivno)) {
+        if (receiveDocuments || old?.prijem_dokumenata) {
+          await setAutomation(tx, user.agencija_id!, firma.id, user.id, "AUTO_DOKUMENTACIJA", receiveDocuments && data.aktivno);
+        }
+      }
       const updated = await tx.firmaMailPodesavanje.upsert({ where: { firma_id: firma.id },
         create: { ...data, agencija_id: user.agencija_id!, firma_id: firma.id, created_by: user.id },
         update: { ...data, is_deleted: false, deleted_at: null, deleted_by: null }
@@ -77,12 +88,14 @@ export async function saveCompanyMailSettings(_previous: { message: string; ok: 
     revalidatePath("/agencija/izvodi/podesavanja");
     revalidatePath("/agencija/izvodi/imap");
   } catch (error) {
+    if (error instanceof AutomationDenied) return { ok: false, message: error.reason };
     return { ok: false, message: error instanceof MailError ? error.message : "Podešavanja nijesu sačuvana ili potvrđena. Osvježite stranicu i provjerite kontekst i posljednje izmjene." };
   }
   redirect("/agencija/izvodi/podesavanja?poruka=mail_sacuvana");
 }
 
 export async function receiveMailDocumentsNow(form:FormData) {
+  await requireAccountingWrite("DOKUMENTACIJA");
   const {user,firma}=await requireImapCompany(String(form.get("firma_id") || "missing"));
   await requirePermissionForUser(user,{firmaId:firma.id,modul:"dokumentacija",akcija:"create"});
   let message="dokumenti_primljeni";

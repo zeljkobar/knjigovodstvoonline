@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { auditLogInTransaction } from "@/lib/audit";
@@ -10,6 +12,7 @@ import { getIzvodiContext } from "../_shared";
 const settingsPath = "/agencija/izvodi/podesavanja";
 
 export async function saveStatementArchiveFolder(formData: FormData) {
+  await requireAccountingWrite("IZVODI");
   await requireRole("admin_agencije");
   const { user, firma, godina } = await getIzvodiContext("update");
   const bankId = String(formData.get("bankId") ?? "");

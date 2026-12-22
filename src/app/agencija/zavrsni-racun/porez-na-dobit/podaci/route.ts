@@ -1,3 +1,4 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { revalidatePath } from "next/cache";
 import { exportCorporateTax, saveCorporateTax } from "@/lib/corporate-tax-service";
 import { CorporateTaxError } from "@/lib/corporate-tax";
@@ -17,6 +18,8 @@ export async function POST(request: Request) {
       const result = await exportCorporateTax(body);
       return new Response(result.xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Content-Disposition": `attachment; filename="${result.fileName}"`, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
     }
+    const denied = await accountingWriteDenied("ZAVRSNI_RACUN");
+    if (denied) return denied;
     const result = await saveCorporateTax(body);
     revalidatePath("/agencija/zavrsni-racun/porez-na-dobit");
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });

@@ -1,3 +1,4 @@
+import { saleRegisters } from "@/lib/fiscal-sale-subscription";
 import Link from "next/link";
 import { getPosContext } from "@/lib/pos";
 import { prisma } from "@/lib/prisma";
@@ -6,6 +7,7 @@ import { PosTerminal } from "./PosTerminal";
 
 function validationMessage(code: string) {
   const messages: Record<string, string> = {
+    pos_licenca: "Izabrana kasa nema važeću licencu za novu prodaju. Izaberite drugu kasu ili kontaktirajte administratora.",
     magacin: "Naplata nije pokrenuta. Izabrana kasa nema povezan magacin za robu koja prati zalihe.",
     lager: "Naplata nije pokrenuta. Nema dovoljno robe na stanju, a negativan lager je blokiran.",
     smjena: "Otvorite svoju smjenu na izabranoj kasi prije naplate.",
@@ -21,7 +23,7 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
   if (!ctx.allowed) return <section className="admin-panel"><p>Nemate pravo izdavanja POS računa za ovu firmu.</p></section>;
   const vatEnabled = ctx.firma.pdv_obveznik;
   const now = new Date();
-  const [settings, registers, sourceItems, successInvoice, failedInvoice] = await Promise.all([
+  const [settings, configuredRegisters, sourceItems, successInvoice, failedInvoice] = await Promise.all([
     prisma.posPodesavanje.findUnique({ where: { firma_id: ctx.firma.id } }),
     prisma.posRegister.findMany({
       where: { agencija_id: ctx.user.agencija_id!, firma_id: ctx.firma.id, aktivan: true, is_deleted: false },
@@ -43,6 +45,15 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
     params.uspjeh ? prisma.fiskalniIzlazniRacun.findFirst({ where: { id: params.uspjeh, firma_id: ctx.firma.id, sales_channel: "POS" }, select: { id: true, broj_racuna: true, ukupno_sa_pdv: true } }) : null,
     params.greska ? prisma.fiskalniIzlazniRacun.findFirst({ where: { id: params.greska, firma_id: ctx.firma.id, sales_channel: "POS" }, select: { id: true, interni_broj: true, fiscal_error_message: true, correlation_id: true } }) : null
   ]);
+  const registers = await saleRegisters(prisma, { agencijaId: ctx.user.agencija_id!, firmaId: ctx.firma.id }, configuredRegisters);
+  if (settings?.aktivan && configuredRegisters.length && !registers.length) {
+    return <section className="admin-panel">
+      <h2>SUMMA POS</h2>
+      <p>Nema kase spremne za novu prodaju. Provjerite licence i fiskalnu vezu.</p>
+      <Link href="/agencija/pos/smjene">Smjene</Link> · <Link href="/agencija/pos/racuni">Raniji računi</Link>
+    </section>;
+  }
+  registers.sort((a, b) => Number(b.id === settings?.podrazumijevana_kasa_id) - Number(a.id === settings?.podrazumijevana_kasa_id));
   const items = sourceItems.flatMap((item) => registers.flatMap((register) => {
     const warehouseType = normalizeWarehouseSalesType(register.magacin?.tip_prodaje);
     const price = selectPosPrice(item.cijene, register.magacin_id, warehouseType);

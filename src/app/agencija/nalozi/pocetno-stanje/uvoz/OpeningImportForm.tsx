@@ -146,7 +146,7 @@ export function OpeningImportForm({ options }: { options: OpeningImportOptions }
         <label><input type="checkbox" checked={confirmed} disabled={busy} required onChange={e => setConfirmed(e.target.checked)} /> Provjerio/la sam firmu, datum, stavke, povezivanje konta i partnera i prikazana upozorenja. Sačuvaj izvorne iznose kao nacrt.</label>
         {!canSave ? <p role="status">Povežite sva konta i partnere i izaberite obaveznu poslovnu jedinicu.</p> : null}
         <p>Nacrt ne ulazi u bruto bilans. Knjiženje se potvrđuje zasebno na nalogu, nakon ispravki i provjere ravnoteže.</p>
-        <button type="submit" className="primary-button" disabled={busy || !confirmed || !canSave}>{busy ? "Obrada…" : "Uvezi kao nacrt početnog stanja"}</button>
+        <button data-accounting-write="" type="submit" className="primary-button" disabled={busy || !confirmed || !canSave}>{busy ? "Obrada…" : "Uvezi kao nacrt početnog stanja"}</button>
       </section>
     </form> : null}
   </>;

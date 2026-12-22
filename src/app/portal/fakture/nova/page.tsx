@@ -81,7 +81,7 @@ export default async function NewPortalInvoicePage({
       ) : null}
       {poruka ? (
         <p className="status-banner error">
-          {poruka === "obavezno"
+          {poruka === "office_licenca" ? "OFFICE licenca nije aktivna za izdavanje novih računa. Obratite se administratoru." : poruka === "obavezno"
             ? "Kupac i svi obavezni datumi moraju biti uneseni."
             : poruka === "datum"
               ? "Datumi moraju pripadati aktivnoj poslovnoj godini."

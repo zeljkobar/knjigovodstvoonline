@@ -1,7 +1,8 @@
+import { saleAccountingState, recoveryBlock } from "@/lib/fiscal-sale-subscription";
 import { confirmedFiscalContext } from "./fiscal-context-snapshot";
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { prisma } from "./prisma";
+import { fiscalPrisma as prisma, prisma as accountingDb } from "./prisma";
 import { fiscalAdminApi, FiscalAdminApiError, type FiscalInvoice } from "./fiscal-admin-api";
 import { auditLogInTransaction } from "./audit";
 import { decimalToScaled, roundDivision, scaledToDecimal } from "./inventory-calculation";
@@ -58,7 +59,7 @@ async function prepare(ctx: OfficeStornoContext, originalId: string, reason: str
         status: "DRAFT", nacin_placanja: original.nacin_placanja, fiskalizacija_rezim: "SUMMA", vat_transaction_type: original.vat_transaction_type, valuta: original.valuta, kurs: original.kurs,
         ukupno_osnovica: original.ukupno_osnovica.negated(), ukupno_rabat: original.ukupno_rabat.negated(), ukupno_izlazni_pdv: original.ukupno_izlazni_pdv.negated(), ukupno_sa_pdv: original.ukupno_sa_pdv.negated(),
         issuer_snapshot: original.issuer_snapshot ?? Prisma.JsonNull, buyer_snapshot: original.buyer_snapshot ?? Prisma.JsonNull,
-        idempotency_key: `office-storno:${original.id}`, fiscal_status: "DRAFT", fiscal_environment: original.fiscal_environment, kif_status: "ACCOUNTING_PENDING",
+        idempotency_key: `office-storno:${original.id}`, fiscal_status: "DRAFT", fiscal_environment: original.fiscal_environment, kif_status: await saleAccountingState(tx, ctx, true),
         napomena: `Potpuni storno ${original.broj_racuna}: ${reason}`, created_by: ctx.userId, updated_by: ctx.userId
       } });
       await tx.stavkaIzlazneFakture.createMany({ data: original.stavke.map((line) => ({
@@ -87,13 +88,17 @@ async function prepare(ctx: OfficeStornoContext, originalId: string, reason: str
 
 // No current prices or posting schemes: reverse the original journal and actual stock outflow.
 export async function finishOfficeStornoAccounting(ctx: OfficeStornoContext, correctionId: string) {
-  return prisma.$transaction(async (tx) => {
+  return accountingDb.$transaction(async (tx) => {
     const source = await tx.fiskalniIzlazniRacun.findFirst({ where: { id: correctionId, ...scope(ctx), poslovna_godina_id: ctx.yearId, document_type: "OFFICE_STORNO", is_deleted: false } });
     if (!source?.original_invoice_id) return fail("storno_original");
     await lock(tx, source.original_invoice_id);
     const correction = await tx.fiskalniIzlazniRacun.findUniqueOrThrow({ where: { id: source.id }, include: { stavke: true } });
     if (correction.fiscal_status !== "Fiscalized") return fail("storno_nepotvrdjen");
     if (correction.nalog_id) return;
+    const blocked = await recoveryBlock(tx, { ...ctx, poslovnaGodinaId: ctx.yearId }, correction);
+    if (blocked === "godina") return fail("storno_godina");
+    if (blocked === "pdv_period") return fail("storno_period");
+    if (blocked) return fail(blocked);
     const year = await openPeriod(tx, ctx, correction.datum_racuna);
     const original = await tx.fiskalniIzlazniRacun.findFirst({ where: { id: source.original_invoice_id, ...scope(ctx), is_deleted: false } });
     if (!original?.nalog_id) return fail("storno_original_knjizenje");

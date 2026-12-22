@@ -1,10 +1,13 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { revalidatePath } from "next/cache";
 import { requireAnyRole } from "@/lib/auth";
 import { copyPayrollMonths, PayrollCopyError, type PayrollCopyResult } from "@/lib/payroll-copy";
 
 export type PayrollCopyState = { error: string | null; results: PayrollCopyResult[] };
 export async function copyPayrollAction(_previous: PayrollCopyState, form: FormData): Promise<PayrollCopyState> {
+  await requireAccountingWrite();
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   if (!user.agencija_id) return { error: "Nemate pristup agenciji.", results: [] };
   const selected = form.getAll("firma_id").map(id => String(id));

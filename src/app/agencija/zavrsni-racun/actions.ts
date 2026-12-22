@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
@@ -370,6 +372,7 @@ async function saveFinancialReportSettings({
 }
 
 export async function saveIncomeStatementSettings(formData: FormData) {
+  await requireAccountingWrite("ZAVRSNI_RACUN");
   await saveFinancialReportSettings({
     formData,
     getSettings: getIncomeStatementSettings,
@@ -387,6 +390,7 @@ export async function saveIncomeStatementSettings(formData: FormData) {
 }
 
 export async function saveBalanceSheetSettings(formData: FormData) {
+  await requireAccountingWrite("ZAVRSNI_RACUN");
   await saveFinancialReportSettings({
     formData,
     getSettings: getBalanceSheetSettings,
@@ -404,6 +408,7 @@ export async function saveBalanceSheetSettings(formData: FormData) {
 }
 
 export async function saveStatisticalAnnexSettings(formData: FormData) {
+  await requireAccountingWrite("ZAVRSNI_RACUN");
   await saveFinancialReportSettings({
     formData,
     getSettings: getStatisticalAnnexSettings,
@@ -421,6 +426,7 @@ export async function saveStatisticalAnnexSettings(formData: FormData) {
 }
 
 export async function saveFinancialReportCorrections(formData: FormData) {
+  await requireAccountingWrite("ZAVRSNI_RACUN");
   const reportSlug = text(formData.get("obrazac")) || "bilans-stanja";
   const tipSifra = reportTypesBySlug[reportSlug as keyof typeof reportTypesBySlug];
 
@@ -556,6 +562,7 @@ export async function saveFinancialReportCorrections(formData: FormData) {
 }
 
 export async function saveFinalAccountArchive() {
+  await requireAccountingWrite("ZAVRSNI_RACUN");
   const context = await requireFinalAccountManageContextWithYear(
     "/agencija/zavrsni-racun/obrasci"
   );
@@ -674,6 +681,7 @@ export async function saveFinalAccountArchive() {
 }
 
 export async function createFinalClosingJournal(formData: FormData) {
+  await requireAccountingWrite("ZAVRSNI_RACUN", "NALOZI");
   const context = await requireFinalAccountManageContextWithYear(
     "/agencija/zavrsni-racun/zakljucna-knjizenja"
   );

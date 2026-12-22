@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -84,5 +86,9 @@ async function run(form:FormData,mode:"activate"|"sale") {
   }catch(error){const message=error instanceof Prisma.PrismaClientKnownRequestError?"Podaci su izmijenjeni. Osvježite stranicu i pokušajte ponovo.":error instanceof Error?error.message:"Promjena nije sačuvana.";redirect(`${back}?greska=${encodeURIComponent(message)}`);}
   revalidatePath("/agencija","layout");redirect(back);
 }
-export async function activateFixedAsset(form:FormData){await run(form,"activate");}
-export async function confirmFixedAssetSale(form:FormData){await run(form,"sale");}
+export async function activateFixedAsset(form:FormData){
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
+  await run(form,"activate");}
+export async function confirmFixedAssetSale(form:FormData){
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
+  await run(form,"sale");}

@@ -1,3 +1,4 @@
+import { fiscalChecksEnabled, saleAccountingState } from "@/lib/fiscal-sale-subscription";
 import { confirmedFiscalContext } from "./fiscal-context-snapshot";
 import { Prisma } from "@prisma/client";
 import { auditLog } from "./audit";
@@ -5,7 +6,7 @@ import { fiscalAdminApi, FiscalAdminApiError } from "./fiscal-admin-api";
 import { applyPosReturnInventoryMovement } from "./pos-inventory";
 import { finalizePosTransferAccounting } from "./pos-transfer-accounting";
 import { posModule } from "./pos";
-import { prisma } from "./prisma";
+import { fiscalPrisma as prisma } from "./prisma";
 
 export type PosStornoContext = {
   agencijaId: string;
@@ -73,7 +74,9 @@ export async function createAndFiscalizePosStorno(input: {
       vrsta_racuna: "CORRECTIVE", document_type: "POS_RETURN", sales_channel: "POS", issued_at: now, status: "DRAFT", nacin_placanja: original.nacin_placanja, fiskalizacija_rezim: "SUMMA", vat_transaction_type: original.vat_transaction_type,
       valuta: original.valuta, kurs: original.kurs, ukupno_osnovica: original.ukupno_osnovica.negated(), ukupno_rabat: original.ukupno_rabat.negated(), ukupno_izlazni_pdv: original.ukupno_izlazni_pdv.negated(), ukupno_sa_pdv: original.ukupno_sa_pdv.negated(),
       issuer_snapshot: original.issuer_snapshot ?? Prisma.JsonNull, buyer_snapshot: original.buyer_snapshot ?? Prisma.JsonNull, idempotency_key: idempotencyKey, fiscal_status: "FiscalizationPending", fiscal_environment: original.fiscal_environment,
-      kif_status: input.accountingMode === "FISCAL_ONLY" ? "NOT_REQUIRED" : original.nacin_placanja === "BANK_TRANSFER" ? "ACCOUNTING_PENDING" : "WAITING_PAZAR",
+      kif_status: await saleAccountingState(tx, context,
+        fiscalChecksEnabled() ? original.kif_status !== "NOT_REQUIRED" : input.accountingMode === "CONFIGURED",
+        original.nacin_placanja !== "BANK_TRANSFER"),
       napomena: `Potpuni storno računa ${original.broj_racuna}: ${input.reason.trim()}`, created_by: context.userId, updated_by: context.userId
     } });
     await tx.stavkaIzlazneFakture.createMany({ data: original.stavke.map((line) => ({ izlazna_faktura_id: correction.id, redni_broj: line.redni_broj, artikal_id: line.artikal_id, sifra_artikla: line.sifra_artikla, naziv_artikla: line.naziv_artikla, jedinica_mjere: line.jedinica_mjere, usluga: line.usluga, kolicina: line.kolicina.negated(), jedinicna_cijena_bez_pdv: line.jedinicna_cijena_bez_pdv, rabat_procenat: line.rabat_procenat, rabat_iznos: line.rabat_iznos.negated(), osnovica: line.osnovica.negated(), pdv_stopa_id: line.pdv_stopa_id, pdv_stopa_sifra: line.pdv_stopa_sifra, pdv_stopa_naziv: line.pdv_stopa_naziv, pdv_stopa_procenat: line.pdv_stopa_procenat, pdv_iznos: line.pdv_iznos.negated(), jedinicna_cijena_sa_pdv: line.jedinicna_cijena_sa_pdv, ukupno_sa_pdv: line.ukupno_sa_pdv.negated(), jedinicna_nabavna_cijena: line.jedinicna_nabavna_cijena, nabavna_vrijednost: line.nabavna_vrijednost?.negated(), created_by: context.userId, updated_by: context.userId })) });
@@ -112,7 +115,7 @@ export async function createAndFiscalizePosStorno(input: {
       const taxes = prepared.original.stavke.reduce<Array<{ fiskalni_izlazni_racun_id: string; vat_rate_code: string; vat_rate_name: string; vat_rate_percent: Prisma.Decimal; tax_base: Prisma.Decimal; output_vat_amount: Prisma.Decimal; total_with_vat: Prisma.Decimal; created_by: string }>>((groups, line) => { const found = groups.find((group) => group.vat_rate_code === line.pdv_stopa_sifra); if (found) { found.tax_base = found.tax_base.minus(line.osnovica); found.output_vat_amount = found.output_vat_amount.minus(line.pdv_iznos); found.total_with_vat = found.total_with_vat.minus(line.ukupno_sa_pdv); } else groups.push({ fiskalni_izlazni_racun_id: prepared.correction.id, vat_rate_code: line.pdv_stopa_sifra, vat_rate_name: line.pdv_stopa_naziv, vat_rate_percent: line.pdv_stopa_procenat, tax_base: line.osnovica.negated(), output_vat_amount: line.pdv_iznos.negated(), total_with_vat: line.ukupno_sa_pdv.negated(), created_by: context.userId }); return groups; }, []);
       await tx.fiskalniIzlazniRacunPorez.createMany({ data: taxes });
       await applyPosReturnInventoryMovement(tx, { agencijaId: context.agencijaId, firmaId: context.firmaId, poslovnaGodinaId: context.poslovnaGodinaId, magacinId: prepared.original.magacin_id, correctionInvoiceId: prepared.correction.id, originalInvoiceId: prepared.original.id, datumPrometa: day, userId: context.userId });
-      await tx.fiskalniIzlazniRacun.update({ where: { id: prepared.correction.id }, data: { fiscal_api_invoice_id: remoteInvoiceId, fiscal_status: "Fiscalized", fiscal_environment: company.environment, fiscal_context_snapshot: confirmedResult!.fiscalContext, official_invoice_number: finalInvoice.officialInvoiceNumber, broj_racuna: finalInvoice.officialInvoiceNumber ?? prepared.correction.broj_racuna, iic: finalInvoice.iic, jikr: finalInvoice.jikr, qr_code_data: finalInvoice.qrCodeData, correlation_id: submitted.correlationId, fiscalized_at: new Date(), last_fiscal_attempt_at: new Date(), fiscal_error_code: null, fiscal_error_message: null, ...(input.accountingMode === "FISCAL_ONLY" ? { status: "FINALIZED", kif_status: "NOT_REQUIRED", nalog_id: null, kif_entry_id: null } : {}), updated_by: context.userId } });
+      await tx.fiskalniIzlazniRacun.update({ where: { id: prepared.correction.id }, data: { fiscal_api_invoice_id: remoteInvoiceId, fiscal_status: "Fiscalized", fiscal_environment: company.environment, fiscal_context_snapshot: confirmedResult!.fiscalContext, official_invoice_number: finalInvoice.officialInvoiceNumber, broj_racuna: finalInvoice.officialInvoiceNumber ?? prepared.correction.broj_racuna, iic: finalInvoice.iic, jikr: finalInvoice.jikr, qr_code_data: finalInvoice.qrCodeData, correlation_id: submitted.correlationId, fiscalized_at: new Date(), last_fiscal_attempt_at: new Date(), fiscal_error_code: null, fiscal_error_message: null, ...(input.accountingMode === "FISCAL_ONLY" ? { status: "FINALIZED" } : {}), updated_by: context.userId } });
       await tx.fiskalniIzlazniRacun.update({ where: { id: prepared.original.id }, data: { fiscal_status: "StornoCreated", updated_by: context.userId } });
       await tx.fiscalizationAttempt.update({ where: { idempotency_key: prepared.idempotencyKey }, data: { status: "SUCCEEDED", fiscal_api_invoice_id: remoteInvoiceId, correlation_id: submitted.correlationId, finished_at: new Date(), duration_ms: Date.now() - started } });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

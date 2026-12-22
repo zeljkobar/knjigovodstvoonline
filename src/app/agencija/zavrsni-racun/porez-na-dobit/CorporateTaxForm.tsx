@@ -61,7 +61,7 @@ export function CorporateTaxForm({ data }: { data: CorporateTaxData }) {
           {corporateTaxFields.find(field => field.key === row.key)!.label}: <strong>{money(row.amount)} €</strong>
           {row.limit !== null ? ` (trošak ${money(row.expense)} € − limit ${money(row.limit)} €; najmanje nula)` : null}
         </li>)}</ul></details>
-        <button type="button" className="secondary-button" disabled={!canSave || busy} onClick={() => {
+        <button data-accounting-write="" type="button" className="secondary-button" disabled={!canSave || busy} onClick={() => {
           setFields(previous => ({ ...previous, ...Object.fromEntries(Object.entries(data.accountPrefill.inputs).map(([key, cents]) => [key, taxDecimal(cents)])) }));
           setDirty(true); setMessage(""); setError("");
         }}>Preuzmi iz podešenih konta</button>
@@ -89,7 +89,7 @@ export function CorporateTaxForm({ data }: { data: CorporateTaxData }) {
       <p>Dobit ili gubitak nove prijave preuzima se iz bilansa uspjeha za izabranu firmu i godinu, iz reda 244 — rezultat prije oporezivanja, sa sačuvanim korekcijama bilansa. Ostale poreske korekcije unesite ručno. Kapitalni iznosi 42/43 su poreski iznosi i mogu se razlikovati od računovodstvenih 3/4.</p>
       {data.statementResult ? <>
         <p>Bilans uspjeha, AOP 244: <strong>{data.statementResult.x02 ? `gubitak ${money(data.statementResult.x02)}` : `dobit ${money(data.statementResult.x01)}`} €</strong>. Sačuvana prijava zadržava svoje iznose; preuzimanje zamjenjuje samo redove 1 i 2.</p>
-        <button type="button" className="secondary-button" disabled={!canSave || busy} onClick={() => {
+        <button data-accounting-write="" type="button" className="secondary-button" disabled={!canSave || busy} onClick={() => {
           setFields(previous => ({ ...previous, x01: taxDecimal(data.statementResult!.x01), x02: taxDecimal(data.statementResult!.x02) }));
           setDirty(true); setMessage(""); setError("");
         }}>Preuzmi dobit/gubitak iz bilansa</button>
@@ -101,7 +101,7 @@ export function CorporateTaxForm({ data }: { data: CorporateTaxData }) {
           : data.taxDepreciationStatus === "missing" ? " Nema potvrđenog poreskog obračuna za ovu godinu. Potvrdite obračun u Osnovnim sredstvima ili unesite provjeren iznos ručno."
           : " Potvrđeni obračun nema ispravan rezultat za ovaj period. Provjerite obračun ili unesite iznos ručno."}</p>
       <p>Nove prijave automatski preuzimaju dostupne iznose amortizacije. Na postojećoj prijavi dugme zamjenjuje samo dostupna polja 5/6; ostala polja ostaju sačuvana.</p>
-      <button type="button" className="secondary-button" disabled={!canSave || busy || Object.keys(data.depreciationInputs).length === 0} onClick={() => {
+      <button data-accounting-write="" type="button" className="secondary-button" disabled={!canSave || busy || Object.keys(data.depreciationInputs).length === 0} onClick={() => {
         setFields(previous => ({ ...previous, ...Object.fromEntries(Object.entries(data.depreciationInputs).map(([key, cents]) => [key, taxDecimal(cents)])) }));
         setDirty(true); setMessage(""); setError("");
       }}>Preuzmi amortizaciju u polja 5 i 6</button>
@@ -111,7 +111,7 @@ export function CorporateTaxForm({ data }: { data: CorporateTaxData }) {
     </section>
     <div className="admin-panel tax-actions">
       <div><strong>Ukupna poreska obaveza: {calculated ? `${money(calculated.x59)} €` : "provjerite unos"}</strong><p>{dirty ? "Postoje nesačuvane izmjene." : revision ? `Sačuvana verzija ${revision}.` : "Prijava još nije sačuvana."}</p></div>
-      <button type="button" className="primary-button" disabled={busy || !canSave || Boolean(calculationError)} onClick={() => send("save")}>Sačuvaj prijavu</button>
+      <button data-accounting-write="" type="button" className="primary-button" disabled={busy || !canSave || Boolean(calculationError)} onClick={() => send("save")}>Sačuvaj prijavu</button>
       <button type="button" className="secondary-button" disabled={busy || !data.canExport || dirty || revision === 0 || Boolean(calculationError)} onClick={() => send("export")}>Preuzmi XML</button>
       {calculationError || error ? <p className="form-wide" role="alert">{error || calculationError}</p> : null}
       {message ? <p className="form-wide" role="status">{message}</p> : null}

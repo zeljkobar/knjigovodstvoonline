@@ -1,4 +1,7 @@
 "use server";
+
+import { currentRestriction, requireAccountingWrite } from "@/lib/accounting-write";
+import { recoveryBlock, deferredAccounting } from "@/lib/fiscal-sale-subscription";
 import { finishAdvanceAccounting } from "@/lib/advance-invoice-accounting";
 import { AdvanceWorkflowError } from "@/lib/advance-invoice";
 import { requirePermissionForUser } from "@/lib/permissions";
@@ -45,7 +48,7 @@ function detail(id: string, message: string): never {
 
 async function context(action: "create" | "update" | "post" | "delete", firmaId: string) {
   const [ctx, work] = await Promise.all([
-    getInventoryContext(action),
+    getInventoryContext(action, action !== "delete"),
     readWorkContext()
   ]);
   if (
@@ -56,6 +59,9 @@ async function context(action: "create" | "update" | "post" | "delete", firmaId:
     !work.poslovnaGodinaId
   ) {
     redirect("/agencija/robno/izlazne-fakture?poruka=prava");
+  }
+  if ((action === "create" || action === "update") && await currentRestriction("ROBNO")) {
+    await requirePermissionForUser(ctx.user, { firmaId, modul: "fiskalizacija", akcija: "create" });
   }
   const year = await prisma.poslovnaGodina.findFirst({
     where: { id: work.poslovnaGodinaId, firma_id: firmaId },
@@ -199,10 +205,13 @@ async function resolveAccount(
   });
 }
 
+class PostingError extends Error {}
+
 export async function finalizeOutgoingInvoice(formData: FormData) {
   const id = text(formData.get("faktura_id"));
   const firmaId = text(formData.get("firma_id"));
   const ctx = await context("post", firmaId);
+  if (await currentRestriction("IZLAZNI_RACUNI", "NALOZI")) detail(id, "pretplata");
   const advance = await prisma.fiskalniIzlazniRacun.findFirst({where:{id,firma_id:firmaId,agencija_id:ctx.user.agencija_id!,poslovna_godina_id:ctx.year.id,vrsta_racuna:"ADVANCE",is_deleted:false},select:{id:true}});
   if (advance) {
     let code:string|null=null;
@@ -225,18 +234,27 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
         poslovna_godina_id: ctx.year.id,
         document_type: "INVOICE",
         sales_channel: "OFFICE",
-        status: outgoingInvoiceStatuses.draft,
+        OR: [
+          { status: outgoingInvoiceStatuses.draft },
+          { status: "FINALIZED", fiscal_status: "Fiscalized", kif_status: { in: [deferredAccounting, "ACCOUNTING_PENDING"] } }
+        ],
         is_deleted: false
       },
-      include: { stavke: true, magacin: true }
+      include: { stavke: true, magacin: true, pos_kif_membership: true }
     });
     if (!invoice) return { ok: false as const, reason: "nije_nacrt" };
+    if (invoice.fiskalizacija_rezim !== outgoingInvoiceFiscalModes.summa) await requireAccountingWrite("ROBNO");
     if (invoice?.vrsta_racuna === "ADVANCE") return { ok: false as const, reason: "Avans se završava fiskalizacijom, bez robnog knjiženja." };
     if (
       invoice.fiskalizacija_rezim === outgoingInvoiceFiscalModes.summa &&
       invoice.fiscal_status !== "Fiscalized"
     ) {
       return { ok: false as const, reason: "fiskalizacija_obavezna" };
+    }
+    if (invoice.fiskalizacija_rezim === outgoingInvoiceFiscalModes.summa) {
+      if (invoice.kif_status === "NOT_REQUIRED" || invoice.pos_kif_membership) return { ok: false as const, reason: "povezan" };
+      const blocked = await recoveryBlock(tx, serviceContext(ctx), invoice);
+      if (blocked) return { ok: false as const, reason: blocked };
     }
     if (!invoice.stavke.length) {
       return { ok: false as const, reason: "stavke" };
@@ -284,6 +302,12 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
 
     let cogs = BigInt(0);
     for (const line of goods) {
+      // Fiscal-only finalization already moved the stock. Reuse its cost snapshot.
+      if (invoice.status === "FINALIZED") {
+        if (line.nabavna_vrijednost == null) throw new PostingError(`nabavna:${line.naziv_artikla}`);
+        cogs += decimalToScaled(line.nabavna_vrijednost, 2);
+        continue;
+      }
       await tx.$queryRaw`SELECT "id" FROM "stanja_zaliha" WHERE "firma_id"=${firmaId}::uuid AND "poslovna_godina_id"=${ctx.year.id}::uuid AND "magacin_id"=${invoice.magacin_id}::uuid AND "artikal_id"=${line.artikal_id}::uuid FOR UPDATE`;
       const state = await tx.stanjeZaliha.findUnique({
         where: {
@@ -301,20 +325,14 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
         invoice.magacin?.dozvoli_negativan_lager ??
         ctx.firma.dozvoli_negativan_lager;
       if (!allowNegative && available < quantity) {
-        return {
-          ok: false as const,
-          reason: `lager:${line.naziv_artikla}:${Number(available) / 1000}`
-        };
+        throw new PostingError(`lager:${line.naziv_artikla}:${Number(available) / 1000}`);
       }
       const unitCost = decimalToScaled(
         state?.prosjecna_nabavna_cijena ?? 0,
         4
       );
       if (unitCost <= BigInt(0)) {
-        return {
-          ok: false as const,
-          reason: `nabavna:${line.naziv_artikla}`
-        };
+        throw new PostingError(`nabavna:${line.naziv_artikla}`);
       }
       const lineCost =
         (quantity * unitCost + BigInt(50000)) / BigInt(100000);
@@ -386,14 +404,14 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
 
     const postingLines = buildOutgoingInvoicePostingLines({settings, lines: invoice.stavke,
       gross: decimalToScaled(invoice.ukupno_sa_pdv, 2), cogs});
-    if (!postingLines) return { ok: false as const, reason: "podesavanja" };
+    if (!postingLines) throw new PostingError("podesavanja");
     const debit = postingLines
       .filter((line) => line.direction === "D")
       .reduce((sum, line) => sum + line.amount, BigInt(0));
     const credit = postingLines
       .filter((line) => line.direction === "P")
       .reduce((sum, line) => sum + line.amount, BigInt(0));
-    if (debit !== credit) return { ok: false as const, reason: "balans" };
+    if (debit !== credit) throw new PostingError("balans");
 
     const lastJournal = await tx.nalog.findFirst({
       where: {
@@ -428,7 +446,7 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
     let order = 1;
     for (const line of postingLines) {
       const account = await resolveAccount(tx, firmaId, line.code);
-      if (!account) return { ok: false as const, reason: "konto" };
+      if (!account) throw new PostingError("konto");
       await tx.stavkaNaloga.create({
         data: {
           nalog_id: journal.id,
@@ -502,7 +520,10 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
       }
     });
     return { ok: true as const, journal: journal.sifra };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch((error: unknown) => {
+    if (error instanceof PostingError) return { ok: false as const, reason: error.message };
+    throw error;
+  });
 
   if (!result.ok) detail(id, result.reason);
   await auditLog({
@@ -520,6 +541,7 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
 }
 
 export async function deleteOutgoingInvoiceDraft(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const ctx = await context("delete", text(formData.get("firma_id")));
   const id = text(formData.get("faktura_id"));
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) redirect("/agencija/robno/izlazne-fakture?poruka=nije_nacrt");

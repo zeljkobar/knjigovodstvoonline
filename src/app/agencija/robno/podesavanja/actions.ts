@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auditLog, auditLogInTransaction } from "@/lib/audit";
@@ -41,6 +43,7 @@ function text(value: FormDataEntryValue | null) {
 }
 
 export async function saveSupplierReturnSettings(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
   const context = await getInventoryContext("manage");
   const work = await readWorkContext();
@@ -71,6 +74,7 @@ export async function saveSupplierReturnSettings(formData: FormData) {
 }
 
 export async function saveCalculationPostingSettings(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
@@ -113,10 +117,12 @@ export async function saveCalculationPostingSettings(formData: FormData) {
 
 
 export async function saveOutgoingInvoicePostingSettings(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   return saveSalesPostingSettings(formData, false);
 }
 
 export async function saveAdvanceInvoicePostingSettings(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   return saveSalesPostingSettings(formData, true);
 }
 
@@ -165,6 +171,7 @@ async function saveSalesPostingSettings(formData: FormData, advance: boolean) {
 }
 
 export async function saveInventoryTransferPostingSettings(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
@@ -191,6 +198,7 @@ export async function saveInventoryTransferPostingSettings(formData: FormData) {
 }
 
 export async function saveInventoryCountPostingSettings(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
@@ -219,6 +227,7 @@ export async function saveInventoryCountPostingSettings(formData: FormData) {
 }
 
 export async function saveInventoryWriteOffPostingSettings(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
@@ -247,6 +256,7 @@ export async function saveInventoryWriteOffPostingSettings(formData: FormData) {
 }
 
 export async function saveInventoryPriceAdjustmentPostingSettings(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");

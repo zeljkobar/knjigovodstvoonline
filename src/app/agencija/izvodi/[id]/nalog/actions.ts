@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { BankStatementError } from "@/lib/bank-statement-lifecycle";
@@ -15,6 +17,7 @@ function refresh(id: string) {
 }
 
 export async function saveManualBankJournalAction(form: FormData): Promise<{ error?: string; url?: string }> {
+  await requireAccountingWrite("IZVODI", "NALOZI");
   try {
     const actor = await manualBankActor();
     await saveManualBankJournal(actor, form);
@@ -28,6 +31,7 @@ export async function saveManualBankJournalAction(form: FormData): Promise<{ err
 }
 
 export async function postManualBankJournalAction(form: FormData) {
+  await requireAccountingWrite("IZVODI", "NALOZI");
   const id = manualText(form, "statement_id");
   let code = "proknjizeno";
   let journalId: string | undefined;

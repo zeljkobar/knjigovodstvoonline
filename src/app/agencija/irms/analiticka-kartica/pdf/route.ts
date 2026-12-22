@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   let period;
   try { period = validateIrmsCardPeriod({ from: params.get("od") ?? "", to: params.get("do") ?? "", dueTo: params.get("dospijece_do") ?? "" }); }
   catch (e) { return failure(e instanceof Error ? e.message : "Neispravan period.", 400); }
-  const context = await getIrmsCompany(expected).catch(() => null);
+  const context = await getIrmsCompany(expected, "live").catch(() => null);
   if (!context || !await hasPermission(context.user, { firmaId: context.firm.id, modul: "izvjestaji", akcija: "export" })) return failure("Firma ili pristup su promijenjeni. Vratite se na analitičku karticu.", 403);
   const disposition = params.get("download") === "1" ? "attachment" : "inline";
   const key = `${context.scope}:${disposition}`;
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     if (!cert?.sifrovani_podaci) return failure("Prvo sačuvajte svoj sertifikat u Podešavanja → SEP sertifikat.", 400);
     credentials = decryptSepCredentials(cert.sifrovani_podaci, context.scope);
     const pdf = await downloadIrmsAnalyticalCard(credentials, context.firm.pib, period);
-    const fresh = await getIrmsCompany(expected);
+    const fresh = await getIrmsCompany(expected, "live");
     const active = await prisma.agencijaSepSertifikat.count({ where: { id: cert.id, agencija_id: context.agencyId, korisnik_id: context.user.id, updated_at: cert.updated_at, is_deleted: false } });
     if (fresh.scope !== context.scope || fresh.firm.pib !== context.firm.pib || !active || !await hasPermission(fresh.user, { firmaId: fresh.firm.id, modul: "izvjestaji", akcija: "export" })) return failure("Firma, pristup ili sertifikat su promijenjeni. Ponovite pregled.", 409);
     await auditLog({ korisnikId: context.user.id, agencijaId: context.agencyId, firmaId: context.firm.id, modul: "irms", akcija: "EXPORT_ANALYTICAL_CARD_PDF", tipEntiteta: "Firma", entitetId: context.firm.id,

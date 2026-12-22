@@ -29,6 +29,7 @@ type LockedCompany = {
   id: string;
   naziv: string;
   pib: string | null;
+  is_platform_demo: boolean;
 };
 
 /**
@@ -54,7 +55,7 @@ export async function purgeCompanyData(
 ) {
   const firme = await tx.$queryRaw<LockedCompany[]>(
     Prisma.sql`
-      SELECT id, naziv, pib
+      SELECT id, naziv, pib, is_platform_demo
       FROM firme
       WHERE id = ${firmaId}::uuid
         AND agencija_id = ${agencijaId}::uuid
@@ -83,6 +84,16 @@ export async function purgeCompanyData(
     obrisano[tabela] = await tx.$executeRaw(query);
   };
 
+  // Verzije cjenovnika i pojedinačne ENTERPRISE ponude pripadaju platformi
+  // ili agenciji. Nemaju vezu sa firmom i ne brišu se sa njom.
+  // POS licence zavise i od kase. Ostaju katalog, pretplate agencije i
+  // stavke koje nijesu vezane za ovu firmu. Audit firme se uklanja niže.
+  await izvrsi("pos_licence", Prisma.sql`DELETE FROM pos_licence WHERE firma_id = ${firmaId}::uuid`);
+  await izvrsi("firma_office_licence", Prisma.sql`DELETE FROM firma_office_licence WHERE firma_id = ${firmaId}::uuid`);
+  // Uklanjamo samo stavke firme. Dodatna mjesta automatizacija i njihov
+  // generisani iznos ostaju na agenciji (firma_id IS NULL).
+  await izvrsi("agencija_pretplata_stavke", Prisma.sql`DELETE FROM agencija_pretplata_stavke WHERE firma_id = ${firmaId}::uuid`);
+
   // IRMS register/sync metadata have no children; the agency-owned certificate stays.
   await izvrsi("irms_prijave", Prisma.sql`DELETE FROM irms_prijave WHERE firma_id=${firmaId}::uuid`);
   await izvrsi("irms_sinhronizacije", Prisma.sql`DELETE FROM irms_sinhronizacije WHERE firma_id=${firmaId}::uuid`);
@@ -97,6 +108,7 @@ export async function purgeCompanyData(
   // Removing a template company clears the agency selection; no child tables.
   await izvrsi("agencija_knjizenje_template", Prisma.sql`DELETE FROM agencija_knjizenje_template WHERE firma_id=${firmaId}::uuid`);
   // administrator certificates remain agency-owned. IKOF columns disappear with KIF rows.
+  await izvrsi("firma_automatizacije", Prisma.sql`DELETE FROM firma_automatizacije WHERE firma_id=${firmaId}::uuid`);
   await izvrsi("sep_automatika_obrade", Prisma.sql`DELETE FROM sep_automatika_obrade WHERE firma_id=${firmaId}::uuid`);
   await izvrsi("sep_automatika_podesavanja", Prisma.sql`DELETE FROM sep_automatika_podesavanja WHERE firma_id=${firmaId}::uuid`);
 
@@ -595,6 +607,7 @@ export async function purgeCompanyData(
         id: firma.id,
         naziv: firma.naziv,
         pib: firma.pib,
+        is_platform_demo: firma.is_platform_demo,
         obrisano
       },
       nova_vrijednost: {

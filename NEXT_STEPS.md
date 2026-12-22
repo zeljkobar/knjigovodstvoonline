@@ -1,5 +1,86 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+## Plan do 31.12.2026. — otvorene stavke iz pregleda programa
+
+Cilj je završiti otvorene stavke do kraja godine. Redoslijed ispod je prijedlog prioriteta. Evidencija ne znači da je rad započet ili da je rok potvrđen za svaku novu funkciju.
+
+Pregled od 21.12.2026. obuhvata **14 djelimičnih i 32 nedostajuće funkcije**. Oznaka F i broj upućuju na izvorni red lista „Funkcije“ u lokalnom Excel pregledu SUMMA. Kod svake stavke je zabilježeno početno stanje. Kućicu označiti tek uz provjeru rezultata ili dokumentovanu odluku da se zahtjev zatvori bez razvoja. [Specifikacija pretplata](zadaci/16_Pretplate_Paketi_i_Naplata.md) određuje dogovoreni obim naplate.
+
+### 1. Postojeći moduli i obećane usluge
+
+- [ ] F21 (djelimično) — Dopuniti evidenciju odgovornih lica vlasnicima, ovlašćenim i kontakt licima.
+- [ ] F40 (nema) — Uvesti blagajnički dnevnik, uplatnice i isplatnice sa vezom na nalog. Putni nalozi već postoje.
+- [ ] F49 (djelimično) — Povezati naslovne ekrane Fakture i KIF/KUF sa stvarnim knjigama i fakturama bez dupliranja tokova.
+- [ ] F65 (djelimično) — Omogućiti podjelu jedne uplate na više KIF/KUF računa i provjeriti ostatak i poništavanje.
+- [ ] F94 (djelimično) — Provjeriti IOPPD prenos na aktuelnom IRMS-u, validaciju, čuvanje i ponovno čitanje rezultata.
+- [ ] F100 (djelimično) — Dopuniti posebne osnovice i minuli rad po kolektivnim ugovorima te provjeriti obračune.
+- [ ] F101 (djelimično) — Provjeriti konačna pravila minimalne zarade za 2027. i prelazne slučajeve prije primjene predloženog modela.
+- [ ] F105 (nema) — Završiti unos obustava, obračun i prikaz na platnim listama.
+- [ ] F106 (nema) — Omogućiti pregled i preuzimanje arhiviranih obračuna i završnih dokumenata plata.
+- [ ] F107 (nema) — Omogućiti kontrolisano rasknjižavanje obračuna i njegovog automatskog naloga uz provjeru zavisnosti.
+- [ ] F122 (nema) — Završiti uvoznu robnu kalkulaciju. Provjeriti troškove, lager i računovodstvene veze.
+- [ ] F123 (nema) — Dodati zasebno razduženje lagera uz zaštitu od ponavljanja već evidentirane prodaje.
+- [ ] F124 (nema) — Podržati robni povrat kupca sa kontrolom količina i vezom prema prodaji.
+- [ ] F125 (djelimično) — Objediniti kontrole zaliha i završiti pregled odstupanja u okviru robnog modula.
+- [ ] F132 (djelimično) — Za nepodržane adrese portala odrediti preusmjerenje ili 404 i ukloniti rezervni pripremni ekran.
+- [ ] F141 (nema) — Omogućiti zaseban predračun, broj, štampu i prenos u fakturu bez dvostrukog izdavanja.
+- [ ] F142 (djelimično) — Povezati OFFICE račune sa pregledom uplata, preostalog duga i statusa naplate.
+- [ ] F144 (djelimično) — Omogućiti kreiranje dodatnih lokalnih kasa. Provjeriti dvije kase iste firme, različite uređaje, smjene i promet.
+- [ ] F148 (nema) — Podržati kombinovano POS plaćanje sa kontrolom zbira i prikazom na računu.
+- [ ] F151 (nema) — Podržati djelimični povrat po stavkama POS računa uz provjeru preostale količine i lagera.
+- [ ] F152 (nema) — Definisati i provjeriti avans i njegovo umanjenje na POS terminalu, odvojeno od OFFICE toka.
+
+### 2. Pretplate, naplata i zaštita pristupa
+
+- [x] F162 / [korak 01](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#01-dopuna-baze-podataka) — Šema, lokalna migracija, istorija, prenos i trajno brisanje provjereni 21.12.2026.
+- [x] F162 / [korak 02](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#02-centralna-provjera-pristupa) — Centralna provjera pristupa i nezavisnih licenci testirana 21.12.2026. Fiskalni tokovi povezani su u koraku 05.
+- [x] F162 / [korak 03](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#03-paketi-i-cjenovnik) — Admin meni, paketi, cjenovnik, ENTERPRISE i pregled odstupanja provjereni 21.12.2026.
+- [x] F162 / [korak 04](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#04-pretplata-agencije-i-gratis) — Kartica agencije, ugovoreni uslovi, obnova, probni rad i GRATIS provjereni 21.12.2026.
+- [x] F162 / [korak 05](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#05-office-i-pojedinačne-pos-kase) — OFFICE i POS licence, više kasa, obnova i zaštita deaktivacije provjereni 21.12.2026.
+- [x] F162 / [korak 06](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#06-istek-i-režim-samo-pregled) — Istek, pregled, zabrana upisa i obnova provjereni 21.12.2026.
+- [x] F162 / [korak 07](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#07-limiti-firmi-i-korisnika) — Limiti firmi i korisnika sa dodatnim mjestima i provjerom istovremenih aktivacija završeni lokalno 21.12.2026.
+- [x] F162 / [korak 08](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#08-dostupnost-modula) — Dostupnost modula po agenciji i firmi, prava, pregled po isteku i odvojena fiskalna prodaja provjereni lokalno 22.12.2026.
+- [x] F162 / [korak 09](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#09-automatizacije-i-kvote) — Ugovorene kvote, dodatna mjesta, izbor firmi i izmjena količina direktno u tabeli sa obračunom doplate za četiri automatizacije provjereni lokalno 22.12.2026.
+- [x] F162 / [korak 10](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#10-pregled-pretplata-i-isteka) — Pregled isteka, obojeni status sa radnjom na kartici agencije i ručna obnova samo izabrane usluge provjereni lokalno 22.12.2026.
+- [x] F162 / [korak 11](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#11-obavještenja-u-programu) — Moja pretplata, upozorenja i prikaz za četiri uloge provjereni lokalno 22.12.2026.
+- [x] F162 / [korak 12](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#12-testiranje-i-puštanje-u-rad) — Prva faza provjerena i uključena lokalno 22.12.2026. Prije 21.01.2027. provjeriti produženje paketa i zasebno ugovorenih dodataka.
+- [ ] Prije produkcijske objave provjeriti ugovore te instalacije, napraviti i provjeriti njenu rezervnu kopiju i primijeniti postupak iz zapisnika koraka 12.
+- [ ] F163 (djelimično) — Cijene, PDV, pojedinačni uslovi i GRATIS dostupni su za agenciju, OFFICE i svaku kasu. Preostaje automatska primjena promocija.
+- [ ] F164 (djelimično) — Limiti firmi, korisnika i automatizacija su provjereni. Pri izradi naplate provjeriti uključene količine, komplet i robni dodatak bez dvostruke naplate.
+- [ ] F28 (djelimično) — Arhiviranje oslobađa mjesto i reaktivacija provjerava limit. Preostaju pregled arhiviranog poslovanja i kontrola čestih zamjena.
+- [x] F165 — U testnom okruženju potvrđeni pregled, štampa i izvoz nakon isteka, uz zabranu poslovnih upisa i knjiženja u otvorenoj sesiji i automatikama.
+- [x] F166 — Razdvojene pretplata agencije, OFFICE i pojedinačne POS licence. Provjereno na dvije kase iste firme.
+- [x] F167 — U testnoj bazi provjereni nastavak prodaje, odloženo knjiženje, zaključavanja i ponavljanje bez duplikata.
+- [ ] F168 (djelimično) — Platilac, period i istorija po usluzi su dostupni. Preostaje prelaz između naplate unaprijed i unazad.
+- [ ] F169 (nema) — Prvog u mjesecu pripremiti nacrte i specifikacije po platiocu. Za fiskalizaciju i slanje obavezna potvrda admina.
+- [ ] F170 (nema) — Povezati uplate, otvorene dugove, opomene, rokove tolerancije i obnove usluga.
+- [ ] F171 (nema) — Uvesti partnerske nivoe, cijene, provizije, promjene partnera i saldo sa istorijom obračuna.
+
+### 3. Proširenja izvan trenutne ponude i odluke o obimu
+
+Ove stavke ostaju vidljive do odluke o obimu. Uvrštavanje u plan ne određuje cijenu niti dodaje funkciju u paket.
+
+- [ ] F58 (djelimično) — Razgraničiti dodatne menadžerske analize od postojećih standardnih izvještaja.
+- [ ] F68 (nema) — Razmotriti OCR za skenirane bankovne izvode bez tekstualnog sloja i provjeru prepoznatih iznosa.
+- [ ] F70 (nema) — Definisati noćni SEP za ulazni KUF, odvojeno od već postojećeg KIF postupka.
+- [ ] F73 (nema) — Zabilježena je mogućnost razdvajanja licenci za mail prijem i knjiženje. Odluka od 21.12. je jedinstvena usluga od 3 € po firmi. Provjeriti da se oba koraka naplaćuju samo jednom i zatvoriti zahtjev za razdvajanjem ako ostaje taj model.
+- [ ] F77 (nema) — Utvrditi za koje dokumente proširiti automatsko arhiviranje izvan KUF-a i priloga bankovnih izvoda.
+- [ ] F78 (nema) — Definisati periodičnu IRMS sinhronizaciju sa ovlašćenjima, rasporedom i pregledom grešaka.
+- [ ] F79 (djelimično) — Proširiti podržane masovne operacije između firmi uz kontrolu prava i zasebne rezultate po firmi.
+- [ ] F80 (nema) — Definisati zakazane opomene kupcima i mjesečno slanje izvještaja uz kontrolu primalaca i duplikata.
+- [ ] F85 (nema) — Razmotriti prostor na platformi, mjerenje GB i limite. Dok postoji samo povezani OneDrive, bez prodaje prostora.
+- [ ] F86 (nema) — Procijeniti AI unos proizvoljnih faktura sa fotografija, kontrolu tačnosti i trošak obrade.
+- [ ] F95 (nema) — Provjeriti mogućnost i uslove potpisivanja i konačnog podnošenja prijava iz aplikacije. Čuvanje na IRMS-u je odvojen korak.
+- [ ] F126 (nema) — Definisati obim proizvodnje, normative, radne naloge i utrošak materijala.
+- [ ] F133 (nema) — Definisati zaseban izgled portala po agenciji, logo, boje i kontakt podatke.
+- [ ] F134 (nema) — Definisati javni API za druge programere, ugovor pristupa i dokumentaciju.
+
+### Dodatne provjere prije prodaje
+
+Pored 46 stavki ostaju stvarne provjere već napisanog koda. Potvrditi noćni SEP u 04:00, bankovnu obradu u 10:00, IMAP i OneDrive arhivu, fiskalne servise, slanje maila, termalnu štampu, prihvat XML-a i Windows XSD test. Odvojeno provjeriti tokove prava u pregledaču i integracije na namjenskoj testnoj bazi. Lokalni testovi nijesu potvrda produkcijskog rada.
+
+## Ranije evidentirani zadaci
+
 - Naredni korak po zahtjevu korisnika: implementirati/završiti pripremljene
   preostale stranice pronađene pregledom uputstava:
   - `/agencija/plate/obustave`: funkcionalne obustave i veza sa obračunom.

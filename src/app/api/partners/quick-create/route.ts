@@ -1,3 +1,4 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { NextResponse } from "next/server";
 import { auditLog } from "@/lib/audit";
 import { getCurrentUser, isDirectFiscalTenantUser } from "@/lib/auth";
@@ -30,6 +31,8 @@ function partnerLabel(partner: { naziv: string; pib: string | null }) {
 }
 
 export async function POST(request: Request) {
+  const denied = await accountingWriteDenied();
+  if (denied) return denied;
   const user = await getCurrentUser();
 
   if (!user || !["admin_agencije", "korisnik_agencije"].includes(user.rola) || !user.agencija_id) {

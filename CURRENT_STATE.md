@@ -1,5 +1,70 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## 2026-12-22 — Pretplate, korak 12 završen lokalno
+
+- [Zapisnik i povratak](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#12-testiranje-i-puštanje-u-rad). Na localhostu su uključene provjere knjigovodstva, modula, kvota, OFFICE i POS. Produkcijska konfiguracija nije mijenjana.
+- START do 21.01.2027. uključivo. Aktivno je 9 od 10 firmi, 2 od 2 korisnička mjesta, 1 od 2 SEP mjesta i 5 od 5 OneDrive mjesta. Četiri OneDrive izuzetka i dva robna dodatka su privremeni GRATIS. Cijena sa ugovorenim dodacima ostaje 44,00 € mjesečno bez PDV-a.
+
+## 2026-12-22 — Pretplate, prva faza, korak 11
+
+- [Moja pretplata](src/app/agencija/podesavanja/pretplata/page.tsx) je dostupna administratoru agencije iz Dashboarda i Podešavanja. Prikazuje ugovoreni paket, trajanje, broj firmi i korisnika te iskorišćenost četiri kvote.
+- [Obavještenja](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#11-obavještenja-u-programu) prate rokove, limite, pojedinačne dodatke, OFFICE i POS po kasi. Traka „Samo pregled“ sadrži razlog, mogućnosti i kontakt. Obnova se provjerava na 30 sekundi i pri povratku. Ograničenja za postojeće korisnike ostaju neuključena.
+
+## 2026-12-22 — Pretplate, prva faza, korak 10
+
+- Na kartici agencije obojeni status paketa i radnja za ograničenje, aktiviranje pristupa ili izbor trajanja obnove stoje zajedno gore desno. Promjena i dalje traži pregled i potvrdu.
+
+- [Pregled pretplata i isteka](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#10-pregled-pretplata-i-isteka) dostupan je platformskom adminu na `/admin/pretplate`. Cjenovnik je na `/admin/pretplate?tab=paketi`. Paket, izdvojeni dodaci, OFFICE i pojedinačne kase imaju pretragu, filtere, rokove, potvrdu izmjena i istoriju.
+- Ručni tok naplate provjeren je na izdvojenoj bazi. Bez nove migracije i bez uključivanja ograničenja za postojeće korisnike.
+
+## 2026-12-22 — Pretplate, prva faza, korak 09
+
+- Na kartici pretplate admin mijenja dodatna mjesta dugmadima **−** i **+** i pregleda zbir za paket i automatizacije prije potvrde. Migracija `20261222004000_pretplate_iznos_automatizacija` usklađuje iznos u bazi sa pregledom. Redovna doplata je broj mjesta puta ugovorena jedinična cijena. Zbirovi su razdvojeni po periodu i PDV-u, prije popusta za komplet po firmi.
+
+- [Automatizacije i kvote](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#09-automatizacije-i-kvote) razdvajaju kvotu ugovora, dodatna mjesta, posebna odobrenja firmi i dodjele administratora agencije. Dodjele se uređuju u Podešavanjima, a ugovorene količine na kartici pretplate. Ista firma koristi jedno mjesto za prijem i knjiženje izvoda i jedno za obje vrste OneDrive arhiviranja.
+- Migracija `20261222001200_pretplate_automatizacije` primijenjena je lokalno. Nema automatskih dodjela postojećim firmama. Dok je `SUBSCRIPTION_ACCOUNTING_ENFORCEMENT` isključen, rasporedi koriste ranije postavke. Prije koraka 12 provjeriti dodjele za postojeće konfiguracije.
+
+## 2026-12-22 — Pretplate, prva faza, korak 08
+
+- [Dostupnost modula](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#08-dostupnost-modula) povezuje ugovorene stavke agencije i firme sa menijem, pravima i serverskim provjerama. Kartica prikazuje paket, dostupnost i posebne stavke sa periodima i cijenama. Privremeno isključenje čuva pregled istorije i ranije dodijeljena prava.
+- Provjereni su robno poslovanje, zavisnosti knjiženja, masovne radnje, portal i nezavisnost fiskalne prodaje. Ograničenja su uključena samo u izdvojenom testu. Postojeći korisnici ostaju na ranijem režimu do koraka 12.
+
+## 2026-12-21 — Pretplate, prva faza, korak 07
+
+- [Limiti firmi i korisnika](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#07-limiti-firmi-i-korisnika) prate aktivne stvarne firme i naloge administratora i radnika. Kartica pretplate prikazuje potrošnju sa dodatnim mjestima. Aktiviranje i prenos su zaštićeni i pri istovremenim zahtjevima. Manji paket ne briše postojeće podatke.
+- Primijenjena je lokalna migracija oznake `is_platform_demo`. Svi postojeći zapisi su zadržani i nijedna firma nije automatski označena kao demo. Primjena limita za postojeće korisnike ostaje za korak 12.
+
+## 2026-12-21 — Pretplate, prva faza, korak 06
+
+- [Istek i režim „Samo pregled“](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#06-istek-i-režim-samo-pregled) čuva pristup podacima, štampi i izvozu. Provjere su dodate u akcije, API, servise i pozadinske poslove. Upozorenje se osvježava i u otvorenoj sesiji. Obnova vraća ranija prava uz postojeća zaključavanja. Aktivna OFFICE ili POS licenca omogućava prodaju dok knjiženje čeka.
+- Ograničenja su provjerena u izdvojenom okruženju. `SUBSCRIPTION_ACCOUNTING_ENFORCEMENT` ostaje isključen za postojeće korisnike do koraka 12.
+
+## 2026-12-21 — Pretplate, prva faza, korak 05
+
+- **Admin → Pretplate → OFFICE i POS licence** otvara `/admin/pretplate/licence`. Svaka firma ima posebnu OFFICE karticu, a svaka kasa svoju cijenu, period, platioca, GRATIS, ograničenje i istoriju. Podešavanje podržava više kasa i izbor podrazumijevane. Deaktivacija agencije se zaustavlja dok postoje važeće ili zakazane licence vezanih firmi.
+- [Pravila i provjere koraka 05](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#05-office-i-pojedinačne-pos-kase). Provjera nove prodaje i odlaganje knjigovodstvenih upisa uključeni su samo u izolovanom testu. Prije uključivanja u koraku 12 provjeriti postojeće uslove.
+
+## 2026-12-21 — Pretplate, prva faza, korak 04
+
+- **Admin → Agencije → Pretplata** otvara karticu `/admin/pretplate/[agencijaId]` za dodjelu paketa, ručnu probu, izmjene uslova, obnovu, GRATIS, samo pregled, kvote i istoriju. Izmjene traže pregled i potvrdu platformskog admina.
+- [Pravila i provjere](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#04-pretplata-agencije-i-gratis). Lokalno primijenjena migracija `20261221161500_pretplata_trajanje_stavke`. Samo naslijeđene stavke prate rok paketa. Fiskalni dio je ograničen na GRATIS postojećih licenci. Uključivanje ograničenja pristupa ostaje za kasnije.
+
+## 2026-12-21 — Pretplate, prva faza, korak 03
+
+- [Admin → Pretplate](src/app/admin/pretplate/page.tsx) na `/admin/pretplate` omogućava uređivanje paketa, pojedinačne ENTERPRISE ponude, pregled agencija i odstupanja, potvrdu vraćanja stavke i pregled istorije. Lokalno su postavljeni START, PRO i PREMIUM bez dodjele pretplata.
+- [Migracija](prisma/migrations/20261221155000_pretplate_cjenovnik/migration.sql) dodaje primjenu cjenovnika po datumu i vezu pojedinačne ponude sa agencijom. Za buduću dodjelu sačuvati ugovorene uslove i stavke u istoj transakciji prema [planu](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#03-paketi-i-cjenovnik). Ograničenja ostaju isključena.
+
+## 2026-12-21 — Pretplate, prva faza, korak 02
+
+- [Centralna provjera](src/lib/subscription-access.ts) razlikuje knjigovodstvo, OFFICE firme i POS po kasi. Pri upisu ponovo čita sesiju, prava, uslove i zaključavanja u istoj transakciji. Poslovni dan se računa u zoni `Europe/Podgorica`.
+- [Provjere i granice koraka](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#02-centralna-provjera-pristupa). Novi pozivi nijesu uključeni u postojeće poslovne tokove. Nepotvrđeni uslovi se zasebno prijavljuju i čekaju usklađivanje prije uključivanja ograničenja.
+
+## 2026-12-21 — Pretplate, prva faza, korak 01
+
+- [Plan i provjere](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#01-dopuna-baze-podataka). Migracija `20261221153000_pretplate_faza1_osnova` primijenjena je lokalno. Dodati su katalog i stavke, ugovorene cijene i kvote, periodi, GRATIS, OFFICE po firmi i POS po kasi.
+- Ugovoreni iznos za naplatu generiše PostgreSQL. Promjene evidentiraju okidači u postojećem `audit_log` u istoj transakciji. U budućim akcijama obavezno poslati `created_by` pri unosu i `updated_by` pri izmjeni. Ne duplirati audit istog upisa.
+- Nema automatske dodjele ugovora, naplate ni izmjene prijave. Kontrola pristupa iz koraka 02 i produkcijska primjena su odvojene.
+
 ## 2026-12-19 — Pregled podešavanja firme
 
 - `/agencija/firme/podesavanja` zamjenjuje placeholder pregledom sačuvanih

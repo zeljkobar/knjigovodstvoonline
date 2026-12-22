@@ -146,7 +146,7 @@ export function QuickItemCreateModal({
         {status ? <p className="partner-search-status">{status}</p> : null}
         <div className="company-form-actions">
           <button disabled={isSaving} type="button" onClick={onClose}>Odustani</button>
-          <button disabled={isSaving} type="button" onClick={() => void submit()}>
+          <button data-accounting-write="" disabled={isSaving} type="button" onClick={() => void submit()}>
             {isSaving ? "Čuvam..." : service ? "Sačuvaj uslugu" : "Sačuvaj artikal"}
           </button>
         </div>

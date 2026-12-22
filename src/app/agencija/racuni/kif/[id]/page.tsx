@@ -65,6 +65,7 @@ const poruke: Record<string, string> = {
   kif_fiskalni_mjesec: "Fiskalizovani račun mora pripadati mjesecu ove KIF knjige.",
   kif_fiskalni_pdv: "PDV stopa fiskalizovanog računa nije aktivna u knjigovodstvu.",
   kif_fiskalni_duplikat: "Izabrani fiskalizovani račun već postoji u KIF-u.",
+  kif_fiskalni_pretplata: "Preuzimanje fiskalnih računa u KIF čeka obnovu pretplate agencije.",
   kif_fiskalni_period: "PDV period ove KIF knjige je zaključan.",
   kif_fiskalni_greska: "Računi nijesu preuzeti. Osvježite stranicu i provjerite njihov fiskalni status.",
   kif_export_pdv: "Izvoz ne smije imati obračunat izlazni PDV.",

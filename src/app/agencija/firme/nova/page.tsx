@@ -1,3 +1,4 @@
+import { AgencyCapacity } from "@/components/AgencyCapacity";
 import Link from "next/link";
 import { createCompany } from "../../actions";
 import { CompanyForm } from "@/components/CompanyForm";
@@ -10,6 +11,7 @@ type NovaFirmaPageProps = {
 };
 
 const poruke: Record<string, string> = {
+  limit_firmi: "Promjena nije sačuvana. Nema slobodnog mjesta za dodatnu aktivnu firmu.",
   firma_obavezno: "Naziv firme je obavezan.",
   firma_greska: "Firma nije sacuvana. Provjerite podatke.",
   tip_nevalidan: "Tip subjekta nije validan.",
@@ -20,7 +22,7 @@ const poruke: Record<string, string> = {
 };
 
 export default async function NovaFirmaPage({ searchParams }: NovaFirmaPageProps) {
-  await requireRole("admin_agencije");
+  const user = await requireRole("admin_agencije");
   const params = await searchParams;
   const message = params?.poruka ? poruke[params.poruka] : null;
   const currentYear = new Date().getFullYear();
@@ -35,6 +37,7 @@ export default async function NovaFirmaPage({ searchParams }: NovaFirmaPageProps
           Lista firmi
         </Link>
       </header>
+      <AgencyCapacity agency={user.agencija_id} resource="firms"/>
 
       {message ? <p className="admin-message">{message}</p> : null}
 

@@ -1,3 +1,4 @@
+import { deferredAccounting, recoveryBlock } from "@/lib/fiscal-sale-subscription";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 import { Prisma } from "@prisma/client";
 import { accountOverrideTypes } from "@/lib/account-plan";
@@ -26,17 +27,17 @@ export async function finalizePosTransferAccounting(input: {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pos-transfer-accounting:${input.invoiceId}`}))`;
     const invoice = await tx.fiskalniIzlazniRacun.findFirst({
       where: { id: input.invoiceId, agencija_id: input.agencijaId, firma_id: input.firmaId, poslovna_godina_id: input.poslovnaGodinaId, sales_channel: "POS", nacin_placanja: "BANK_TRANSFER", fiscal_status: "Fiscalized", is_deleted: false },
-      include: { stavke: { include: { artikal: { select: { usluga: true, prati_zalihe: true } } } } }
+      include: { pos_kif_membership: true, stavke: { include: { artikal: { select: { usluga: true, prati_zalihe: true } } } } }
     });
     if (!invoice) return { ok: false as const, reason: "racun" };
     if (invoice.nalog_id) {
-      if (invoice.status !== "WAITING_KIF" || invoice.kif_status !== "WAITING_KIF") await tx.fiskalniIzlazniRacun.update({ where: { id: invoice.id }, data: { status: "WAITING_KIF", kif_status: "WAITING_KIF", updated_by: input.userId } });
       return { ok: true as const, journalId: invoice.nalog_id, alreadyCompleted: true };
     }
-    const year = await tx.poslovnaGodina.findFirst({ where: { id: input.poslovnaGodinaId, firma_id: input.firmaId }, select: { zakljucena: true } });
-    if (!year || year.zakljucena) return { ok: false as const, reason: "godina" };
-    const period = await tx.pdvPeriod.findFirst({ where: { firma_id: input.firmaId, poslovna_godina_id: input.poslovnaGodinaId, mjesec: invoice.datum_racuna.getUTCMonth() + 1 }, select: { status: true } });
-    if (period?.status === "LOCKED") return { ok: false as const, reason: "pdv_period" };
+    if (invoice.pos_kif_membership || !["ACCOUNTING_PENDING", deferredAccounting].includes(invoice.kif_status)) {
+      return { ok: false as const, reason: "povezan" };
+    }
+    const blocked = await recoveryBlock(tx, input, invoice);
+    if (blocked) return { ok: false as const, reason: blocked };
 
     const [settings, journalType] = await Promise.all([
       effectiveDefaultAccounts(tx, { where: { firma_id: input.firmaId, dokument_tip: outgoingInvoicePostingScope.documentType, podvrsta: outgoingInvoicePostingScope.subtype } }),

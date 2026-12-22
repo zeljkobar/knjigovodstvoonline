@@ -1,3 +1,4 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/permissions";
@@ -5,6 +6,8 @@ import { dokumentaContext, DokumentaError, linkKufDocument, readFiscalLink, uuid
 import { importInvoiceLinks, InvoiceImportError } from "@/lib/invoice-import-service";
 
 export async function POST(request: NextRequest) {
+  const denied = await accountingWriteDenied();
+  if (denied) return denied;
   try {
     const body = await request.json();
     const { companyId, yearId, userId } = body ?? {};

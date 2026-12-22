@@ -245,7 +245,7 @@ export function DokumentaUpload({ yearId, categories, supplement }: {
     </>}
     <label>Fiskalni link<input type="url" value={qr} onChange={event => { setQr(event.target.value); setQrStatus(""); }} /></label>
     <label>Napomena<textarea maxLength={1000} value={comment} onChange={event => setComment(event.target.value)} /></label>
-    <button type="button" onClick={() => void upload()}>{!files.length && !pages.length && qr ? "Pošalji samo QR" : "Pošalji"}</button>
+    <button data-accounting-write="" type="button" onClick={() => void upload()}>{!files.length && !pages.length && qr ? "Pošalji samo QR" : "Pošalji"}</button>
     {message && <p role="status">{message}</p>}
     <ul aria-live="polite">{files.map((row, index) => <li key={index}>{row.file.name}{row.status && ` · ${row.status}`}</li>)}</ul>
   </fieldset>;

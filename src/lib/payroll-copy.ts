@@ -1,3 +1,4 @@
+import { moduleDenied, payrollCopyAccess } from "./module-access";
 import "server-only";
 import { payrollMinimumControls } from "./payroll-minimum-control";
 import { createHash } from "crypto";
@@ -11,7 +12,7 @@ import { appendPayrollTax, payrollHistoryKey, payrollTaxHistory, postedMonthlyPa
 import { payrollCopyMonth, shiftPayrollCopyDate, type PayrollCopyMonth } from "./payroll-copy-period";
 
 export type PayrollCopyActor = { userId: string; agencyId: string };
-export type PayrollCopyRow = { companyId: string; name: string; pib: string | null; version: string; count: number; workers: number; net: number; reason: string | null };
+export type PayrollCopyRow = { singleOnly: boolean; companyId: string; name: string; pib: string | null; version: string; count: number; workers: number; net: number; reason: string | null };
 export type PayrollCopyResult = { companyId: string; name: string; ok: boolean; message: string; calculations: Array<{ id: string; yearId: string; number: number }> };
 export class PayrollCopyError extends Error {}
 function fail(message: string): never { throw new PayrollCopyError(message); }
@@ -52,17 +53,19 @@ export async function payrollCopyPreview(a: PayrollCopyActor, source: string, ta
       db.plateObracun.findMany({ where: { agencija_id: a.agencyId, firma_id: { in: ids }, godina: to.year, mjesec: to.month, kategorija: category, is_deleted: false }, select: { firma_id: true } }),
       db.pdvPeriod.findMany({ where: { firma_id: { in: ids }, datum_od: { lte: to.to }, datum_do: { gte: to.from }, status: "LOCKED" }, select: { firma_id: true } })
     ]);
+    const access = await payrollCopyAccess(db, a.agencyId, ids);
     return firms.flatMap(f => {
       const rows = sources.filter(c => c.firma_id === f.id);
       if (!rows.length) return [];
       const year = years.find(y => y.firma_id === f.id);
-      const reason = !year ? "Nije otvorena ciljna poslovna godina." : year.zakljucena ? "Ciljna poslovna godina je zaključana." : existing.some(e => e.firma_id === f.id) ? "Ciljni obračun već postoji." : lockedPeriods.some(p => p.firma_id === f.id) ? "Ciljni PDV period je zaključan." : rows.some(c => !c.stavke.length) ? "Izvorni obračun nema stavke." : null;
-      return [{ companyId: f.id, name: f.naziv, pib: f.pib, version: versionOf(rows), count: rows.length, workers: new Set(rows.flatMap(c => c.stavke.map(l => l.radnik_id))).size, net: rows.flatMap(c => c.stavke).reduce((s, l) => s + l.neto_za_isplatu_cent, 0), reason }];
+      const { allowed, singleOnly } = access(f.id);
+      const reason = !allowed ? "Modul Plate nije dostupan." : !year ? "Nije otvorena ciljna poslovna godina." : year.zakljucena ? "Ciljna poslovna godina je zaključana." : existing.some(e => e.firma_id === f.id) ? "Ciljni obračun već postoji." : lockedPeriods.some(p => p.firma_id === f.id) ? "Ciljni PDV period je zaključan." : rows.some(c => !c.stavke.length) ? "Izvorni obračun nema stavke." : null;
+      return [{ singleOnly, companyId: f.id, name: f.naziv, pib: f.pib, version: versionOf(rows), count: rows.length, workers: new Set(rows.flatMap(c => c.stavke.map(l => l.radnik_id))).size, net: rows.flatMap(c => c.stavke).reduce((s, l) => s + l.neto_za_isplatu_cent, 0), reason }];
     });
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }
 
-async function copyCompany(a: PayrollCopyActor, from: PayrollCopyMonth, to: PayrollCopyMonth, companyId: string, version: string) {
+async function copyCompany(a: PayrollCopyActor, from: PayrollCopyMonth, to: PayrollCopyMonth, companyId: string, version: string, bulk: boolean) {
   return prisma.$transaction(async db => {
     // Same company/year lock order as payroll posting and year closing.
     await db.$queryRaw`SELECT id FROM korisnici WHERE id=${a.userId}::uuid FOR UPDATE`;
@@ -70,6 +73,8 @@ async function copyCompany(a: PayrollCopyActor, from: PayrollCopyMonth, to: Payr
     const available = await companies(db, a);
     const firm = available.find(f => f.id === companyId);
     if (!firm) fail("Firma nije dostupna ili nemate prava za pregled, kreiranje i obračun plata.");
+    const denied = await moduleDenied(db, a.agencyId, firm.id, bulk ? ["PLATE", "MASOVNE_RADNJE"] : ["PLATE"]);
+    if (denied) fail(denied === "PLATE" ? "Modul Plate nije dostupan." : "Za ovu firmu je dozvoljeno samo pojedinačno kopiranje.");
     const year = await db.poslovnaGodina.findFirst({ where: { firma_id: firm.id, godina: to.year } });
     if (!year) fail("Nije otvorena ciljna poslovna godina.");
     await db.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${year.id}::uuid FOR UPDATE`;
@@ -153,7 +158,7 @@ export async function copyPayrollMonths(a: PayrollCopyActor, source: string, tar
     const firm = visible.find(f => f.id === selection.companyId);
     if (!firm) { results.push({ companyId: selection.companyId, name: "Nedostupna firma", ok: false, message: "Firma nije dostupna ili nemate potrebna prava.", calculations: [] }); continue; }
     try {
-      const calculations = await copyCompany(a, from, to, firm.id, selection.version);
+      const calculations = await copyCompany(a, from, to, firm.id, selection.version, selected.length > 1);
       results.push({ companyId: firm.id, name: firm.naziv, ok: true, message: to.year >= 2027 ? "Obračuni su kopirani. Prije knjiženja potvrdite kontrolu minimalca u ciljnom mjesecu." : "Obračuni su kopirani i obračunati.", calculations });
     } catch (error) {
       const message = error instanceof PayrollCopyError ? error.message : error instanceof Error && error.message.startsWith("PAYROLL_UNSUPPORTED_BASIS") ? "Osnova zahtijeva nepodržan obračun. Ovu firmu obradite posebno." : "Kopiranje nije završeno. Za ovu firmu nije sačuvana djelimična kopija.";

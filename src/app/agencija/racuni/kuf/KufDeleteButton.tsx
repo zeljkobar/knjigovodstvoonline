@@ -14,7 +14,7 @@ export function KufDeleteButton({id, bookId, label, posted, blockedReason}: Prop
     if (state.success) { dialog.current?.close(); router.refresh(); }
   }, [state.success, router]);
   return <>
-    <button type="button" className="kuf-delete-icon" title={`Obriši ${label}`} aria-label={`Obriši ${label}`} onClick={() => dialog.current?.showModal()}>
+    <button data-accounting-write="" type="button" className="kuf-delete-icon" title={`Obriši ${label}`} aria-label={`Obriši ${label}`} onClick={() => dialog.current?.showModal()}>
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6"/></svg>
     </button>
     <dialog ref={dialog} className="kuf-delete-dialog" aria-labelledby={titleId} onCancel={event=>{if(pending)event.preventDefault();}}>

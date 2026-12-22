@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { requireAnyRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { deadlineCompanyScope } from "@/lib/deadlines";
@@ -9,6 +11,7 @@ import { redirect } from "next/navigation";
 const value=(f:FormData,k:string)=>String(f.get(k)??"").trim();
 class DeadlineError extends Error {}
 export async function updateDeadline(form:FormData) {
+  await requireAccountingWrite();
  const user=await requireAnyRole(["admin_agencije","korisnik_agencije"]);
  const id=value(form,"firma"),kind=value(form,"vrsta"),year=Number(form.get("godina")),month=Number(form.get("mjesec")),operation=value(form,"akcija");
  try {

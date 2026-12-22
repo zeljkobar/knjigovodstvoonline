@@ -7,7 +7,7 @@ import { auditLog } from "./audit";
 
 const running = new Set<string>();
 export async function readIrmsInsured(expectedFirm: string, options: { audit?: boolean } = {}) {
-  const context = await getIrmsCompany(expectedFirm);
+  const context = await getIrmsCompany(expectedFirm, "live");
   if (running.has(context.scope)) throw new IrmsError("BUSY");
   running.add(context.scope);
   let credentials: ReturnType<typeof decryptSepCredentials> | undefined;
@@ -16,7 +16,7 @@ export async function readIrmsInsured(expectedFirm: string, options: { audit?: b
     if (!cert?.sifrovani_podaci) throw new IrmsError("CERTIFICATE_MISSING");
     credentials = decryptSepCredentials(cert.sifrovani_podaci, context.scope);
     const data = await downloadIrmsInsured(credentials, context.firm.pib);
-    const fresh = await getIrmsCompany(expectedFirm);
+    const fresh = await getIrmsCompany(expectedFirm, "live");
     const active = await prisma.agencijaSepSertifikat.count({ where: { id: cert.id, agencija_id: context.agencyId, korisnik_id: context.user.id, updated_at: cert.updated_at, is_deleted: false } });
     if (fresh.scope !== context.scope || fresh.firm.pib !== context.firm.pib || !active) throw new IrmsError("ACCESS_CHANGED");
     if (options.audit !== false) await auditLog({ korisnikId: context.user.id, agencijaId: context.agencyId, firmaId: context.firm.id, modul: "irms", akcija: "READ_INSURED_PERSONS", tipEntiteta: "Firma", entitetId: context.firm.id,

@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveTravelSettings } from "@/lib/posting-template";
 import { hasPermission } from "@/lib/permissions";
 import { formatJournalCode } from "@/lib/journals";
@@ -43,6 +45,7 @@ function failure(e: unknown): never {
   throw e;
 }
 export async function saveTravel(form: FormData) {
+  await requireAccountingWrite("PUTNI_NALOZI");
   const id = String(form.get("id") ?? ""), deleting = form.get("akcija") === "obrisi";
   const c = await travelContext(deleting ? "delete" : id ? "update" : "create");
   let savedId = id;
@@ -134,6 +137,7 @@ export async function saveTravel(form: FormData) {
 }
 
 export async function saveTravelConfiguration(form: FormData) {
+  await requireAccountingWrite("PUTNI_NALOZI");
   const route = form.get("vrsta") === "relacija";
   const c = await travelContext("manage");
   if(c.user.rola !== "admin_agencije") redirect("/agencija?greska=prava");
@@ -173,6 +177,7 @@ export async function saveTravelConfiguration(form: FormData) {
 }
 
 export async function postTravel(form: FormData) {
+  await requireAccountingWrite("PUTNI_NALOZI", "NALOZI");
   const c = await travelContext("post");
   if (!await hasPermission(c.user,{firmaId:c.firma.id,modul:"nalozi",akcija:"post"})) redirect("/agencija?greska=prava");
   const t=reader(form),id=t("id",36);

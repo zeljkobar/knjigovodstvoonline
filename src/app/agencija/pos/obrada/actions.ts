@@ -1,11 +1,14 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { redirect } from "next/navigation";
 import { auditLog } from "@/lib/audit";
 import { generatePosKifBatch } from "@/lib/pos-batches";
 import { posModule, requirePosContext } from "@/lib/pos";
 
 export async function createPosBatch(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI");
   const ctx = await requirePosContext("post");
   const mode = String(formData.get("mode") ?? "").trim();
   const rawDate = String(formData.get("period_date") ?? "").trim();

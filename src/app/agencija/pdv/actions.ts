@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { mutatePdv, PdvFlowError, type PdvOperation } from "@/lib/pdv-period-flow";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -130,6 +132,7 @@ async function resolveCompanyAccountId(firmaId: string, selectedValue: string) {
 }
 
 export async function ensurePdvPeriods() {
+  await requireAccountingWrite("PDV");
   const context = await requirePdvContext("manage");
 
   for (let month = 1; month <= 12; month += 1) {
@@ -171,13 +174,24 @@ async function pdvOperation(formData: FormData, operation: PdvOperation) {
   revalidatePath("/agencija/nalozi");
   redirect(`/agencija/pdv/prijava?mjesec=${month}&info=${encodeURIComponent(message)}`);
 }
-export async function refreshPdvReturn(formData: FormData) { return pdvOperation(formData,"refresh"); }
-export async function savePdvReturn(formData: FormData) { return pdvOperation(formData,"save"); }
-export async function postPdvReturn(formData: FormData) { return pdvOperation(formData,"post"); }
-export async function lockPdvPeriod(formData: FormData) { return pdvOperation(formData,"lock"); }
-export async function reopenPdvPeriod(formData: FormData) { return pdvOperation(formData,"reopen"); }
+export async function refreshPdvReturn(formData: FormData) {
+  await requireAccountingWrite("PDV");
+   return pdvOperation(formData,"refresh"); }
+export async function savePdvReturn(formData: FormData) {
+  await requireAccountingWrite("PDV");
+   return pdvOperation(formData,"save"); }
+export async function postPdvReturn(formData: FormData) {
+  await requireAccountingWrite("PDV", "NALOZI");
+   return pdvOperation(formData,"post"); }
+export async function lockPdvPeriod(formData: FormData) {
+  await requireAccountingWrite("PDV");
+   return pdvOperation(formData,"lock"); }
+export async function reopenPdvPeriod(formData: FormData) {
+  await requireAccountingWrite("PDV", "NALOZI");
+   return pdvOperation(formData,"reopen"); }
 
 export async function savePdvSettings(formData: FormData) {
+  await requireAccountingWrite("PDV");
   await requireRole("admin_agencije");
   const context = await requirePdvContext("manage");
   const fieldCodes = formData.getAll("polje_sifra").map((item) => String(item));

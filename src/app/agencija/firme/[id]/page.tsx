@@ -1,3 +1,4 @@
+import { AgencyCapacity } from "@/components/AgencyCapacity";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -20,6 +21,7 @@ type FirmaDetaljPageProps = {
 };
 
 const poruke: Record<string, string> = {
+  limit_firmi: "Promjena nije sačuvana. Nema slobodnog mjesta za dodatnu aktivnu firmu.",
   firma_kreirana: "Firma je kreirana i poslovna godina je otvorena.",
   firma_sacuvana: "Podaci firme su sacuvani.",
   firma_obavezno: "Naziv firme je obavezan.",
@@ -215,6 +217,7 @@ export default async function FirmaDetaljPage({
           ) : null}
         </div>
       </header>
+      <AgencyCapacity agency={user.agencija_id} resource="firms"/>
 
       {message ? <p className="admin-message">{message}</p> : null}
 

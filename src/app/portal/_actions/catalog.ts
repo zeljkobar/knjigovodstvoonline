@@ -1,5 +1,6 @@
 "use server";
 
+import { salesCatalogAvailable } from "@/lib/fiscal-sale-subscription";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -12,7 +13,7 @@ import {
   normalizeInventoryCode,
   parseInventoryMoneyToCents
 } from "@/lib/inventory";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma as prisma } from "@/lib/prisma";
 
 const priceTypes = new Set<string>([
   itemPriceTypes.wholesale,
@@ -76,6 +77,9 @@ async function requireCatalogMutation(
     returnTo
   );
 
+  if (!await salesCatalogAvailable(prisma, { agencijaId: context.user.agencija_id!, firmaId: context.firma.id })) {
+    redirect("/portal?poruka=licenca");
+  }
   if (context.year.zakljucena) {
     portalRedirect(returnTo, "godina_zakljucana");
   }

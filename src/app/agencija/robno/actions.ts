@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -140,6 +142,7 @@ function queryParams(formData: FormData) {
 }
 
 export async function createItemGroup(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/grupe";
   const firmaId = text(formData.get("firma_id"));
   const context = await requireInventoryActionContext("create", path, firmaId);
@@ -196,6 +199,7 @@ export async function createItemGroup(formData: FormData) {
 }
 
 export async function updateItemGroup(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/grupe";
   const firmaId = text(formData.get("firma_id"));
   const groupId = text(formData.get("grupa_id"));
@@ -268,6 +272,7 @@ export async function updateItemGroup(formData: FormData) {
 }
 
 export async function toggleItemGroup(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/grupe";
   const firmaId = text(formData.get("firma_id"));
   const groupId = text(formData.get("grupa_id"));
@@ -369,6 +374,7 @@ async function validateItemReferences(
 }
 
 export async function createItem(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/artikli";
   const firmaId = text(formData.get("firma_id"));
   const params = queryParams(formData);
@@ -584,6 +590,7 @@ export async function createItem(formData: FormData) {
 }
 
 export async function updateItem(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/artikli";
   const firmaId = text(formData.get("firma_id"));
   const itemId = text(formData.get("artikal_id"));
@@ -703,6 +710,7 @@ export async function updateItem(formData: FormData) {
 }
 
 export async function toggleItem(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/artikli";
   const firmaId = text(formData.get("firma_id"));
   const itemId = text(formData.get("artikal_id"));
@@ -781,6 +789,7 @@ async function resolveWarehouseBusinessUnit(
 }
 
 export async function createWarehouse(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/magacini";
   const firmaId = text(formData.get("firma_id"));
   const context = await requireInventoryActionContext("create", path, firmaId);
@@ -853,6 +862,7 @@ export async function createWarehouse(formData: FormData) {
 }
 
 export async function updateWarehouse(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/magacini";
   const firmaId = text(formData.get("firma_id"));
   const warehouseId = text(formData.get("magacin_id"));
@@ -942,6 +952,7 @@ export async function updateWarehouse(formData: FormData) {
 }
 
 export async function toggleWarehouse(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/magacini";
   const firmaId = text(formData.get("firma_id"));
   const warehouseId = text(formData.get("magacin_id"));
@@ -989,6 +1000,7 @@ export async function toggleWarehouse(formData: FormData) {
 }
 
 export async function updateCompanyNegativeStockPolicy(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/magacini";
   const firmaId = text(formData.get("firma_id"));
   const context = await requireInventoryActionContext("manage", path, firmaId);
@@ -1088,6 +1100,7 @@ async function resolvePriceInput(
 }
 
 export async function createItemPrice(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/cijene";
   const firmaId = text(formData.get("firma_id"));
   const itemId = text(formData.get("artikal_id"));
@@ -1142,6 +1155,7 @@ export async function createItemPrice(formData: FormData) {
 }
 
 export async function updateItemPrice(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/cijene";
   const firmaId = text(formData.get("firma_id"));
   const itemId = text(formData.get("artikal_id"));
@@ -1212,6 +1226,7 @@ export async function updateItemPrice(formData: FormData) {
 }
 
 export async function toggleItemPrice(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/cijene";
   const firmaId = text(formData.get("firma_id"));
   const itemId = text(formData.get("artikal_id"));

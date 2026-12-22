@@ -4,7 +4,7 @@ import { hasAllPermissions, type PermissionAction } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 
-export async function getInventoryContext(action: PermissionAction | PermissionAction[] = "view") {
+export async function getInventoryContext(action: PermissionAction | PermissionAction[] = "view", sale = false) {
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
 
@@ -54,7 +54,7 @@ export async function getInventoryContext(action: PermissionAction | PermissionA
       user,
       (Array.isArray(action) ? action : [action]).map((akcija) => ({
         firmaId: workContext.firmaId,
-        modul: inventoryModule,
+        modul: inventoryModule, sale,
         akcija
       }))
     )

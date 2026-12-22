@@ -1,3 +1,4 @@
+import { AgencyCapacity } from "@/components/AgencyCapacity";
 import Link from "next/link";
 import { Pagination } from "@/components/Pagination";
 import { requireRole } from "@/lib/auth";
@@ -96,6 +97,7 @@ export default async function FirmePage({ searchParams }: FirmePageProps) {
           </Link>
         ) : null}
       </header>
+      <AgencyCapacity agency={user.agencija_id} resource="firms"/>
 
       {message ? <p className="admin-message">{message}</p> : null}
 

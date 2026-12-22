@@ -43,3 +43,6 @@ logs/
 
 # Misc
 .turbo/
+
+# Local database backups
+/.local-backups/

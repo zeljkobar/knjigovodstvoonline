@@ -1,3 +1,6 @@
+import { countedFirms, countedUsers } from "@/lib/agency-capacity";
+import { podgoricaBusinessDate } from "@/lib/subscription-policy";
+import Link from "next/link";
 import { createAgencija, toggleAgencija } from "../actions";
 import { Pagination } from "@/components/Pagination";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +15,7 @@ type AgencijePageProps = {
 };
 
 const poruke: Record<string, string> = {
+  aktivne_licence: "Deaktivacija je zaustavljena. Prvo obezbijedite nezavisan fiskalni pristup firmama sa važećim ili zakazanim licencama.",
   agencija_kreirana: "Agencija je kreirana.",
   naziv_obavezan: "Naziv agencije je obavezan.",
   agencija_greska: "Agencija nije sacuvana. Provjerite PIB ili podatke."
@@ -41,14 +45,22 @@ export default async function AgencijePage({ searchParams }: AgencijePageProps) 
         aktivan: true,
         _count: {
           select: {
-            firme: true,
-            korisnici: true
+            firme: { where: countedFirms(podgoricaBusinessDate()) },
+            korisnici: { where: countedUsers }
           }
         }
       }
     }),
     prisma.agencija.count({ where: { is_fiscal_direct_container: false } })
   ]);
+
+  const licenseWhere = { agencija_id: { in: agencije.map(row => row.id) }, status: { not: "PONISTENA" },
+    OR: [{ istice_at: null }, { istice_at: { gte: podgoricaBusinessDate() } }] };
+  const licenses = await Promise.all([
+    prisma.firmaOfficeLicenca.findMany({ where: licenseWhere, select: { agencija_id: true } }),
+    prisma.posLicenca.findMany({ where: licenseWhere, select: { agencija_id: true } })
+  ]);
+  const protectedAgencies = new Set(licenses.flat().map(item => item.agencija_id));
 
   return (
     <div className="admin-stack">
@@ -105,8 +117,8 @@ export default async function AgencijePage({ searchParams }: AgencijePageProps) 
                 <th>Naziv</th>
                 <th>PIB</th>
                 <th>Kontakt</th>
-                <th>Firmi</th>
-                <th>Korisnika</th>
+                <th>Aktivne firme</th>
+                <th>Admini i radnici</th>
                 <th>Status</th>
                 <th>Akcija</th>
               </tr>
@@ -126,7 +138,11 @@ export default async function AgencijePage({ searchParams }: AgencijePageProps) 
                   <td>{agencija._count.korisnici}</td>
                   <td>{agencija.aktivan ? "Aktivna" : "Neaktivna"}</td>
                   <td>
-                    <form action={toggleAgencija}>
+                    <Link className="table-link" href={`/admin/pretplate/${agencija.id}`}>Pretplata</Link>
+                    {agencija.aktivan && protectedAgencies.has(agencija.id) ? <div>
+                      <Link className="table-link" href={"/admin/pretplate/licence?agencija=" + agencija.id}>Provjeri licence</Link>
+                      <small>Prije deaktivacije prenesite firme sa važećim ili zakazanim licencama na nezavisan fiskalni pristup.</small>
+                    </div> : <form action={toggleAgencija}>
                       <input name="id" type="hidden" value={agencija.id} />
                       <input
                         name="aktivan"
@@ -136,7 +152,7 @@ export default async function AgencijePage({ searchParams }: AgencijePageProps) 
                       <button className="table-button" type="submit">
                         {agencija.aktivan ? "Deaktiviraj" : "Aktiviraj"}
                       </button>
-                    </form>
+                    </form>}
                   </td>
                 </tr>
               ))}

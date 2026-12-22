@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { auditDocument, dokumentaContext, syncIncoming, uuidPattern } from "@/lib/dokumentacija";
@@ -10,6 +12,7 @@ import { deleteIncomingCloudDocument } from "@/lib/dokumentacija-brisanje";
 import { redirect } from "next/navigation";
 
 export async function saveDocumentFolder(form: FormData) {
+  await requireAccountingWrite("DOKUMENTACIJA");
   const { user, scope } = await dokumentaContext("update");
   if (user.rola !== "admin_agencije") return;
   const folderId = String(form.get("folderId") ?? "");
@@ -37,6 +40,7 @@ export async function saveDocumentFolder(form: FormData) {
 }
 
 export async function refreshIncoming() {
+  await requireAccountingWrite("DOKUMENTACIJA");
   const { user, scope, year } = await dokumentaContext("update");
   if (user.rola === "klijent") return;
   let status = "osvjezeno";
@@ -45,6 +49,7 @@ export async function refreshIncoming() {
 }
 
 export async function requestSupplement(form: FormData) {
+  await requireAccountingWrite("DOKUMENTACIJA");
   const { user, scope } = await dokumentaContext("update");
   const id = String(form.get("id") ?? "");
   const comment = String(form.get("comment") ?? "").trim().slice(0, 1000);
@@ -60,6 +65,7 @@ export async function requestSupplement(form: FormData) {
 }
 
 export async function retryArchive(form: FormData) {
+  await requireAccountingWrite("DOKUMENTACIJA");
   const { user, scope } = await dokumentaContext("update");
   const id = String(form.get("id") ?? "");
   if (user.rola === "klijent" || !uuidPattern.test(id)) return;
@@ -68,6 +74,7 @@ export async function retryArchive(form: FormData) {
 }
 
 export async function archivePostedDocuments(form: FormData) {
+  await requireAccountingWrite("DOKUMENTACIJA");
   const { user, scope } = await dokumentaContext("update");
   if (user.rola === "klijent" || form.get("firma") !== scope.firma_id ||
       form.get("godina") !== scope.poslovna_godina_id) return;
@@ -88,6 +95,7 @@ export async function archivePostedDocuments(form: FormData) {
 
 
 export async function removeIncomingDocument(form: FormData) {
+  await requireAccountingWrite("DOKUMENTACIJA");
   const { user, scope } = await dokumentaContext("update");
   const id = String(form.get("id") ?? "");
   if (user.rola === "klijent" || !uuidPattern.test(id) ||
@@ -122,6 +130,7 @@ export async function removeIncomingDocument(form: FormData) {
 
 
 export async function deleteIncomingDocumentFromCloud(form: FormData) {
+  await requireAccountingWrite("DOKUMENTACIJA");
   const { user, scope } = await dokumentaContext("update");
   const id = String(form.get("id") ?? "");
   if (user.rola === "klijent" || !uuidPattern.test(id) || form.get("potvrda") !== "onedrive" ||

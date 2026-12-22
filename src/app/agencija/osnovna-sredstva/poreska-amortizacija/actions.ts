@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -109,10 +111,18 @@ async function run(form: FormData, mode: "save" | "calculate" | "confirm" | "car
   revalidatePath(base,"layout");
   redirect(id ? `${base}/${id}` : `${base}?sacuvano=1`);
 }
-export async function saveTaxInputs(form: FormData) { await run(form,"save"); }
-export async function calculateTaxDepreciation(form: FormData) { await run(form,"calculate"); }
-export async function confirmTaxDepreciation(form: FormData) { await run(form,"confirm"); }
-export async function carryTaxOpening(form: FormData) { await run(form,"carry"); }
+export async function saveTaxInputs(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
+   await run(form,"save"); }
+export async function calculateTaxDepreciation(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
+   await run(form,"calculate"); }
+export async function confirmTaxDepreciation(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
+   await run(form,"confirm"); }
+export async function carryTaxOpening(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
+   await run(form,"carry"); }
 
 function correctionFailed(error: unknown, id: string): never {
   const message = error instanceof Prisma.PrismaClientKnownRequestError
@@ -122,6 +132,7 @@ function correctionFailed(error: unknown, id: string): never {
 }
 
 export async function reopenTaxDepreciation(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
   const id = value(form,"obracun_id").trim(), reason = value(form,"razlog_vracanja").trim();
   const { user, scope } = await context(form,"post");
   if (value(form,"potvrda_vracanja") !== "DA" || reason.length < 3) {
@@ -165,6 +176,7 @@ export async function reopenTaxDepreciation(form: FormData) {
 }
 
 export async function deleteTaxDepreciationDraft(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
   const id = value(form,"obracun_id").trim(), reason = value(form,"razlog_brisanja").trim();
   const { user, scope } = await context(form,"delete");
   if (value(form,"potvrda_brisanja") !== "DA" || reason.length < 3) {
@@ -195,6 +207,7 @@ export async function deleteTaxDepreciationDraft(form: FormData) {
 
 
 export async function undoTaxCarry(form: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
   const { user, scope } = await context(form, "delete");
   const reason = value(form, "razlog").trim();
   try {

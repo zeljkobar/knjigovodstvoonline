@@ -1,3 +1,4 @@
+import { requireAccountingAgency } from "./accounting-restriction";
 import "server-only";
 import { createHash } from "node:crypto";
 import { getPlateContext } from "@/app/agencija/plate/_shared";
@@ -17,7 +18,7 @@ export type IoppdTransferInput={firmId:string;yearId:string;month:number};
 const digest=(value:unknown)=>createHash("sha256").update(JSON.stringify(value)).digest("hex");
 async function access(input:IoppdTransferInput){
  if(!input||!Number.isInteger(input.month)||input.month<1||input.month>12)throw new IrmsError("INVALID_PERIOD");
- const plate=await getPlateContext("export"),irms=await getIrmsCompany(input.firmId);
+ const plate=await getPlateContext("export"),irms=await getIrmsCompany(input.firmId, "live");
  if(!plate.allowed||plate.firma?.id!==input.firmId||plate.godina?.id!==input.yearId||plate.godina.zakljucena||plate.user.id!==irms.user.id||plate.user.agencija_id!==irms.agencyId||!await hasPermission(plate.user,{firmaId:input.firmId,modul:"plate",akcija:"update"}))throw new IrmsError("ACCESS_CHANGED");
  const calculations=await getIoppdCalculationsForMonth({agencijaId:irms.agencyId,firmaId:input.firmId,poslovnaGodinaId:input.yearId,godina:plate.godina.godina,mjesec:input.month});
  const data=buildIoppdMonthData(plate.godina.godina,input.month,calculations);
@@ -56,6 +57,7 @@ export async function saveIrmsIoppd(input:IoppdTransferInput,plan:VatPlan,localH
   await tx.$queryRaw`SELECT id FROM plate_obracuni WHERE agencija_id=${context.agencyId}::uuid AND firma_id=${input.firmId}::uuid AND poslovna_godina_id=${input.yearId}::uuid AND mjesec=${input.month} AND NOT is_deleted ORDER BY id FOR UPDATE`;
   if(!await tx.poslovnaGodina.findFirst({where:{id:input.yearId,firma_id:input.firmId,zakljucena:false}}))throw new IrmsError("IOPPD_YEAR_LOCKED");
   const beforeWrite=async()=>{
+      await requireAccountingAgency(prisma, context.agencyId, context.firm.id, "IRMS", "PLATE");
    unchanged(context,await access(input));
    attempted=true;
   };

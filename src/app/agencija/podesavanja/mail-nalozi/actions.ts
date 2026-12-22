@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -12,6 +14,7 @@ import { testImapConnection, type ImapTestResult } from "@/lib/imap-connection";
 const path = "/agencija/podesavanja/mail-nalozi";
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 export async function saveMailAccount(form: FormData) {
+  await requireAccountingWrite();
   const user = await requireImapAgency();
   const accountId = text(form, "id"), id = accountId || randomUUID();
   const name = text(form, "naziv"), host = text(form, "host").toLowerCase(), username = text(form, "korisnicko_ime");
@@ -44,6 +47,7 @@ export async function saveMailAccount(form: FormData) {
   redirect(`${path}?poruka=sacuvano`);
 }
 export async function checkSavedMailAccount(accountId: string): Promise<ImapTestResult> {
+  await requireAccountingWrite();
   const user = await requireImapAgency();
   let result: ImapTestResult;
   try { result = await testImapConnection(await mailAccountOptions(user.agencija_id!, accountId), `${user.agencija_id}:${accountId}`); }

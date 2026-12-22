@@ -1,3 +1,6 @@
+import { automationAllowed } from "./automation-access";
+import { accountingJobs, type CompanyJob, accountingChecksEnabled, companyCanWrite, requireAccountingAgency } from "./accounting-restriction";
+import { withPartnerAgency } from "./agency-partner-context";
 import "server-only";
 import { prisma } from "./prisma";
 import { auditDocument, documentDrive, syncIncoming, type DokumentaScope } from "./dokumentacija";
@@ -6,9 +9,19 @@ import { driveItemPath, ensureDriveFolder, graph, type DriveItem } from "./dokum
 const subfolders: Record<string, string[]> = { VIRMANI: [], KARTICA: ["kartica"], GOTOVINA: ["gotovina"] };
 
 export async function reconcileDocument(id: string, postedOnly = false) {
+  if (!accountingChecksEnabled()) return reconcileInCompany(id, postedOnly);
+  const record = await prisma.primljeniDokument.findUnique({ where: { id }, select: { agencija_id: true, firma_id: true, kuf_entry: { select: { posting_status: true, is_deleted: true } } } });
+  if (!record || !await companyCanWrite(prisma, record.agencija_id, record.firma_id, "DOKUMENTACIJA")) return;
+  // Returning a previously archived original after reversal is maintenance.
+  const archive = record.kuf_entry?.posting_status === "POSTED" && !record.kuf_entry.is_deleted;
+  const canArchive = archive && await automationAllowed(prisma, record.agencija_id, record.firma_id, "ONEDRIVE", "documents");
+  return withPartnerAgency(record.agencija_id, () => reconcileInCompany(id, postedOnly, canArchive));
+}
+
+async function reconcileInCompany(id: string, postedOnly: boolean, canArchive = true) {
   // Persist intent before contacting OneDrive. If the process exits after a move
   // and accounting is reopened in the meantime, the next run can move it back.
-  await prisma.$executeRaw`
+  if (canArchive) await prisma.$executeRaw`
     UPDATE primljeni_dokumenti d
     SET greska_arhive = 'Proknjiženo · čeka premještanje'
     FROM kuf_entries k, nalozi n
@@ -54,6 +67,8 @@ export async function reconcileDocument(id: string, postedOnly = false) {
       book.agencija_id === doc.agencija_id && book.poslovna_godina_id === doc.poslovna_godina_id && entry && !entry.is_deleted &&
       entry.posting_status === "POSTED" && journal?.status === "POSTED");
     if (postedOnly && !posted) return;
+    const allowed = async () => !posted || (canArchive && await automationAllowed(prisma, doc.agencija_id, doc.firma_id, "ONEDRIVE", "documents"));
+    if (!await allowed()) return;
     if (!posted && doc.status !== "ARHIVIRANO" && !doc.greska_arhive && !entry?.is_deleted) return;
     if (posted && doc.status === "ARHIVIRANO" && !doc.greska_arhive) return;
     try {
@@ -69,6 +84,8 @@ export async function reconcileDocument(id: string, postedOnly = false) {
         const path = driveItemPath(driveId, doc.item_id);
         const item = await graph<DriveItem>(token, path);
         if (item.parentReference?.id !== parent) {
+          await requireAccountingAgency(prisma, doc.agencija_id, doc.firma_id, "DOKUMENTACIJA");
+          if (!await allowed()) return;
           await graph(token, path, { method: "PATCH", body: JSON.stringify({
             parentReference: { id: parent },
             // A manually scanned filename may already exist in the target folder.
@@ -77,6 +94,7 @@ export async function reconcileDocument(id: string, postedOnly = false) {
         }
       }
     } catch (error) {
+      if (!await allowed()) return;
       console.warn("OneDrive dokumentacija: premještanje nije uspjelo", {
         documentId: id, reason: error instanceof Error ? error.message : "Nepoznata greška"
       });
@@ -85,6 +103,7 @@ export async function reconcileDocument(id: string, postedOnly = false) {
       } });
       return;
     }
+    if (!await allowed()) return;
     await tx.primljeniDokument.update({ where: { id }, data: {
       status: posted ? "ARHIVIRANO" : "PRIMLJENO",
       greska_arhive: null,
@@ -123,15 +142,18 @@ export async function runDocumentationMaintenance() {
     if (folder.agencija_id !== folder.firma.agencija_id) continue;
     for (const year of folder.firma.poslovne_godine) {
       try {
-        imported += await syncIncoming({ agencija_id: folder.agencija_id, firma_id: folder.firma_id,
-          poslovna_godina_id: year.id }, year.godina);
+        if (!await companyCanWrite(prisma, folder.agencija_id, folder.firma_id, "DOKUMENTACIJA")) continue;
+        imported += await withPartnerAgency(folder.agencija_id, () => syncIncoming({ agencija_id: folder.agencija_id, firma_id: folder.firma_id,
+          poslovna_godina_id: year.id }, year.godina));
       } catch {
         failures += 1;
       }
     }
   }
-  const pending = await prisma.$queryRaw<Array<{ id: string }>>`
-    SELECT d.id FROM primljeni_dokumenti d
+  const pending = await accountingJobs(prisma, 30, (offset, limit) => prisma.$queryRaw<CompanyJob[]>`
+    SELECT d.id, d.agencija_id, d.firma_id,
+      COALESCE(k.posting_status = 'POSTED' AND NOT k.is_deleted AND n.status = 'POSTED' AND NOT n.is_deleted AND NOT b.is_deleted, false) AS archive
+    FROM primljeni_dokumenti d
     JOIN firme f ON f.id = d.firma_id AND f.agencija_id = d.agencija_id AND f.aktivan AND NOT f.is_deleted
     LEFT JOIN kuf_entries k ON k.id = d.kuf_entry_id
     LEFT JOIN nalozi n ON n.id = k.journal_id
@@ -143,8 +165,8 @@ export async function runDocumentationMaintenance() {
         AND n.status = 'POSTED' AND NOT n.is_deleted AND NOT b.is_deleted)
       OR k.is_deleted OR d.greska_arhive IS NOT NULL
     )
-    ORDER BY d.updated_at LIMIT 30
-  `;
+    ORDER BY d.updated_at, d.id LIMIT ${limit} OFFSET ${offset}
+  `, "DOKUMENTACIJA", async row => !row.archive || await automationAllowed(prisma, row.agencija_id, row.firma_id, "ONEDRIVE", "documents"));
   for (const doc of pending) {
     try {
       await reconcileDocument(doc.id);

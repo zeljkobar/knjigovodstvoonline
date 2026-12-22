@@ -1,3 +1,4 @@
+import { requireAccountingAgency } from "./accounting-restriction";
 import { withPartnerAgency } from "./agency-partner-context";
 import { linkKufDocument, lockDocumentKufTarget } from "@/lib/dokumentacija";
 import { effectiveInvoiceType } from "@/lib/posting-template";
@@ -686,6 +687,7 @@ async function saveKifInvoice(
     await tx.$queryRaw`SELECT id FROM firme WHERE id=${firmaId}::uuid AND agencija_id=${agencijaId}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${poslovnaGodinaId}::uuid FOR UPDATE`;
     await beforeWrite?.();
+    await requireAccountingAgency(prisma, agencijaId, firmaId, "IZLAZNI_RACUNI");
     const year = await tx.poslovnaGodina.findFirst({ where: { id: poslovnaGodinaId, firma_id: firmaId, zakljucena: false } });
     if (!year || invoiceDate < year.datum_od || invoiceDate > year.datum_do) throw new Error("Račun nije u otvorenoj poslovnoj godini.");
     const activeRates = await tx.pdvStopa.findMany({
@@ -1039,6 +1041,7 @@ export async function importInvoiceLinks(body: InvoiceImportInput, execution: In
 
 async function runInvoiceLinkImport(body: InvoiceImportInput, execution: InvoiceExecution, beforeWrite?: () => Promise<void>, documentId?: string) {
   const user = await invoiceExecutionUser(execution);
+  await requireAccountingAgency(prisma, execution.agencyId);
 
   if (!user || !["admin_agencije", "korisnik_agencije"].includes(user.rola)) {
     throw new InvoiceImportError("Niste prijavljeni.", 401);

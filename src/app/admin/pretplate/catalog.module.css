@@ -1,0 +1,95 @@
+.menu summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  font-size: 16px;
+  font-weight: 700;
+  border-radius: 10px;
+}
+.menu summary span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #ffffff1a;
+}
+.menu summary::after { content: "⌄"; margin-left: auto; }
+.menu[open] summary::after { transform: rotate(180deg); }
+.menu[open], .menu summary:hover { background: #ffffff12; border-radius: 10px; }
+.menu.menu a { padding: 8px 12px 8px 34px; min-height: 36px; font-size: 14px; }
+.menu small { display: block; padding: 6px 12px 14px 34px; opacity: .8; line-height: 1.4; }
+.tabs, .bar, .footer, .operations { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.tabs { gap: 4px 16px; border-bottom: 1px solid var(--border); }
+.tabs a { text-decoration: none; color: var(--muted); padding: 10px 4px; font-weight: 700; border-bottom: 3px solid transparent; }
+.tabs a[aria-current], .tabs a:hover { color: var(--primary); border-color: var(--primary); }
+.bar { justify-content: space-between; }
+.bar span, .panel p, .compact p, .panel small { font-size: 14px; color: var(--muted); line-height: 1.5; }
+.panel, .footer {
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+}
+.panel h3, .panel h4, .compact { margin: 0; }
+.panel p { margin: 8px 0 16px; }
+.panel small { display: block; font-size: 12px; font-weight: 500; }
+.panel small.active { color: #117345; font-weight: 700; }
+.panel small.inactive, .compact .error, .form .error { color: #b3392e; }
+.button, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--on-strong, white);
+  background: var(--primary);
+  padding: 11px 16px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 700;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.secondary { color: var(--primary); background: var(--surface); border-color: var(--border); padding: 8px 12px; }
+.button:hover { background: var(--primary-strong); }
+.secondary:hover { background: var(--surface-blue); border-color: var(--primary); }
+.scroll { overflow-x: auto; }
+.panel table { font-size: 14px; border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.panel td, .panel th { padding: 14px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.panel th:first-child, .panel td:last-child { white-space: normal; overflow-wrap: anywhere; min-width: 100px; }
+.panel thead th { background: var(--surface-blue); color: var(--primary-strong); font-size: 13px; }
+.panel tbody tr:last-child > * { border-bottom: none; }
+.panel tbody tr:hover { background: color-mix(in srgb, var(--surface-blue) 48%, transparent); }
+.panel a { color: var(--primary); font-weight: 700; }
+.operations { gap: 8px; }
+.operations .secondary { padding: 6px 9px; font-size: 13px; }
+.agreement, .group { border-top: 1px solid var(--border); padding: 14px 0; }
+.group summary { cursor: pointer; font-weight: 700; color: var(--primary-strong); }
+.group[open] summary { margin-bottom: 12px; }
+.form { display: grid; gap: 16px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.fields { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
+.fields label { display: grid; align-content: end; gap: 7px; font-size: 14px; font-weight: 600; min-width: 0; }
+.fields .check { display: flex; align-items: center; align-self: end; min-height: 41px; }
+.form input:not([type="checkbox"]), .form select {
+  min-width: 0;
+  width: 100%;
+  color: var(--foreground);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 15px;
+  padding: 10px;
+}
+.form td input:not([type="checkbox"]) { min-width: 95px; max-width: 128px; padding: 8px; }
+.form input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); }
+.form input:disabled, .form input:read-only:not([type="checkbox"]) { opacity: .7; }
+.form td, .form th { padding: 8px; }
+.footer { position: sticky; bottom: 8px; justify-content: flex-end; box-shadow: 0 -5px 22px #14356212; padding: 12px 18px; }
+@media(max-width: 700px) {
+  .tabs a, .panel table { font-size: 13px; }
+  .tabs { gap: 5px; }
+  .button { white-space: nowrap; padding: 10px; }
+}

@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -8,6 +10,7 @@ import { fiscalPortalContext, fiscalPortalPublicSelect, isFiscalPortalProvider }
 import { encryptPortalPassword, fiscalPortalKeyConfigured } from "@/lib/fiscal-portal-secrets";
 const path = "/agencija/racuni/fiskalni-portali";
 export async function saveFiscalPortal(form: FormData) {
+  await requireAccountingWrite();
   const ctx = await fiscalPortalContext("manage", String(form.get("firma_id") ?? ""));
   const provider = String(form.get("provider") ?? ""), username = String(form.get("korisnicko_ime") ?? "").trim(), password = String(form.get("lozinka") ?? ""), version = String(form.get("version") ?? "");
   const defaultDevice = String(form.get("podrazumijevana_kasa") ?? "").trim();

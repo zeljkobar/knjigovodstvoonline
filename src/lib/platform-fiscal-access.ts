@@ -1,3 +1,5 @@
+import { withCapacity } from "./agency-capacity";
+import { accountingChecksEnabled } from "./accounting-restriction";
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
@@ -71,8 +73,8 @@ export async function withAgencyFiscalIdentity<T>(userId: string, agencyId: stri
         const grant = await tx.korisnikFirma.findFirst({ where: { korisnik_id: userId, fiscal_portal_enabled: true, is_deleted: false, ...(targetFirmaId ? { firma_id: { not: targetFirmaId } } : {}), firma: { agencija_id: agencyId } }, select: { id: true } });
         if (grant)
             return null;
-        return mutate(tx);
-    }, { isolationLevel: "Serializable" });
+        return withCapacity(tx, agencyId, "users", () => mutate(tx));
+    }, { isolationLevel: accountingChecksEnabled() ? "ReadCommitted" : "Serializable" });
 }
 export async function renewPlatformFiscalInvitation(actor: {
     id: string;

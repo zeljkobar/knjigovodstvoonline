@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { createPosBatch } from "./actions";
 
 const errors: Record<string, string> = {
+  lokalno_uskladjivanje: "Prije knjiženja potrebno je uskladiti lokalne podatke o potvrđenom fiskalnom računu.",
+  pretplata: "Zbirna obrada čeka obnovu pretplate agencije.",
+  pdv_period: "PDV period je zaključan.",
   datum: "Izaberite ispravan datum perioda.", rezim: "Izaberite dnevni ili mjesečni režim.", godina: "Poslovna godina je zaključana ili datum ne pripada aktivnoj godini.", jedinica: "Poslovna jedinica nije dostupna.", integracija: "Računovodstvena integracija POS-a nije uključena.", kif: "Za izabrani mjesec prvo otvorite KIF knjigu.", nema_racuna: "Nema novih fiskalizovanih gotovinskih ili kartičnih računa za taj period i jedinicu.", naplata: "Zbir plaćanja se ne slaže sa ukupnim prometom. Obrada je zaustavljena.", preklapanje: "Za izabrani period već postoji ručno ili automatski unesen pazar u KIF-u."
 };
 

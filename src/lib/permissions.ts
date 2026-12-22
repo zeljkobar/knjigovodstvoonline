@@ -1,3 +1,6 @@
+import { moduleDenied } from "./module-access";
+import { permissionModule, type ModuleCode } from "./module-policy";
+import type { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { prisma } from "./prisma";
 import { getCurrentUser, isDirectFiscalTenantUser } from "./auth";
@@ -9,6 +12,8 @@ export type PermissionCheck = {
   firmaId?: string | null;
   modul: string;
   akcija: PermissionAction;
+  // The dedicated sales paths enforce the independent OFFICE / POS licence.
+  sale?: boolean;
 };
 
 export async function hasAnyPermission(
@@ -60,7 +65,21 @@ export async function requireAgencyUser() {
 
 export async function hasPermission(
   user: Awaited<ReturnType<typeof getCurrentUser>>,
-  { firmaId, modul, akcija }: PermissionCheck
+  check: PermissionCheck,
+  db: Prisma.TransactionClient = prisma
+) {
+  if (!await hasRolePermission(user, check, db)) return false;
+  if (!user?.agencija_id || user.rola === "admin" || check.akcija === "view" || check.akcija === "export") return true;
+  const code = permissionModule(check.modul);
+  if (!code || (code === "ROBNO" && check.sale)) return true;
+  const codes: ModuleCode[] = user.rola === "klijent" ? ["PORTAL", code] : [code];
+  return !await moduleDenied(db, user.agencija_id, check.firmaId ?? null, codes, check.akcija);
+}
+
+export async function hasRolePermission(
+  user: Awaited<ReturnType<typeof getCurrentUser>>,
+  { firmaId, modul, akcija }: PermissionCheck,
+  db: Prisma.TransactionClient = prisma
 ) {
   if (!user) {
     return false;
@@ -79,7 +98,7 @@ export async function hasPermission(
       return true;
     }
 
-    const firma = await prisma.firma.findFirst({
+    const firma = await db.firma.findFirst({
       where: {
         id: firmaId,
         agencija_id: user.agencija_id,
@@ -98,7 +117,7 @@ export async function hasPermission(
   }
 
   if (firmaId) {
-    const firmaPristup = await prisma.korisnikFirma.findFirst({
+    const firmaPristup = await db.korisnikFirma.findFirst({
       where: {
         korisnik_id: user.id,
         firma_id: firmaId,
@@ -118,7 +137,7 @@ export async function hasPermission(
     }
   }
 
-  const eksplicitnoPravo = await prisma.korisnikPravo.findFirst({
+  const eksplicitnoPravo = await db.korisnikPravo.findFirst({
     where: {
       agencija_id: user.agencija_id,
       korisnik_id: user.id,

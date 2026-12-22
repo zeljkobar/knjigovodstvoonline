@@ -1,3 +1,4 @@
+import { accountingPaused, recoveryBlock } from "@/lib/fiscal-sale-subscription";
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
@@ -23,6 +24,7 @@ export function advanceAccountingDate(instant: string) {
   return new Date(`${part("year")}-${part("month")}-${part("day")}T00:00:00Z`);
 }
 async function guard(tx: Prisma.TransactionClient, c: OutgoingInvoiceServiceContext, date: Date) {
+  if (await accountingPaused(tx, c.agencijaId, c.firmaId)) fail("Računovodstvena obrada čeka obnovu pretplate.");
   await tx.$queryRaw `SELECT id FROM korisnici WHERE id=${c.userId}::uuid FOR UPDATE`;
   await tx.$queryRaw `SELECT id FROM firme WHERE id=${c.firmaId}::uuid FOR UPDATE`;
   await tx.$queryRaw `SELECT id FROM poslovne_godine WHERE id=${c.poslovnaGodinaId}::uuid FOR UPDATE`;
@@ -63,6 +65,7 @@ export async function finishAdvanceAccounting(c: OutgoingInvoiceServiceContext, 
         fail("Povezani nalog nije dostupan za nastavak.");
       return { id: invoice.id, journalId: journal.id, journalCode: journal.sifra, existing: true };
     }
+    if (await recoveryBlock(tx, c, invoice)) fail("Dokument je povezan ili zaključan za knjiženje.");
     if (!invoice.poreske_stavke.length)
       fail("Nedostaje potvrđena poreska razrada avansa.");
     let rules: InvoicePostingRule[];

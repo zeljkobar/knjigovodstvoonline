@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import {Prisma} from "@prisma/client";
 import {getPlateContext} from "../_shared";
 import {prisma} from "@/lib/prisma";
@@ -12,6 +14,7 @@ import {redirect} from "next/navigation";
 import {revalidatePath} from "next/cache";
 class ContractError extends Error {}
 export async function saveEmploymentContract(form:FormData) {
+  await requireAccountingWrite("PLATE");
  const text=(k:string)=>String(form.get(k)??"").trim();
  const op=text("akcija"),id=text("id");
  const context=await getPlateContext(op==="novi"?"create":op==="ponisti"?"delete":"update");

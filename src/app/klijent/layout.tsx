@@ -1,4 +1,7 @@
+import { accountingSnapshot } from "@/lib/subscription-notices";
 /* eslint-disable @next/next/no-html-link-for-pages -- Fiscal portal entry must use document navigation through the cookie-setting context route, without Link prefetch/router caching. */
+import { AccountingNotice } from "@/components/AccountingNotice";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import { ThemePicker } from "@/components/ThemePicker";
 import { logout } from "@/app/actions";
@@ -32,6 +35,7 @@ export default async function ClientLayout({ children }: { children: React.React
           <button className="secondary-button" type="submit">Prikaži</button>
         </form> : null}
       </header>
+      {context.user.agencija_id && <AccountingNotice initial={await accountingSnapshot(prisma, context.user, context.firma?.id ?? null)}/>}
       {children}
     </div>
   </main>;

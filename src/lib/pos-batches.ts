@@ -1,3 +1,4 @@
+import { accountingPaused, deferredAccounting } from "@/lib/fiscal-sale-subscription";
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { decimalToScaled, scaledToDecimal } from "@/lib/inventory-calculation";
@@ -55,7 +56,8 @@ export async function generatePosKifBatch(input: {
           poslovna_godina_id: input.poslovnaGodinaId,
           sales_channel: "POS",
           fiscal_status: "Fiscalized",
-          kif_status: "WAITING_PAZAR",
+          kif_status: { in: ["WAITING_PAZAR", deferredAccounting] },
+          nalog_id: null, kif_entry_id: null,
           nacin_placanja: { in: ["CASH", "CARD"] },
           datum_racuna: { gte: period.from, lte: period.to },
           poslovna_jedinica_id: input.businessUnitId,
@@ -67,10 +69,24 @@ export async function generatePosKifBatch(input: {
       })
     ]);
     if (!year || year.zakljucena) return { ok: false as const, reason: "godina" };
+    if (await accountingPaused(tx, input.agencijaId, input.firmaId)) return { ok: false as const, reason: "pretplata" };
+    if (await tx.pdvPeriod.findFirst({ where: {
+      agencija_id: input.agencijaId, firma_id: input.firmaId, poslovna_godina_id: input.poslovnaGodinaId,
+      mjesec: period.from.getUTCMonth() + 1, status: "LOCKED"
+    }, select: { id: true } })) return { ok: false as const, reason: "pdv_period" };
     if (!settings?.racunovodstvena_integracija) return { ok: false as const, reason: "integracija" };
     if (input.businessUnitId && !businessUnit) return { ok: false as const, reason: "jedinica" };
     if (!book) return { ok: false as const, reason: "kif" };
     if (!invoices.length) return { ok: false as const, reason: "nema_racuna" };
+    if (invoices.some(i => i.fiscal_error_code === "LOCAL_RECONCILIATION_REQUIRED")) {
+      return { ok: false as const, reason: "lokalno_uskladjivanje" };
+    }
+    const scope = { agencija_id: input.agencijaId, firma_id: input.firmaId, poslovna_godina_id: input.poslovnaGodinaId };
+    const ids = invoices.map(item => item.id);
+    if (await tx.nalog.findFirst({ where: { ...scope, izvorni_dokument_id: { in: ids }, is_deleted: false }, select: { id: true } }) ||
+        await tx.kifEntry.findFirst({ where: { ...scope, source_type: "OUTGOING_INVOICE", source_id: { in: ids }, is_deleted: false }, select: { id: true } })) {
+      return { ok: false as const, reason: "preklapanje" };
+    }
     const overlappingPazar = await tx.kifEntry.findFirst({
       where: {
         firma_id: input.firmaId,
@@ -134,7 +150,7 @@ export async function generatePosKifBatch(input: {
       invoices: { createMany: { data: invoices.map((invoice) => ({ fiskalni_izlazni_racun_id: invoice.id })) } },
       accounting_batch: { create: { agencija_id: input.agencijaId, firma_id: input.firmaId, poslovna_godina_id: input.poslovnaGodinaId, aggregation_mode: input.mode, period_from: period.from, period_to: period.to, invoice_count: invoices.length, total_base: scaledToDecimal(totalBase, 2), total_tax: scaledToDecimal(totalTax, 2), total_gross: scaledToDecimal(totalGross, 2), generated_by: input.userId } }
     }, select: { id: true } });
-    await tx.fiskalniIzlazniRacun.updateMany({ where: { id: { in: invoices.map((invoice) => invoice.id) } }, data: { kif_status: "IMPORTED", updated_by: input.userId } });
+    await tx.fiskalniIzlazniRacun.updateMany({ where: { ...scope, id: { in: ids } }, data: { kif_status: "IMPORTED", updated_by: input.userId } });
     return { ok: true as const, batchId: batch.id, kifEntryId: entry.id, alreadyGenerated: false, invoiceCount: invoices.length };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }

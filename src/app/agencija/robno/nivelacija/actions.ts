@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
 
@@ -97,6 +99,7 @@ function lineData(stock: Stock, vatPercentHundred: bigint, newPriceCents: bigint
 }
 
 export async function createInventoryPriceAdjustment(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const firmaId = text(formData.get("firma_id"));
   const context = await requireAdjustmentContext("create", firmaId, listPath);
   const warehouseId = text(formData.get("magacin_id")); const date = parseDate(formData.get("datum"));
@@ -115,6 +118,7 @@ export async function createInventoryPriceAdjustment(formData: FormData) {
 }
 
 export async function updateInventoryPriceAdjustmentHeader(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("nivelacija_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireAdjustmentContext("update", firmaId, path); const date = parseDate(formData.get("datum"));
   if (!date) go(path, "obavezna_polja");
@@ -126,6 +130,7 @@ export async function updateInventoryPriceAdjustmentHeader(formData: FormData) {
 }
 
 export async function addInventoryPriceAdjustmentLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("nivelacija_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireAdjustmentContext("update", firmaId, path); const itemId = text(formData.get("artikal_id")); const newPrice = parseScaledInteger(text(formData.get("nova_cijena")), 2);
   if (!itemId || newPrice === null || newPrice <= BigInt(0)) go(path, "stavka");
@@ -151,6 +156,7 @@ export async function addInventoryPriceAdjustmentLine(formData: FormData) {
 }
 
 export async function updateInventoryPriceAdjustmentLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("nivelacija_id")); const lineId = text(formData.get("stavka_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireAdjustmentContext("update", firmaId, path); const newPrice = parseScaledInteger(text(formData.get("nova_cijena")), 2);
   if (newPrice === null || newPrice <= BigInt(0)) go(path, "stavka");
@@ -166,6 +172,7 @@ export async function updateInventoryPriceAdjustmentLine(formData: FormData) {
 }
 
 export async function refreshInventoryPriceAdjustmentSnapshot(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("nivelacija_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireAdjustmentContext("update", firmaId, path);
   const document = await prisma.nivelacijaCijena.findFirst({ where: { id, agencija_id: context.agencijaId, firma_id: firmaId, poslovna_godina_id: context.godina.id, status: inventoryPriceAdjustmentStatuses.draft, is_deleted: false }, include: { stavke: { include: { artikal: { select: { pdv_stopa: { select: { procenat: true } } } } } } } });
@@ -183,6 +190,7 @@ export async function refreshInventoryPriceAdjustmentSnapshot(formData: FormData
 }
 
 export async function deleteInventoryPriceAdjustmentLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("nivelacija_id")); const lineId = text(formData.get("stavka_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireAdjustmentContext("update", firmaId, path);
   const line = await prisma.stavkaNivelacijeCijena.findFirst({ where: { id: lineId, nivelacija_cijena_id: id, nivelacija_cijena: { agencija_id: context.agencijaId, firma_id: firmaId, poslovna_godina_id: context.godina.id, status: inventoryPriceAdjustmentStatuses.draft, is_deleted: false } } });
@@ -193,6 +201,7 @@ export async function deleteInventoryPriceAdjustmentLine(formData: FormData) {
 }
 
 export async function deleteInventoryPriceAdjustment(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("nivelacija_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireAdjustmentContext("delete", firmaId, path);
   const current = await prisma.nivelacijaCijena.findFirst({ where: { id, agencija_id: context.agencijaId, firma_id: firmaId, poslovna_godina_id: context.godina.id, status: inventoryPriceAdjustmentStatuses.draft, is_deleted: false } });
@@ -203,6 +212,7 @@ export async function deleteInventoryPriceAdjustment(formData: FormData) {
 }
 
 export async function postInventoryPriceAdjustment(formData: FormData) {
+  await requireAccountingWrite("ROBNO", "NALOZI");
   const id = text(formData.get("nivelacija_id")); const firmaId = text(formData.get("firma_id")); const path = detailPath(id);
   const context = await requireAdjustmentContext("post", firmaId, path);
   const result = await prisma.$transaction(async (tx) => {

@@ -1,3 +1,4 @@
+import { salesCatalogAvailable } from "@/lib/fiscal-sale-subscription";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { auditLog } from "@/lib/audit";
@@ -11,7 +12,7 @@ import {
   normalizeInventoryCode,
   parseInventoryMoneyToCents
 } from "@/lib/inventory";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma as prisma } from "@/lib/prisma";
 
 const CREATE_ITEM_PERMISSION = {
   modul: inventoryModule,
@@ -84,6 +85,9 @@ export async function POST(request: Request) {
 
   const agencijaId = context.user.agencija_id;
   const firmaId = context.firma.id;
+  if (!await salesCatalogAvailable(prisma, { agencijaId, firmaId })) {
+    return NextResponse.json({ message: "Za unos je potrebna aktivna OFFICE ili POS licenca." }, { status: 403 });
+  }
 
   if (
     !hasDirectPortalPermission(

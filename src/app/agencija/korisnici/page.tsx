@@ -1,3 +1,6 @@
+import { delegation } from "@/lib/module-delegation";
+import { workerModules as moduli } from "@/lib/module-policy";
+import { AgencyCapacity } from "@/components/AgencyCapacity";
 import {
   assignCompanyToUser,
   createAgencyUser,
@@ -22,6 +25,7 @@ type KorisniciPageProps = {
 };
 
 const poruke: Record<string, string> = {
+  limit_korisnika: "Nalog nije aktiviran. Nema slobodnog mjesta za dodatnog radnika.",
   korisnik_kreiran: "Korisnik je kreiran i pozivnica je poslata.",
   korisnik_obavezno: "Korisnicko ime i email su obavezni.",
   korisnik_greska: "Korisnik nije sacuvan. Provjerite korisnicko ime ili email.",
@@ -33,28 +37,10 @@ const poruke: Record<string, string> = {
   dodjela_greska: "Dodjela firme nije uspjela.",
   prava_sacuvana: "Prava korisnika su sacuvana.",
   prava_obavezna: "Korisnik, firma i modul su obavezni za prava.",
+  prava_paket: "Prava nijesu promijenjena. Provjerite dostupne module i ponovo odaberite prava.",
   prava_greska: "Prava nisu sacuvana.",
   rola_nevalidna: "Izabrana rola nije dozvoljena."
 };
-
-const moduli = [
-  "fiskalna_dostava", "izvjestaji_dostava", "fiskalni_kontakti",
-  "dokumentacija",
-  "putni_nalozi",
-  "pos",
-  "nalozi",
-  "robno",
-  "kalkulacije",
-  "izlazni_racuni",
-  "ulazni_racuni",
-  "izvodi",
-  "virmani",
-  "plate",
-  "osnovna_sredstva",
-  "pdv",
-  "zavrsni_racun",
-  "izvjestaji"
-];
 
 function roleLabel(rola: string) {
   if (rola === "korisnik_agencije") {
@@ -167,6 +153,9 @@ export default async function AgencijskiKorisniciPage({
     selectedUser?.firme.find((dodjela) => dodjela.firma.id === requestedFirmaId) ??
     (!requestedFirmaId && selectedUser?.firme.length === 1 ? selectedUser.firme[0] : null);
   const selectedFirmaId = selectedAssignment?.firma.id ?? "";
+  const rights = selectedFirmaId && selectedUser
+    ? await delegation(prisma, admin.agencija_id, selectedFirmaId, selectedUser.rola === "klijent")
+    : null;
   const selectedPermissionActions = new Set(
     selectedUser?.prava
       .filter((pravo) => pravo.firma_id === selectedFirmaId && pravo.dozvoljeno)
@@ -180,6 +169,7 @@ export default async function AgencijskiKorisniciPage({
           <h2>{clients ? "Klijenti" : "Radnici"}</h2>
         </div>
       </header>
+      <AgencyCapacity agency={admin.agencija_id} resource="users"/>
 
       {message ? <p className="admin-message">{message}</p> : null}
 
@@ -398,9 +388,11 @@ export default async function AgencijskiKorisniciPage({
             ima pregled ulaznih ili izlaznih računa.
           </p> : <p className="admin-note">Fiskalizacija se podešava zasebno. Ove opcije uređuju knjigovodstvene preglede klijenta.</p>}
 
-          <form key={`${selectedUser.id}:${selectedFirmaId}`} className="compact-form" action={saveUserPermissionMatrix}>
+          <p className="muted-text">Nedostupna prava su zaključana. Raniji izbor ostaje sačuvan do ponovnog uključivanja usluge.</p>
+          <form key={`${selectedUser.id}:${selectedFirmaId}:${rights?.version}`} className="compact-form" action={saveUserPermissionMatrix}>
             <input name="korisnik_id" type="hidden" value={selectedUser.id} />
             <input name="firma_id" type="hidden" value={selectedFirmaId} />
+            <input name="usluge" type="hidden" value={rights?.version ?? ""} />
             {selectedUser.rola === "klijent" ? <>
               <input name="matrica" type="hidden" value="klijent" />
               <div className="table-wrap">
@@ -409,7 +401,7 @@ export default async function AgencijskiKorisniciPage({
                   <tbody>{clientPermissionGroups.map((group) => <tr key={group.id}>
                     <td><strong>{group.label}</strong><small>{group.description}</small></td>
                     <td><label className="single-checkbox">
-                      <input type="checkbox" name="pregledi" value={group.id}
+                      <input type="checkbox" name="pregledi" value={group.id} disabled={!rights?.groups.some(g => g.id === group.id)}
                         defaultChecked={group.modules.every((module) => selectedPermissionActions.has(`${module}:view`))} />
                       {group.label}
                     </label></td>
@@ -421,10 +413,11 @@ export default async function AgencijskiKorisniciPage({
               <WorkerPermissionMatrix
                 key={JSON.stringify([...selectedPermissionActions].sort())}
                 modules={moduli}
+                editable={rights?.keys ?? []}
                 initialPermissions={[...selectedPermissionActions]}
               />
             </>}
-            <button type="submit">Sačuvaj prava</button>
+            <button type="submit" disabled={!rights?.keys.length}>Sačuvaj prava</button>
           </form>
         </section>
       ) : null}

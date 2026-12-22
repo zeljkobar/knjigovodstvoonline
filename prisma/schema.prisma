@@ -34,6 +34,7 @@ enum KomitentScope {
 }
 
 model Agencija {
+  pojedinacnePonude          PretplataPaket[]
   irmsPrijave IrmsPrijava[]
   irmsSinhronizacije IrmsSinhronizacija[]
   mailDokumenti MailDokumentPrijem[]
@@ -116,6 +117,8 @@ model Agencija {
   prometiZaliha              PrometZaliha[]
   auditLogovi                AuditLog[]
   pretplate                  AgencijaPretplata[]
+  officeLicencePlatioca      FirmaOfficeLicenca[]
+  posLicencePlatioca         PosLicenca[]
   prava                      KorisnikPravo[]
   aktivnosti                 AktivnostDogadjaj[]
   odgovornaLica              FirmaOdgovornoLice[]
@@ -252,6 +255,9 @@ model AgencijaBankovniRacun {
 }
 
 model Firma {
+  stavkePretplate AgencijaPretplataStavka[]
+  officeLicence   FirmaOfficeLicenca[]
+  posLicence      PosLicenca[]
   irmsPrijave IrmsPrijava[]
   irmsSinhronizacije IrmsSinhronizacija[]
   mailDokumenti MailDokumentPrijem[]
@@ -265,6 +271,7 @@ model Firma {
   fiskalniPortal FirmaFiskalniPortal?
   povratiDobavljacu PovratDobavljacu[]
   knjizenjeTemplate AgencijaKnjizenjeTemplate[]
+  automatizacije FirmaAutomatizacija[]
   sepAutomatika SepAutomatikaPodesavanje?
   sepObrade SepAutomatikaObrada[]
 
@@ -297,6 +304,7 @@ model Firma {
   pravna_forma                  String?
   status_registracije           String?
   status_firme                  String                          @default("ACTIVE")
+  is_platform_demo              Boolean                         @default(false)
   adresa                        String?
   opstina                       String?
   grad                          String?
@@ -587,27 +595,207 @@ model KorisnikFirma {
   @@map("korisnik_firma")
 }
 
+enum VrstaPretplate {
+  REDOVNA
+  PROBNA
+  GRATIS_PRIVREMENO
+  GRATIS_TRAJNO
+}
+
+enum PeriodPretplate {
+  MJESECNI
+  TROMJESECNI
+  POLUGODISNJI
+  GODISNJI
+  SEZONSKI
+}
+
+enum PlatilacLicence {
+  FIRMA
+  AGENCIJA
+}
+
+model PretplataPaket {
+  id              String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sifra           String
+  primjena_od     DateTime                @default(dbgenerated("((CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Podgorica'::text))::date")) @db.Date
+  agencija_id     String?                 @db.Uuid
+  agencija        Agencija?               @relation(fields: [agencija_id], references: [id], onDelete: Restrict)
+  naziv           String
+  aktivan         Boolean                @default(true)
+  mjesecna_cijena Decimal                @db.Decimal(14, 2)
+  godisnja_cijena Decimal                @db.Decimal(14, 2)
+  cijene_sa_pdv   Boolean                @default(false)
+  max_firmi       Int?
+  max_korisnika   Int?
+  stavke          PretplataPaketStavka[]
+  pretplate       AgencijaPretplata[]
+  napomena        String?
+  created_at      DateTime               @default(now())
+  created_by      String                 @db.Uuid
+  updated_at      DateTime               @updatedAt
+  updated_by      String?                @db.Uuid
+
+  @@unique([sifra, primjena_od])
+  @@index([agencija_id])
+  @@map("pretplata_paketi")
+}
+
+model PretplataPaketStavka {
+  id              String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  paket_id        String         @db.Uuid
+  paket           PretplataPaket @relation(fields: [paket_id], references: [id])
+  usluga          String
+  ukljucena       Boolean        @default(true)
+  /// NULL = neograničeno, 0 = bez uključenih jedinica. Isključena usluga ima kvotu 0.
+  kvota           Int?
+  mjesecna_cijena Decimal        @db.Decimal(14, 2)
+  godisnja_cijena Decimal?       @db.Decimal(14, 2)
+  cijene_sa_pdv   Boolean        @default(false)
+  napomena        String?
+  created_at      DateTime       @default(now())
+  created_by      String         @db.Uuid
+  updated_at      DateTime       @updatedAt
+  updated_by      String?        @db.Uuid
+
+  @@unique([paket_id, usluga])
+  @@map("pretplata_paket_stavke")
+}
+
+// Stari zapisi zadržavaju izvorni tekst paketa. Novi ugovori nose i FK i snimak cijena.
 model AgencijaPretplata {
-  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  agencija_id         String    @db.Uuid
-  agencija            Agencija  @relation(fields: [agencija_id], references: [id])
+  id                  String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id         String                       @db.Uuid
+  agencija            Agencija                   @relation(fields: [agencija_id], references: [id])
   paket               String
-  pocinje_at          DateTime  @db.Date
-  istice_at           DateTime  @db.Date
+  paket_id            String?                   @db.Uuid
+  katalog             PretplataPaket?           @relation(fields: [paket_id], references: [id], onDelete: Restrict)
+  vrsta               VrstaPretplate?
+  period              PeriodPretplate?
+  redovna_cijena      Decimal?                  @db.Decimal(14, 2)
+  ugovorena_cijena    Decimal?                  @db.Decimal(14, 2)
+  iznos_za_naplatu    Decimal?                  @default(dbgenerated()) @db.Decimal(14, 2)
+  cijene_sa_pdv       Boolean?
+  samo_pregled        Boolean                   @default(false)
+  pocinje_at          DateTime                  @db.Date
+  istice_at           DateTime?                 @db.Date
   status              String
   max_firmi           Int?
   max_korisnika       Int?
+  stavke              AgencijaPretplataStavka[]
   napomena            String?
   zadnja_obnova_at    DateTime?
-  obnovio_korisnik_id String?   @db.Uuid
-  obnovio_korisnik    Korisnik? @relation("PretplatuObnovio", fields: [obnovio_korisnik_id], references: [id])
-  created_at          DateTime  @default(now())
-  created_by          String?   @db.Uuid
-  updated_at          DateTime  @updatedAt
-  updated_by          String?   @db.Uuid
+  obnovio_korisnik_id String?                   @db.Uuid
+  obnovio_korisnik    Korisnik?                 @relation("PretplatuObnovio", fields: [obnovio_korisnik_id], references: [id])
+  created_at          DateTime                  @default(now())
+  created_by          String?                   @db.Uuid
+  updated_at          DateTime                  @updatedAt
+  updated_by          String?                   @db.Uuid
 
+  @@unique([agencija_id, id])
   @@index([agencija_id, status])
+  @@index([paket_id])
+  @@index([istice_at])
   @@map("agencija_pretplate")
+}
+
+model AgencijaPretplataStavka {
+  prati_pretplatu  Boolean           @default(false)
+  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id      String            @db.Uuid
+  pretplata_id     String            @db.Uuid
+  pretplata        AgencijaPretplata @relation(fields: [agencija_id, pretplata_id], references: [agencija_id, id], onUpdate: Restrict)
+  firma_id         String?           @db.Uuid
+  firma            Firma?            @relation(fields: [firma_id], references: [id], onDelete: Restrict)
+  usluga           String
+  ukljucena        Boolean           @default(true)
+  /// NULL = neograničeno, 0 = bez uključenih jedinica. Isključena usluga ima kvotu 0.
+  kvota            Int?
+  vrsta            VrstaPretplate
+  period           PeriodPretplate
+  status           String            @default("AKTIVNA")
+  samo_pregled     Boolean           @default(false)
+  pocinje_at       DateTime          @db.Date
+  istice_at        DateTime?         @db.Date
+  redovna_cijena   Decimal           @db.Decimal(14, 2)
+  ugovorena_cijena Decimal           @db.Decimal(14, 2)
+  /// Dodatna mjesta automatizacija koriste cijenu po mjestu × kvotu, bez limita paušalno. GRATIS i isključeno daju nulu.
+  iznos_za_naplatu Decimal           @default(dbgenerated()) @db.Decimal(14, 2)
+  cijene_sa_pdv    Boolean           @default(false)
+  napomena         String?
+  created_at       DateTime          @default(now())
+  created_by       String            @db.Uuid
+  updated_at       DateTime          @updatedAt
+  updated_by       String?           @db.Uuid
+
+  @@index([agencija_id, pretplata_id])
+  @@index([firma_id])
+  @@index([istice_at])
+  @@map("agencija_pretplata_stavke")
+}
+
+model FirmaOfficeLicenca {
+  id                   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id          String          @db.Uuid
+  firma_id             String          @db.Uuid
+  firma                Firma           @relation(fields: [agencija_id, firma_id], references: [agencija_id, id])
+  platilac             PlatilacLicence
+  platilac_agencija_id String?         @db.Uuid
+  platilac_agencija    Agencija?       @relation(fields: [platilac_agencija_id], references: [id], onDelete: Restrict)
+  vrsta                VrstaPretplate
+  period               PeriodPretplate
+  status               String          @default("AKTIVNA")
+  samo_pregled         Boolean         @default(false)
+  pocinje_at           DateTime        @db.Date
+  istice_at            DateTime?       @db.Date
+  redovna_cijena       Decimal         @db.Decimal(14, 2)
+  ugovorena_cijena     Decimal         @db.Decimal(14, 2)
+  iznos_za_naplatu     Decimal         @default(dbgenerated()) @db.Decimal(14, 2)
+  cijene_sa_pdv        Boolean         @default(false)
+  napomena             String?
+  created_at           DateTime        @default(now())
+  created_by           String          @db.Uuid
+  updated_at           DateTime        @updatedAt
+  updated_by           String?         @db.Uuid
+
+  @@index([agencija_id, firma_id])
+  @@index([platilac_agencija_id])
+  @@index([istice_at])
+  @@map("firma_office_licence")
+}
+
+model PosLicenca {
+  id                      String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id             String          @db.Uuid
+  firma_id                String          @db.Uuid
+  firma                   Firma           @relation(fields: [agencija_id, firma_id], references: [agencija_id, id])
+  platilac                PlatilacLicence
+  platilac_agencija_id    String?         @db.Uuid
+  platilac_agencija       Agencija?       @relation(fields: [platilac_agencija_id], references: [id], onDelete: Restrict)
+  pos_register_id         String          @db.Uuid
+  kasa                    PosRegister     @relation(fields: [firma_id, pos_register_id], references: [firma_id, id], onUpdate: Restrict)
+  fiscal_business_unit_id String          @db.Uuid
+  vrsta                   VrstaPretplate
+  period                  PeriodPretplate
+  status                  String          @default("AKTIVNA")
+  samo_pregled            Boolean         @default(false)
+  pocinje_at              DateTime        @db.Date
+  istice_at               DateTime?       @db.Date
+  redovna_cijena          Decimal         @db.Decimal(14, 2)
+  ugovorena_cijena        Decimal         @db.Decimal(14, 2)
+  iznos_za_naplatu        Decimal         @default(dbgenerated()) @db.Decimal(14, 2)
+  cijene_sa_pdv           Boolean         @default(false)
+  napomena                String?
+  created_at              DateTime        @default(now())
+  created_by              String          @db.Uuid
+  updated_at              DateTime        @updatedAt
+  updated_by              String?         @db.Uuid
+
+  @@index([agencija_id, firma_id])
+  @@index([firma_id, pos_register_id])
+  @@index([platilac_agencija_id])
+  @@index([istice_at])
+  @@map("pos_licence")
 }
 
 model KorisnikPravo {
@@ -2175,7 +2363,9 @@ model PosRegister {
   racuni                      FiskalniIzlazniRacun[]
   smjene                      PosSmjena[]
   podrazumijevana_za          PosPodesavanje?        @relation("DefaultPosRegister")
+  licence                     PosLicenca[]
 
+  @@unique([firma_id, id])
   @@unique([firma_id, sifra])
   @@index([agencija_id, firma_id, aktivan])
   @@map("pos_registers")
@@ -4147,6 +4337,21 @@ model MaprImportPodatak {
   @@unique([agencija_id, firma_id, poslovna_godina_id, fiskalni_kljuc], map: "mapr_import_podaci_scope_kljuc_key")
   @@index([firma_id])
   @@map("mapr_import_podaci")
+}
+
+// Dodjela mjesta u kvoti je nezavisna od tehničke konfiguracije.
+model FirmaAutomatizacija {
+  agencija_id  String   @db.Uuid
+  firma_id     String   @db.Uuid
+  usluga       String
+  ukljucena    Boolean  @default(false)
+  ukljuceno_at DateTime @default(now())
+  updated_at   DateTime @updatedAt
+  firma        Firma    @relation(fields: [agencija_id, firma_id], references: [agencija_id, id], onUpdate: Cascade)
+
+  @@id([firma_id, usluga])
+  @@index([agencija_id, usluga, ukljucena, ukljuceno_at], map: "firma_automatizacije_kvota_idx")
+  @@map("firma_automatizacije")
 }
 
 model SepAutomatikaPodesavanje {

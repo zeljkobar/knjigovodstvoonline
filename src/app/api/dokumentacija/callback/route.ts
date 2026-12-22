@@ -1,9 +1,12 @@
+import { accountingWriteDenied } from "@/lib/accounting-write";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { auditLog } from "@/lib/audit";
 import { connectOneDrive } from "@/lib/dokumentacija-onedrive";
 
 export async function GET(request: NextRequest) {
+  const denied = await accountingWriteDenied("DOKUMENTACIJA");
+  if (denied) return denied;
   const user = await getCurrentUser();
   const state = request.nextUrl.searchParams.get("state");
   const code = request.nextUrl.searchParams.get("code");

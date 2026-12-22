@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "crypto";
-import { prisma } from "./prisma";
+import { fiscalPrisma as prisma } from "./prisma";
 import { deliveryAllowed,type DeliveryContext } from "./fiscal-delivery-context";
 import { parseDirectPortalReportFilters,parseDirectPortalReportKind } from "./direct-portal-reports";
 import { loadBoundedFiscalExport } from "./fiscal-export-data";

@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { resolveTemplateAssetCategory } from "@/lib/posting-template";
 
 import { parseTaxClassification } from "@/lib/fixed-assets-tax-groups";
@@ -84,6 +86,7 @@ async function assertFixedAssetPeriodOpen(tx: Prisma.TransactionClient, companyI
 }
 
 export async function createFixedAssetCategory(formData: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
   const user = await requireRole("admin_agencije");
   const workContext = await readWorkContext();
   if (!fixedAssetContextMatches(formData, workContext)) redirectSettings("kontekst_promijenjen");
@@ -185,6 +188,7 @@ export async function createFixedAssetCategory(formData: FormData) {
 }
 
 export async function createFixedAsset(formData: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
   if (!fixedAssetContextMatches(formData, workContext)) redirectNew("kontekst_promijenjen");
@@ -441,6 +445,7 @@ export async function createFixedAsset(formData: FormData) {
 }
 
 export async function createFixedAssetParameter(formData: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
   const assetId = text(formData, "sredstvo_id");
@@ -657,6 +662,7 @@ async function assertFuturePeriodsOpen(tx: Prisma.TransactionClient, companyId: 
 }
 
 export async function saveFixedAssetUsage(formData: FormData) {
+  await requireAccountingWrite("OSNOVNA_SREDSTVA");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const context = await readWorkContext();
   const assetId = text(formData,"sredstvo_id"), usageId = optionalText(formData,"ucinak_id");

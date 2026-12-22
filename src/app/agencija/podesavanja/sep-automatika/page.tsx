@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { saveSepAutomation } from "./actions";
 
 const messages: Record<string, string> = {
+  kvota: "Noćni SEP nije dostupan za firmu. Provjerite dodjelu, slobodna mjesta i postavke u Podešavanjima.",
   nezavrseno: "Prvo završite knjiženje ranije uvezenih SEP računa prije promjene KIF vrste.",
   sacuvano: "Postavke su sačuvane.", revizija: "Postavke su promijenjene. Osvježite stranicu.",
   podaci: "Izaberite sertifikat i aktivnu KIF vrstu sa podešenom šemom i vrstom naloga. Serverski ključ mora biti podešen.",
@@ -23,6 +24,7 @@ export default async function SepAutomationPage({ searchParams }: { searchParams
   ]);
   return <div className="admin-stack">
     <header className="admin-header"><div><p className="eyebrow">Podešavanja</p><h1>SEP automatika</h1><p>Obrada počinje u 04:00, firma po firma. Jedna mjesečna KIF knjiga i jedan proknjižen nalog.</p></div><Link className="secondary-button" href="/agencija/automatski-obradjena-dokumenta">Pregled obrada</Link></header>
+    <Link href="/agencija/podesavanja/automatizacije">Dodjele i preostala mjesta za noćni SEP</Link>
     {query.poruka && messages[query.poruka] ? <p role="status" className="admin-message">{messages[query.poruka]}</p> : null}
     {process.env.SEP_AUTOMATION_ENABLED === "false" ? <p className="admin-message">Noćna obrada je isključena na serveru.</p> : process.env.NODE_ENV !== "production" && process.env.SEP_AUTOMATION_ENABLED !== "true" ? <p className="admin-message">Razvojno okruženje: noćni raspored se pokreće na produkcijskom serveru. Ovdje možete pripremiti postavke.</p> : null}
     <section className="admin-panel"><h2>{firm ? `Postavke — ${firm.naziv}` : "Izaberite firmu u gornjoj traci"}</h2>

@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getSepAdmin } from "@/lib/sep-context";
@@ -7,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { auditLogInTransaction } from "@/lib/audit";
 
 export async function saveSepCertificate(form: FormData) {
+  await requireAccountingWrite("SEP");
   const { user, agencyId, scope } = await getSepAdmin();
   const file = form.get("sertifikat");
   const name = String(form.get("naziv") ?? "").trim();
@@ -35,6 +38,7 @@ export async function saveSepCertificate(form: FormData) {
   redirect(`/agencija/podesavanja/sep?poruka=${result}`);
 }
 export async function removeSepCertificate() {
+  await requireAccountingWrite("SEP");
   const { user, agencyId } = await getSepAdmin();
   await prisma.$transaction(async tx => {
     const changed = await tx.agencijaSepSertifikat.updateMany({

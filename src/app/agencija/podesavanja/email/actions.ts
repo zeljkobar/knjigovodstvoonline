@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditLog } from "@/lib/audit";
@@ -15,6 +17,7 @@ function redirectWithMessage(message: string): never {
 }
 
 export async function saveAgencyEmailSettings(formData: FormData) {
+  await requireAccountingWrite();
   const user = await requireRole("admin_agencije");
   const replyTo = String(formData.get("email_reply_to") ?? "").trim().toLowerCase();
 
@@ -57,6 +60,7 @@ export async function saveAgencyEmailSettings(formData: FormData) {
 }
 
 export async function sendAgencyEmailTestAction() {
+  await requireAccountingWrite();
   const user = await requireRole("admin_agencije");
 
   if (!user.agencija_id) {

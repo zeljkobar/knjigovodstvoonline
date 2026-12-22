@@ -867,7 +867,7 @@ export function InvoiceImportClient({
               ))}
             </div>
           ) : null}
-          <button
+          <button data-accounting-write=""
             type="button"
             disabled={status === "loading" || isReadingQrFiles}
             onClick={() => void importLinks()}
@@ -957,7 +957,7 @@ export function InvoiceImportClient({
                 >
                   Preuzmi CSV izvještaj
                 </button>
-                <button
+                <button data-accounting-write=""
                   className="primary-button"
                   type="button"
                   disabled={
@@ -1049,7 +1049,7 @@ export function InvoiceImportClient({
                 </p>
               </div>
               {suppliersRequiringAccount.length > 1 ? (
-                <button
+                <button data-accounting-write=""
                   className="primary-button"
                   type="button"
                   disabled={status === "loading" || readySupplierCount === 0}
@@ -1089,7 +1089,7 @@ export function InvoiceImportClient({
                       ))}
                     </AccountSearchSelect>
                   </label>
-                  <button
+                  <button data-accounting-write=""
                     className="primary-button"
                     type="button"
                     disabled={

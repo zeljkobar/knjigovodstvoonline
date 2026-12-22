@@ -1,3 +1,5 @@
+import { countedFirms, countedUsers } from "@/lib/agency-capacity";
+import { podgoricaBusinessDate } from "@/lib/subscription-policy";
 import { Suspense } from "react";
 import { IncomingCloudCard, StatementCloudCard } from "./CloudDashboard";
 import Link from "next/link";
@@ -67,19 +69,8 @@ export default async function AgencijaPage() {
   const agencyIncomplete = agencyProfile && missingAgencyFields(agencyProfile).length > 0;
 
   const [brojFirmi, brojRadnika, brojKlijenata, activeCompany] = await Promise.all([
-    prisma.firma.count({
-      where: {
-        agencija_id: user.agencija_id,
-        is_deleted: false
-      }
-    }),
-    prisma.korisnik.count({
-      where: {
-        agencija_id: user.agencija_id,
-        rola: "korisnik_agencije",
-        is_deleted: false
-      }
-    }),
+    prisma.firma.count({ where: { agencija_id: user.agencija_id, ...countedFirms(podgoricaBusinessDate()) } }),
+    prisma.korisnik.count({ where: { agencija_id: user.agencija_id, ...countedUsers } }),
     prisma.korisnik.count({
       where: {
         agencija_id: user.agencija_id,
@@ -303,11 +294,11 @@ export default async function AgencijaPage() {
 
       <section className="metric-grid" aria-label="Statistika agencije">
         <div className="metric">
-          <span>Firmi</span>
+          <span>Aktivne firme</span>
           <strong>{brojFirmi}</strong>
         </div>
         <div className="metric">
-          <span>Radnika</span>
+          <span>Admini i radnici</span>
           <strong>{brojRadnika}</strong>
         </div>
         <div className="metric">

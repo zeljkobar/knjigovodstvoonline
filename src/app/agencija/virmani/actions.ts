@@ -1,6 +1,9 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import type { Virman } from "@prisma/client";
+import { moduleDenied } from "@/lib/module-access";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditLog } from "@/lib/audit";
@@ -60,6 +63,7 @@ function snapshot(order: Virman) {
 }
 
 export async function saveManualPaymentOrder(formData: FormData) {
+  await requireAccountingWrite("VIRMANI");
   const intent = text(formData, "intent");
   const requestedId = optionalText(formData, "id");
   const targetStatus =
@@ -186,6 +190,7 @@ export async function saveManualPaymentOrder(formData: FormData) {
 }
 
 export async function deleteManualPaymentOrder(formData: FormData) {
+  await requireAccountingWrite("VIRMANI");
   const context = await mutationContext("delete");
   const id = text(formData, "delete_id") || text(formData, "id");
   const order = await prisma.virman.findFirst({
@@ -256,7 +261,7 @@ export async function printManualPaymentOrders(formData: FormData) {
   const draftIds = orders
     .filter((order) => order.status === manualPaymentOrderStatuses.draft)
     .map((order) => order.id);
-  if (draftIds.length > 0) {
+  if (draftIds.length > 0 && !await moduleDenied(prisma, context.agencijaId, context.firma.id, ["VIRMANI"])) {
     if (context.godina.zakljucena) go("godina_zakljucena");
     const canUpdate = await hasPermission(context.user, {
       firmaId: context.firma.id,

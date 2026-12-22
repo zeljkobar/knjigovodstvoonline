@@ -1,5 +1,6 @@
 "use client";
 
+import type { ModuleCode } from "@/lib/module-policy";
 import Link from "next/link";
 import { ThemePicker } from "./ThemePicker";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -24,6 +25,7 @@ type AgencyTopBarProps = {
   }>;
   navigation: NavigationItem[];
   permissionKeys: string[];
+  blocked?: ModuleCode[];
   userName: string;
   userRole: SessionUser["rola"];
   years: Array<{
@@ -41,6 +43,7 @@ export function AgencyTopBar({
   firms,
   navigation,
   permissionKeys,
+  blocked = [],
   userName,
   userRole,
   years
@@ -89,7 +92,7 @@ export function AgencyTopBar({
   const section = getSectionFromPath(pathname);
   const currentSection = navigation.find((item) => item.section === section);
   const subItems = currentSection
-    ? getSubNavigation(section, userRole, new Set(permissionKeys))
+    ? getSubNavigation(section, userRole, new Set(permissionKeys), blocked)
     : [];
   const activeSubItem = subItems.find(
     (item) =>

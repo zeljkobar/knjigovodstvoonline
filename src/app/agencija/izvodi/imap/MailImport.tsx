@@ -32,7 +32,7 @@ export default function MailImport({ firmaId, yearId, disabled }: { firmaId: str
     finally { setBusy(false); }
   }
   return <section className="admin-panel" style={{ minWidth: 0 }}>
-    <button type="button" className="primary-button" disabled={busy || disabled} onClick={start}>Uvezi nove izvode iz maila</button>
+    <button data-accounting-write="" type="button" className="primary-button" disabled={busy || disabled} onClick={start}>Uvezi nove izvode iz maila</button>
     {busy && <button type="button" className="secondary-button" onClick={() => { stopped.current = true; setMessage("Zaustavljanje nakon tekuće poruke…"); }}>Zaustavi</button>}
     <p>Uvoz iz svih podešenih izvora, uz provjeru računa firme i duplikata. Primjenjuju se postojeća pravila obrade; knjiženje pokrećete iz Pregleda izvoda.</p>
     {disabled && <p>Za uvoz izaberite otvorenu poslovnu godinu i provjerite pravo unosa izvoda.</p>}

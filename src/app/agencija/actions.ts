@@ -1,5 +1,11 @@
 "use server";
 
+import { CapacityError, withCapacity } from "@/lib/agency-capacity";
+
+import { delegation } from "@/lib/module-delegation";
+import { permissionKey } from "@/lib/permission-policy";
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import bcrypt from "bcryptjs";
 import { withAgencyFiscalIdentity } from "@/lib/platform-fiscal-access";
 import { randomUUID } from "crypto";
@@ -35,11 +41,9 @@ import {
   ACTIVE_COMPANY_COOKIE,
   ACTIVE_YEAR_COOKIE
 } from "@/lib/work-context";
-import { configurablePermissionActions } from "@/lib/permission-policy";
 
 import { clientPermissionsForGroups } from "@/lib/client-permission-policy";
 
-const validActions: readonly string[] = configurablePermissionActions;
 
 const allowedSubjectTypes = [
   "DOO",
@@ -82,6 +86,11 @@ function redirectUsers(
   }
 
   redirect(`/agencija/korisnici?${params.toString()}`);
+}
+
+function handleUserCapacity(error: unknown): never {
+  if (error instanceof CapacityError) redirectUsers("limit_korisnika");
+  throw error;
 }
 
 function redirectCompanies(message: string, firmaId?: string): never {
@@ -284,6 +293,7 @@ async function findAgencyCompany(agencijaId: string, firmaId: string) {
 }
 
 export async function createCompany(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
 
   if (!admin.agencija_id) {
@@ -366,7 +376,7 @@ export async function createCompany(formData: FormData) {
 
   try {
     firma = await prisma.$transaction(async (tx) => {
-      const novaFirma = await tx.firma.create({
+      const novaFirma = await withCapacity(tx, agencijaId, "firms", () => tx.firma.create({
         data: {
           agencija_id: agencijaId,
           naziv,
@@ -396,7 +406,7 @@ export async function createCompany(formData: FormData) {
           pib: true,
           tip_subjekta: true
         }
-      });
+      }));
 
       if (izvrsniDirektor) {
         await tx.firmaOdgovornoLice.create({
@@ -424,7 +434,8 @@ export async function createCompany(formData: FormData) {
 
       return novaFirma;
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof CapacityError) redirectNewCompany("limit_firmi");
     redirectNewCompany("firma_greska");
   }
 
@@ -450,6 +461,7 @@ export async function createCompany(formData: FormData) {
 }
 
 export async function updateCompany(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
 
@@ -518,10 +530,8 @@ export async function updateCompany(formData: FormData) {
   });
 
   const { firma, odgovornoLice } = await prisma.$transaction(async (tx) => {
-    const sacuvanaFirma = await tx.firma.update({
-      where: {
-        id: firmaId
-      },
+    const sacuvanaFirma = await withCapacity(tx, agencijaId, "firms", () => tx.firma.update({
+      where: { id: firmaId, agencija_id: agencijaId, is_deleted: false },
       data: {
         naziv,
         skraceni_naziv: nullableValue(formData, "skraceni_naziv"),
@@ -553,7 +563,7 @@ export async function updateCompany(formData: FormData) {
         tip_subjekta: true,
         status_firme: true
       }
-    });
+    }));
 
     let sacuvanoOdgovornoLice = staroOdgovornoLice;
 
@@ -599,6 +609,9 @@ export async function updateCompany(formData: FormData) {
       firma: sacuvanaFirma,
       odgovornoLice: sacuvanoOdgovornoLice
     };
+  }).catch(error => {
+    if (error instanceof CapacityError) redirectCompanyDetail(firmaId, "limit_firmi");
+    throw error;
   });
 
   await auditLog({
@@ -626,6 +639,7 @@ export async function updateCompany(formData: FormData) {
 }
 
 export async function purgeCompany(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
   const potvrdaNaziva = value(formData, "potvrda_naziva");
@@ -686,6 +700,7 @@ export async function purgeCompany(formData: FormData) {
 }
 
 export async function createBusinessYear(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
   const returnTo = value(formData, "return_to");
@@ -759,6 +774,7 @@ export async function createBusinessYear(formData: FormData) {
 }
 
 export async function toggleBusinessYear(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
   const godinaId = value(formData, "godina_id");
@@ -826,6 +842,7 @@ export async function toggleBusinessYear(formData: FormData) {
 }
 
 export async function createCompanyBankAccount(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
 
@@ -923,6 +940,7 @@ export async function createCompanyBankAccount(formData: FormData) {
 }
 
 export async function setPrimaryCompanyBankAccount(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const racunId = value(formData, "racun_id");
 
@@ -992,6 +1010,7 @@ export async function setPrimaryCompanyBankAccount(formData: FormData) {
 }
 
 export async function toggleCompanyBankAccount(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const racunId = value(formData, "racun_id");
   const aktivan = value(formData, "aktivan") === "true";
@@ -1054,6 +1073,7 @@ export async function toggleCompanyBankAccount(formData: FormData) {
 }
 
 export async function saveCompanyContract(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
 
@@ -1102,11 +1122,14 @@ export async function saveCompanyContract(formData: FormData) {
       agencija_snapshot: !refresh && previous?.agencija_snapshot ? previous.agencija_snapshot : agencyContractSnapshot(agency),
       klijent_snapshot: !refresh && previous?.klijent_snapshot ? previous.klijent_snapshot : clientContractSnapshot(company)
     };
-    const contract = await tx.firmaUgovor.upsert({where:{firma_id:firmaId},
-      create:{firma_id:firmaId,...data,...snapshot,created_by:admin.id},update:{...data,...snapshot}});
+    const contract = await withCapacity(tx, agencijaId, "firms", () => tx.firmaUgovor.upsert({where:{firma_id:firmaId},
+      create:{firma_id:firmaId,...data,...snapshot,created_by:admin.id},update:{...data,...snapshot}}));
     await auditLogInTransaction(tx,{korisnikId:admin.id,agencijaId,firmaId,modul:"agencija.ugovori",
       akcija:previous ? "update" : "create",tipEntiteta:"FirmaUgovor",entitetId:contract.id,
       staraVrijednost:previous,novaVrijednost:contract,napomena:refresh ? "Izričito osvježeni podaci ugovornih strana." : null});
+  }).catch(error => {
+    if (error instanceof CapacityError) redirectCompanyContracts("limit_firmi", firmaId);
+    throw error;
   });
   revalidatePath(`/stampa/ugovori/${firmaId}`);
 
@@ -1131,6 +1154,7 @@ async function findAgencyCompanyForAccountPlan(agencijaId: string, firmaId: stri
 }
 
 export async function createCompanyCustomAccount(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
 
@@ -1222,6 +1246,7 @@ export async function createCompanyCustomAccount(formData: FormData) {
 }
 
 export async function saveCompanyAccountOverride(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
   const kontoId = value(formData, "konto_id");
@@ -1378,6 +1403,7 @@ export async function saveCompanyAccountOverride(formData: FormData) {
 }
 
 export async function deactivateCompanyAccount(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
   const kontoId = value(formData, "konto_id");
@@ -1527,6 +1553,7 @@ export async function deactivateCompanyAccount(formData: FormData) {
 }
 
 export async function restoreCompanyAccount(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
   const firmaKontoId = value(formData, "firma_konto_id");
@@ -1601,6 +1628,7 @@ export async function restoreCompanyAccount(formData: FormData) {
 }
 
 export async function saveDefaultCompanyAccount(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const admin = await requireRole("admin_agencije");
   const firmaId = value(formData, "firma_id");
   const namjena = value(formData, "namjena");
@@ -1721,6 +1749,7 @@ export async function saveDefaultCompanyAccount(formData: FormData) {
 }
 
 export async function createGlobalAccount(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const admin = await requireRole("admin_agencije");
   const sifra = value(formData, "sifra");
   const naziv = value(formData, "naziv");
@@ -1783,6 +1812,7 @@ export async function createGlobalAccount(formData: FormData) {
 }
 
 export async function updateGlobalAccount(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const admin = await requireRole("admin_agencije");
   const kontoId = value(formData, "konto_id");
   const q = value(formData, "q");
@@ -1852,6 +1882,7 @@ export async function updateGlobalAccount(formData: FormData) {
 }
 
 export async function toggleGlobalAccount(formData: FormData) {
+  await requireAccountingWrite("NALOZI");
   const admin = await requireRole("admin_agencije");
   const kontoId = value(formData, "konto_id");
   const q = value(formData, "q");
@@ -1909,6 +1940,7 @@ export async function toggleGlobalAccount(formData: FormData) {
 }
 
 export async function createVatRate(formData: FormData) {
+  await requireAccountingWrite("PDV");
   const admin = await requireRole("admin_agencije");
   const agencijaId = admin.agencija_id;
   const sifra = value(formData, "sifra");
@@ -1978,6 +2010,7 @@ export async function createVatRate(formData: FormData) {
 }
 
 export async function updateVatRate(formData: FormData) {
+  await requireAccountingWrite("PDV");
   const admin = await requireRole("admin_agencije");
   const agencijaId = admin.agencija_id;
   const stopaId = value(formData, "stopa_id");
@@ -2043,6 +2076,7 @@ export async function updateVatRate(formData: FormData) {
 }
 
 export async function toggleVatRate(formData: FormData) {
+  await requireAccountingWrite("PDV");
   const admin = await requireRole("admin_agencije");
   const agencijaId = admin.agencija_id;
   const stopaId = value(formData, "stopa_id");
@@ -2102,6 +2136,7 @@ export async function toggleVatRate(formData: FormData) {
 }
 
 export async function assignCompanyAccess(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const korisnikId = value(formData, "korisnik_id");
   const firmaId = value(formData, "firma_id");
@@ -2191,7 +2226,7 @@ export async function assignCompanyAccess(formData: FormData) {
       glavni_radnik: true,
       access_type: true
     }
-  }));
+  })).catch(handleUserCapacity);
 
   if (!dodjela) { redirectAgencyPath(returnTo, "fiskalni_pristup_admin"); }
 
@@ -2213,6 +2248,7 @@ export async function assignCompanyAccess(formData: FormData) {
 }
 
 export async function removeCompanyAccess(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const id = value(formData, "id");
   const returnTo = value(formData, "return_to");
@@ -2261,7 +2297,7 @@ export async function removeCompanyAccess(formData: FormData) {
       firma_id: true,
       is_deleted: true
     }
-  }));
+  })).catch(handleUserCapacity);
 
   if (!uklonjenaDodjela) { redirectAgencyPath(returnTo, "fiskalni_pristup_admin"); }
 
@@ -2284,6 +2320,7 @@ export async function removeCompanyAccess(formData: FormData) {
 }
 
 export async function createAgencyUser(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
 
   if (!admin.agencija_id) {
@@ -2311,7 +2348,7 @@ export async function createAgencyUser(formData: FormData) {
 
   try {
     korisnik = await prisma.$transaction(async (tx) => {
-      const noviKorisnik = await tx.korisnik.create({
+      const noviKorisnik = await withCapacity(tx, agencijaId, "users", () => tx.korisnik.create({
         data: {
           korisnicko_ime: korisnickoIme,
           email,
@@ -2326,7 +2363,7 @@ export async function createAgencyUser(formData: FormData) {
           korisnicko_ime: true,
           email: true
         }
-      });
+      }));
 
       await tx.pozivnica.create({
         data: {
@@ -2338,7 +2375,8 @@ export async function createAgencyUser(formData: FormData) {
 
       return noviKorisnik;
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof CapacityError) redirectUsers("limit_korisnika");
     redirectUsers("korisnik_greska");
   }
 
@@ -2379,6 +2417,7 @@ export async function createAgencyUser(formData: FormData) {
 }
 
 export async function toggleAgencyUser(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const id = value(formData, "id");
   const aktivan = value(formData, "aktivan") === "true";
@@ -2408,9 +2447,7 @@ export async function toggleAgencyUser(formData: FormData) {
   }
 
   const korisnik = await withAgencyFiscalIdentity(id, agencijaId, null, tx=>tx.korisnik.update({
-    where: {
-      id
-    },
+    where: { id, agencija_id: agencijaId, is_deleted: false, rola: { in: ["korisnik_agencije", "klijent"] } },
     data: {
       aktivan,
       updated_by: admin.id
@@ -2420,7 +2457,7 @@ export async function toggleAgencyUser(formData: FormData) {
       korisnicko_ime: true,
       aktivan: true
     }
-  }));
+  })).catch(handleUserCapacity);
 
   if (!korisnik) { redirectUsers("fiskalni_pristup_admin"); }
 
@@ -2440,6 +2477,7 @@ export async function toggleAgencyUser(formData: FormData) {
 }
 
 export async function assignCompanyToUser(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const korisnikId = value(formData, "korisnik_id");
   const firmaId = value(formData, "firma_id");
@@ -2521,7 +2559,7 @@ export async function assignCompanyToUser(formData: FormData) {
       firma_id: true,
       glavni_radnik: true
     }
-  }));
+  })).catch(handleUserCapacity);
 
   if (!dodjela) { redirectUsers("fiskalni_pristup_admin"); }
 
@@ -2541,6 +2579,7 @@ export async function assignCompanyToUser(formData: FormData) {
 }
 
 export async function removeCompanyFromUser(formData: FormData) {
+  await requireAccountingWrite();
   const admin = await requireRole("admin_agencije");
   const id = value(formData, "id");
 
@@ -2588,7 +2627,7 @@ export async function removeCompanyFromUser(formData: FormData) {
       firma_id: true,
       is_deleted: true
     }
-  }));
+  })).catch(handleUserCapacity);
 
   if (!uklonjenaDodjela) { redirectUsers("fiskalni_pristup_admin"); }
 
@@ -2609,200 +2648,64 @@ export async function removeCompanyFromUser(formData: FormData) {
 }
 
 export async function saveUserPermissions(formData: FormData) {
-  const admin = await requireRole("admin_agencije");
-  const korisnikId = value(formData, "korisnik_id");
-  const firmaId = value(formData, "firma_id");
-  const modul = value(formData, "modul");
-  const akcije = formData.getAll("akcije").map(String);
-
-  if (!admin.agencija_id || !korisnikId || !firmaId || !modul) {
-    redirectUsers("prava_obavezna");
-  }
-
-  const agencijaId = admin.agencija_id;
-  const allowedActions = akcije.filter((akcija) => validActions.includes(akcija));
-
-  const [korisnik, firma] = await Promise.all([
-    prisma.korisnik.findFirst({
-      where: {
-        id: korisnikId,
-        agencija_id: agencijaId,
-        rola: {
-          in: ["korisnik_agencije", "klijent"]
-        }
-      },
-      select: {
-        id: true
-      }
-    }),
-    prisma.firma.findFirst({
-      where: {
-        id: firmaId,
-        agencija_id: agencijaId,
-        is_deleted: false
-      },
-      select: {
-        id: true
-      }
-    })
-  ]);
-
-  if (!korisnik || !firma) {
-    redirectUsers("prava_greska");
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.korisnikPravo.deleteMany({
-      where: {
-        agencija_id: agencijaId,
-        korisnik_id: korisnikId,
-        firma_id: firmaId,
-        modul
-      }
-    });
-
-    if (allowedActions.length > 0) {
-      await tx.korisnikPravo.createMany({
-        data: allowedActions.map((akcija) => ({
-          agencija_id: agencijaId,
-          korisnik_id: korisnikId,
-          firma_id: firmaId,
-          modul,
-          akcija,
-          dozvoljeno: true,
-          created_by: admin.id,
-          updated_by: admin.id
-        }))
-      });
-    }
-  });
-
-  await auditLog({
-    korisnikId: admin.id,
-    agencijaId,
-    firmaId,
-    modul: "agencija.prava",
-    akcija: "set_permissions",
-    tipEntiteta: "Korisnik",
-    entitetId: korisnikId,
-    novaVrijednost: {
-      korisnik_id: korisnikId,
-      firma_id: firmaId,
-      modul,
-      akcije: allowedActions
-    }
-  });
-
-  revalidatePath("/agencija/korisnici");
-  redirectUsers("prava_sacuvana", korisnikId, firmaId, modul);
+  await requireAccountingWrite();
+  return savePermissions(formData, true);
 }
 
 export async function saveUserPermissionMatrix(formData: FormData) {
+  await requireAccountingWrite();
+  return savePermissions(formData, false);
+}
+
+async function savePermissions(formData: FormData, single: boolean) {
   const admin = await requireRole("admin_agencije");
   const korisnikId = value(formData, "korisnik_id");
   const firmaId = value(formData, "firma_id");
-  const selectedPermissions = formData.getAll("prava").map(String);
-
-  if (!admin.agencija_id || !korisnikId || !firmaId) {
-    redirectUsers("prava_obavezna");
-  }
-
+  const moduleName = value(formData, "modul");
+  if (!admin.agencija_id || !korisnikId || !firmaId || (single && !moduleName)) redirectUsers("prava_obavezna");
   const agencijaId = admin.agencija_id;
-  let parsedPermissions = selectedPermissions
-    .map((permission) => {
-      const [modul, akcija] = permission.split(":");
+  const scope = { agencija_id: agencijaId, korisnik_id: korisnikId, firma_id: firmaId };
 
-      return {
-        modul,
-        akcija
-      };
-    })
-    .filter(
-      (permission) =>
-        Boolean(permission.modul) && validActions.includes(permission.akcija)
-    );
-
-  const [korisnik, firma] = await Promise.all([
-    prisma.korisnik.findFirst({
-      where: {
-        id: korisnikId,
-        agencija_id: agencijaId,
-        rola: {
-          in: ["korisnik_agencije", "klijent"]
-        }
-      },
-      select: {
-        id: true,
-        rola: true
-      }
-    }),
-    prisma.firma.findFirst({
-      where: {
-        id: firmaId,
-        agencija_id: agencijaId,
-        is_deleted: false
-      },
-      select: {
-        id: true
-      }
-    })
-  ]);
-
-  if (!korisnik || !firma) {
-    redirectUsers("prava_greska");
-  }
-
-  const isClient = korisnik.rola === "klijent";
-  // The role comes from the database; submitted worker permissions cannot grant
-  // write access to a client. Refuse stale forms instead of clearing their rights.
-  if (value(formData, "matrica") !== (isClient ? "klijent" : "radnik")) {
-    redirectUsers("prava_greska", korisnikId, firmaId);
-  }
-  if (isClient) {
-    parsedPermissions = clientPermissionsForGroups(formData.getAll("pregledi").map(String));
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.korisnikPravo.deleteMany({
-      where: {
-        agencija_id: agencijaId,
-        korisnik_id: korisnikId,
-        firma_id: firmaId,
-        ...(isClient ? { modul: { not: "pos" } } : {})
-      }
+  await prisma.$transaction(async tx => {
+    const target = await tx.korisnik.findFirst({
+      where: { id: korisnikId, agencija_id: agencijaId, is_deleted: false,
+        rola: { in: ["klijent", "korisnik_agencije"] },
+        firme: { some: { firma_id: firmaId, is_deleted: false,
+          firma: { agencija_id: agencijaId, is_deleted: false, aktivan: true } } } },
+      select: { rola: true }
     });
-
-    if (parsedPermissions.length > 0) {
-      await tx.korisnikPravo.createMany({
-        data: parsedPermissions.map((permission) => ({
-          agencija_id: agencijaId,
-          korisnik_id: korisnikId,
-          firma_id: firmaId,
-          modul: permission.modul,
-          akcija: permission.akcija,
-          dozvoljeno: true,
-          created_by: admin.id,
-          updated_by: admin.id
-        }))
-      });
+    if (!target) redirectUsers("prava_greska", korisnikId, firmaId);
+    const client = target.rola === "klijent";
+    if (single ? client : value(formData, "matrica") !== (client ? "klijent" : "radnik")) {
+      redirectUsers("prava_greska", korisnikId, firmaId);
     }
-  });
-
-  await auditLog({
-    korisnikId: admin.id,
-    agencijaId,
-    firmaId,
-    modul: "agencija.prava",
-    akcija: "set_permission_matrix",
-    tipEntiteta: "Korisnik",
-    entitetId: korisnikId,
-    novaVrijednost: {
-      korisnik_id: korisnikId,
-      firma_id: firmaId,
-      prava: parsedPermissions
+    const rights = await delegation(tx, agencijaId, firmaId, client);
+    const editable = rights.editable.filter(p => !single || p.modul === moduleName);
+    const groups = formData.getAll("pregledi").map(String);
+    const keys = new Set(single ? formData.getAll("akcije").map(a => permissionKey(moduleName, String(a)))
+      : client ? clientPermissionsForGroups(groups).map(p => permissionKey(p.modul, p.akcija))
+      : formData.getAll("prava").map(String));
+    const selected = editable.filter(p => keys.has(permissionKey(p.modul, p.akcija)));
+    if (!editable.length || selected.length !== keys.size ||
+        (!single && value(formData, "usluge") !== rights.version) ||
+        (client && groups.some(id => !rights.groups.some(g => g.id === id)))) {
+      redirectUsers("prava_paket", korisnikId, firmaId);
     }
+    // Disabled cells are omitted by HTML. Leave those saved rights untouched.
+    const replace = editable.filter(p => keys.has(permissionKey(p.modul, p.akcija)) ||
+      !rights.reserved.some(r => r.modul === p.modul && r.akcija === p.akcija));
+    const before = await tx.korisnikPravo.findMany({ where: { ...scope, OR: replace },
+      select: { modul: true, akcija: true, dozvoljeno: true } });
+    await tx.korisnikPravo.deleteMany({ where: { ...scope, OR: replace } });
+    if (selected.length) await tx.korisnikPravo.createMany({ data: selected.map(p => ({
+      ...scope, ...p, dozvoljeno: true, created_by: admin.id, updated_by: admin.id
+    })) });
+    await auditLogInTransaction(tx, {
+      korisnikId: admin.id, agencijaId, firmaId, modul: "agencija.prava",
+      akcija: single ? "set_permissions" : "set_permission_matrix", tipEntiteta: "Korisnik",
+      entitetId: korisnikId, staraVrijednost: { prava: before }, novaVrijednost: { ...scope, prava: selected }
+    });
   });
-
   revalidatePath("/agencija/korisnici");
-  redirectUsers("prava_sacuvana", korisnikId, firmaId);
+  redirectUsers("prava_sacuvana", korisnikId, firmaId, single ? moduleName : undefined);
 }

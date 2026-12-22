@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAccountingWrite } from "@/lib/accounting-write";
+
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -43,9 +45,11 @@ async function run(f: FormData, work: (tx: Prisma.TransactionClient, c: ReturnCo
   redirect(`${result ? `${returnPath}/${result}` : returnPath}?poruka=${encodeURIComponent(message)}${anchor}`);
 }
 export async function saveSupplierReturn(f: FormData) {
+  await requireAccountingWrite("ROBNO");
   await run(f, (tx, c) => saveReturnHeader(tx, c, { date: date(f), warehouseId: id(f, "magacin_id"), supplierId: id(f, "dobavljac_id"), calculationId: id(f, "kalkulacija_id", false) || null, originalKufId: id(f, "originalni_kuf_id", false) || null, bookId: id(f, "kuf_book_id", false) || null, creditNumber: text(f, "broj_odobrenja"), note: optional(f, "napomena") }, id(f, "povrat_id", false) || undefined), "Nacrt povrata je sačuvan.");
 }
 export async function saveSupplierReturnLine(f: FormData) {
+  await requireAccountingWrite("ROBNO");
   await run(f, async (tx, c) => {
     const doc = id(f, "povrat_id");
     await saveReturnLine(tx, c, doc, { itemId: id(f, "artikal_id"), quantity: returnDecimal(text(f, "kolicina"), 3), creditPrice: returnDecimal(text(f, "cijena_odobrenja"), 4), vatRateId: id(f, "pdv_stopa_id"), calculationLineId: id(f, "stavka_kalkulacije_id", false) || null }, id(f, "stavka_id", false) || undefined);
@@ -53,6 +57,7 @@ export async function saveSupplierReturnLine(f: FormData) {
   }, "Stavka je sačuvana.", text(f, "stavka_id") ? "#stavke" : "#dodaj-robu");
 }
 export async function deleteSupplierReturn(f: FormData) {
+  await requireAccountingWrite("ROBNO");
   await run(f, async (tx, c) => {
     const doc = id(f, "povrat_id"), line = id(f, "stavka_id", false);
     if (!line && text(f, "potvrda") !== "on") returnFail("Potvrdite brisanje nacrta.");
@@ -61,6 +66,7 @@ export async function deleteSupplierReturn(f: FormData) {
   }, "Nacrt ili stavka je obrisana.", text(f, "stavka_id") ? "#stavke" : "");
 }
 export async function postSupplierReturnAction(f: FormData) {
+  await requireAccountingWrite("ROBNO", "NALOZI");
   await run(f, async (tx, c) => {
     if (text(f, "potvrda") !== "on") returnFail("Potvrdite knjiženje povrata, naloga i negativnog KUF zapisa.");
     return postSupplierReturn(tx, c, id(f, "povrat_id"));

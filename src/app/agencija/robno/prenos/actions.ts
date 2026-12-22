@@ -1,4 +1,6 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
 
@@ -160,6 +162,7 @@ function refresh(id?: string) {
 }
 
 export async function createInventoryTransfer(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const firmaId = text(formData.get("firma_id"));
   const context = await requireTransferContext("create", firmaId, listPath);
   const sourceId = text(formData.get("izvorni_magacin_id"));
@@ -227,6 +230,7 @@ export async function createInventoryTransfer(formData: FormData) {
 }
 
 export async function updateInventoryTransferHeader(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("prenos_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);
@@ -292,6 +296,7 @@ export async function updateInventoryTransferHeader(formData: FormData) {
 }
 
 export async function addInventoryTransferLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("prenos_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);
@@ -380,6 +385,7 @@ export async function addInventoryTransferLine(formData: FormData) {
 }
 
 export async function updateInventoryTransferLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("prenos_id"));
   const lineId = text(formData.get("stavka_id"));
   const firmaId = text(formData.get("firma_id"));
@@ -439,6 +445,7 @@ export async function updateInventoryTransferLine(formData: FormData) {
 }
 
 export async function deleteInventoryTransferLine(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("prenos_id"));
   const lineId = text(formData.get("stavka_id"));
   const firmaId = text(formData.get("firma_id"));
@@ -474,6 +481,7 @@ export async function deleteInventoryTransferLine(formData: FormData) {
 }
 
 export async function deleteInventoryTransfer(formData: FormData) {
+  await requireAccountingWrite("ROBNO");
   const id = text(formData.get("prenos_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);
@@ -515,6 +523,7 @@ export async function deleteInventoryTransfer(formData: FormData) {
 }
 
 export async function postInventoryTransfer(formData: FormData) {
+  await requireAccountingWrite("ROBNO", "NALOZI");
   const id = text(formData.get("prenos_id"));
   const firmaId = text(formData.get("firma_id"));
   const path = detailPath(id);

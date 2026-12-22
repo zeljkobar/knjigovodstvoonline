@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS test runner. */
 // Exercise the real save action with an isolated permission store (no database writes).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -8,31 +9,63 @@ const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 let role = 'klijent';
 let rights = [];
+process.env.SUBSCRIPTION_ACCOUNTING_ENFORCEMENT = 'true';
+const period = { vrsta: 'GRATIS_TRAJNO', status: 'AKTIVNA', pocinje_at: new Date('2020-01-01'), istice_at: null };
+const contract = { ...period, paket_id: 'package', samo_pregled: false,
+  stavke: [{ ...period, usluga: 'ROBNO', firma_id: null, ukljucena: true }] };
+const matches = (where, right) => where.OR.some(p => p.modul === right.modul && p.akcija === right.akcija);
 const prisma = {
+  agencijaPretplata: { findFirst: async ({ where }) => {
+    assert.equal(where.agencija_id, 'agency');
+    return contract;
+  } },
+  posRegister: {
+    findMany: async () => [{ id: 'register' }],
+    findFirst: async () => ({ aktivan: true, fiscal_business_unit_id: 'unit' })
+  },
+  posLicenca: { findFirst: async () => ({ ...period, fiscal_business_unit_id: 'unit' }) },
+  posPodesavanje: { findFirst: async () => ({ id: 'pos' }) },
+  firmaOfficeLicenca: { findFirst: async () => period },
+  fiscalCompanyLink: { findFirst: async () => ({
+    fiscal_api_company_id: 'company', fiscal_environment: 'Test', onboarding_status: 'TEST_ACTIVE', is_suspended: false
+  }) },
   korisnik: { findFirst: async () => ({ id: 'user', rola: role }) },
   firma: { findFirst: async () => ({ id: 'firm' }) },
   korisnikPravo: {
+    findMany: async ({ where }) => rights.filter(right => matches(where, right)),
     deleteMany: async ({ where }) => {
       assert.equal(where.agencija_id, 'agency');
       assert.equal(where.korisnik_id, 'user');
       assert.equal(where.firma_id, 'firm');
-      rights = where.modul ? rights.filter((right) => right.modul === where.modul.not) : [];
+      rights = rights.filter(right => !matches(where, right));
     },
     createMany: async ({ data }) => { rights.push(...data); }
   },
   $transaction: async (fn) => fn(prisma)
 };
+const navigation = { redirect(url) { throw new Error('REDIRECT:' + url); } };
+const loadService = require('../tests/helpers/source-loader.cjs').sourceLoader({
+  '@/lib/prisma': { prisma }, 'next/navigation': navigation,
+  '@/lib/auth': { getCurrentUser: async () => ({ agencija_id: 'agency', rola: 'admin_agencije' }) }
+});
 const mocks = {
   '@/lib/prisma': { prisma },
   '@/lib/auth': { requireRole: async (required) => {
     assert.equal(required, 'admin_agencije'); return { id: 'admin', agencija_id: 'agency' };
   } },
-  '@/lib/audit': { auditLog: async () => {} },
+  '@/lib/audit': { auditLogInTransaction: async (tx, data) => {
+    assert.equal(tx, prisma);
+    assert.equal(data.akcija, 'set_permission_matrix');
+  } },
+  '@/components/AgencyCapacity': { AgencyCapacity: () => null },
+  '@/lib/accounting-write': loadService('src/lib/accounting-write.ts'),
+  '@/lib/module-delegation': loadService('src/lib/module-delegation.ts'),
+  '@/lib/module-policy': loadService('src/lib/module-policy.ts'),
   '../actions': {},
   'react/jsx-runtime': require('react/jsx-runtime'),
   'next/link': { __esModule: true, default: ({ children, ...props }) => React.createElement('a', props, children) },
   'next/cache': { revalidatePath() {} },
-  'next/navigation': { redirect(url) { throw new Error('REDIRECT:' + url); } }
+  'next/navigation': navigation
 };
 function load(file) {
   const filename = path.resolve(file);
@@ -51,31 +84,42 @@ function load(file) {
   return mod.exports;
 }
 const { saveUserPermissionMatrix } = load('src/app/agencija/actions.ts');
-async function save(groups, kind = 'klijent', extra = []) {
+async function save(groups, kind = 'klijent', extra = [], expected = /REDIRECT:.*prava_sacuvana/) {
   const form = new FormData();
   form.set('korisnik_id', 'user'); form.set('firma_id', 'firm'); form.set('matrica', kind);
+  const matrix = await mocks['@/lib/module-delegation'].delegation(prisma, 'agency', 'firm', kind === 'klijent');
+  form.set('usluge', matrix.version);
   groups.forEach((group) => form.append('pregledi', group));
   extra.forEach((right) => form.append('prava', right));
-  await assert.rejects(saveUserPermissionMatrix(form), /REDIRECT:.*prava_sacuvana/);
+  await assert.rejects(saveUserPermissionMatrix(form), expected);
 }
 const keys = () => rights.map((r) => `${r.modul}:${r.akcija}`).sort();
 (async () => {
-  rights = [{ modul: 'pos', akcija: 'create' }, { modul: 'plate', akcija: 'view' }];
+  rights = [{ modul: 'pos', akcija: 'create' }, { modul: 'robno', akcija: 'view' }];
   await save(['partneri', 'pdv'], 'klijent', ['nalozi:post']);
   assert.deepEqual(keys(), ['izvjestaji:view', 'nalozi:view', 'pdv:view', 'pos:create']);
   await save(['pdv']); // Shared reports permission survives disabling partner reports.
   assert.deepEqual(keys(), ['izvjestaji:view', 'pdv:view', 'pos:create']);
-  await save(['robno', 'unknown']);
+  contract.samo_pregled = true;
+  await save(['robno'], 'klijent', [], /REDIRECT:.*samo-pregled/);
+  contract.samo_pregled = false;
+  await save(['robno', 'unknown'], 'klijent', [], /REDIRECT:.*prava_paket/);
+  assert.deepEqual(keys(), ['izvjestaji:view', 'pdv:view', 'pos:create']);
+  await save(['robno']);
   assert.deepEqual(keys(), ['pos:create', 'robno:view']);
   await save(['dokumentacija'], 'klijent', ['dokumentacija:update']);
   assert.deepEqual(keys(), ['dokumentacija:create', 'dokumentacija:view', 'pos:create']);
   await save([]);
   assert.deepEqual(keys(), ['pos:create']);
+  // A client matrix may only replace editable cells, even with a forged worker key.
+  rights.push({ modul: 'plate', akcija: 'view' });
+  await save([], 'klijent', ['plate:update']);
+  assert.deepEqual(keys(), ['plate:view', 'pos:create']);
   const form = new FormData();
   form.set('korisnik_id', 'user'); form.set('firma_id', 'firm'); form.set('matrica', 'radnik');
   form.append('prava', 'nalozi:post');
   await assert.rejects(saveUserPermissionMatrix(form), /REDIRECT:.*prava_greska/);
-  assert.deepEqual(keys(), ['pos:create']);
+  assert.deepEqual(keys(), ['plate:view', 'pos:create']);
   role = 'korisnik_agencije';
   await save([], 'radnik', ['nalozi:view', 'nalozi:post', 'robno:create']);
   assert.deepEqual(keys(), ['nalozi:post', 'nalozi:view', 'robno:create']);

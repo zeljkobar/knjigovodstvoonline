@@ -28,17 +28,20 @@ function GroupCheckbox({ label, values, selected, onToggle }: {
       type="checkbox"
       aria-label={label}
       title={label}
-      checked={checked}
+      disabled={!values.length}
+      checked={values.length > 0 && checked}
       ref={input => { if (input) input.indeterminate = partial; }}
       onChange={event => onToggle(values, event.target.checked)}
     />
   </label>;
 }
 
-export function WorkerPermissionMatrix({ modules, initialPermissions }: {
+export function WorkerPermissionMatrix({ modules, initialPermissions, editable }: {
+  editable: string[];
   modules: string[];
   initialPermissions: string[];
 }) {
+  const allowed = new Set(editable);
   const [selected, setSelected] = useState(() => new Set(initialPermissions));
 
   function toggle(values: string[], checked: boolean) {
@@ -64,7 +67,7 @@ export function WorkerPermissionMatrix({ modules, initialPermissions }: {
                 <th key={module} scope="col">
                   <div>{label}</div>
                   <GroupCheckbox label={`Sva prava za ${label}`}
-                    values={configurablePermissionActions.map(action => permissionKey(module, action))}
+                    values={configurablePermissionActions.map(action => permissionKey(module, action)).filter(key => allowed.has(key))}
                     selected={selected} onToggle={toggle} />
                 </th>
               );
@@ -78,7 +81,7 @@ export function WorkerPermissionMatrix({ modules, initialPermissions }: {
                 <div className="permission-matrix-row-label">
                   {actionLabels[action]}
                   <GroupCheckbox label={`${actionLabels[action]} za sve module`}
-                    values={modules.map(module => permissionKey(module, action))}
+                    values={modules.map(module => permissionKey(module, action)).filter(key => allowed.has(key))}
                     selected={selected} onToggle={toggle} />
                 </div>
               </th>
@@ -91,6 +94,7 @@ export function WorkerPermissionMatrix({ modules, initialPermissions }: {
                         type="checkbox"
                         name="prava"
                         value={value}
+                        disabled={!allowed.has(value)}
                         checked={selected.has(value)}
                         onChange={event => toggle([value], event.target.checked)}
                       />

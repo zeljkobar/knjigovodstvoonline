@@ -197,7 +197,7 @@ export function QuickPartnerCreateModal({
           <button disabled={isSaving} type="button" onClick={onClose}>
             Odustani
           </button>
-          <button disabled={isSaving} type="button" onClick={() => void submit()}>
+          <button data-accounting-write="" disabled={isSaving} type="button" onClick={() => void submit()}>
             {isSaving ? "Čuvam..." : "Sačuvaj partnera"}
           </button>
         </div>

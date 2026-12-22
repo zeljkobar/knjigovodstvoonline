@@ -1,8 +1,11 @@
 "use server";
+
+import { requireAccountingWrite } from "@/lib/accounting-write";
 import { revalidatePath } from "next/cache";
 import { importPayrollIrmsEmployees, type IrmsEmployeeSelection } from "@/lib/payroll-irms-import";
 
 export async function importSelectedIrmsEmployees(firmId: string, yearId: string, selections: IrmsEmployeeSelection[]) {
+  await requireAccountingWrite("PLATE", "IRMS");
   try {
     const result = await importPayrollIrmsEmployees(firmId, yearId, selections);
     revalidatePath("/agencija/plate");

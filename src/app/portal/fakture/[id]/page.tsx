@@ -29,6 +29,7 @@ const viewPermissions = [
 ];
 
 const messages: Record<string, string> = {
+  office_licenca: "OFFICE licenca nije aktivna za izdavanje novih računa. Obratite se administratoru.",
   avans: "Provjerite fiskalnu konfiguraciju, PIB kupca i iznos avansa.",
   kreirana: "Nacrt je otvoren. Dodajte i sačuvajte stavke računa.",
   sacuvana: "Stavke i serverski obračun fakture su sačuvani.",

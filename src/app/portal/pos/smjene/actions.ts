@@ -1,11 +1,12 @@
 "use server";
 
+import { canStartSale } from "@/lib/fiscal-sale-subscription";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { auditLog } from "@/lib/audit";
 import { requireDirectPortalContext } from "@/lib/direct-portal";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma as prisma } from "@/lib/prisma";
 
 const shiftsPath = "/portal/pos/smjene";
 const maxOpeningCashCents = BigInt("99999999999999");
@@ -71,6 +72,9 @@ export async function openPortalPosShift(formData: FormData) {
     redirect(`${shiftsPath}?poruka=iznos`);
   }
 
+  if (!await canStartSale(prisma, { agencijaId, firmaId: context.firma.id }, { modul: "pos", kasaId: registerId })) {
+    redirect("/portal/pos?poruka=pos_licenca");
+  }
   const openingCash = centsToDecimal(openingCashCents);
 
   let result:

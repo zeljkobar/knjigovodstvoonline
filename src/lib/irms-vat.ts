@@ -1,3 +1,4 @@
+import { requireAccountingAgency } from "./accounting-restriction";
 import "server-only";
 import { createHash } from "node:crypto";
 import { prisma } from "./prisma";
@@ -14,7 +15,7 @@ export type VatTransferInput={firmId:string;yearId:string;returnId:string;month:
 const digest=(s:string)=>createHash("sha256").update(s).digest("hex");
 async function access(input:VatTransferInput){
   if(!input||!Number.isInteger(input.month)||input.month<1||input.month>12)throw new IrmsError("INVALID_PERIOD");
-  const pdv=await requirePdvContext("export"),irms=await getIrmsCompany(input.firmId);
+  const pdv=await requirePdvContext("export"),irms=await getIrmsCompany(input.firmId, "live");
   if(pdv.firma.id!==input.firmId||pdv.poslovnaGodina.id!==input.yearId||pdv.poslovnaGodina.zakljucena||pdv.user.id!==irms.user.id||pdv.agencijaId!==irms.agencyId||!await hasPermission(pdv.user,{firmaId:input.firmId,modul:"pdv",akcija:"update"}))throw new IrmsError("ACCESS_CHANGED");
   const data=await prisma.pdvPrijava.findFirst({where:{id:input.returnId,agencija_id:irms.agencyId,firma_id:input.firmId,poslovna_godina_id:input.yearId,pdv_period:{mjesec:input.month}},include:{pdv_period:true,stavke:{orderBy:{redosljed:"asc"}}}});
   if(!data||data.pdv_period.status==="LOCKED")throw new IrmsError("VAT_LOCAL_LOCKED");
@@ -46,6 +47,7 @@ export async function saveIrmsVat(input:VatTransferInput,plan:VatPlan,localHash:
     const year=await tx.poslovnaGodina.findFirst({where:{id:input.yearId,firma_id:input.firmId,zakljucena:false}}),period=await tx.pdvPeriod.findFirst({where:{id:context.data.pdv_period_id,firma_id:input.firmId,agencija_id:context.agencyId,status:{not:"LOCKED"}}});
     if(!year||!period)throw new IrmsError("VAT_LOCAL_LOCKED");
     const beforeWrite=async()=>{
+      await requireAccountingAgency(prisma, context.agencyId, context.firm.id, "IRMS", "PDV");
       const fresh=await access(input);
       if(fresh.scope!==context.scope||fresh.firm.pib!==context.firm.pib||fresh.localHash!==localHash||fresh.cert.id!==context.cert.id||fresh.cert.updated_at.getTime()!==context.cert.updated_at.getTime())throw new IrmsError("ACCESS_CHANGED");
       if(!attempted){await auditLog({korisnikId:context.user.id,agencijaId:context.agencyId,firmaId:input.firmId,modul:"pdv",akcija:"IRMS_VAT_TRANSFER_STARTED",tipEntiteta:"PdvPrijava",entitetId:input.returnId,novaVrijednost:{period:context.periodCode,xml_hash:localHash,postojeca_prijava:plan.id,podnosenje:false}});attempted=true;}

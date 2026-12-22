@@ -37,9 +37,9 @@ export function CloudStatements({ rows, firmaId, yearId, bankId, canImport }: {
 
   return <>
     {canImport && <div className="table-actions">
-      <button className="secondary-button" disabled={!!progress || !available.some(row => selected.includes(row.id))}
+      <button data-accounting-write="" className="secondary-button" disabled={!!progress || !available.some(row => selected.includes(row.id))}
         onClick={() => void importRows(available.filter(row => selected.includes(row.id)))}>Uvezi izabrane</button>
-      <button className="primary-button" disabled={!!progress || !available.length}
+      <button data-accounting-write="" className="primary-button" disabled={!!progress || !available.length}
         onClick={() => void importRows(available)}>Uvezi sve nove ({available.length})</button>
     </div>}
     <p role="status">{progress ? `Obrađeno ${progress.done} od ${progress.total}` :

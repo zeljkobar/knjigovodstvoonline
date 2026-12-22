@@ -10,6 +10,7 @@ import { retrySepAutomation } from "@/app/agencija/podesavanja/sep-automatika/ac
 const path = "/agencija/automatski-obradjena-dokumenta";
 const statuses: Record<string, string> = { PENDING: "Čeka obradu", RUNNING: "U toku", DONE: "Završeno", REVIEW: "Potrebna provjera" };
 const messages: Record<string, string> = {
+  kvota: "Noćni SEP nije dostupan za firmu. Provjerite dodjelu, slobodna mjesta i postavke u Podešavanjima.",
   zakazano: "Firma je dodata u red. Obrada počinje nakon 04:00, kada dođe na red.",
   iskljuceno: "Prvo uključite SEP automatiku za ovu firmu u podešavanjima.",
   u_toku: "Obrada firme je već u toku.", podaci: "Nije moguće ponoviti izabranu obradu. Osvježite pregled."
