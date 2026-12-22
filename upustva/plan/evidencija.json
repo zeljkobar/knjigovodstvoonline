@@ -1,5 +1,5 @@
 {
-  "datum": "2026-12-19",
+  "datum": "2026-12-22",
   "notion_url": "https://app.notion.com/p/43bee1fcb95881aa8cbdff58d0220f96",
   "notion_database": "43bee1fc-b958-81b7-b2a0-d79623b39b58",
   "notion_data_source": "collection://43bee1fc-b958-81a8-906b-000b5bcd60db",
@@ -840,6 +840,19 @@
           "dopunjeno_datum": "2026-12-19",
           "pregled_ekrana": 15,
           "posebne_situacije": 6
+        },
+        {
+          "oznaka": "UP-051",
+          "naziv": "Upravljanje pretplatama i licencama",
+          "prioritet": "P1",
+          "publika": "Samo administrator platforme",
+          "obuhvat": "Paketi, GRATIS, limiti, moduli, automatizacije, OFFICE, POS, istek i obnova.",
+          "pristup": "admin",
+          "status": "Završeno",
+          "pdf": "upustva/admin/UP-051_Upravljanje_pretplatama.pdf",
+          "zavrseno_datum": "2026-12-22",
+          "broj_stranica": 7,
+          "verzija": "1.0"
         }
       ]
     }

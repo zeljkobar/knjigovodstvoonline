@@ -14,5 +14,6 @@ export function SubscriptionMenu() {
     <Link href="/admin/pretplate?tab=agencije">Agencije i izuzeci</Link>
     <Link href="/admin/pretplate/licence">OFFICE i POS licence</Link>
     <Link href="/admin/pretplate?tab=istorija">Istorija promjena</Link>
+    <Link href="/admin/pretplate/uputstvo">Uputstvo za pretplate</Link>
   </details>;
 }

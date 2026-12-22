@@ -65,3 +65,62 @@ test('povratak iz pomoći vodi gosta na prijavu a korisnika u njegov prostor', a
     assert.equal(response.headers.get('location'), user ? '/portal' : '/');
   }
 });
+
+test('UP-051 is absent from public search and all public file variants', async () => {
+  assert.equal(guides.findUserGuide('up-051'), undefined);
+  assert.deepEqual(guides.searchUserGuides('UP-051'), []);
+  for (const query of ['', '?format=html', '?format=pdf&preuzmi=1']) {
+    assert.equal((await get('UP-051', query)).status, 404);
+  }
+  // Even an accidentally published alias cannot point into the admin folder.
+  const alias = sourceLoader({ '@/lib/user-guides': { findUserGuide: () => ({
+    code: 'UP-999', pdf: 'upustva/plan/../admin/UP-051_Upravljanje_pretplatama.pdf'
+  }) } })('src/app/pomoc/[oznaka]/fajl/route.ts');
+  assert.equal((await alias.GET(new Request('http://localhost/pomoc/UP-999/fajl'),
+    { params: Promise.resolve({ oznaka: 'UP-999' }) })).status, 404);
+});
+
+test('UP-051 checks current admin access on every page, iframe and download request', async () => {
+  let session = null;
+  let active = true;
+  const loader = sourceLoader({
+    '@/lib/session': { readSession: async () => session },
+    '@/lib/prisma': { prisma: { korisnik: { findFirst: async ({ where }) => {
+      assert.equal(where.aktivan, true);
+      assert.equal(where.is_deleted, false);
+      if (!active) return null;
+      return { id: where.id, rola: where.rola, agencija: { aktivan: true, is_deleted: false } };
+    } } } },
+    'next/navigation': { redirect(url) { throw Error('redirect ' + url); } }
+  });
+  const page = loader('src/app/admin/pretplate/uputstvo/page.tsx').default;
+  const route = loader('src/app/admin/pretplate/uputstvo/fajl/route.ts');
+  const file = query => route.GET(new Request('http://localhost/admin/pretplate/uputstvo/fajl' + query));
+  for (const role of [null, 'klijent', 'korisnik_agencije', 'admin_agencije', 'admin']) {
+    session = role && { korisnikId: 'demo', rola: role };
+    if (role === 'admin') assert.ok(await page());
+    else await assert.rejects(page(), /redirect/);
+    for (const query of ['', '?format=html', '?format=pdf&preuzmi=1']) {
+      const response = await file(query);
+      assert.equal(response.headers.get('cache-control'), 'private, no-store');
+      if (role !== 'admin') {
+        assert.equal(response.status, 404);
+        assert.doesNotMatch(await response.text(), /UP-051|PREMIUM|%PDF/);
+      } else {
+        assert.equal(response.status, 200);
+        if (query === '?format=html') {
+          assert.match(response.headers.get('content-security-policy'), /sandbox/);
+          assert.match(await response.text(), /Upravljanje pretplatama i licencama/);
+        } else {
+          assert.equal(response.headers.get('content-type'), 'application/pdf');
+          assert.match(response.headers.get('content-disposition'), query ? /^attachment/ : /^inline/);
+          assert.equal((await response.text()).slice(0, 5), '%PDF-');
+        }
+      }
+    }
+  }
+  assert.equal((await file('?format=../plan')).status, 404);
+  active = false;
+  await assert.rejects(page(), /redirect/);
+  assert.equal((await file('')).status, 404);
+});

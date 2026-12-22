@@ -1,5 +1,9 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-22 — Administratorsko uputstvo UP-051 (lokalno)
+
+U meniju Pretplate dodato je [uputstvo za upravljanje pretplatama i licencama](src/app/admin/pretplate/uputstvo/page.tsx). Dostupno je samo ulozi administratora platforme. U evidenciji je 51 uputstvo, od kojih 50 ostaje javno. HTML i PDF imaju po sedam stranica sa demonstracionim primjerima.
+
 ## 2026-12-22 — Pretplate i licence u produkciji
 
 - Verzija `e3b560f` je na produkciji. Svih 157 migracija je primijenjeno. Obje provjere pretplata i licenci su uključene poslije probne obnove i provjere dodijeljenih prava.

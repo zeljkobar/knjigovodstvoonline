@@ -13,7 +13,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ ozna
   try {
     const root = await realpath(path.join(process.cwd(), "upustva"));
     const filename = await realpath(path.resolve(process.cwd(), guide.pdf.replace(/\.pdf$/, `.${format}`)));
-    if (!filename.startsWith(root + path.sep)) return new Response("Uputstvo nije pronađeno.", { status: 404 });
+    if (!filename.startsWith(root + path.sep) || filename.startsWith(path.join(root, "admin") + path.sep)) {
+      return new Response("Uputstvo nije pronađeno.", { status: 404 });
+    }
     const file = await readFile(filename);
     const headers: Record<string, string> = { "Content-Type": format === "pdf" ? "application/pdf" : "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache", "Content-Disposition": `${query.get("preuzmi") === "1" ? "attachment" : "inline"}; filename="${guide.code}.${format}"` };
     if (format === "html") {

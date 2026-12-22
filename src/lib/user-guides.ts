@@ -13,7 +13,8 @@ export type UserGuide = {
 // Public documentation only: unfinished entries and internal planner files are never served.
 export const userGuides: UserGuide[] = inventory.cjeline.flatMap(section =>
   section.items.flatMap(item => {
-    if (item.status !== "Završeno" || !("pdf" in item) || typeof item.pdf !== "string") return [];
+    if ("pristup" in item || item.status !== "Završeno" || !("pdf" in item) ||
+        typeof item.pdf !== "string" || item.pdf.startsWith("upustva/admin/")) return [];
     return [{ code: item.oznaka, title: item.naziv, section: section.cjelina,
       description: item.obuhvat, audience: item.publika, pdf: item.pdf,
       date: "zavrseno_datum" in item ? String(item.zavrseno_datum) : "" }];

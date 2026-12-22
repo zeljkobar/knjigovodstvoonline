@@ -1,5 +1,9 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-22 — UP-051, upravljanje pretplatama i licencama
+
+Pripremljeni su HTML i PDF, obnovljen je plan i upisana je samo evidencija u Notion. Provjereni su prikaz svih stranica i odbijanje javnih linkova. Testovi provjeravaju stranicu i datoteke za gosta, klijenta, radnika, administratora agencije, aktivnog i deaktiviranog administratora platforme. Bez izmjena baze i objave.
+
 ## 2026-12-22 — Produkcijsko uključivanje pretplata i licenci
 
 - Obnovljena privatna kopija u izdvojenom PostgreSQL-u na serveru. Na kopiji i potom u produkciji prošlo šest migracija i provjera prava. Nakon uključivanja kontrola ponovljena je provjera režima rada, nulte naplate, odvojenih licenci i dostupnosti aplikacije. Nijedan stvarni račun nije izdat radi testa.

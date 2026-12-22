@@ -97,11 +97,11 @@ Pored 46 stavki ostaju stvarne provjere već napisanog koda. Potvrditi noćni SE
   ovih funkcija još nije dogovoren. Implementacija nije dio dopune uputstava.
 
 - Centar za pomoć i nova prijava su lokalno završeni. Pri narednoj isporuci
-  uključiti `upustva/` sa gotovim HTML/PDF datotekama; nove završene stavke
-  postaju dostupne kroz `upustva/plan/evidencija.json`.
+  uključiti HTML i PDF za UP-051 uz zaštićene admin rute. Nakon objave provjeriti
+  pristup administratora i odbijanje direktnih linkova za goste.
 
 
-- Korisnička uputstva: svih 50 planiranih uputstava UP-001 do UP-050 završeno.
+- Završena su javna uputstva UP-001 do UP-050 i privatno UP-051 za administratora platforme.
   Nakon promjena programa dopunjavati odgovarajući PDF/HTML i status u
   `upustva/plan/evidencija.json`, zbirnom planu i postojećoj Notion evidenciji.
 
