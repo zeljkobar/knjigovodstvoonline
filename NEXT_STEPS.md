@@ -96,13 +96,15 @@ Pored 46 stavki ostaju stvarne provjere već napisanog koda. Potvrditi noćni SE
   `sljedeci_korak_implementacija`, i istoj Notion evidenciji. Prioritet između
   ovih funkcija još nije dogovoren. Implementacija nije dio dopune uputstava.
 
-- Centar za pomoć i nova prijava su lokalno završeni. Pri narednoj isporuci
-  uključiti HTML i PDF za UP-051 uz zaštićene admin rute. Nakon objave provjeriti
-  pristup administratora i odbijanje direktnih linkova za goste.
+- [x] Usklađivanje 60 vodiča i razdvajanje pristupa završeno lokalno.
+  [Zapisnik i otvoreni nalazi](zadaci/17_Plan_uskladjivanja_60_korisnickih_uputstava.md).
+- [ ] Poslije objave provjeriti javnih 55 i zaštićene vodiče, stari javni UP-050,
+  postojeću prečicu za UP-051, pravi pristup administratora agencije i odjavu.
+- [ ] N05 i N06 ponoviti u izdvojenom okruženju. Provjeriti štampu nacrta virmana
+  u režimu pregleda i promjenu podrazumijevane kase sa različitim magacinima.
+  Poslovni predlozi N02–N14 ostaju zasebni od izrade uputstava.
 
-
-- Završena su javna uputstva UP-001 do UP-050 i privatno UP-051 za administratora platforme.
-  Nakon promjena programa dopunjavati odgovarajući PDF/HTML i status u
+- Poslije promjene programa ažurirati odgovarajući PDF/HTML i status u
   `upustva/plan/evidencija.json`, zbirnom planu i postojećoj Notion evidenciji.
 
 - Navigacija, IRMS i raniji padovi PDF/osnovna sredstva/mail testova riješeni.

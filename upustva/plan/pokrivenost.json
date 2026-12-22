@@ -1,15 +1,15 @@
 {
-  "verzija": 1,
-  "datum": "2026-12-19",
-  "metoda": "Statički pregled svih page.tsx ruta i njihovih uvezenih UI komponenti, uz pregled postupaka i graničnih slučajeva. Demonstracioni prikazi bez poslovnih upisa. Nije izvršavanje svih kombinacija prava, podataka i odgovora spoljnih servisa.",
-  "broj_ruta": 309,
-  "broj_tema": 203,
+  "verzija": 2,
+  "datum": "2026-12-22",
+  "metoda": "Statički pregled ruta, komponenti, prava i poruka. Provjera pristupa uputstvima je odvojena od poslovnih postupaka. Primjeri su demonstracioni. Pregled ne potvrđuje rad spoljnih servisa.",
+  "broj_ruta": 317,
+  "broj_tema": 230,
   "izvori": {
     "src/app/page.tsx": "1efb43d644b6fe2cb057f3bbe57e894fbef1df25d41e6c8cd3ac76e44eed9b22",
     "src/app/klijent/pdv/page.tsx": "d49df31189c91a8a5ff92257fbf0001fa0b59345fe12697dd4f8783bab209c7b",
     "src/app/agencija/pdv/_components.tsx": "cd348ace952152c10ae7ea954952376c574dc86dd632bbef4c84ff169ca3b38d",
     "src/app/agencija/_components/inventory-report-utils.ts": "b0b70e111a8f5a2cb01734959779abe800ad04a9b58a628c8d62cde58dfb2850",
-    "src/app/agencija/robno/_shared.tsx": "ffcf709b8f3e298b05fa9f4c7e64819e82ece683446451421b755d40d967db3d",
+    "src/app/agencija/robno/_shared.tsx": "4e72f9e98c2cb1556b656acf9ae7b700f798a9f09937cb766894db5e9ef4a125",
     "src/app/klijent/page.tsx": "154a37cffd5ccbc302f62340653fd89cda42a22116686ad49548f7aa7ac7ca06",
     "src/app/klijent/robno/sifarnici/page.tsx": "946e61ee564bc2f14805374bea187bbfaab6b8fefdd57c56758f374f22c92f2d",
     "src/app/klijent/robno/kartica-artikla/page.tsx": "474b2f647e3f7768ee9e2d2ba0cca8d62bf14f96a0c730850aeda839e1764733",
@@ -25,45 +25,45 @@
     "src/app/klijent/izvjestaji/[tip]/kartica/page.tsx": "78b2945115d744392d25ea28690558cda847e21f5a2ccae30601af7a4b5da6b4",
     "src/components/ClientPartnerCardTable.tsx": "14ce364bea8c7f469a63ae17736f0892b9d1a964e9fe6a62bc63958a64c2e503",
     "src/app/klijent/dokumentacija/page.tsx": "051fd7effc665fb1d0b966953053da4980c9f05910f317358b824e738051be15",
-    "src/components/DokumentaUpload.tsx": "a128f4e1fecd790fde7d7d644452e864654fcafd3f429fad5d4ba4391c3fb528",
+    "src/components/DokumentaUpload.tsx": "473cbd50d5db285093f3ce2dd6b850534dcdd009ff3343c66670057495dc56f7",
     "src/components/InvoiceQrUpload.tsx": "44d299e1283116c982294a2998dfcf2e5dcaa8c2fb7dedff8a32e3b0c6b218d8",
     "src/app/nalog-deaktiviran/page.tsx": "a7f44745306011683966d2425f0aae49fade816b70b0a37b16ea5f1895cbd594",
     "src/app/postavi-lozinku/page.tsx": "0af17a1797faab07665aa2047a8d3a780702e6ee5d4d767dbaea3fcd5b5b45df",
-    "src/app/admin/page.tsx": "3f052943d526f29da7d7c119c10d8e3c172a5db60055420d6c0aa11ba0c9ff7e",
+    "src/app/admin/page.tsx": "8e795053be5c69f7f010786e38e59bcb3b9b1f079a8254be871cffef0c8b45f4",
     "src/app/admin/backup/page.tsx": "45ba488b1637ff4399fde1f922b94d04fa0974f6e3bbde0942b9d5a6818638a9",
-    "src/app/agencija/pdv/prijava/page.tsx": "b407a44c3111ad368f28955f661715bb2e8f995a170b5a429613810ea802b374",
+    "src/app/agencija/pdv/prijava/page.tsx": "f35a6152dc90dc4bacab1499c01e3bbf44bd1891d1f8426bd642cf6d6a744997",
     "src/components/PdvReturnForm.tsx": "0e22998c3eb610ba8dd197201b709574da77313d273e93441801a9de83cd0a4c",
-    "src/components/IrmsVatTransfer.tsx": "9c93488851e4ee43d71e26de94b48e63c3252b3f25f64fb404b7419fe21af927",
+    "src/components/IrmsVatTransfer.tsx": "c7552d8eb304e204df3fb90c7635a00b4cb968a022d362ce2a41805e360a8ff6",
     "src/app/admin/fiskalizacija/usaglasavanje/page.tsx": "9e2b25c09e3a44ebcf8e83165b93487c158d2cde465537da5243aed4d6e0cc1f",
     "src/app/admin/fiskalizacija/pregledi.tsx": "709ba30f5f4266402d820d6e52e7a729b377ed6c05efd8b26c93a8bca7fc9c93",
-    "src/app/admin/agencije/page.tsx": "d23008886409bab20a6a520256effec4d4506183f62dfd59cf974c37ece48be3",
+    "src/app/admin/agencije/page.tsx": "72280130022b573402a60042c7946903e4f059ce11adfca9406b571c77653709",
     "src/components/Pagination.tsx": "a9c8d8ebc1ef1796779557d13f377c706c36420d91485219fd75baa3dd9237f7",
     "src/app/agencija/irms/page.tsx": "aafe01373da9ddec8ed6fb09d5a3a092c0fa15e5b6c7ed7942d43438c1873017",
     "src/app/agencija/pdv/ulazni/page.tsx": "5143b96f98aad49d26fb6daefe50faa3034e5a21df7933db87f67114ef3f9a86",
     "src/app/agencija/pdv/page.tsx": "6e06a7201dd2c2785be1aa93550efbd0ca64216d3e94b8bc63929197dd200070",
     "src/app/admin/fiskalizacija/usaglasavanje/[invoiceId]/page.tsx": "bc2faf99c4aaad53ca5510b1d01e49842d0f7c6fd999cb21bdce789c23aeafbd",
     "src/app/admin/fiskalizacija/page.tsx": "4f64b939661bbfe6b3309b0bf2248cac1aabc6c5f2145dcabb064b0ff727110b",
-    "src/app/admin/fiskalizacija/[firmaId]/page.tsx": "50bc4358bf599453e75f345f7824e7be53cfc3d0834861e6a4c0c315da31a45a",
+    "src/app/admin/fiskalizacija/[firmaId]/page.tsx": "725446f49f929421e77ce1bf8597a3d1fd5c713131aba4e40b1a319876962f15",
     "src/app/admin/fiskalizacija/[firmaId]/sep-import.tsx": "a15e4ed679e6d278230db92313148a29c04057ee89c5dc041bf5e5d20ac30194",
     "src/app/agencija/irms/obaveze/page.tsx": "b9e5b7cfe3df2199b6cf51685f32a3537f2fc99818ed50db8b7625d092cd0167",
     "src/app/agencija/dokumentacija/page.tsx": "a2e1b7401fefe913d58b28dc58986e1f1f645ce3846dfaf3ceee34297830c051",
     "src/components/RemoveIncomingDocument.tsx": "f70da1fb8d86351fb9418c848642073e39222f3e7af1a06e00c9f4001e4d3de5",
-    "src/components/DokumentaKufImport.tsx": "ba3a9fad58c975fe56bd6089ac1de9ac082125d804d0576c155e1504d8eb27ed",
+    "src/components/DokumentaKufImport.tsx": "5a6d9182cd91c7f31220d3523207da58366e7f84885c6d23cc034f1517bfcae6",
     "src/app/agencija/robno/otpis/page.tsx": "de371533030311fa689b2fe066da24a2293b66f5264f2cf812cd11306ee54943",
     "src/app/agencija/pdv/izlazni/page.tsx": "2094dd1226343b98fa45584474a29f24d5dad715d7a4c6b641d205c1a006f43f",
     "src/app/agencija/plate/kopiranje/page.tsx": "8e8891de545e8f953228a6055b69824b6f2498c1fb1de7598e8b068cf7c06541",
-    "src/app/agencija/plate/kopiranje/PayrollCopyForm.tsx": "126bc5d6ac9929911149b78217dd89ac9635e4c0e405f23e4593f9e8d06450e0",
+    "src/app/agencija/plate/kopiranje/PayrollCopyForm.tsx": "a3d66d458731eace733ad14a99d505e8fa9ec0170de586cf9e7f3309a7126620",
     "src/app/agencija/plate/page.tsx": "0f497dcbb9e3df7143096810ebf45f35d5b879d1fb3b6c888a159b974addb0a3",
     "src/app/agencija/plate/TerminationFields.tsx": "37479a79335eeeee9df211f484e337485db256b253b969802ab57d209ae79273",
     "src/app/agencija/plate/EmploymentFields.tsx": "b29b29f68aad46cfb2b7d32aee08babfe0eee837d5b510215f0a29e582239902",
     "src/app/agencija/plate/_shared.tsx": "01a322384ddeff6cf15e15634eaab957b53f1dfc23be3f2bd4dee6b6efb8008c",
     "src/app/admin/fiskalizacija/dijagnostika/page.tsx": "5dd265be068a7572bc1002095a7074c57d2d2d226526efa74d22dc85022d6c10",
-    "src/app/admin/fiskalizacija/[firmaId]/pos/page.tsx": "72e3b95d0b5dcf1f07dbfd409997b45e9473ccf3e602a9d5d69ed65183da3814",
-    "src/components/PosSetupForm.tsx": "383817b806feae84653aadd8306bd6c42f576514e29d04ce2ec3d859ee82eb30",
+    "src/app/admin/fiskalizacija/[firmaId]/pos/page.tsx": "78dcbdb79189b04e1dd60459173205adb804e401a5f2291d6039a0ad4e253ddc",
+    "src/components/PosSetupForm.tsx": "5f2b8c05b5d8da0a212d6f5c0902f7e2952879d0539332db3ad618d878fee7f3",
     "src/app/agencija/dokumenta-za-obradu/page.tsx": "d29ccce47f948339bdcc4e24932a406d5f4a1b0a02b85a1eecbbc2919b4a3236",
     "src/app/agencija/irms/prijave/page.tsx": "b520524185b5dc8932f01c164f5fe06f2e285f046a0042661bfcf873837ff5ad",
     "src/app/agencija/irms/prijave/IrmsReturnsPage.tsx": "70c301f6c7c71478500d2e52e11c0e51f16604b073a5d13e8f1cbf565469b741",
-    "src/app/agencija/irms/prijave/ReturnsPreview.tsx": "33ed60a7f94f36826845fbc66d82c0ea2518701f77e0f6b8d62e7ef460b2b778",
+    "src/app/agencija/irms/prijave/ReturnsPreview.tsx": "a145789afdaeb22172fdb5389c9f9b4ef7c04cae30302b3b1bd9e9f702468111",
     "src/app/agencija/robno/otpis/[id]/page.tsx": "248094f4452e9250fcf99c11850c1b89758e16a3c57c483dfd261306f53f32e1",
     "src/app/agencija/pdv/podesavanja/page.tsx": "041116efd5bb751418b34af55f74d3e03f418fa6028938b494c5396ebd64a633",
     "src/components/PostingTemplateNotice.tsx": "77be76a47bb089dfe4e49c768a9f5c6bb97a65430117b44bdac34c8871f5e8f0",
@@ -78,9 +78,9 @@
     "src/app/agencija/plate/ugovori/radna-mjesta/page.tsx": "b1ec44114c1dfc12253a0bce2e91855d624a5a82ba54f43171129f5e419b159e",
     "src/app/admin/radna-mjesta/JobPositionList.tsx": "57a5dbe7ba7ec02395f0eead641281fc9aa477faf29dc2d1ce012ef1eb30f392",
     "src/app/agencija/pdv/arhiva/page.tsx": "494a0e3c67ca14646a3cd4ec854576fa6e595e459aa807f36678fa343fc9a914",
-    "src/app/agencija/robno/nova-izlazna-faktura/page.tsx": "48f5505e1a041c8aa6c15ae712dd89b00cd5ba4c1901dcdb9e8241449417dc5a",
+    "src/app/agencija/robno/nova-izlazna-faktura/page.tsx": "bbc2967fc287dd5186569d14b4f4e9a08f84fdb2fad5643fcc428db44362cfdb",
     "src/components/PartnerSearchInput.tsx": "2249d6704e0cb9c0fc939937eeff42ff7824c28febd1301981c1c5293b04f9dc",
-    "src/components/QuickPartnerCreateModal.tsx": "04b4a0a4cdd119161f64a7824bdfa4ca5c8bcfaf63ff5872a18b93bb73050c14",
+    "src/components/QuickPartnerCreateModal.tsx": "a1fa2908f80d09e36a3d5f487b7dfb9209b6ed0353a81b4a3b2b58c6f5426985",
     "src/app/agencija/irms/prijave/[vrsta]/page.tsx": "28d749cbddb6cd9c161d7755cea90cf14873edc5e3e57c3354fc30b010fb6800",
     "src/app/admin/fiskalizacija/racuni/page.tsx": "9857eb29de2bbaa3946f2ff9d4955372c4d42cfc8c707ce5dbd550489373ac05",
     "src/app/admin/fiskalizacija/aplikacije/page.tsx": "7265df0bc5eb6a225a6e822b35a67035d65dd19387da3754430b5efa72fe5297",
@@ -107,7 +107,7 @@
     "src/app/agencija/robno/page.tsx": "cdbd37d6b0e3911a4b47f99b56ac67dc8e24ecf3e1b754b2f63f37f37de5e2d7",
     "src/app/agencija/statistika/page.tsx": "cc1dda32a539d61349087212beb67663421f0df4b43b630fd21af8736434363b",
     "src/app/stampa/kuf/page.tsx": "58c9907db3edc1eb4f694d38948acd05726bab2e5b39f6ee9b87abceecde8f14",
-    "src/app/agencija/page.tsx": "d037084a3ab5f481db57f8a9dc8ab8fee9e747635aff3283474d7a0d03d75ed7",
+    "src/app/agencija/page.tsx": "ac6ed5e30b543045ce0c8bba3fb14bed5bc538bcf0e03047bed80bdfff41a7f1",
     "src/app/agencija/CloudDashboard.tsx": "dc0de820dc83122223992a96bb1b8b594fd3b79463810f7e339dafc04fb8e19a",
     "src/app/agencija/plate/obrasci/m4/page.tsx": "37b43d617e7bd96a2f8c1012d64dca9cc8f78d6c829238bc76d221149a20a71c",
     "src/app/stampa/zavrsni-racun/statisticki-aneks/page.tsx": "5f48c8f59d954651c66f2565630f77b3f61945e472e1c6bd57ff0f4783fc05c9",
@@ -122,10 +122,10 @@
     "src/app/agencija/irms/osiguranici/InsuredTable.tsx": "3f15537e04f1b5f093722551506742bffee6ed17ef25810cbf9477114a553fc3",
     "src/app/agencija/robno/popis/[id]/page.tsx": "f835d67e9617003498c7b04c39ca8eac5e2590bd4a9e0cc11e6a411056709ad9",
     "src/app/portal/dostava/page.tsx": "e49b02f22c83bfe0cdae00a3cdc25c0ca01863e83758e2d68021537bdfe3bc2f",
-    "src/components/FiscalDeliveryPage.tsx": "4f03e429188b8cc349ceb153a85eb797a67c4093cda65ded755b0444bb037ee3",
-    "src/components/DeliveryCompose.tsx": "ead0c5f2c19c20104d7c871bfb3469088a58a180dd6c70744da72231d5a11825",
+    "src/components/FiscalDeliveryPage.tsx": "002bfbd3325bd01e093bf6980d6414734ab462854d11ec4778dd4e5274d91d86",
+    "src/components/DeliveryCompose.tsx": "6d292e100dd3d365264de5c9266e4feb4299321afa353a3e9c86d75b31c5225b",
     "src/app/agencija/plate/obrasci/ioppd/page.tsx": "6de614944bf8ed3ab8e14aeadc5dbe246113636003a86c1ff2e1f09383e12270",
-    "src/components/IrmsIoppdTransfer.tsx": "8a90153c0c39418e9330f46f43f06aad700fa3d37d96a45063eb3b2ebe5230c1",
+    "src/components/IrmsIoppdTransfer.tsx": "5a6d4e31d690fda5e40d2f63d4f9399d4db1393396a40f12d21640c35b14d3d6",
     "src/app/stampa/avans-umanjenje/[id]/page.tsx": "d302d4367634faae6692f0f64f7c3e9a299111870eaafa2d3c9e9211a84e7f8d",
     "src/components/AdvanceSettlementPrint.tsx": "448e8b0ed0b5d2ab6003545e1a1f8f88ba31b428a681d6398f96db38af8f8066",
     "src/app/agencija/upozorenja/page.tsx": "dc9824f493e49b5c0eef755e70aec7447f8790e4cf6322f961c87a15ec2b63a5",
@@ -137,10 +137,10 @@
     "src/app/stampa/portal/avans-umanjenje/[id]/page.tsx": "365592879e154fa2aebb79bd60bea91e4daa768ba6c1f1bc2f4323160e156e3a",
     "src/app/portal/[...sekcija]/page.tsx": "2b76d89904fee8d73b215e5b6933ee27fb796ad36dda5b9835ad684f1148468c",
     "src/app/agencija/robno/prenos/page.tsx": "3250cb51678895b0db61bdf723be2faf787afb3e66f8dacb45928543f3348691",
-    "src/app/agencija/automatski-obradjena-dokumenta/page.tsx": "157644387dea8765582dbc55af65cae88d3f06cd7b2694ca5c229dc648140116",
+    "src/app/agencija/automatski-obradjena-dokumenta/page.tsx": "7b7bc69ab937e5122bc8def4f0f9d575e0fb42b3e5fbc5d16b57350d528160d9",
     "src/app/agencija/irms/analiticka-kartica/page.tsx": "fcb8f5ffe356c9217f8a545a0670a1b64169cc1aa8606460627a4a05aec711ff",
     "src/app/portal/kupci/page.tsx": "e5d13bf8e908bb21de576de695228d8f94783741fc66fb9c7e4fbc9003b0226f",
-    "src/app/portal/_actions/catalog.ts": "8ea69bfd85a32d5a7a825f12d879a246852133a1d9b80ac449905e9d8b3c4091",
+    "src/app/portal/_actions/catalog.ts": "bcbd54972d41697ac339969f869604e4ff7fbadb3c348ba040c7960895e482de",
     "src/app/agencija/robno/prenos/[id]/page.tsx": "1b8ff92498d814725ff1378ba184ba44e83e1889aa346ba4eead906843ae5d3e",
     "src/app/admin/sajt/page.tsx": "53de43c31e75419b4c167425f1814bd57cae3cca07a0760cd902e406c0f2f62d",
     "src/app/stampa/osnovna-sredstva/prodaja/[id]/page.tsx": "bdbb3a0fff79c9e74b0073d05c76feb6ac486688e29859705017e8c359e47cf5",
@@ -163,7 +163,7 @@
     "src/app/agencija/blagajna/putni-nalozi/PostTravelButton.tsx": "33377bdb2697d78e93f8a5ce1176aa6b7be1e9ef48c03aedb1b1fec66c6af4d7",
     "src/app/agencija/robno/promet/page.tsx": "7ba30df30f0c2c5f6a3bc57702bacbf5a3436d8257844f4a05bbff9d647cc1f5",
     "src/app/portal/kupci/novi/page.tsx": "02e2afeb540b72a55f6bcd8c422a3e0a7524e4d7b2ef531b7adec9282fa22b59",
-    "src/app/agencija/virmani/page.tsx": "ff8121b6c6c7929323de7281857412f719e254299fb233ebf758e17ffc9d8c0b",
+    "src/app/agencija/virmani/page.tsx": "55d9c6119c628bc341514eba013d64df536706486e263c569a0abe18cc6301b0",
     "src/components/ManualPaymentOrderEditor.tsx": "92344ddf39b9dd2ccf39fadcb34fd5bada86c3b041b77ac776d554674f4380dc",
     "src/app/portal/page.tsx": "3da1bc59251251407809582d289fb2622b9bfaa040570adddf3d98222fd67608",
     "src/app/stampa/portal/racuni/[id]/termalni/page.tsx": "c98f2a3fc9dd5d9297adc359dc97d54fb11803905ea9c1c9f9bd83b9c2bf12df",
@@ -226,21 +226,21 @@
     "src/app/agencija/nalozi/pocetno-stanje/page.tsx": "b0fb1bd8624f871f381848098f008e3b83c97238ad92c028385a9e82d2efa423",
     "src/app/agencija/izvjestaji/kartica-artikla/page.tsx": "38e45ef47702796e4582ecc488ddbe5015b4d7fabd8d8fe1f9ec92dacd252295",
     "src/app/stampa/kartica-konta/page.tsx": "5e613368f6aa824c4b6dda28f2ee683eb17292e6f76ff5516a65d59909c24585",
-    "src/app/portal/pos/page.tsx": "a1f06bc23e8be9e1d324183ffdbef251617e96f3dd77d5668b002b82f18c1c28",
-    "src/app/agencija/pos/PosTerminal.tsx": "42441442a0d119f0e2b61b5602a82b256341351a3c6e91dd9440199bab1082b2",
+    "src/app/portal/pos/page.tsx": "4f9039c8790fa06a3b6d64283d437b4ea33caa6fb477c9676f340d4154e24546",
+    "src/app/agencija/pos/PosTerminal.tsx": "0393162d922390c454eeed6d895058fe1158f2641054262bf1d6dd4a34635f84",
     "src/components/PortalAutoPrint.tsx": "ca979886f0789c12a51fd18256a10d9f5ad03da430b39c95ed112a5540d4bc4b",
     "src/app/agencija/robno/kalkulacije/page.tsx": "0e0de64a4268583ac2274733bc3b34f52bb7000088fd92588ef9e369cf9a202c",
     "src/components/MaprCalculationCreateForm.tsx": "9f432a199137b0386b280fcd9307a6772ee0709500d12e83ba20c8959141819a",
     "src/app/agencija/plate/radna-mjesta/page.tsx": "5ad6ae8a9e28ad02c84e2f4393e493045732124ccdf7accff1bf6ad2d7fa7c94",
     "src/app/stampa/pos/promet/page.tsx": "52bd46b6e44d335a632527d872ccb32bd695cd105efbd6155e95d582b7f35f56",
     "src/app/agencija/nalozi/pocetno-stanje/uvoz/page.tsx": "7c5eb4b875b6189d30e5985946f0f5d2fd485baf51cd06d9281c928fa56d7c20",
-    "src/app/agencija/nalozi/pocetno-stanje/uvoz/OpeningImportForm.tsx": "5e317cef5dafa94de56c390b1ab6ad3c07c85cb7be0cbff51ef2a5fb574eb2cd",
+    "src/app/agencija/nalozi/pocetno-stanje/uvoz/OpeningImportForm.tsx": "6e94caa0fe54c87becbe8708849788f9b0036856a1098f8e4d8a8f76bd660bfb",
     "src/app/stampa/robno/otpis/[id]/page.tsx": "90551cbd2560792bac0eaa79017774a89ca5f1b960e6e3d81b9c30cfb967bffe",
     "src/app/agencija/izvjestaji/kartice-konta/page.tsx": "36d6c852c0ed1f514559e0828b281dd54ef184a7568a6ce3b46cd15109b41d95",
     "src/app/agencija/robno/kalkulacije/[id]/page.tsx": "71621c5825afd2f4910e310508f3a40efd8c38dfb04dfe82b5a7b1983b21d50f",
     "src/components/CalculationLineEntryForm.tsx": "3f990dc2b24bd9dd9f44873c97ef7dfe73e956fd9d3612a3fb4982cc3f330a45",
     "src/components/CalculationItemPicker.tsx": "feaa3ddc3a24034614317dc9362c177af7c2bd687e0531d48eecd03616061998",
-    "src/components/QuickItemCreateModal.tsx": "76cd2e25c69d0088c43f6cf3c8ede7683eeac4cc4bf8e9a1b149f91d7f241b40",
+    "src/components/QuickItemCreateModal.tsx": "3e4bb9e885fc91fcbc989fd8ca1a8b40731c48ca050b316ddb4091534f6a581e",
     "src/app/portal/pos/smjene/page.tsx": "279ea333fbdf5dbe5db11007adc81fb51b256dc5e714370b97d7c7edb6726e20",
     "src/app/stampa/pos/racuni/[id]/page.tsx": "93ec58689f4ba547eda34918aa85fe855f56b213e8436a3a3427c93ed9982ac1",
     "src/app/portal/racuni/page.tsx": "a4ddd5211aef9084a01ed499d7b07902fcbf1f49da7ba2f1dfddf5065e2c801c",
@@ -249,7 +249,7 @@
     "src/app/agencija/nalozi/dnevnik-knjizenja/page.tsx": "138d964a7c34334b94b2f9bfe0bf8ef704150638bb9c443ad84a95b4b3ffe56f",
     "src/components/PostingJournalTable.tsx": "1c46360ab6fd30830339c63dfbe8d7106e61ec1005db900f6039f834f49e792d",
     "src/app/agencija/nalozi/page.tsx": "b5c7974f62fce2c24fb7894cc7bde9267c36b2235b6b7a4941c1d3dab54052cc",
-    "src/app/portal/podesavanja/page.tsx": "6f7c22ff9c618829d896cad070506c337c2a3d83e37279b96c5d3269f478197a",
+    "src/app/portal/podesavanja/page.tsx": "f97c04d2ce8b528ece535f6ada93530d2ff8b1f925466ee859c4c7b95f426fd9",
     "src/app/portal/racuni/[id]/page.tsx": "a75912449adff6bb36b9d5f9d4e6c89b9c6d91d892d1e66e41e123a412bad4c4",
     "src/app/agencija/izvjestaji/dobavljaci/page.tsx": "04b463cdcfac0cc6a4c6cc6669600ff1d6ae5e7d1b71faf496516116ca13cc36",
     "src/app/agencija/nalozi/[id]/page.tsx": "1cfffe60941bb62af9878e78289a86c2f29ecb45b27777988869479e230632c0",
@@ -265,8 +265,8 @@
     "src/app/agencija/osnovna-sredstva/page.tsx": "ac33fad1871b4a38851cf00991ef538e80685cc1bb142af0d50c6be47dc9ab9e",
     "src/app/agencija/izvjestaji/ios/page.tsx": "a17c365dada585f617e7994a4fa5602bbb9ffd8c0ef457e4fafb0092860de91e",
     "src/components/IosPartnerSelection.tsx": "7cb2e5578be62f15986726d7caafcf13d168cc85f703afff25727434d746ea2f",
-    "src/app/agencija/korisnici/page.tsx": "c548274d718e45a18d58a7afd54eab9de1f9b4af9599a2447302907ef8576a6a",
-    "src/app/agencija/korisnici/WorkerPermissionMatrix.tsx": "176b72ae107b80ed3650106bb354ba7cf4ccb9db643d3ff214bd691c5672578d",
+    "src/app/agencija/korisnici/page.tsx": "3db640f82eb49e5793f9da73bfde2b441567e37c508ec6dbec0229381f06d79a",
+    "src/app/agencija/korisnici/WorkerPermissionMatrix.tsx": "d0233668ea34c2698cc325ef890918e0ca33988b23c7ff1f39eb2b851922e826",
     "src/app/portal/izvjestaji/kupci/page.tsx": "faa104a1eabae6b97625d919fad1268c70199974d8e105468d7c3c7e11b1862f",
     "src/components/FiscalBuyerReportPage.tsx": "f3d9f7c8fe5fd597af7d5d519993cd05a09f74315c806cf171061922ae725970",
     "src/components/DirectPortalReportFilters.tsx": "01ecc625da17c20fd1565e0ff3f70c95301320204ef8713a71ceaffc22e1ff17",
@@ -274,8 +274,8 @@
     "src/app/agencija/robno/grupe/page.tsx": "bcbf0ffcbe77294474ba69ecb0981bff5177680096f4efd7223ad5a046d7b070",
     "src/app/agencija/nalozi/partneri/page.tsx": "dfb78e42ddc3923daa7a6195f0616e9394fe5907986a1eb2afcb79dbe654fcbd",
     "src/app/agencija/nalozi/partneri/PartnerStatusForm.tsx": "34dc08d87d4078594047096f0b94c6cb7ffcac5124e4bd27be205c74821fe3fb",
-    "src/app/portal/fakture/[id]/page.tsx": "f10b15212327335c90b4b3984f2240e746de3cd7be55f603bc9dddd567db3a06",
-    "src/components/InvoiceAdvancePanel.tsx": "d95ddad94edf1dd2d45d57db70b553f82d317dbf69c2528bd1df1759603a03b5",
+    "src/app/portal/fakture/[id]/page.tsx": "75de137be8ff19b936e8d26f068b8182962eb98fef9ef5a12f67a5f1218652e5",
+    "src/components/InvoiceAdvancePanel.tsx": "d2e1fe62be3751a932ff7582a4f07b10d984a7dbe8ba89053500295ef104d247",
     "src/components/OutgoingInvoiceLinesEditor.tsx": "6b81aff5418d5ae4900175a3e09a11b717e8b30ed3ae28331028f3a860b35a63",
     "src/app/agencija/izvjestaji/finansijski/page.tsx": "580391f2cbf06ebec8d9d49ef2cf898ddeee7f2b8bf291df4e278e16807a44c8",
     "src/app/agencija/osnovna-sredstva/[id]/page.tsx": "5cb9cbbce75156a4a8e5c22d033feee1e0baa65b3c4676425ec4207ee0580e4a",
@@ -284,7 +284,7 @@
     "src/app/stampa/robno/popis/[id]/page.tsx": "5bc82df56a4243dc57a28c5833e7e5ac6d36e7c997685d94002265dc2dd8e6fb",
     "src/app/agencija/izvjestaji/plate/page.tsx": "9bfeeb1a1bb3a14df571c4cf59df1720d5f92694cabd285a75f827b9f292bd98",
     "src/app/agencija/korisnici/prava/page.tsx": "ddc09f4bd2f6f7f4fe2c809a694266c6c2f1a0d635bd0a1bd2a0b8ee3c6d937b",
-    "src/app/portal/fakture/nova/page.tsx": "b2e462da5849422360545608faa2fe88a0fe36eb05b8442edc0d462721efd547",
+    "src/app/portal/fakture/nova/page.tsx": "91dc656ba836bd4c40cb6e883340ff97903dc10edcd40375779e512620811742",
     "src/app/agencija/nalozi/vrste/page.tsx": "2f7c183058c1bfc7c643574ab3a38404c56004febf887cb5cd6b8e5d89b09003",
     "src/components/JournalTypesManager.tsx": "661eb68f8a9e23217af25958a30a94a3d44fb6e5d2fcef9f780304b3bedb6abf",
     "src/app/agencija/robno/nivelacija/page.tsx": "57ee7f257eb154dc8e4a7a2bb71a57334a577d8f1db0d2c8b8dfccc8f06b9045",
@@ -293,7 +293,7 @@
     "src/app/agencija/osnovna-sredstva/[id]/prodaja/page.tsx": "ad3f269b4f717f61779eea5dc18cbebdc6fe64270e424c6ead6c94d8ecc161cd",
     "src/components/KifTaxLinesForm.tsx": "58fcf19f3461badd809dac1501a8bbc01b4bf0b9a0925293ffa16e1b479626ea",
     "src/app/agencija/robno/izlazne-fakture/page.tsx": "5b35dcc7ac5424f3c1d766bb25b7592dc3e1840e3bd1c7a31b0d97f4ebfcf4fe",
-    "src/app/agencija/robno/_components/SalesInvoiceList.tsx": "ea1dbfd73ad9a7a385a4bf908a7ad74ffef812c940a104f545fddceed3154dfa",
+    "src/app/agencija/robno/_components/SalesInvoiceList.tsx": "fe1b2b5c2ab398e486c18a8b6ae66aec98a3c48c830955fed9af93161f87fdc0",
     "src/app/agencija/robno/nivelacija/[id]/page.tsx": "27c56c8bc4b867c950377ca0b050f55153c903a790e3b85336738490613c5ad4",
     "src/app/agencija/nalozi/zatvaranje-stavki/page.tsx": "17a30f52bff02ffd3f48f8a8769cbff05ad3e7dd7e19ae3d8f14222744bb1f14",
     "src/components/SettlementFilters.tsx": "2d4b2982d344e05fdb002151dd0242d01c6454d8fc7fa2bdb936f8205825f485",
@@ -305,8 +305,8 @@
     "src/app/portal/izvjestaji/placanja/page.tsx": "c8da00e670583959c8169f9c1aa2f9bd44d6459c0007b6d88fd35e0b6770c420",
     "src/components/DirectPortalReportDocuments.tsx": "66a98ba72b84803daafb53f7af74386795b4521176986c751651a68043d30818",
     "src/app/agencija/firme/poslovne-godine/page.tsx": "c1562dc066cfe32decf8549bbd90ff732d53a08843753a3042687661c5a952c3",
-    "src/app/agencija/firme/page.tsx": "4b854bf420362b92af01ca1d685124d9e894c999f9dbbe080e4c4a6b13db97a1",
-    "src/app/agencija/robno/izlazne-fakture/[id]/page.tsx": "d3e49d133ea4c7263e039b86a9aa4bc68c3634e6a15d8125041ed5051641a675",
+    "src/app/agencija/firme/page.tsx": "2a565024c755f386a40716cbda8d0179ca8e1698d68f82ad049276fe4f3beff8",
+    "src/app/agencija/robno/izlazne-fakture/[id]/page.tsx": "415acab79aa6d90f49f66c477d55dd427f51aec8b153fc5d990b3879b45af0aa",
     "src/app/agencija/nalozi/kupci-dobavljaci/page.tsx": "ef196fe77811e20b4dd720f61ee1de15301d38153bef3d3d30880c9d2fc59a46",
     "src/app/agencija/robno/magacini/page.tsx": "dd6fad80155787812b179b1abb790fb57d72b4b87ed6ab7014fd9ebc63f8eeab",
     "src/app/agencija/podesavanja/email/page.tsx": "707218008717429edeeb82bed2fe3c8f75e111629779e6effbd7ec092f69891b",
@@ -315,19 +315,19 @@
     "src/app/agencija/izvodi/BankStatementImportForm.tsx": "2eb470afce8ecd10063c119214cd9fc50d22011315c412facb5ecf2a5bd0f9b2",
     "src/components/BankStatementPartnerInput.tsx": "a434eb95f4d5494c4acb5f915f6445f08e549c9b425f7ae3bdf31c9fa8630ef2",
     "src/app/agencija/osnovna-sredstva/obracuni/page.tsx": "da8f6d56dc10558016c03d808a6d26d48b66c0fce7bd94b1cd8ab5898e3676c7",
-    "src/app/agencija/firme/[id]/page.tsx": "af6016e1dabaf3aa8b58714d08ba1d978242939b24503432ac5ab1b7cc428dfc",
+    "src/app/agencija/firme/[id]/page.tsx": "470cad4da8d9800e01f91e6b930debfe3ad4a6654210f807e7e8f02847a1b2ea",
     "src/components/DeleteCompanyForm.tsx": "710c7231205176fa980636d7318bc1bce7e5f007053fe2d01c022b618b2fd4e5",
     "src/app/portal/izvjestaji/artikli/page.tsx": "f9b06c333bb7cdf595a9d0c4033a3b8e0069ddf6aeb4b79ac0deded6e8118519",
     "src/app/agencija/racuni/import/page.tsx": "8e65915f2c4f036259fbab278bd97d8678903c6fafad2ba21442f861f374d3e0",
-    "src/components/InvoiceImportClient.tsx": "9e95a627fd9664c41ec7e8a72516433ee503c16512f6c615a47bd6fad51a9ec1",
-    "src/app/agencija/robno/izlazne-fakture/[id]/storno/page.tsx": "98a20aa38b158a09124977271c0f4807c5c851390dfa5150c59ded2703f450c4",
+    "src/components/InvoiceImportClient.tsx": "69aa82b04f3f899812582513cef8a724edef531145a5420ab6126350554dfea1",
+    "src/app/agencija/robno/izlazne-fakture/[id]/storno/page.tsx": "f17dc590e94e543809ba0db699eb46cd916a90422df61344eceb8307c686ebf9",
     "src/app/stampa/robno/povrat-dobavljacu/[id]/page.tsx": "2e2ed5e6654cda757496656a5fae773e4c84ffa3370518d874722d6276d5b456",
     "src/app/agencija/robno/avansni-racuni/page.tsx": "e3a2fa12ecedc9f2086c10bfe31023e86e9d3261721e0a9ee3604d2d01994fee",
     "src/app/agencija/nalozi/zamjena-konta/page.tsx": "6c9a3132a6f1150c02140ada3c6c66d5368387579458b7cd14715280f430aa24",
     "src/app/agencija/nalozi/zamjena-konta/ReplacementForm.tsx": "d7b2960f348345e92d654890379a7224599d61463194a4bf6be1ba87ae10ea5f",
     "src/app/agencija/podesavanja/sifarnici/page.tsx": "d0bf89f692873e472749162c980ff607d964ccad61d2a03f68427435f119b374",
     "src/app/agencija/podesavanja/page.tsx": "18a3696b564efcede1ecfa3c526b9fc116e4a7e7a20a790c0db0a3aa58a8eaac",
-    "src/app/agencija/firme/ugovori/page.tsx": "d4452097e3017ec2d310e3fe972d781d0d860c3ff9bb759f1355960ba334afee",
+    "src/app/agencija/firme/ugovori/page.tsx": "8d7ab78fe747c9947d11beaa085f9424eb9859788bbf43858ee53d109134859f",
     "src/app/agencija/firme/ugovori/ContractPaymentTerms.tsx": "01652252d9c4b55c5841e9dfb0d6c51250be02ed05ab43b962720eb9b4cb87ca",
     "src/app/agencija/racuni/neproknjizeno/page.tsx": "3b99d99947dbe22e48601c30cd1d4e24b76251e962d4c4bd9049c535043eda54",
     "src/app/agencija/robno/lager/page.tsx": "f66fd57ee157c02c8c97d5e18867bcd5b2ee312141521daa819c7b5bcaa6a5b1",
@@ -335,7 +335,7 @@
     "src/app/agencija/nalozi/novi/page.tsx": "59e091c0d046d1165b292aeeb2eddd6386fe35ef513981da72cc99a4acba975b",
     "src/app/agencija/bilansi/page.tsx": "7f1ed1fd439d66c0a26eb931a9aaeec0073979e36028b29391bd818eb9472104",
     "src/app/portal/izvjestaji/promet/page.tsx": "968b3d9d42fb586c8209e17a47d9ab6bf90b7868bdb6d7ca8574702f947c1f5c",
-    "src/app/agencija/podesavanja/sep-automatika/page.tsx": "7cfc0aef1314cb3ba524c41e46ef245bd70f6c8ec3c04ae39d29733b4117aedb",
+    "src/app/agencija/podesavanja/sep-automatika/page.tsx": "25080931705fac1f990da7a3f36f67a51a17dc1344a3a9b0b4762c767a87a276",
     "src/app/agencija/izvodi/[id]/nalog/page.tsx": "000637259674b9fd6913b1d19ec2906d08929eeb340ea40f2859fc87cf56b11b",
     "src/components/ManualBankJournalForm.tsx": "cc97a9b3bbcbdd8f1dd16e17c0ce0492be62c52cf1c7c80d7937aff4391093cc",
     "src/app/agencija/racuni/podesavanja/page.tsx": "f0c80d23f1e6d6ec2255e365c92fd22dace6ba0b4358dd109bee085b608b8151",
@@ -351,16 +351,16 @@
     "src/components/KifBookForm.tsx": "e4fef2ab2d426ad22d8b248c6d09f7c5e7148bf451ca75419708b12cf4f46224",
     "src/app/agencija/osnovna-sredstva/poreska-amortizacija/page.tsx": "50e2a1ab5c6e43dfe4066bec228e3a03ae58f9eac0f9f9b582fd81109073f83c",
     "src/components/fixed-assets/TaxInputsForm.tsx": "5dd1bd60a17afa6449bf8d2a894a64c1941fece7b327e9f1496befab4887b57f",
-    "src/app/agencija/pos/obrada/page.tsx": "2d74bd0e208c138554f6c88cd6117710ba38da5b3416f0643086677df32f0535",
-    "src/app/agencija/pos/page.tsx": "bd006660d2b3afd3a905c66145b726bfa961aebe6ba07e58b245efa0dae1040b",
+    "src/app/agencija/pos/obrada/page.tsx": "ac16bc4dac93812f3c62adec79ccc045974a196e452f4df30e24a5919815aabd",
+    "src/app/agencija/pos/page.tsx": "b88849934ace2081731d79d06f06323accbdf8eb974d2be808e1a4258f080f08",
     "src/app/agencija/firme/kontni-plan/page.tsx": "caeb5689ba3c6e9a2045fce3630c00db228955d5c7155074f55b321196e51f98",
     "src/app/agencija/nalozi/poslovne-jedinice/page.tsx": "b1564fd1028eb186db7ff193dde093c9ad58f17654f37ee0a0edb3b31a89cf3d",
     "src/app/portal/izvjestaji/korekcije/page.tsx": "7b9765ea1ffff0194d3dcf45173500e1f16c23b04e73f078b3787576a94c53bc",
     "src/components/PortalFiscalJournal.tsx": "a15e00c8234d242f17fb0be53d261f573615469f084f5e37b9c8f77eefced40d",
     "src/app/agencija/nalozi/bruto-bilans/page.tsx": "325326bff29b6d35fd778d1174630c546df1583d143c245ab8c20f2a5c8f248c",
-    "src/app/agencija/izvodi/podesavanja/page.tsx": "38edc13591c4a5885d24311edc1e00d30b66ea122c5dd2c99c89d1a3e4fa611f",
+    "src/app/agencija/izvodi/podesavanja/page.tsx": "ac518c5688790e980be14fabf3ebf3a27a207583114a9d1a446713163bb687c0",
     "src/app/agencija/izvodi/podesavanja/MailSettingsForm.tsx": "0fd25d8d817ba1e327c22e59e941c238d6a8c6e97b968738e546a2d5773ad0cf",
-    "src/app/agencija/racuni/kif/[id]/page.tsx": "4b0aac669b008e75e5836ba91e18ad5353299faa91f19258631cf2920182e1f1",
+    "src/app/agencija/racuni/kif/[id]/page.tsx": "82180db00dfc6bbbca8afedad387805a9b88b70f1bd8e09b313f1358c251cd39",
     "src/components/KifPazarForm.tsx": "0da0736230e4177cf2c9298c05b57a10292459384f773bbed6c42cf232f790b9",
     "src/components/PazarImportPanel.tsx": "3ef25cfc569645286764a50beb33ddf1fe98897b11b915811b2993fc0b28a427",
     "src/components/VatTransactionFields.tsx": "11f8de23ecfa3abd65d4be7e7d8fe3eae794c49324db61d5a525dd75041c015d",
@@ -382,7 +382,7 @@
     "src/app/agencija/pos/promet/ReportDetail.tsx": "68f832df622cacd55d94a85aa76f4096c658c711d53bbaaac4c28abd6575a8e5",
     "src/app/portal/izvjestaji/avansi/page.tsx": "281fdbc9c3412833f3d5ce2d99dbe443e151b7f2da27fb657c5e74d016cacc2e",
     "src/app/agencija/izvodi/imap/page.tsx": "baa4e7eb7438ee41f82d4d453258196c938874272fc475dfe6a3d0d3d25dc9c4",
-    "src/app/agencija/izvodi/imap/MailImport.tsx": "b181c63f9cd39203e42e0b529891fccfefbfe20bf6d335dce63c189f5f1663c1",
+    "src/app/agencija/izvodi/imap/MailImport.tsx": "97d342bc5c677a43ef6a41cd028c7ee804aa72bcd67c07efeca0c73f01f4c882",
     "src/app/agencija/izvodi/imap/ConnectionTest.tsx": "96080c5caf5a9a0691786c1092d2d9bf17830964dd2917fdf4fc6c01d392c16f",
     "src/app/portal/izvjestaji/zurnal/page.tsx": "788f2a7175d8fa1e4b3ad0e04a5ccc81519bae1c983a559005224d5cf6b57caf",
     "src/app/stampa/robno/izlazne-fakture/[id]/page.tsx": "afe20579c70fa195d70966cc4f68af7bb5353bed7c51b7bb3cf9ca012bdb5030",
@@ -393,12 +393,12 @@
     "src/app/agencija/racuni/sep/automatika/page.tsx": "880e1ae5ea279f011a25889a21f5f26f95e0946df986998c351bc28fa9ef4637",
     "src/app/agencija/firme/bankovni-racuni/page.tsx": "c4cb6fb49511b14210b22b19a68612796e06497ad0743c6537808a699f9a86e6",
     "src/app/portal/izvjestaji/operateri/page.tsx": "64530e3e7b8a63e3ef453f98d9a27dc78b048c081a6b3c7803b2cc6db313dd01",
-    "src/app/agencija/firme/nova/page.tsx": "b5355ead0fcd0c8165eccde886861ddfb47ee3d8805301630269ced1d0874218",
+    "src/app/agencija/firme/nova/page.tsx": "07da97e82a6dd352c820ab22d0c681cd99cd911f5658d13fa0fc07fb09c0f2a5",
     "src/components/CompanyForm.tsx": "8d8179f5ab99e3c1a47e79766d4e1583e53e8388d78246297c025948aaf132ea",
     "src/app/agencija/izvodi/parseri/page.tsx": "5a58236cd40b21bfef43df9496607cc9aa0bc310017cacd2c598305c7f5ff7c7",
     "src/app/agencija/izvodi/pravila/page.tsx": "b7246ede6790a0c8ea23bbadf97ee6b3545c9d1dece9e29335efb923bca4756a",
     "src/app/agencija/izvodi/onedrive/page.tsx": "e447efc2dcfc97487d50db2889e26e6f0960d130441c6fc401aa233d1e9f293c",
-    "src/app/agencija/izvodi/onedrive/CloudStatements.tsx": "452777d9eafcf1c9fa257324ed68cf62987931c8aab307c81e1d4a7b23ef2885",
+    "src/app/agencija/izvodi/onedrive/CloudStatements.tsx": "3764bb11579c671d23cc70cc3e93d28a647f4bdfeb1115f24f2a38472f22ae28",
     "src/app/agencija/podesavanja/podrazumijevana-konta/page.tsx": "04c1b413fb14c73fd227ed6b1a68c02c16fbdeaf4c340c2c399e7185e17e3337",
     "src/app/agencija/racuni/pregled-kif/page.tsx": "91401a0fba9861be2e7e2d978358f80106a52e4144eb5b3de3c76aee41da6d83",
     "src/app/agencija/pos/promet/jedinice/page.tsx": "a7ee6d1225c66235848f7f5989febb4e8c9111aeb5975676a30a27b505c3f7a0",
@@ -420,10 +420,10 @@
     "src/components/KufBookForm.tsx": "b47e6cbc03c4bacf950aba109e6c9a21473351ccb5357d296cf5b473aff75559",
     "src/app/agencija/racuni/irms/page.tsx": "b7c3a28f8f4adeb9f99ef9007544206ab24cab39a4b99b23708a661031cffa9e",
     "src/app/agencija/zavrsni-racun/obrasci/page.tsx": "0749f1175d6d63a0f00fff3c6491fb27ece0e5d2c8614f99c6d0461782d752d0",
-    "src/app/agencija/pos/racuni/page.tsx": "a9eecfd4160d38584260cbb25f96427e5b9caf6949196d8b06833e4a4d3cc5a1",
-    "src/app/agencija/pos/smjene/page.tsx": "05ec0201eb2f4187a92f7ff2e2ee3a9594a4a25ddf70b8492dd5c4b6ebc11546",
+    "src/app/agencija/pos/racuni/page.tsx": "43a09c1bead5f043bf3e01fc51ed7743b4ef0c252696ece621cdb7af3d783236",
+    "src/app/agencija/pos/smjene/page.tsx": "d0580fda17add5e65d556c1b64a433392158c669802ee5277861dda20580edfe",
     "src/app/agencija/racuni/kuf/[id]/page.tsx": "ca8e03b7ba7863eb96df2d963077b757866fa2edfefc511eb068748095001f22",
-    "src/app/agencija/racuni/kuf/KufDeleteButton.tsx": "7235f00e005ffc67df1aec77a4d55ed54e134bd86a7eaa90b5fba48bdb2cf697",
+    "src/app/agencija/racuni/kuf/KufDeleteButton.tsx": "51cc77d3d3389187fe33e2d704122f0eed5b0aab70916989cf617faef13d44be",
     "src/components/FiskalniLinkInput.tsx": "46344855201ec378bf1bec64fe825bdffadbe6739b09b6cfd2fc177803f500ef",
     "src/components/FiskalniUcitajButton.tsx": "8c9c2620f04579b4cbe94bc3c5f6e7d758098aa05b8dac4943367400803593a0",
     "src/components/KufEntryFormShortcuts.tsx": "8cb6fa7d3b7dc78a88ddc507725c3a3a1b96c348fb3606a225603ba94fcad529",
@@ -435,14 +435,14 @@
     "src/app/agencija/rokovi/page.tsx": "d46e1527cc71eee696b91ceee2ce2e121c8d24e92eabfbf185133eb1f5643a7d",
     "src/app/agencija/zavrsni-racun/kontrole/page.tsx": "7621d58794939c491df798aea1892a3e0231f3135cf9659c7523dbd50d991340",
     "src/app/agencija/zavrsni-racun/porez-na-dobit/page.tsx": "3d79c404f7b5b53a28a7f2928193f12ef336e6ae54578d8363551664f2aade99",
-    "src/app/agencija/zavrsni-racun/porez-na-dobit/CorporateTaxForm.tsx": "282a5b4e4ba9c29d5c18af4e61bd799380bd70fe8012945263c4cc24c2cacd67",
+    "src/app/agencija/zavrsni-racun/porez-na-dobit/CorporateTaxForm.tsx": "5d18350d739b80a6d09d5d75fcf4e6dac8f133791c68ceacf98cef7b400ca7d3",
     "src/app/agencija/zavrsni-racun/xml/page.tsx": "a983814b52ffecbefef0334bc94fedd0c19d83e15d5f40ad80bd6481c881d275",
     "src/app/agencija/zavrsni-racun/xml/ExportForm.tsx": "a53e24b046e17babe4b4d4d29b693e76248fd252fb4930efaac07570b38c1f5a",
     "src/app/agencija/zavrsni-racun/arhiva/page.tsx": "df5824a2b8ffab8d145655a259521e361d45f7193049022666f5a2f9de570d93",
     "src/app/agencija/zavrsni-racun/podesavanja/page.tsx": "c28e4c10b65f8545e61a8ff6a336dd377adb18791df00c31e829eca97f61c776",
     "src/app/agencija/fakture/page.tsx": "80b29c195717e37fc50fb135769db9783138a8639c2ac6d38d3ad8357233c0b3",
-    "src/app/agencija/pos/podesavanja/page.tsx": "6d5adf29898e222e01353279a5a3e26f4e67b0997d1e2260969be454f2f8c2c2",
-    "src/app/agencija/pos/racuni/[id]/storno/page.tsx": "c1c82674b4b2b14511ba943f3ce0e5b2c42cede79e1bd7ec226ff4d1ecad8c47",
+    "src/app/agencija/pos/podesavanja/page.tsx": "4ae84a4a47c948318b59d8d21a64acba95e4bf7656b0c132516e113adef8fb74",
+    "src/app/agencija/pos/racuni/[id]/storno/page.tsx": "31106d3e5c894cbc0a49087ad6344400e1d2c71b873ab981b05a9c33369dea31",
     "src/app/agencija/zavrsni-racun/bruto-bilans/page.tsx": "d2345c042cefecae54d1bcb3862c90ab82cb26bad3bed1f41a0c4950f0498525",
     "src/app/agencija/zavrsni-racun/arhiva/[id]/page.tsx": "2873cb3dd189b62c3c0b4e6baaa6213d8171690e15089ede8556bd410545c358",
     "src/app/agencija/zavrsni-racun/zakljucna-knjizenja/page.tsx": "a7c1cfa097be167c3d0ea85814edace50116b50913c919cd705890ea8b6e2054",
@@ -450,74 +450,74 @@
     "src/app/agencija/zavrsni-racun/podesavanja/bilans-stanja/page.tsx": "b2b21a3b0e9dfdcde0be697dd0f1916bf42e1ed08161598752b06d742381c7e1",
     "src/app/agencija/zavrsni-racun/podesavanja/poreska-prijava/page.tsx": "9178c09046d8c2482bc190d1de04d88e6bbb60a66bbcb3fa17d21b2d01a9409a",
     "src/app/actions.ts": "de7669936ec518e040f1bd725ecec3015aa1a0607e413b0f99e5ee341d08aabd",
-    "src/app/postavi-lozinku/actions.ts": "3d6c106405b985f836c0a8537cd7c9181220730933f695f0ae875a86fda0dfe4",
-    "src/app/agencija/pdv/actions.ts": "04c100f2fa6f550e764f3b009bfa5848f845c80ca6fe1382d8396d12f1630589",
-    "src/app/agencija/pdv/prijava/irms-actions.ts": "007ef4d8302ffc73b7e97a9b8d07d1a040b2b2209d7eee852c13e6eabb81faca",
-    "src/app/admin/actions.ts": "0dd6f1221224accc88b8220eb613fea7effaeddbe8de580b20a024a36de8a8c2",
+    "src/app/postavi-lozinku/actions.ts": "27b8d359c0be2deb3425922e18f66f3198588a31354686d71846c08dd2a1150a",
+    "src/app/agencija/pdv/actions.ts": "0a1f5744f0681b079ce8e06c542d5334bd8b460dbaded48355dc834f603636a8",
+    "src/app/agencija/pdv/prijava/irms-actions.ts": "733dbfa2000e822e5fcd24b0caf5fb8032022387c0206e73194e36749740e465",
+    "src/app/admin/actions.ts": "b095477eddd029266dc87fb1c6a620de7f1c96eff0484c50f340964c0cc52982",
     "src/app/admin/fiskalizacija/usaglasavanje/[invoiceId]/actions.ts": "0c70409cebdae94e819bc6e7f6886cd1318ac7da9c0f48b24c513239303c9be1",
-    "src/app/admin/fiskalizacija/actions.ts": "66aae1ea1b4e23b9c987a7b6648751b3f5dc92e2a041f4a77235d9cf396b9ad4",
+    "src/app/admin/fiskalizacija/actions.ts": "10637fb6dd67231c0fe67a8ddcbd54fa1dfe07167fc56cb679842bbfc3a5eeac",
     "src/app/admin/fiskalizacija/[firmaId]/sep-actions.ts": "3d608d50a6f63638ae0ac093a296aafcb1ef2e8e8b5c53a05c14971353190da9",
-    "src/app/agencija/dokumentacija/actions.ts": "b55da9a4c3a4e48843a2fb40a60441aa566192462e5f47143723eff650421871",
-    "src/app/agencija/robno/otpis/actions.ts": "982c8c327b8eefe09eb73bc1ddf210c93fecf371b3714441c1e189a3eda1944c",
-    "src/app/agencija/plate/kopiranje/actions.ts": "07e051345973f5c5dd51de331fc6845e5aee53ff653f32ac1ecef8b34312433d",
-    "src/app/agencija/plate/actions.ts": "097b172bbe9a2dc091b95bbaee685c6b77be561d05cab08d99357d8a78d6099b",
-    "src/app/admin/fiskalizacija/[firmaId]/pos/actions.ts": "6a778e169ac725f4055bd641468b11db286a884997bf6fd05091d91752a9d5b2",
-    "src/app/agencija/plate/ugovori/actions.ts": "d88de0d1f6fd932fc4706c0aa4e449cb0a815c142c891e3b024401282c4fca77",
+    "src/app/agencija/dokumentacija/actions.ts": "1d29053fbbfa272bd19612be12b8f0f816148262130271adeaae5e4815a5a993",
+    "src/app/agencija/robno/otpis/actions.ts": "6dc03bc59e33a7dfde971db763c138eb966bd30ae9ed51058219c494220de8db",
+    "src/app/agencija/plate/kopiranje/actions.ts": "41509cbb8b2728d46ef61ad34307ced3bc1b6558fa1667b5f50090191de90e56",
+    "src/app/agencija/plate/actions.ts": "6af5faef7f3bf537dd00a2c2c70d037a4d557d95f047b5ce11f4e8d2d22a0cf6",
+    "src/app/admin/fiskalizacija/[firmaId]/pos/actions.ts": "1b6edac7614629ccd1f75b8defe1fae6a89b09dc74cd5a22851174763eafd242",
+    "src/app/agencija/plate/ugovori/actions.ts": "bab94d3dd886d626ed0378afe3630db00521c7991f026f93fc77c2e6822c7cfb",
     "src/app/admin/fiskalizacija/[firmaId]/pristup/actions.ts": "324a88a843f484777871bc168ed67ff5aefd2aa288a6bcaf61b5b83cb3952ea2",
     "src/app/admin/radna-mjesta/actions.ts": "9c02a61b07555acd6078ecb5d957e0e668731bf036334d97f461299e83e02357",
-    "src/app/agencija/robno/izlazne-fakture/actions.ts": "102e97c681cd1889c97b8526a3541b7614d092821288bd1acb1b11390eb33597",
-    "src/app/agencija/robno/popis/actions.ts": "86f75751886eeaafe1cb0f7afd728231bc59c89983de8e84604c62765465266b",
+    "src/app/agencija/robno/izlazne-fakture/actions.ts": "6fff73a16a85956e50cd4be6ce8ca2683d8c781926f20c0980479ed1d9fba0d0",
+    "src/app/agencija/robno/popis/actions.ts": "212565a6880eac8b82c641a7a61b092920b54fb57630ad9787a05beb7161d200",
     "src/app/portal/dostava/actions.ts": "1f97791b7be26749e9a4747f92136b8f3b2d82f599c7d86d0a4284346249facb",
-    "src/app/agencija/plate/obrasci/ioppd/irms-actions.ts": "99d2540f5399d908c63057a7888a239165ed9b8b4dafc5a145ef66060635109d",
-    "src/app/agencija/robno/prenos/actions.ts": "7699974b4984c9e5e15d64a3079f7337766066c348852fa9dbafd0c2fcf19792",
-    "src/app/agencija/podesavanja/sep-automatika/actions.ts": "992ef7d4126d07808e78df2c7192600e45193c1db59b9cb2fa512d07b04a83bf",
-    "src/app/agencija/robno/actions.ts": "7bd9ea44207190c3908ee06cc09c351e6264db46fc4d1d9321a6931559321b53",
+    "src/app/agencija/plate/obrasci/ioppd/irms-actions.ts": "b98a62a8a12214feb626c51edb5a9915c367660a2bafce2645ced210ace3f333",
+    "src/app/agencija/robno/prenos/actions.ts": "991b3187967720d6dabf5262e3f3b7622b2b64bb11a487b0b5addd34422b2c21",
+    "src/app/agencija/podesavanja/sep-automatika/actions.ts": "0b0bcf4449deca333ec6f043617fee5eba5ded3d17dc844ed1926e9269e1af34",
+    "src/app/agencija/robno/actions.ts": "0c1070f257c5c82cc962d661a631fb9a1b414bf1b3156a72098ba51abbc806e4",
     "src/app/admin/sajt/backup/actions.ts": "790e035ef57aba0f5bb2259c70565379c545391e6530e6593fec2519f36265ba",
-    "src/app/agencija/blagajna/putni-nalozi/actions.ts": "76fb109ff45b8cfea691ec42d30edabd90d762f30b99a74726cf40b5c9a67cc2",
-    "src/app/agencija/virmani/actions.ts": "6cd73e00434d01bea41e02bdcb1c9ac3c9634896c03fedcf7053a9d8a12f5a9b",
+    "src/app/agencija/blagajna/putni-nalozi/actions.ts": "7093261b98cdaf90c663d0c4e82064ed16cd6b5de0ed62e354d45a7f7687c5ec",
+    "src/app/agencija/virmani/actions.ts": "467fb6d7751712c613dda38fb998c21bab27d17ef02b87ba29cb6f1584e50c7c",
     "src/app/admin/sajt/deploy/actions.ts": "3163137873cb6817909ddaef5e9569fedeb4b9b768d5d1f0445fa4880e3a8b73",
-    "src/app/agencija/robno/povrat-dobavljacu/actions.ts": "7d200321f990cd37eeac793bec1b220e10627fd14117387c74654a4e5ec18e3f",
-    "src/app/agencija/plate/irms-poredjenje/actions.ts": "51c2425883f44c88e3c28aa47b2d7576681b5813f76c77aa3a9fc414320be12a",
-    "src/app/agencija/nalozi/pocetno-stanje/actions.ts": "c28199a35b06612a18f247399d729531a13a8336a12a3a589a7cf9ed0a4f5944",
+    "src/app/agencija/robno/povrat-dobavljacu/actions.ts": "992f5885804ba8c3bc14af3b508fa2e6842569e58f8b2015dbf9ba82fd3f0ff6",
+    "src/app/agencija/plate/irms-poredjenje/actions.ts": "76fc4c0bc4c49f589473d6185417cf4d3700400d31d3f246bcc25b8cd76a0f5b",
+    "src/app/agencija/nalozi/pocetno-stanje/actions.ts": "9dd5a28a0dcb5638710c510bae5565fc63e9241307f97b95d0d96c672f47c4b0",
     "src/app/portal/pos/actions.ts": "c5d24eca951228046e72c17724e35bde47bbae27cd8d6bb25423a4d4f38d9dde",
-    "src/app/agencija/pos/actions.ts": "4606b5299dc898a3c3b3a5265184d37f25a638d1ff273ad6c551440eb7c81519",
-    "src/app/agencija/robno/kalkulacije/actions.ts": "6ba7b17326aac79767a0b268e30d684836062c6549fe1c1e8725e62f83f5c32e",
-    "src/app/portal/pos/smjene/actions.ts": "12c2e896e7e84d3acc5e580331bd31fa4559e605e5dfd91cd1911aec561b0658",
-    "src/app/agencija/nalozi/actions.ts": "4a01166032f914c4918c5ff1c51f84af1532f98adf5c60780021b9fad59dc8a5",
-    "src/app/portal/podesavanja/actions.ts": "837a72071a1ec963c6d0133607f4bb0e3fb35de54c0127ef5e6039d5ddc302e5",
-    "src/app/agencija/robno/podesavanja/actions.ts": "c775fdcebaf58eeb0258a8d67f5a38cfbb235a50bfff5f1f0bdfc345e40bd4be",
-    "src/app/agencija/actions.ts": "8880f604b45ec5bb3d588984cc9f22e3026c44bbd0c5cc4a007414632bf2e53f",
-    "src/app/agencija/nalozi/partneri/agency-actions.ts": "06d69bbaa00e82ef416f2439be775000223e78151745e267ee4df9c27c88a3b8",
+    "src/app/agencija/pos/actions.ts": "480d222744342ac021c514c306a39649592e11fcc48cf2d34650c8b07252785c",
+    "src/app/agencija/robno/kalkulacije/actions.ts": "80bc5f5b12e5b8d534fbe3b10ddf1199851b69ab2eef483776b1e87172041978",
+    "src/app/portal/pos/smjene/actions.ts": "41a85adc5ba6b8262b1012c95845ba176014cb117ad944c4781c3d575222ab6e",
+    "src/app/agencija/nalozi/actions.ts": "abffd3a37e64d8e268731d436a41b6be02ce80e230b9354adf14aa29652c4556",
+    "src/app/portal/podesavanja/actions.ts": "a308243149711e9af78df1b088919789cff65c45de88080bbb07753fff452a6e",
+    "src/app/agencija/robno/podesavanja/actions.ts": "08dabea77c70febd219b535d4743c17566cdcc24dc98967101bb09e6ae49bd52",
+    "src/app/agencija/actions.ts": "0bc7db17b723629a6fd3492a16213e98e2fa9d7d2b0b5e9f26c85d2d1c58fa94",
+    "src/app/agencija/nalozi/partneri/agency-actions.ts": "1704626bf221809a9f35b73708af6938a982668b8d8813a95286e24419f9d6fd",
     "src/app/portal/fakture/actions.ts": "eb4f0053f429a1e9cc432b63cdc264f786060b3e4c4763a2ace0f3a2ffa88fc9",
-    "src/app/portal/fakture/advance-actions.ts": "67b69f396144e1818b9328ab6398c05ccc8e8d0583b9d3ba7ee263572a7fc1c2",
-    "src/app/agencija/osnovna-sredstva/lifecycle-actions.ts": "1be7a5d340881d3db1bbb147f9511d250d9aa20f0e176eedb920402b90459b79",
-    "src/app/agencija/osnovna-sredstva/actions.ts": "48e34338f00cf5d07bef5180f7efeeded4e2f86e1207875d7c4e017dd47e1084",
-    "src/app/agencija/robno/nivelacija/actions.ts": "4382b093e678542ebdb9faea676721178db3b2b604f93f450dcd85bfc9053aaa",
+    "src/app/portal/fakture/advance-actions.ts": "4f2b59b32bebe8463f66af3ab17454107c48213a3309c7a483a8a85068079660",
+    "src/app/agencija/osnovna-sredstva/lifecycle-actions.ts": "facaa5a105c4c1aa50e6a76c1d87e436cf71fcadea707cd7d7652d6c88851620",
+    "src/app/agencija/osnovna-sredstva/actions.ts": "3f0db1e357b60eeb8098b2b348c637b297f7701b26feec79d29e66981356a4a6",
+    "src/app/agencija/robno/nivelacija/actions.ts": "a26474be42cac78d1a96b899b2c94fe9f51faaf6ca52c22c264592a5633d9bee",
     "src/app/agencija/fiskalna-dostava/actions.ts": "6e50ad4a0cc6fb70797c0baa0c77bec460386c6151e2161160594e01862f8b92",
-    "src/app/agencija/racuni/actions.ts": "565829cd9bc55756cc00f70bcfde3279e4fa51ea3b15f0ea532b3bd04640adf9",
-    "src/app/agencija/nalozi/zatvaranje-stavki/actions.ts": "41dc494bdeed5b1ba0e8b6adf2b05454404959734bb17d2d2e6ec8fc1489299e",
-    "src/app/agencija/podesavanja/email/actions.ts": "8dfd2033042a749947fae31693da75bcba2d6aedddeadde61ea919ab31bc705d",
-    "src/app/agencija/izvodi/actions.ts": "9146f3e8685ad445ab5bbf64765522e6a97b013c99950d101f52f38d02f47530",
-    "src/app/agencija/izvodi/[id]/nalog/actions.ts": "79efe1eb24b4d94148de7c26ac9a7a4f5d9249b88030133c1d3bb86ab4482a8e",
-    "src/app/agencija/osnovna-sredstva/obracuni/actions.ts": "2df66b0c3e7c9db6f723121da61990d963fc1826fee7809621e983290c912889",
-    "src/app/agencija/robno/izlazne-fakture/[id]/storno/actions.ts": "42780bfdeb55b595fc43b05e1e7cf599bc7598b779d0c92d89e3a26da0c7f213",
-    "src/app/agencija/nalozi/zamjena-konta/actions.ts": "c7ea9fc339c7548892040696f0ad5eb45f3d95bf679a9b9aadfa0a4cdf6f1516",
-    "src/app/agencija/osnovna-sredstva/poreska-amortizacija/actions.ts": "012faa3388a5f5803337492189ef95b5b59ad8f3e00e65a7ef6385d1b51d2259",
-    "src/app/agencija/pos/obrada/actions.ts": "5dc3901f9ea922db3299b891c16906dd26975298b85aa3ecfc0df48104ab56a2",
-    "src/app/agencija/izvodi/podesavanja/archive-actions.ts": "7c08e2e7eb4c0ed52234fd64154cf991a3bb18e0dc139591d249c196de061b96",
-    "src/app/agencija/izvodi/podesavanja/mail-actions.ts": "3a824666aba653bdd625b94b77b97b1a295cf1d64cbffb9aa424551dc8567995",
+    "src/app/agencija/racuni/actions.ts": "47b8c65135862207cf8faddade73e135bc01510278faf2bea0ca70438842424d",
+    "src/app/agencija/nalozi/zatvaranje-stavki/actions.ts": "6d92d3c8d186fed43e8f1595f80c0becc450154932136599c91abfd3b3653f7a",
+    "src/app/agencija/podesavanja/email/actions.ts": "481264d48aabef857678214ca89cf422b6fc266d6160a0470f3864fde6e89be9",
+    "src/app/agencija/izvodi/actions.ts": "92c2895133b447e60c88cdf148437b28c187cc6f065da6e2b2002a7eac63f418",
+    "src/app/agencija/izvodi/[id]/nalog/actions.ts": "9652a394d40a4f934fe5644e2a0c78c4efa80d6e006b7da4566ce4df41d0ca3d",
+    "src/app/agencija/osnovna-sredstva/obracuni/actions.ts": "1c440c13a92c899a26a2e5a51398b5f40df6d1ddacb7153f915ea0935b498c51",
+    "src/app/agencija/robno/izlazne-fakture/[id]/storno/actions.ts": "ea299b0243f0b0ad77cd5d93f3dec83cc1c466c726a70da97c0919222cedffe8",
+    "src/app/agencija/nalozi/zamjena-konta/actions.ts": "1af5e1edfd4da6065ed72c83beae3eeabddfa4677b8be9557de911e81d114bb8",
+    "src/app/agencija/osnovna-sredstva/poreska-amortizacija/actions.ts": "6bb3bae6d6c7982970a2d0a0781f0118ed314ad5ba07adb33dc29b5e7c9e6d04",
+    "src/app/agencija/pos/obrada/actions.ts": "88eb1471da911259bf177fd36963cfccd138da1b2f7e66834ff0987f22249c30",
+    "src/app/agencija/izvodi/podesavanja/archive-actions.ts": "ac22a640c01b0d0fc302885b2e04aa3b1d1cf3c67e64a2e381696fa1191c785d",
+    "src/app/agencija/izvodi/podesavanja/mail-actions.ts": "9714525947d607f1e718a2afae0bdda3518ee28cdd9301918a4fec3dc4fa81a6",
     "src/app/agencija/izvodi/imap/import-actions.ts": "49083015ab9411fab7ee0e0a5e3bda107cdfcd86b516644c1dd17ca7a0abc5c8",
-    "src/app/agencija/podesavanja/mail-nalozi/actions.ts": "6621aedb20b5de13cc1ba510432fc3b1b76e8adb1e98bda79997f3e1e07f8135",
-    "src/app/agencija/izvodi/onedrive/actions.ts": "908a9e6622080d459ea769a0922e5deabeb7154ef139f876d09d3018511a0c4d",
-    "src/app/agencija/podesavanja/agencija/actions.ts": "c0a0d6999792621b9d56fcfed3c3ae4c52742f5f791d3cd211a62526a829a246",
-    "src/app/agencija/sep/actions.ts": "e42825bcf5ad83d4ba5f98b25c084e4a86a0a13ecebf09bd17d99134855aec1d",
-    "src/app/agencija/podesavanja/poslovne-jedinice/actions.ts": "6078c8b0413ff70bf96ae12947a9ca1f1cc6bd1c47d937fb26d3ef83a79e787e",
-    "src/app/agencija/racuni/fiskalni-portali/actions.ts": "ea35e9a180cb8a3026c926a298cb3ea5db88b6be36589293ca07bd094349cbf1",
-    "src/app/agencija/zavrsni-racun/actions.ts": "b85abeae17697944fb998fc67f5bcd9c5c5347b42540630181710fafa77c2acd",
-    "src/app/agencija/pos/smjene/actions.ts": "59aa7b3f9f3aa7db46852902687046bdb8d11e2db2c210dedf993398285a1af3",
-    "src/app/agencija/rokovi/actions.ts": "171a9391131a4dc84b49aa36c80c75aa94f4a5b1f987d0f7a81eaedc5aaf7ba2",
-    "src/app/agencija/pos/podesavanja/actions.ts": "bd61dd554d22661e7a1e47a70bebae032cd557d1e3b12ab383b3a59e91a67da9",
-    "src/app/agencija/zavrsni-racun/podesavanja/poreska-prijava/actions.ts": "318285ae0ce3050ea7b825b84e7c80d260e965d046d67e15d5ec6d8bdfefc177",
+    "src/app/agencija/podesavanja/mail-nalozi/actions.ts": "ccd618e96d787b37212c5d23f955cf13cd93cb42a2398257c8706a42088da6eb",
+    "src/app/agencija/izvodi/onedrive/actions.ts": "7e4e504480cf0fcf249163fdbe1b14e397ddfa082b64ae3405f7aa0c3be8c7a2",
+    "src/app/agencija/podesavanja/agencija/actions.ts": "317179f438623fb7a0808d4c70e3a41aaa7f88f743cde4c2607098674068c665",
+    "src/app/agencija/sep/actions.ts": "e76bb610a456972af928f0dd9833503d620c69764318e640f1076fa99287c801",
+    "src/app/agencija/podesavanja/poslovne-jedinice/actions.ts": "2a97001bd0ce7724a472e0b96983ebffca178ee2ec914acf33fb70a4b65c3b9e",
+    "src/app/agencija/racuni/fiskalni-portali/actions.ts": "65fb63f2ceabc29f3a93576a8edcdbd6a97f1d0b464f4e5a0b54c28c0382c926",
+    "src/app/agencija/zavrsni-racun/actions.ts": "195de1e64a6467896595280339d141284102ceea45da17f02d13c9d1f69b17ed",
+    "src/app/agencija/pos/smjene/actions.ts": "e764e1299f8a5ebf6d97c4d77bc34a84f965f3443cd5c5ef883c6ced9872e797",
+    "src/app/agencija/rokovi/actions.ts": "31e246325b1dd66ab26fb3c5143f1f1b7e028af82ef0ae55f4248c85ec545203",
+    "src/app/agencija/pos/podesavanja/actions.ts": "3f6a9ad513808ae12423e224efb9305bc12c991f884e5faf6a0360bb77971d57",
+    "src/app/agencija/zavrsni-racun/podesavanja/poreska-prijava/actions.ts": "6cd4ea9bc969712fb4c63b03b66041caf1c283953fa0004c827568d2b5ab5601",
     "src/lib/bank-settlements.ts": "f6f52242d07b3ba1f2a5c3f0fc17ec718379600020ee43762cce98b7521ea69f",
     "src/lib/fixed-assets-batches.ts": "4b005b7d38ce6410b12878d63e1a879197e7f78b60dd64109326b7e6a00a1ec3",
     "src/lib/fixed-assets-calculation.ts": "e9a9a980c3d80f017fe290e8051ae7c07068e888e910826c4e7054ec91a64f24",
@@ -540,7 +540,39 @@
     "src/lib/travel-orders.ts": "801e1d7d716c00d1d906ae7f31930973a0d09c5c8cf6edef1fa983d4c1ce3c96",
     "src/lib/travel-posting.ts": "996f26d6c368e81e4776de941b5f90fd416865ba266589c754736b5c9909bebe",
     "src/lib/travel-route-store.ts": "f12ab1d27a52648c2fd1f40c64c05a3f46011b8b8144d7ca619844975eb17baf",
-    "src/app/agencija/firme/podesavanja/settings.module.css": "d2441db6c31cddc120981e940dce586a2915df0368e8b3f3587d87b00d953b9c"
+    "src/app/agencija/firme/podesavanja/settings.module.css": "d2441db6c31cddc120981e940dce586a2915df0368e8b3f3587d87b00d953b9c",
+    "src/app/admin/layout.tsx": "1b764f63f22ef3f860f40e7d3e7b4f155a2bd8aed3e6edcd5fcd206869202364",
+    "src/app/admin/pretplate/CatalogForm.tsx": "e1359e6ebfe316a9c5111402e01d4edb543e8169074d419b540ea18d087efbf9",
+    "src/app/admin/pretplate/Overview.tsx": "1382aece0e398d1bbe202432a36c9d258878b0be9ca42becd22bf84cc27de066",
+    "src/app/admin/pretplate/OverviewActions.tsx": "08bedbc224ca8a6d332c101c07f8a205b3073b38e8c7f458825f9f479827f152",
+    "src/app/admin/pretplate/PackageEditor.tsx": "87a129d36e06ebc0fb180142ead2e964a4e3c6c23e234647789a176d64bb1978",
+    "src/app/admin/pretplate/SubscriptionMenu.tsx": "97eeb8d9b66d4fac525bc55b18166e30562e900ae5307a5fb15912a1a2f77de3",
+    "src/app/admin/pretplate/[agencijaId]/AutomationEditor.tsx": "3f0ebd45012f38ce386a1aef27da1f3a2f8bb3df90ddf3dd0b92bc06bfa7ed6a",
+    "src/app/admin/pretplate/[agencijaId]/Forms.tsx": "2d206fa347721a0860d656e9c3ecb3cbd1d45c9df631590a72ef83585c41be08",
+    "src/app/admin/pretplate/[agencijaId]/SubscriptionStatus.tsx": "21cff8f2070b8479b5b7dd7607b9432ffe76510d94d48d45430f93e8e4ffda28",
+    "src/app/admin/pretplate/[agencijaId]/actions.ts": "677e68ec404d7bf182a1fcb71ba9fab8d6b6e803e2ec4af460c1a1064b973f01",
+    "src/app/admin/pretplate/[agencijaId]/page.tsx": "c9bf478a1504534b91b56a9ecf91bd469611d54654a1ca11d61d6b3920e88a57",
+    "src/app/admin/pretplate/actions.ts": "06de4d8a49a70bcc5239dafd70fd9f48b5833c297afbf5e3bc446b87851b4386",
+    "src/app/admin/pretplate/licence/LicenseForm.tsx": "1fe3be25d185034f61901c6383b4e55ad7adcf1e573c66d3995c6dac02b44f82",
+    "src/app/admin/pretplate/licence/page.tsx": "72c8ad81ec8712e5d9c725fc14a22408e1efbd1c539d7009c78164fa7c0e5216",
+    "src/app/admin/pretplate/page.tsx": "9e8843f96b964b0b5684e3e7e0599c7b5c5f623c9bc39022da3e33824044e182",
+    "src/app/admin/pretplate/uputstvo/fajl/route.ts": "5b95fa3f5aabec71b088e7db77e33a166b416dfbb2549bbb97cf9b98cc232f51",
+    "src/app/admin/pretplate/uputstvo/page.tsx": "a7ee56abe596df0dcef5819452986ca22f8ab54b7a236d323445ea8eebc31f7a",
+    "src/app/agencija/podesavanja/automatizacije/page.tsx": "ec5ef2a098bb4759108e79bccadc921b6a445316ac08f0e9f438a0beaf6ca4f2",
+    "src/app/agencija/podesavanja/pretplata/page.tsx": "61892cb9564acdef0e628486fc3bc7e3b45230bd75a3f807a11cc2a489269796",
+    "src/app/agencija/samo-pregled/page.tsx": "58052f65066a40cb91f36cc883744ac838fa502b7dcd7337aedb09c8bb10f8fb",
+    "src/app/pomoc/[oznaka]/fajl/route.ts": "1761ff609ccc6242f7d072cfa3cb8ac143d28e53ac7d846ffbe0297493305048",
+    "src/app/uputstva-administratora/fajl/route.ts": "1f3f6010c858062afece93806c1aa4686c9685391321c6e70ad18b8877f75e2b",
+    "src/app/uputstva-administratora/page.tsx": "0cb4fb11d7f3bd4232095a53fd3b10d3d80c59cc100ace51dfb337a5f0c65a30",
+    "src/components/AgencyCapacity.tsx": "ccccec38d790aa91a2a38a06f4f2821b70e2ba6242a6276923782987e997cc71",
+    "src/components/AutomationQuotas.tsx": "25b2916a5a0ad10c45fe2ee43a002a0d3a60d29ff9aa987efae402ad36294efd",
+    "src/lib/admin-guide-file.ts": "3bb993546b2170bb2b6419777df9aece14d841aa2f2cff9e3988f71bf0e96a82",
+    "src/lib/admin-guides.ts": "515ae887c814b75d89326e328d940e1c0d6361260a8ecb65db84e8a5ddb4438d",
+    "src/lib/auth.ts": "a32113a8b34eb789072fd2a3b2077f3776a01d7ae2cc2a260b7b472008041be1",
+    "src/lib/navigation.ts": "2eb9937c418ed5b5257074f20acdeb29aa4170f6b57d82bccb153688ee06741e",
+    "src/lib/subscription-access.ts": "ad3080372e4384ce5968a0548dc7c7bd4fd55587db6de81279d6aededb3c0578",
+    "src/lib/subscription-notices.ts": "c81d45b1f49e47c010137a8048d69f72254bad77b57a3116d445f4953c89e6a8",
+    "src/lib/user-guides.ts": "fd1cde057f49ba6f871f045030c2f57a2a8a8c083751ca6b5d8162017124591a"
   },
   "rute": [
     {
@@ -1054,7 +1086,7 @@
     {
       "route": "/admin",
       "source": "src/app/admin/page.tsx",
-      "guide": "UP-049",
+      "guide": "UP-060",
       "kind": "Ekran",
       "file": "src/app/admin/page.tsx",
       "headings": [
@@ -1114,7 +1146,7 @@
         "src/app/admin/page.tsx"
       ],
       "guides": [
-        "UP-049"
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -1124,7 +1156,7 @@
     {
       "route": "/admin/backup",
       "source": "src/app/admin/backup/page.tsx",
-      "guide": "UP-049",
+      "guide": "UP-060",
       "kind": "Preusmjeravanje",
       "file": "src/app/admin/backup/page.tsx",
       "headings": [],
@@ -1142,7 +1174,7 @@
         "src/app/admin/backup/page.tsx"
       ],
       "guides": [
-        "UP-049"
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -1162,10 +1194,10 @@
         "Obrazac PDV prijave"
       ],
       "buttons": [
+        "Prikaži",
         "Osvježi iz KIF/KUF",
         "Otključaj PDV period Vrati prijavu u pripremu",
         "Zaključaj PDV period",
-        "Prikaži",
         "Sačuvaj nacrt",
         "Proknjiži",
         "Komunikacija sa IRMS-om… Provjeri i pripremi za IRMS",
@@ -1173,11 +1205,11 @@
         "Odustani"
       ],
       "fields": [
+        "Mjesec",
         "Razlog otključavanja",
         "Potvrđujem otključavanje i uklanjanje starog PDV naloga iz aktivnih knjiženja. Prethodna verzija ostaje sačuvana.",
         "Potvrđujem završetak kontrole PDV perioda.",
         "Razlog ručne korekcije Obavezno ako mijenjate obračunate iznose",
-        "Mjesec",
         "."
       ],
       "messages": [
@@ -1344,6 +1376,7 @@
       ],
       "redirects": [],
       "imports": [
+        "src/lib/module-access.ts",
         "src/app/agencija/pdv/actions.ts",
         "src/app/agencija/pdv/_components.tsx",
         "src/components/PdvReturnForm.tsx",
@@ -1420,7 +1453,7 @@
     {
       "route": "/admin/agencije",
       "source": "src/app/admin/agencije/page.tsx",
-      "guide": "UP-048",
+      "guide": "UP-060",
       "kind": "Ekran",
       "file": "src/app/admin/agencije/page.tsx",
       "headings": [
@@ -1441,6 +1474,11 @@
       ],
       "messages": [
         {
+          "key": "aktivne_licence",
+          "text": "Deaktivacija je zaustavljena. Prvo obezbijedite nezavisan fiskalni pristup firmama sa važećim ili zakazanim licencama.",
+          "source": "src/app/admin/agencije/page.tsx"
+        },
+        {
           "key": "agencija_kreirana",
           "text": "Agencija je kreirana.",
           "source": "src/app/admin/agencije/page.tsx"
@@ -1458,6 +1496,8 @@
       ],
       "redirects": [],
       "imports": [
+        "src/lib/agency-capacity.ts",
+        "src/lib/subscription-policy.ts",
         "src/app/admin/actions.ts",
         "src/components/Pagination.tsx",
         "src/lib/prisma.ts"
@@ -1471,7 +1511,7 @@
         "src/components/Pagination.tsx"
       ],
       "guides": [
-        "UP-048"
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -2554,7 +2594,7 @@
       "fields": [
         "Izvorni mjesec",
         "Ciljni mjesec",
-        "Označi sve dostupne firme"
+        "Označi sve firme sa dozvoljenim masovnim radnjama"
       ],
       "messages": [],
       "redirects": [],
@@ -2570,7 +2610,8 @@
         "src/app/agencija/plate/kopiranje/PayrollCopyForm.tsx"
       ],
       "guides": [
-        "UP-033"
+        "UP-033",
+        "UP-057"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -2790,7 +2831,10 @@
         "Sačuvaj i uključi POS"
       ],
       "fields": [
-        "Lokalna POS kasa Kreiraj KASU-1",
+        "Lokalna POS kasa + Nova kasa ·",
+        "Šifra kase u firmi",
+        "Naziv kase Kasa",
+        "Podrazumijevana za prodaju",
         "Fiskalna poslovna jedinica Izaberite jedinicu ·",
         "ENU uređaj izabrane jedinice Izaberite ENU · bez fiskalnog koda",
         "Fiskalni operater Izaberite operatera ·"
@@ -2818,12 +2862,17 @@
         },
         {
           "key": "KASA",
-          "text": "Kasa nije dostupna ili KASA-1 već postoji. Izaberite postojeću kasu.",
+          "text": "Provjerite naziv i jedinstvenu šifru kase.",
+          "source": "src/app/admin/fiskalizacija/[firmaId]/pos/page.tsx"
+        },
+        {
+          "key": "ENU_ZAUZET",
+          "text": "ENU je već povezan sa aktivnom kasom ove firme.",
           "source": "src/app/admin/fiskalizacija/[firmaId]/pos/page.tsx"
         },
         {
           "key": "KASA_KORISCENA",
-          "text": "Kasa ima račune, smjene ili prijavljen depozit. Njeno fiskalno povezivanje nije moguće prepisati ovim postupkom.",
+          "text": "Kasa ima licencu, račune, smjene ili prijavljen depozit. Njeno fiskalno povezivanje nije moguće prepisati ovim postupkom.",
           "source": "src/app/admin/fiskalizacija/[firmaId]/pos/page.tsx"
         },
         {
@@ -2847,7 +2896,8 @@
         "src/components/PosSetupForm.tsx"
       ],
       "guides": [
-        "UP-050"
+        "UP-050",
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -3573,6 +3623,8 @@
       "messages": [],
       "redirects": [],
       "imports": [
+        "src/lib/fiscal-sale-subscription.ts",
+        "src/lib/module-access.ts",
         "src/lib/prisma.ts",
         "src/components/PartnerSearchInput.tsx",
         "src/app/agencija/robno/_shared.tsx",
@@ -4404,6 +4456,8 @@
       "messages": [],
       "redirects": [],
       "imports": [
+        "src/lib/agency-capacity.ts",
+        "src/lib/subscription-policy.ts",
         "src/app/agencija/CloudDashboard.tsx",
         "src/lib/agency-profile.ts",
         "src/lib/auth.ts",
@@ -4547,7 +4601,7 @@
     {
       "route": "/admin/agencijski-korisnici",
       "source": "src/app/admin/agencijski-korisnici/page.tsx",
-      "guide": "UP-048",
+      "guide": "UP-060",
       "kind": "Ekran",
       "file": "src/app/admin/agencijski-korisnici/page.tsx",
       "headings": [
@@ -4607,7 +4661,7 @@
         "src/components/Pagination.tsx"
       ],
       "guides": [
-        "UP-048"
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -4809,7 +4863,7 @@
     {
       "route": "/admin/radna-mjesta",
       "source": "src/app/admin/radna-mjesta/page.tsx",
-      "guide": "UP-032",
+      "guide": "UP-060",
       "kind": "Ekran",
       "file": "src/app/admin/radna-mjesta/page.tsx",
       "headings": [
@@ -4859,7 +4913,7 @@
         "src/app/admin/radna-mjesta/JobPositionList.tsx"
       ],
       "guides": [
-        "UP-032"
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -5352,7 +5406,7 @@
     {
       "route": "/admin/globalni-partneri",
       "source": "src/app/admin/globalni-partneri/page.tsx",
-      "guide": "UP-004",
+      "guide": "UP-060",
       "kind": "Ekran",
       "file": "src/app/admin/globalni-partneri/page.tsx",
       "headings": [
@@ -5433,7 +5487,7 @@
         "src/components/PartnerForm.tsx"
       ],
       "guides": [
-        "UP-004"
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -5674,6 +5728,11 @@
       ],
       "messages": [
         {
+          "key": "kvota",
+          "text": "Noćni SEP nije dostupan za firmu. Provjerite dodjelu, slobodna mjesta i postavke u Podešavanjima.",
+          "source": "src/app/agencija/automatski-obradjena-dokumenta/page.tsx"
+        },
+        {
           "key": "zakazano",
           "text": "Firma je dodata u red. Obrada počinje nakon 04:00, kada dođe na red.",
           "source": "src/app/agencija/automatski-obradjena-dokumenta/page.tsx"
@@ -5711,7 +5770,9 @@
         "src/app/agencija/automatski-obradjena-dokumenta/page.tsx"
       ],
       "guides": [
-        "UP-006"
+        "UP-006",
+        "UP-017",
+        "UP-053"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -5975,7 +6036,7 @@
     {
       "route": "/admin/sajt",
       "source": "src/app/admin/sajt/page.tsx",
-      "guide": "UP-049",
+      "guide": "UP-060",
       "kind": "Preusmjeravanje",
       "file": "src/app/admin/sajt/page.tsx",
       "headings": [],
@@ -5993,7 +6054,7 @@
         "src/app/admin/sajt/page.tsx"
       ],
       "guides": [
-        "UP-049"
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -6460,7 +6521,7 @@
     {
       "route": "/admin/sajt/backup",
       "source": "src/app/admin/sajt/backup/page.tsx",
-      "guide": "UP-049",
+      "guide": "UP-060",
       "kind": "Ekran",
       "file": "src/app/admin/sajt/backup/page.tsx",
       "headings": [],
@@ -6481,7 +6542,7 @@
         "src/app/admin/sajt/backup/BackupDashboard.tsx"
       ],
       "guides": [
-        "UP-049"
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -7074,7 +7135,8 @@
         "src/app/portal/page.tsx"
       ],
       "guides": [
-        "UP-047"
+        "UP-047",
+        "UP-059"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -7115,7 +7177,7 @@
     {
       "route": "/admin/sajt/deploy",
       "source": "src/app/admin/sajt/deploy/page.tsx",
-      "guide": "UP-049",
+      "guide": "UP-060",
       "kind": "Ekran",
       "file": "src/app/admin/sajt/deploy/page.tsx",
       "headings": [],
@@ -7138,7 +7200,7 @@
         "src/app/admin/sajt/deploy/DeployDashboard.tsx"
       ],
       "guides": [
-        "UP-049"
+        "UP-060"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -9165,7 +9227,8 @@
         "src/app/agencija/nalozi/pocetno-stanje/page.tsx"
       ],
       "guides": [
-        "UP-008"
+        "UP-008",
+        "UP-058"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -9268,6 +9331,11 @@
       ],
       "messages": [
         {
+          "key": "pos_licenca",
+          "text": "Izabrana kasa nema važeću licencu za novu prodaju. Izaberite drugu kasu ili kontaktirajte administratora.",
+          "source": "src/app/portal/pos/page.tsx"
+        },
+        {
           "key": "cijena",
           "text": "Naplata nije pokrenuta. Provjerite aktivne cijene artikala.",
           "source": "src/app/portal/pos/page.tsx"
@@ -9330,6 +9398,7 @@
       ],
       "redirects": [],
       "imports": [
+        "src/lib/fiscal-sale-subscription.ts",
         "src/app/agencija/pos/PosTerminal.tsx",
         "src/components/PortalAutoPrint.tsx",
         "src/lib/direct-portal-policy.ts",
@@ -9348,7 +9417,9 @@
         "src/components/PortalAutoPrint.tsx"
       ],
       "guides": [
-        "UP-047"
+        "UP-047",
+        "UP-056",
+        "UP-059"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -10045,7 +10116,8 @@
         "src/app/portal/pos/smjene/page.tsx"
       ],
       "guides": [
-        "UP-047"
+        "UP-047",
+        "UP-056"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -10123,7 +10195,8 @@
         "src/app/portal/racuni/page.tsx"
       ],
       "guides": [
-        "UP-047"
+        "UP-047",
+        "UP-056"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -10407,6 +10480,8 @@
       "messages": [],
       "redirects": [],
       "imports": [
+        "src/lib/fiscal-sale-subscription.ts",
+        "src/lib/accounting-restriction.ts",
         "src/lib/direct-portal.ts",
         "src/lib/direct-portal-policy.ts",
         "src/lib/prisma.ts",
@@ -11242,6 +11317,11 @@
       ],
       "messages": [
         {
+          "key": "limit_korisnika",
+          "text": "Nalog nije aktiviran. Nema slobodnog mjesta za dodatnog radnika.",
+          "source": "src/app/agencija/korisnici/page.tsx"
+        },
+        {
           "key": "korisnik_kreiran",
           "text": "Korisnik je kreiran i pozivnica je poslata.",
           "source": "src/app/agencija/korisnici/page.tsx"
@@ -11297,6 +11377,11 @@
           "source": "src/app/agencija/korisnici/page.tsx"
         },
         {
+          "key": "prava_paket",
+          "text": "Prava nijesu promijenjena. Provjerite dostupne module i ponovo odaberite prava.",
+          "source": "src/app/agencija/korisnici/page.tsx"
+        },
+        {
           "key": "prava_greska",
           "text": "Prava nisu sacuvana.",
           "source": "src/app/agencija/korisnici/page.tsx"
@@ -11309,6 +11394,9 @@
       ],
       "redirects": [],
       "imports": [
+        "src/lib/module-delegation.ts",
+        "src/lib/module-policy.ts",
+        "src/components/AgencyCapacity.tsx",
         "src/app/agencija/actions.ts",
         "src/lib/auth.ts",
         "src/app/agencija/korisnici/WorkerPermissionMatrix.tsx",
@@ -11324,6 +11412,7 @@
       ],
       "uiSources": [
         "src/app/agencija/korisnici/page.tsx",
+        "src/components/AgencyCapacity.tsx",
         "src/app/agencija/korisnici/WorkerPermissionMatrix.tsx"
       ],
       "guides": [
@@ -11694,6 +11783,11 @@
         "Ino komitent"
       ],
       "messages": [
+        {
+          "key": "office_licenca",
+          "text": "OFFICE licenca nije aktivna za izdavanje novih računa. Obratite se administratoru.",
+          "source": "src/app/portal/fakture/[id]/page.tsx"
+        },
         {
           "key": "avans",
           "text": "Provjerite fiskalnu konfiguraciju, PIB kupca i iznos avansa.",
@@ -12176,7 +12270,8 @@
         "UP-047",
         "UP-022",
         "UP-023",
-        "UP-024"
+        "UP-024",
+        "UP-059"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -12801,7 +12896,8 @@
         "src/components/SettlementFilters.tsx"
       ],
       "guides": [
-        "UP-010"
+        "UP-010",
+        "UP-055"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -13088,7 +13184,8 @@
         "src/app/agencija/firme/poslovne-godine/page.tsx"
       ],
       "guides": [
-        "UP-003"
+        "UP-003",
+        "UP-058"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -13131,6 +13228,7 @@
       ],
       "redirects": [],
       "imports": [
+        "src/components/AgencyCapacity.tsx",
         "src/components/Pagination.tsx",
         "src/lib/auth.ts",
         "src/lib/prisma.ts"
@@ -13138,6 +13236,7 @@
       "actions": [],
       "uiSources": [
         "src/app/agencija/firme/page.tsx",
+        "src/components/AgencyCapacity.tsx",
         "src/components/Pagination.tsx"
       ],
       "guides": [
@@ -13311,6 +13410,7 @@
       ],
       "redirects": [],
       "imports": [
+        "src/lib/fiscal-sale-subscription.ts",
         "src/lib/permissions.ts",
         "src/components/InvoiceAdvancePanel.tsx",
         "src/components/OutgoingInvoiceLinesEditor.tsx",
@@ -13947,6 +14047,11 @@
       ],
       "messages": [
         {
+          "key": "limit_firmi",
+          "text": "Promjena nije sačuvana. Nema slobodnog mjesta za dodatnu aktivnu firmu.",
+          "source": "src/app/agencija/firme/[id]/page.tsx"
+        },
+        {
           "key": "firma_kreirana",
           "text": "Firma je kreirana i poslovna godina je otvorena.",
           "source": "src/app/agencija/firme/[id]/page.tsx"
@@ -14049,6 +14154,7 @@
       ],
       "redirects": [],
       "imports": [
+        "src/components/AgencyCapacity.tsx",
         "src/app/agencija/actions.ts",
         "src/components/DeleteCompanyForm.tsx",
         "src/lib/auth.ts",
@@ -14062,6 +14168,7 @@
       ],
       "uiSources": [
         "src/app/agencija/firme/[id]/page.tsx",
+        "src/components/AgencyCapacity.tsx",
         "src/components/DeleteCompanyForm.tsx"
       ],
       "guides": [
@@ -14341,7 +14448,8 @@
         "src/components/AccountSearchSelect.tsx"
       ],
       "guides": [
-        "UP-005"
+        "UP-005",
+        "UP-054"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -14439,6 +14547,11 @@
       ],
       "messages": [
         {
+          "key": "limit_firmi",
+          "text": "Promjena nije sačuvana. Nema slobodnog mjesta za dodatnu aktivnu firmu.",
+          "source": "src/app/agencija/firme/ugovori/page.tsx"
+        },
+        {
           "key": "ugovor_sacuvan",
           "text": "Ugovor i cijena su sacuvani.",
           "source": "src/app/agencija/firme/ugovori/page.tsx"
@@ -14456,6 +14569,7 @@
       ],
       "redirects": [],
       "imports": [
+        "src/components/AgencyCapacity.tsx",
         "src/app/agencija/actions.ts",
         "src/lib/auth.ts",
         "src/lib/prisma.ts",
@@ -14468,6 +14582,7 @@
       ],
       "uiSources": [
         "src/app/agencija/firme/ugovori/page.tsx",
+        "src/components/AgencyCapacity.tsx",
         "src/components/AutoSubmitFilterForm.tsx",
         "src/app/agencija/firme/ugovori/ContractPaymentTerms.tsx"
       ],
@@ -14915,7 +15030,7 @@
     {
       "route": "/agencija/podesavanja/sep-automatika",
       "source": "src/app/agencija/podesavanja/sep-automatika/page.tsx",
-      "guide": "UP-017",
+      "guide": "UP-053",
       "kind": "Ekran",
       "file": "src/app/agencija/podesavanja/sep-automatika/page.tsx",
       "headings": [
@@ -14932,6 +15047,11 @@
         "single-checkbox form-checkbox Uključi noćni uvoz i knjiženje za ovu firmu"
       ],
       "messages": [
+        {
+          "key": "kvota",
+          "text": "Noćni SEP nije dostupan za firmu. Provjerite dodjelu, slobodna mjesta i postavke u Podešavanjima.",
+          "source": "src/app/agencija/podesavanja/sep-automatika/page.tsx"
+        },
         {
           "key": "nezavrseno",
           "text": "Prvo završite knjiženje ranije uvezenih SEP računa prije promjene KIF vrste.",
@@ -14968,7 +15088,7 @@
         "src/app/agencija/podesavanja/sep-automatika/page.tsx"
       ],
       "guides": [
-        "UP-017"
+        "UP-053"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -15722,6 +15842,21 @@
       ],
       "messages": [
         {
+          "key": "lokalno_uskladjivanje",
+          "text": "Prije knjiženja potrebno je uskladiti lokalne podatke o potvrđenom fiskalnom računu.",
+          "source": "src/app/agencija/pos/obrada/page.tsx"
+        },
+        {
+          "key": "pretplata",
+          "text": "Zbirna obrada čeka obnovu pretplate agencije.",
+          "source": "src/app/agencija/pos/obrada/page.tsx"
+        },
+        {
+          "key": "pdv_period",
+          "text": "PDV period je zaključan.",
+          "source": "src/app/agencija/pos/obrada/page.tsx"
+        },
+        {
           "key": "datum",
           "text": "Izaberite ispravan datum perioda.",
           "source": "src/app/agencija/pos/obrada/page.tsx"
@@ -15824,6 +15959,11 @@
       ],
       "messages": [
         {
+          "key": "pos_licenca",
+          "text": "Izabrana kasa nema važeću licencu za novu prodaju. Izaberite drugu kasu ili kontaktirajte administratora.",
+          "source": "src/app/agencija/pos/page.tsx"
+        },
+        {
           "key": "magacin",
           "text": "Naplata nije pokrenuta. Izabrana kasa nema povezan magacin za robu koja prati zalihe.",
           "source": "src/app/agencija/pos/page.tsx"
@@ -15846,6 +15986,7 @@
       ],
       "redirects": [],
       "imports": [
+        "src/lib/fiscal-sale-subscription.ts",
         "src/lib/pos.ts",
         "src/lib/prisma.ts",
         "src/lib/pos-pricing.ts",
@@ -15859,7 +16000,8 @@
         "src/components/QuickPartnerCreateModal.tsx"
       ],
       "guides": [
-        "UP-030"
+        "UP-030",
+        "UP-056"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -16333,6 +16475,11 @@
         {
           "key": "kif_fiskalni_duplikat",
           "text": "Izabrani fiskalizovani račun već postoji u KIF-u.",
+          "source": "src/app/agencija/racuni/kif/[id]/page.tsx"
+        },
+        {
+          "key": "kif_fiskalni_pretplata",
+          "text": "Preuzimanje fiskalnih računa u KIF čeka obnovu pretplate agencije.",
           "source": "src/app/agencija/racuni/kif/[id]/page.tsx"
         },
         {
@@ -17410,7 +17557,7 @@
     {
       "route": "/agencija/racuni/sep/automatika",
       "source": "src/app/agencija/racuni/sep/automatika/page.tsx",
-      "guide": "UP-017",
+      "guide": "UP-053",
       "kind": "Preusmjeravanje",
       "file": "src/app/agencija/racuni/sep/automatika/page.tsx",
       "headings": [],
@@ -17428,7 +17575,7 @@
         "src/app/agencija/racuni/sep/automatika/page.tsx"
       ],
       "guides": [
-        "UP-017"
+        "UP-053"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -17607,6 +17754,11 @@
       ],
       "messages": [
         {
+          "key": "limit_firmi",
+          "text": "Promjena nije sačuvana. Nema slobodnog mjesta za dodatnu aktivnu firmu.",
+          "source": "src/app/agencija/firme/nova/page.tsx"
+        },
+        {
           "key": "firma_obavezno",
           "text": "Naziv firme je obavezan.",
           "source": "src/app/agencija/firme/nova/page.tsx"
@@ -17644,6 +17796,7 @@
       ],
       "redirects": [],
       "imports": [
+        "src/components/AgencyCapacity.tsx",
         "src/app/agencija/actions.ts",
         "src/components/CompanyForm.tsx",
         "src/lib/auth.ts"
@@ -17653,6 +17806,7 @@
       ],
       "uiSources": [
         "src/app/agencija/firme/nova/page.tsx",
+        "src/components/AgencyCapacity.tsx",
         "src/components/CompanyForm.tsx"
       ],
       "guides": [
@@ -18010,16 +18164,17 @@
         "Knjiženje",
         "Automatska obrada SEP računa",
         "Fakture i podaci za štampu",
-        "Email i obavještenja"
+        "Email i obavještenja",
+        "Ostala podešavanja firme"
       ],
       "buttons": [],
       "fields": [],
       "messages": [],
       "redirects": [],
       "imports": [
-        "@/lib/auth",
-        "@/lib/prisma",
-        "@/lib/work-context"
+        "src/lib/auth.ts",
+        "src/lib/prisma.ts",
+        "src/lib/work-context.ts"
       ],
       "actions": [],
       "uiSources": [
@@ -18950,6 +19105,21 @@
       "fields": [],
       "messages": [
         {
+          "key": "lokalno_uskladjivanje",
+          "text": "Prije knjiženja potrebno je uskladiti lokalne podatke o potvrđenom fiskalnom računu.",
+          "source": "src/app/agencija/pos/racuni/page.tsx"
+        },
+        {
+          "key": "pretplata",
+          "text": "Fiskalni račun je sačuvan. Knjiženje čeka obnovu pretplate agencije.",
+          "source": "src/app/agencija/pos/racuni/page.tsx"
+        },
+        {
+          "key": "povezan",
+          "text": "Dokument je već obrađen ili nije predviđen za ovo knjiženje.",
+          "source": "src/app/agencija/pos/racuni/page.tsx"
+        },
+        {
           "key": "godina",
           "text": "Poslovna godina je zaključana.",
           "source": "src/app/agencija/pos/racuni/page.tsx"
@@ -19004,7 +19174,8 @@
         "src/app/agencija/pos/racuni/page.tsx"
       ],
       "guides": [
-        "UP-031"
+        "UP-031",
+        "UP-056"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -19014,7 +19185,7 @@
     {
       "route": "/agencija/pos/smjene",
       "source": "src/app/agencija/pos/smjene/page.tsx",
-      "guide": "UP-030",
+      "guide": "UP-031",
       "kind": "Ekran",
       "file": "src/app/agencija/pos/smjene/page.tsx",
       "headings": [
@@ -19077,7 +19248,8 @@
         "src/app/agencija/pos/smjene/page.tsx"
       ],
       "guides": [
-        "UP-030"
+        "UP-031",
+        "UP-056"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -20136,7 +20308,8 @@
         "src/components/QuickPartnerCreateModal.tsx"
       ],
       "guides": [
-        "UP-040"
+        "UP-040",
+        "UP-058"
       ],
       "placeholder": false,
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
@@ -20302,6 +20475,424 @@
       "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
       "coverage": "Ekran",
       "fallback_variants": []
+    },
+    {
+      "route": "/admin/pretplate/[agencijaId]",
+      "source": "src/app/admin/pretplate/[agencijaId]/page.tsx",
+      "guide": "UP-051",
+      "kind": "Ekran",
+      "file": "src/app/admin/pretplate/[agencijaId]/page.tsx",
+      "headings": [
+        "Istorija odluka",
+        "Nema evidentirane pretplate",
+        "Dostupnost modula",
+        "Automatizacije i kvote",
+        "Stavke i iskorišćene kvote",
+        "GRATIS na postojećim licencama"
+      ],
+      "buttons": [
+        "Potvrdi promjenu",
+        "Odustani",
+        "Oduzmi mjesto ·  −",
+        "Dodaj mjesto ·  +",
+        "Vrati početne količine"
+      ],
+      "fields": [
+        "Posljednji dan",
+        "Napomena",
+        "Broj dana",
+        "Sa PDV-om",
+        "Interna napomena",
+        "(€) Iznos sa najviše dvije decimale",
+        "Aktivne firme Bez limita",
+        "Korisnici agencije Bez limita",
+        "Vrsta",
+        "Početak",
+        "Posljednji dan, uključivo",
+        "Paket ·",
+        "Obračunski period Mjesečno Godišnje",
+        "Redovna cijena  €",
+        "Firma za probni rad",
+        "Razlog ponovljenog probnog rada Interna napomena",
+        "Stavka",
+        "Važi za Cijelu agenciju",
+        "Uključena stavka",
+        "Kvota Bez limita",
+        "Period Mjesečno Godišnje"
+      ],
+      "messages": [],
+      "redirects": [],
+      "imports": [
+        "src/lib/module-policy.ts",
+        "src/lib/agency-capacity.ts",
+        "src/lib/auth.ts",
+        "src/lib/prisma.ts",
+        "src/lib/agency-subscription.ts",
+        "src/lib/automation-policy.ts",
+        "src/lib/automation-access.ts",
+        "src/app/admin/pretplate/[agencijaId]/SubscriptionStatus.tsx",
+        "src/app/admin/pretplate/[agencijaId]/AutomationEditor.tsx",
+        "src/lib/automation-pricing.ts",
+        "src/components/AutomationQuotas.tsx",
+        "src/lib/subscription-catalog.ts",
+        "src/lib/agency-subscription-policy.ts",
+        "src/lib/subscription-policy.ts",
+        "src/app/admin/pretplate/[agencijaId]/Forms.tsx"
+      ],
+      "actions": [],
+      "uiSources": [
+        "src/app/admin/pretplate/[agencijaId]/page.tsx",
+        "src/app/admin/pretplate/[agencijaId]/SubscriptionStatus.tsx",
+        "src/app/admin/pretplate/[agencijaId]/Forms.tsx",
+        "src/app/admin/pretplate/[agencijaId]/AutomationEditor.tsx",
+        "src/components/AutomationQuotas.tsx"
+      ],
+      "guides": [
+        "UP-051",
+        "UP-060"
+      ],
+      "review": "Pregledajte status, ručno ograničenje, cijene, automatizacije i istoriju agencije.",
+      "coverage": "Ekran",
+      "placeholder": false,
+      "fallback_variants": [],
+      "help": "Pregledajte status, ručno ograničenje, cijene, automatizacije i istoriju agencije."
+    },
+    {
+      "route": "/admin/pretplate/licence",
+      "source": "src/app/admin/pretplate/licence/page.tsx",
+      "guide": "UP-051",
+      "kind": "Ekran",
+      "file": "src/app/admin/pretplate/licence/page.tsx",
+      "headings": [
+        "OFFICE i POS licence",
+        "Poslovna jedinica ·"
+      ],
+      "buttons": [
+        "Pretraži",
+        "Potvrdi promjenu",
+        "Odustani"
+      ],
+      "fields": [
+        "Firma ili PIB",
+        "Vrsta",
+        "Platilac Firma direktno Agencija firme",
+        "Period",
+        "Primjena od",
+        "Trajanje",
+        "Posljednji dan",
+        "Sa PDV-om",
+        "Napomena",
+        "(€) Iznos sa najviše dvije decimale",
+        "Aktivne firme Bez limita",
+        "Korisnici agencije Bez limita",
+        "Početak",
+        "Posljednji dan, uključivo",
+        "Paket ·",
+        "Obračunski period Mjesečno Godišnje",
+        "Redovna cijena  €",
+        "Firma za probni rad",
+        "Razlog ponovljenog probnog rada Interna napomena",
+        "Interna napomena",
+        "Stavka",
+        "Važi za Cijelu agenciju",
+        "Uključena stavka",
+        "Kvota Bez limita",
+        "Period Mjesečno Godišnje"
+      ],
+      "messages": [],
+      "redirects": [],
+      "imports": [
+        "src/lib/fiscal-sale-subscription.ts",
+        "src/lib/auth.ts",
+        "src/lib/prisma.ts",
+        "src/lib/subscription-catalog.ts",
+        "src/lib/subscription-policy.ts",
+        "src/lib/agency-subscription-policy.ts",
+        "src/lib/fiscal-license-policy.ts",
+        "src/app/admin/pretplate/licence/LicenseForm.tsx"
+      ],
+      "actions": [],
+      "uiSources": [
+        "src/app/admin/pretplate/licence/page.tsx",
+        "src/app/admin/pretplate/licence/LicenseForm.tsx",
+        "src/app/admin/pretplate/[agencijaId]/Forms.tsx"
+      ],
+      "guides": [
+        "UP-051",
+        "UP-060"
+      ],
+      "review": "Izaberite firmu i provjerite pojedinačnu uslugu, platioca i rok.",
+      "coverage": "Ekran",
+      "placeholder": false,
+      "fallback_variants": [],
+      "help": "Izaberite firmu i provjerite pojedinačnu uslugu, platioca i rok."
+    },
+    {
+      "route": "/admin/pretplate",
+      "source": "src/app/admin/pretplate/page.tsx",
+      "guide": "UP-051",
+      "kind": "Ekran",
+      "file": "src/app/admin/pretplate/page.tsx",
+      "headings": [
+        "Istorija promjena",
+        "Agencije i izuzeci",
+        "·",
+        "Cjenovnik za nove ugovore",
+        "ENTERPRISE",
+        "Paketi i cjenovnik"
+      ],
+      "buttons": [
+        "Pretraži",
+        "Potvrdi promjenu",
+        "Odustani"
+      ],
+      "fields": [
+        "Sve",
+        "Naziv ili PIB Agencija ili firma",
+        "Posljednji dan, uključivo",
+        "do",
+        "(€) Iznos sa najviše dvije decimale",
+        "Aktivne firme Bez limita",
+        "Korisnici agencije Bez limita",
+        "Vrsta",
+        "Početak",
+        "Posljednji dan",
+        "Paket ·",
+        "Obračunski period Mjesečno Godišnje",
+        "Redovna cijena  €",
+        "Sa PDV-om",
+        "Firma za probni rad",
+        "Razlog ponovljenog probnog rada Interna napomena",
+        "Interna napomena",
+        "Stavka",
+        "Važi za Cijelu agenciju",
+        "Uključena stavka",
+        "Kvota Bez limita",
+        "Period Mjesečno Godišnje",
+        "Agencija Izaberite agenciju",
+        "Šifra Npr. PLUS",
+        "Naziv paketa",
+        "Primjena od",
+        "Mjesečno (€) Iznos sa najviše dvije decimale",
+        "Godišnje (€) Iznos sa najviše dvije decimale",
+        "Cijene paketa sa PDV-om"
+      ],
+      "messages": [],
+      "redirects": [],
+      "imports": [
+        "src/lib/auth.ts",
+        "src/lib/prisma.ts",
+        "src/lib/subscription-policy.ts",
+        "src/lib/subscription-catalog.ts",
+        "src/lib/subscription-catalog-service.ts",
+        "src/app/admin/pretplate/Overview.tsx",
+        "src/app/admin/pretplate/CatalogForm.tsx",
+        "src/app/admin/pretplate/PackageEditor.tsx"
+      ],
+      "actions": [],
+      "uiSources": [
+        "src/app/admin/pretplate/page.tsx",
+        "src/app/admin/pretplate/Overview.tsx",
+        "src/app/admin/pretplate/OverviewActions.tsx",
+        "src/app/admin/pretplate/[agencijaId]/Forms.tsx",
+        "src/app/admin/pretplate/CatalogForm.tsx",
+        "src/app/admin/pretplate/PackageEditor.tsx"
+      ],
+      "guides": [
+        "UP-051"
+      ],
+      "review": "Provjerite filter, datum isteka i karticu usluge prije potvrde promjene.",
+      "coverage": "Ekran",
+      "placeholder": false,
+      "fallback_variants": [],
+      "help": "Provjerite filter, datum isteka i karticu usluge prije potvrde promjene."
+    },
+    {
+      "route": "/admin/pretplate/uputstvo",
+      "source": "src/app/admin/pretplate/uputstvo/page.tsx",
+      "guide": "UP-051",
+      "kind": "Ekran",
+      "file": "src/app/admin/pretplate/uputstvo/page.tsx",
+      "headings": [
+        "Upravljanje pretplatama i licencama"
+      ],
+      "buttons": [],
+      "fields": [],
+      "messages": [],
+      "redirects": [],
+      "imports": [
+        "src/lib/auth.ts"
+      ],
+      "actions": [],
+      "uiSources": [
+        "src/app/admin/pretplate/uputstvo/page.tsx"
+      ],
+      "guides": [
+        "UP-051"
+      ],
+      "review": "Privatno uputstvo za administratora platforme sa posebnom provjerom preuzimanja.",
+      "coverage": "Ekran",
+      "placeholder": false,
+      "fallback_variants": [],
+      "help": "Privatno uputstvo za administratora platforme sa posebnom provjerom preuzimanja."
+    },
+    {
+      "route": "/agencija/podesavanja/automatizacije",
+      "source": "src/app/agencija/podesavanja/automatizacije/page.tsx",
+      "guide": "UP-052",
+      "kind": "Ekran",
+      "file": "src/app/agencija/podesavanja/automatizacije/page.tsx",
+      "headings": [
+        "Automatizacije i kvote",
+        "Agencija",
+        "Izaberite aktivnu firmu u gornjoj traci"
+      ],
+      "buttons": [
+        "Oslobodi mjesto Dodijeli mjesto"
+      ],
+      "fields": [],
+      "messages": [
+        {
+          "key": "sacuvano",
+          "text": "Izbor je sačuvan.",
+          "source": "src/app/agencija/podesavanja/automatizacije/page.tsx"
+        },
+        {
+          "key": "kontekst",
+          "text": "Ponovo izaberite firmu.",
+          "source": "src/app/agencija/podesavanja/automatizacije/page.tsx"
+        },
+        {
+          "key": "kvota",
+          "text": "Dodjela nije sačuvana. Provjerite slobodna mjesta i odobrenje za izabranu firmu.",
+          "source": "src/app/agencija/podesavanja/automatizacije/page.tsx"
+        }
+      ],
+      "redirects": [],
+      "imports": [
+        "src/components/AutomationQuotas.tsx",
+        "src/lib/agency-capacity.ts",
+        "src/lib/auth.ts",
+        "src/lib/automation-access.ts",
+        "src/lib/module-access.ts",
+        "src/lib/prisma.ts",
+        "src/lib/subscription-catalog.ts",
+        "src/lib/subscription-policy.ts",
+        "src/lib/work-context.ts",
+        "src/app/agencija/podesavanja/automatizacije/actions.ts"
+      ],
+      "actions": [
+        "{assignAutomation}"
+      ],
+      "uiSources": [
+        "src/app/agencija/podesavanja/automatizacije/page.tsx",
+        "src/components/AutomationQuotas.tsx"
+      ],
+      "guides": [
+        "UP-052",
+        "UP-053"
+      ],
+      "review": "Provjerite odvojeno dodjelu mjesta i tehničku vezu za izabranu firmu.",
+      "coverage": "Ekran",
+      "placeholder": false,
+      "fallback_variants": [],
+      "help": "Provjerite odvojeno dodjelu mjesta i tehničku vezu za izabranu firmu."
+    },
+    {
+      "route": "/agencija/podesavanja/pretplata",
+      "source": "src/app/agencija/podesavanja/pretplata/page.tsx",
+      "guide": "UP-052",
+      "kind": "Ekran",
+      "file": "src/app/agencija/podesavanja/pretplata/page.tsx",
+      "headings": [
+        "Moja pretplata",
+        "Firme i korisnici",
+        "Automatizacije"
+      ],
+      "buttons": [],
+      "fields": [],
+      "messages": [],
+      "redirects": [],
+      "imports": [
+        "src/lib/auth.ts",
+        "src/lib/prisma.ts",
+        "src/lib/subscription-policy.ts",
+        "src/lib/subscription-notices.ts"
+      ],
+      "actions": [],
+      "uiSources": [
+        "src/app/agencija/podesavanja/pretplata/page.tsx"
+      ],
+      "guides": [
+        "UP-052"
+      ],
+      "review": "Administrator agencije vidi trajanje, limite i iskorišćena mjesta.",
+      "coverage": "Ekran",
+      "placeholder": false,
+      "fallback_variants": [],
+      "help": "Administrator agencije vidi trajanje, limite i iskorišćena mjesta."
+    },
+    {
+      "route": "/agencija/samo-pregled",
+      "source": "src/app/agencija/samo-pregled/page.tsx",
+      "guide": "UP-001",
+      "kind": "Ekran",
+      "file": "src/app/agencija/samo-pregled/page.tsx",
+      "headings": [
+        "Izmjena nije sačuvana"
+      ],
+      "buttons": [],
+      "fields": [],
+      "messages": [],
+      "redirects": [],
+      "imports": [
+        "src/lib/module-policy.ts",
+        "src/lib/accounting-write.ts"
+      ],
+      "actions": [],
+      "uiSources": [
+        "src/app/agencija/samo-pregled/page.tsx"
+      ],
+      "guides": [
+        "UP-001",
+        "UP-052"
+      ],
+      "review": "Pogledajte razlog zabrane upisa i kontakt za obnovu.",
+      "coverage": "Ekran",
+      "placeholder": false,
+      "fallback_variants": [],
+      "help": "Pogledajte razlog zabrane upisa i kontakt za obnovu."
+    },
+    {
+      "route": "/uputstva-administratora",
+      "source": "src/app/uputstva-administratora/page.tsx",
+      "guide": "UP-051",
+      "kind": "Ekran",
+      "file": "src/app/uputstva-administratora/page.tsx",
+      "headings": [
+        "Administratorska uputstva"
+      ],
+      "buttons": [],
+      "fields": [],
+      "messages": [],
+      "redirects": [],
+      "imports": [
+        "src/lib/auth.ts",
+        "src/lib/admin-guides.ts"
+      ],
+      "actions": [],
+      "uiSources": [
+        "src/app/uputstva-administratora/page.tsx"
+      ],
+      "guides": [
+        "UP-051",
+        "UP-052"
+      ],
+      "review": "Prijavljeni administratori vide samo uputstva dostupna svojoj ulozi. Svaki zahtjev za fajl ponovo provjerava ulogu.",
+      "coverage": "Ekran",
+      "placeholder": false,
+      "fallback_variants": [],
+      "help": "Prijavljeni administratori vide samo uputstva dostupna svojoj ulozi. Svaki zahtjev za fajl ponovo provjerava ulogu."
     }
   ],
   "sljedeci_korak_implementacija": [

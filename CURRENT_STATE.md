@@ -1,5 +1,12 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-22 — 60 korisničkih uputstava i tri nivoa pristupa
+
+- [Plan i zapisnik](zadaci/17_Plan_uskladjivanja_60_korisnickih_uputstava.md) · [Evidencija](upustva/plan/evidencija.json) · [Zbirni plan](upustva/plan/Plan_korisnickih_uputstava.pdf).
+- Lokalno je dopunjeno 51 postojeće uputstvo i napravljeno devet novih. Ukupno 613 stranica, 230 posebnih situacija, 317 ruta i 568 praćenih izvora. Svaka oznaka ima samostalni HTML i PDF.
+- Javni katalog sadrži 55 vodiča. U Administratorskim uputstvima na `/uputstva-administratora` administratori agencija vide UP-052 i UP-053, a platforma i UP-050, UP-051 i UP-060. Stari javni link do UP-050 vraća 404 na lokalnoj verziji. Postojeća prečica za UP-051 je zadržana.
+- Potvrđeno je 60 stavki u Notionu. Obnovljeni su zbirni dokumenti i planer. Produkcijsku verziju provjeriti odvojeno poslije objave. Poslovni postupci, podaci i baza nisu mijenjani.
+
 ### 2026-12-22 — Administratorsko uputstvo UP-051 (lokalno)
 
 U meniju Pretplate dodato je [uputstvo za upravljanje pretplatama i licencama](src/app/admin/pretplate/uputstvo/page.tsx). Dostupno je samo ulozi administratora platforme. U evidenciji je 51 uputstvo, od kojih 50 ostaje javno. HTML i PDF imaju po sedam stranica sa demonstracionim primjerima.

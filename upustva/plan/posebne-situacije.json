@@ -180,7 +180,7 @@
   "UP-010": [
     {
       "situacija": "Ručno, po tačnom iznosu i po starosti",
-      "postupak": "Prvo izaberite partnera, konto i datum. Pregledajte dug/potraživanje i iznos veze. Predlog po starosti potvrdite tek kada svi predloženi parovi odgovaraju stvarnim dokumentima."
+      "postupak": "Prvo izaberite partnera, konto i datum. Pregledajte dug/potraživanje i iznos veze. Nakon „Predloži po starosti“ potvrdite izbor tek kada svi predloženi parovi odgovaraju stvarnim dokumentima."
     },
     {
       "situacija": "Djelimično zatvaranje i preplata",
@@ -205,8 +205,8 @@
       "postupak": "Preuzimanje kalkulacija mora biti za isti mjesec i godinu i sa aktivnim stopama. Pronađite postojeću vezu; ne unosite dobavljačev račun ponovo ručno."
     },
     {
-      "situacija": "Novi računi i postojeći nalog",
-      "postupak": "Dodaj na nalog dopunjava samo nove neproknjižene račune i dozvoljeni nacrt naloga. Ako je nalog već proknjižen, provjerite podržan postupak ispravke prije dopune."
+      "situacija": "Dopuna istog naloga",
+      "postupak": "„Dodaj na nalog“ knjiži samo novododate neproknjižene račune. I već proknjižen nalog može se dopuniti kad prava, šema, ravnoteža i otvoreni periodi to dozvoljavaju. Provjerite da broj naloga ostaje isti."
     },
     {
       "situacija": "Dupli broj ili fiskalni račun",
@@ -311,10 +311,6 @@
     {
       "situacija": "Neprepoznate oznake ili nema računa/godine",
       "postupak": "Oznake koje nijesu brojčano prepoznate provjerite ručno. Bez bankovnih računa ili poslovne godine kontrola nije izvršena; to nije potvrda urednosti."
-    },
-    {
-      "situacija": "SEP automatika je zakazana, zauzeta ili neusaglašena",
-      "postupak": "Provjerite sertifikat, aktivnu KIF vrstu i šemu. Sačekajte postojeći posao; promjena vrste može biti blokirana dok raniji SEP računi nijesu proknjiženi."
     },
     {
       "situacija": "Automatika nije knjižila sve",
@@ -843,10 +839,6 @@
   ],
   "UP-048": [
     {
-      "situacija": "Platformsko kreiranje agencije i admina",
-      "postupak": "Samo platformski admin pravi agenciju i njenog administratora. Poslije kreiranja provjerite aktivnost, email i ishod pozivnice; korisnike agencije zatim uređuje njen admin."
-    },
-    {
       "situacija": "Pozivnica nije poslata, nalog ipak postoji",
       "postupak": "Ponovo pošaljite link postojećem nalogu gdje je ponuđeno. Ne pravite drugi nalog sa izmijenjenim korisničkim imenom samo da biste ponovili email."
     },
@@ -861,28 +853,12 @@
   ],
   "UP-049": [
     {
-      "situacija": "Platformski backup: 4/4 i provjera vraćanja",
-      "postupak": "Admin sajta → Backup baze prikazuje četiri produkcijske baze i potvrđenu OneDrive kopiju za svaku. Provjerite raspored, posljednji pokušaj, uspješno slanje i zaseban datum provjere vraćanja."
-    },
-    {
-      "situacija": "Backup u toku, retry ili status nedostupan",
-      "postupak": "Sačekajte postojeći posao i Osvježi status. Prethodna uspješna kopija ne znači da je posljednji pokušaj uspio. Lokalni program nema pristup produkcionim kopijama; ovaj ekran ne nudi opšte vraćanje baze jednim klikom."
-    },
-    {
-      "situacija": "Platformski deploy sajta",
-      "postupak": "Izaberite pravi sajt i provjerite spremnost/razlog blokade prije Pokreni deploy. Prihvaćen zahtjev nije završen deploy. Pratite fazu, ishod i commit; noćni backup je zaseban posao."
-    },
-    {
-      "situacija": "Veza se prekine ili je deploy već pokrenut",
-      "postupak": "Serverski posao nastavlja rad i ako zatvorite stranicu. Prvo osvježite status; ne pokrećite novi posao. Dva minuta razmaka i jedna aktivna isporuka važe prema prikazanim kontrolama."
-    },
-    {
-      "situacija": "Backup prije deploya ima lokalni i cloud ishod",
-      "postupak": "Provjerite oba statusa. Uspjeh deploya, lokalna kopija i potvrđena cloud kopija nijesu isto; upozorenje o slanju kopije zahtijeva zasebnu provjeru."
-    },
-    {
       "situacija": "Rokovi i aktivnosti",
       "postupak": "Ručna oznaka Predato mora odgovarati stvarnoj predaji. Audit statistika nije automatska potvrda poreskog portala. Kod promijenjene verzije obnovite prikaz prije čuvanja."
+    },
+    {
+      "situacija": "Ko mijenja podešavanja",
+      "postupak": "I uz slobodnu kvotu obrada može čekati vezu. Provjerite konkretan nalog, folder ili sertifikat i rezultat posljednjeg pokušaja."
     }
   ],
   "UP-050": [
@@ -909,6 +885,158 @@
     {
       "situacija": "Nema razlika u pročitanoj istoriji",
       "postupak": "Zaključak važi samo za stvarno pročitani obuhvat. Prazna/nepotpuna istorija nije dokaz da dokument nije fiskalizovan. Kod nejasnog ishoda sačuvajte ID i uključite podršku."
+    }
+  ],
+  "UP-060": [
+    {
+      "situacija": "Platformsko kreiranje agencije i admina",
+      "postupak": "Samo platformski admin pravi agenciju i njenog administratora. Poslije kreiranja provjerite aktivnost, email i ishod pozivnice; korisnike agencije zatim uređuje njen admin."
+    },
+    {
+      "situacija": "Platformski backup: 4/4 i provjera vraćanja",
+      "postupak": "Admin sajta → Backup baze prikazuje četiri produkcijske baze i potvrđenu OneDrive kopiju za svaku. Provjerite raspored, posljednji pokušaj, uspješno slanje i zaseban datum provjere vraćanja."
+    },
+    {
+      "situacija": "Backup u toku, retry ili status nedostupan",
+      "postupak": "Sačekajte postojeći posao i Osvježi status. Prethodna uspješna kopija ne znači da je posljednji pokušaj uspio. Lokalni program nema pristup produkcionim kopijama; ovaj ekran ne nudi opšte vraćanje baze jednim klikom."
+    },
+    {
+      "situacija": "Platformski deploy sajta",
+      "postupak": "Izaberite pravi sajt i provjerite spremnost/razlog blokade prije Pokreni deploy. Prihvaćen zahtjev nije završen deploy. Pratite fazu, ishod i commit; noćni backup je zaseban posao."
+    },
+    {
+      "situacija": "Veza se prekine ili je deploy već pokrenut",
+      "postupak": "Serverski posao nastavlja rad i ako zatvorite stranicu. Prvo osvježite status; ne pokrećite novi posao. Dva minuta razmaka i jedna aktivna isporuka važe prema prikazanim kontrolama."
+    },
+    {
+      "situacija": "Backup prije deploya ima lokalni i cloud ishod",
+      "postupak": "Provjerite oba statusa. Uspjeh deploya, lokalna kopija i potvrđena cloud kopija nijesu isto; upozorenje o slanju kopije zahtijeva zasebnu provjeru."
+    },
+    {
+      "situacija": "Provjera postojeće firme",
+      "postupak": "Utvrdite ko već vodi firmu i ko plaća konkretnu licencu. Pogrešan pristup rješava se provjerom dodjele i veze, bez otvaranja druge firme za isti posao."
+    }
+  ],
+  "UP-053": [
+    {
+      "situacija": "SEP automatika je zakazana, zauzeta ili neusaglašena",
+      "postupak": "Provjerite sertifikat, aktivnu KIF vrstu i šemu. Sačekajte postojeći posao; promjena vrste može biti blokirana dok raniji SEP računi nijesu proknjiženi."
+    },
+    {
+      "situacija": "KIF je zaključan",
+      "postupak": "Uporedite datum računa i zaključani period. Zabilježite broj računa i razlog prekida. Nakon dozvoljenog rješenja provjerite postoji li već račun u knjizi prije nove obrade."
+    },
+    {
+      "situacija": "Pripremite firmu za noćni SEP",
+      "postupak": "Ako uključite obradu poslije 04:00, prvi redovni pokušaj je sljedeće noći. Postavka se odnosi na izlazne račune."
+    },
+    {
+      "situacija": "Koje račune očekivati i kako nastaviti",
+      "postupak": "Ako je posao u toku, sačekajte ishod. Izvodi u 10:00 mogu čekati SEP. Status „Podešeno“ ne potvrđuje da je nalog proknjižen."
+    }
+  ],
+  "UP-052": [
+    {
+      "situacija": "Postavke postoje, mjesto nije dodijeljeno",
+      "postupak": "Otvorite red usluge za aktivnu firmu. Provjerite kvotu, rok izuzetka i dodjelu. Nalog ili sertifikat može ostati sačuvan i kada firma izgubi mjesto."
+    },
+    {
+      "situacija": "Koliko mjesta vam je ostalo",
+      "postupak": "Možete dodati jednu stvarnu firmu. Za novog radnika prvo provjerite postojeće naloge ili zatražite još jedno korisničko mjesto."
+    },
+    {
+      "situacija": "Dodijelite mjesto trećoj firmi",
+      "postupak": "Administrator agencije raspoređuje dozvoljena mjesta. Paket, posebna prava i cijene mijenja platforma. Nakon dodjele provjerite uspjeh stvarnog posla."
+    }
+  ],
+  "UP-054": [
+    {
+      "situacija": "Promijenjena je lista stavki",
+      "postupak": "Ako drugom korisniku u međuvremenu uspije knjiženje, ponovite pregled. Provjerite broj stavki i sve pogođene naloge prije nove potvrde."
+    },
+    {
+      "situacija": "Odredite obuhvat prije zamjene",
+      "postupak": "Tabela može prikazivati samo prve stavke. Potvrda obuhvata ukupan prikazani broj. Ako ste očekivali samo jedan nalog, stanite i suzite izbor."
+    },
+    {
+      "situacija": "Potvrdite i uporedite kartice",
+      "postupak": "Ako je veza prekinuta prije poruke o rezultatu, prvo pogledajte kartice i brojeve naloga. Ne potvrđujte drugi put bez provjere."
+    }
+  ],
+  "UP-055": [
+    {
+      "situacija": "Više uplata za jednu fakturu",
+      "postupak": "Za račun od 200 € označite uplate od 80 € i 120 € istog partnera na istom kontu. Poslije povezivanja provjerite da je preostalo 0 € na svim izabranim stavkama."
+    },
+    {
+      "situacija": "Izaberite stavke istog partnera",
+      "postupak": "Provjerite referencu uplate. Ako je namijenjena samo računu B, ne birajte i račun A zbog njegovog ranijeg datuma."
+    },
+    {
+      "situacija": "Provjerite djelimično zatvaranje",
+      "postupak": "Poništavanje veze mijenja raspored otvorenih iznosa. Ne knjižite bankovnu uplatu ponovo. Uvijek pregledajte partnera na istom kontu i datumu."
+    }
+  ],
+  "UP-056": [
+    {
+      "situacija": "Štampač nema papira",
+      "postupak": "Pronađite već izdat račun. Nakon što osposobite štampač, otvorite ponovnu štampu tog broja. Ne ponavljajte naplatu."
+    },
+    {
+      "situacija": "Od izbora kase do štampe",
+      "postupak": "Ako je na ekranu pogrešan magacin ili kasa, zaustavite prodaju prije potvrde i pozovite odgovorno lice."
+    },
+    {
+      "situacija": "Prekid veze i kraj smjene",
+      "postupak": "I nakon isteka možete dovršiti započeto slanje, dozvoljenu korekciju ili povrat i zatvoriti smjenu. Novu smjenu otvorite tek po obnovi."
+    }
+  ],
+  "UP-057": [
+    {
+      "situacija": "Fond sati nije isti",
+      "postupak": "Izostavite firmu iz masovnog izbora. U ciljnom mjesecu pripremite obračun sa tačnim fondom i provjerite iznose za svakog radnika."
+    },
+    {
+      "situacija": "Odaberite firme za ciljni mjesec",
+      "postupak": "Treća firma, Demo C, već ima obračun za provjeru. Otvorite ga i uporedite sa ciljanim mjesecom prije daljeg rada."
+    },
+    {
+      "situacija": "Pregledajte rezultat svake firme",
+      "postupak": "Oznaka uspjeha pri kopiranju ne potvrđuje knjiženje ili slanje IOPPD-a. Provjerite broj naloga i tek potom pripremite obrasce."
+    }
+  ],
+  "UP-058": [
+    {
+      "situacija": "Prenos se zaustavio",
+      "postupak": "Provjerite da postoji prethodna godina i da su klase 0–4 u ravnoteži. Kod već postojećeg naloga otvorite ga i provjerite umjesto ponovnog prenosa."
+    },
+    {
+      "situacija": "Završite staru i otvorite novu godinu",
+      "postupak": "Sačuvajte pregled za poređenje i provjerite godinu prije svakog koraka. Na staru godinu se možete vratiti radi pregleda."
+    },
+    {
+      "situacija": "Prenesite stanje samo jednom",
+      "postupak": "Ako je razlika ili se pojavi upozorenje o već postojećem nalogu, stanite. Provjerite zaključavanje ciljne godine, salda i postojeći nacrt."
+    }
+  ],
+  "UP-059": [
+    {
+      "situacija": "Nema opcije za izdavanje",
+      "postupak": "Provjerite korisnički prostor, izabranu firmu, odobrenje izdavanja i rok konkretne licence. Ako imate samo klijentski pregled, obratite se administratoru."
+    },
+    {
+      "situacija": "Gdje početi nakon prijave",
+      "postupak": "Ako usluga nedostaje, zabilježite firmu i naziv menija. Za POS navedite i oznaku kase. Ne pokušavajte izdavanje preko druge firme."
+    },
+    {
+      "situacija": "Od prvog računa do provjere ishoda",
+      "postupak": "Aktivna fiskalna usluga može raditi i poslije isteka računovodstva. Ako piše da knjiženje čeka, nemojte ponovo izdavati račun."
+    }
+  ],
+  "UP-051": [
+    {
+      "situacija": "Provjera poslije promjene prava",
+      "postupak": "Iznosi u primjeru nisu obavezne cijene. Provjerite ugovorene izuzetke, važenje i dodjelu mjesta pojedinačnim firmama."
     }
   ]
 }

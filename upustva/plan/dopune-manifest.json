@@ -2,19 +2,19 @@
   {
     "code": "UP-001",
     "path": "upustva/pocetak-rada/UP-001_Prvi_ulazak_i_snalazenje.pdf",
-    "old_pages": 7,
+    "old_pages": 8,
     "added_pages": 5,
-    "total_pages": 12,
-    "routes": 5,
+    "total_pages": 13,
+    "routes": 6,
     "messages": 9,
     "cases": 4
   },
   {
     "code": "UP-002",
     "path": "upustva/pocetak-rada/UP-002_Tok_rada_i_mjesecne_kontrole.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 3,
-    "total_pages": 7,
+    "total_pages": 8,
     "routes": 2,
     "messages": 0,
     "cases": 4
@@ -22,29 +22,29 @@
   {
     "code": "UP-003",
     "path": "upustva/firme/UP-003_Otvaranje_firme_i_poslovne_godine.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 7,
-    "total_pages": 11,
+    "total_pages": 12,
     "routes": 9,
-    "messages": 26,
+    "messages": 27,
     "cases": 4
   },
   {
     "code": "UP-004",
     "path": "upustva/osnovni-podaci/UP-004_Partneri_i_poslovne_jedinice.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 4,
-    "total_pages": 8,
-    "routes": 4,
-    "messages": 14,
+    "total_pages": 9,
+    "routes": 3,
+    "messages": 11,
     "cases": 4
   },
   {
     "code": "UP-005",
     "path": "upustva/osnovni-podaci/UP-005_Kontni_plan_i_seme_knjizenja.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 13,
-    "total_pages": 17,
+    "total_pages": 18,
     "routes": 11,
     "messages": 72,
     "cases": 6
@@ -52,29 +52,39 @@
   {
     "code": "UP-006",
     "path": "upustva/dokumentacija/UP-006_Prijem_i_obrada_dokumenata.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 5,
-    "total_pages": 9,
+    "total_pages": 10,
     "routes": 4,
-    "messages": 11,
+    "messages": 12,
     "cases": 5
   },
   {
     "code": "UP-007",
     "path": "upustva/dokumentacija/UP-007_Mail_i_OneDrive.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 5,
-    "total_pages": 9,
+    "total_pages": 10,
     "routes": 5,
     "messages": 15,
     "cases": 5
   },
   {
+    "code": "UP-053",
+    "path": "upustva/admin/UP-053_SEP_automatika.pdf",
+    "old_pages": 2,
+    "added_pages": 4,
+    "total_pages": 6,
+    "routes": 4,
+    "messages": 9,
+    "cases": 4
+  },
+  {
     "code": "UP-008",
     "path": "upustva/nalozi/UP-008_Pocetno_stanje_i_uvoz.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 4,
-    "total_pages": 8,
+    "total_pages": 9,
     "routes": 2,
     "messages": 9,
     "cases": 4
@@ -82,9 +92,9 @@
   {
     "code": "UP-009",
     "path": "upustva/nalozi/UP-009_Unos_i_knjizenje_naloga.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 7,
-    "total_pages": 11,
+    "total_pages": 12,
     "routes": 6,
     "messages": 40,
     "cases": 4
@@ -92,19 +102,39 @@
   {
     "code": "UP-010",
     "path": "upustva/nalozi/UP-010_Otvorene_stavke_i_glavna_knjiga.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 2,
-    "total_pages": 6,
+    "total_pages": 7,
     "routes": 4,
     "messages": 0,
     "cases": 4
   },
   {
+    "code": "UP-054",
+    "path": "upustva/nalozi/UP-054_Zamjena_konta.pdf",
+    "old_pages": 2,
+    "added_pages": 2,
+    "total_pages": 4,
+    "routes": 1,
+    "messages": 0,
+    "cases": 3
+  },
+  {
+    "code": "UP-055",
+    "path": "upustva/nalozi/UP-055_Zatvaranje_otvorenih_stavki.pdf",
+    "old_pages": 2,
+    "added_pages": 2,
+    "total_pages": 4,
+    "routes": 1,
+    "messages": 0,
+    "cases": 3
+  },
+  {
     "code": "UP-011",
     "path": "upustva/kif-kuf/UP-011_Ulazni_racuni_i_KUF.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 8,
-    "total_pages": 12,
+    "total_pages": 13,
     "routes": 7,
     "messages": 48,
     "cases": 4
@@ -112,9 +142,9 @@
   {
     "code": "UP-012",
     "path": "upustva/kif-kuf/UP-012_Uvoz_racuna_i_MAPR.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 3,
-    "total_pages": 7,
+    "total_pages": 8,
     "routes": 4,
     "messages": 3,
     "cases": 4
@@ -122,29 +152,29 @@
   {
     "code": "UP-013",
     "path": "upustva/kif-kuf/UP-013_Izlazni_racuni_i_KIF.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 9,
-    "total_pages": 13,
+    "total_pages": 14,
     "routes": 5,
-    "messages": 49,
+    "messages": 50,
     "cases": 4
   },
   {
     "code": "UP-014",
     "path": "upustva/kif-kuf/UP-014_Ispravke_i_brisanje_KIF_KUF.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 10,
-    "total_pages": 14,
+    "total_pages": 15,
     "routes": 2,
-    "messages": 60,
+    "messages": 61,
     "cases": 4
   },
   {
     "code": "UP-015",
     "path": "upustva/izvodi/UP-015_Uvoz_i_kontrola_izvoda.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 6,
-    "total_pages": 10,
+    "total_pages": 11,
     "routes": 4,
     "messages": 29,
     "cases": 4
@@ -152,9 +182,9 @@
   {
     "code": "UP-016",
     "path": "upustva/izvodi/UP-016_Pravila_i_knjizenje_izvoda.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 3,
-    "total_pages": 7,
+    "total_pages": 8,
     "routes": 2,
     "messages": 2,
     "cases": 4
@@ -162,19 +192,19 @@
   {
     "code": "UP-017",
     "path": "upustva/izvodi/UP-017_Automatska_obrada_i_kontrole.pdf",
-    "old_pages": 4,
-    "added_pages": 4,
+    "old_pages": 5,
+    "added_pages": 3,
     "total_pages": 8,
-    "routes": 6,
-    "messages": 3,
-    "cases": 4
+    "routes": 5,
+    "messages": 4,
+    "cases": 3
   },
   {
     "code": "UP-018",
     "path": "upustva/blagajna/UP-018_Pregled_blagajne_i_cjeline.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 2,
-    "total_pages": 6,
+    "total_pages": 7,
     "routes": 1,
     "messages": 0,
     "cases": 2
@@ -182,9 +212,9 @@
   {
     "code": "UP-019",
     "path": "upustva/blagajna/UP-019_Virmani_i_nalozi_za_placanje.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 3,
-    "total_pages": 7,
+    "total_pages": 8,
     "routes": 2,
     "messages": 8,
     "cases": 3
@@ -192,9 +222,9 @@
   {
     "code": "UP-020",
     "path": "upustva/putni-nalozi/Uputstvo_za_putne_naloge.pdf",
-    "old_pages": 7,
+    "old_pages": 8,
     "added_pages": 8,
-    "total_pages": 15,
+    "total_pages": 16,
     "routes": 5,
     "messages": 36,
     "cases": 5
@@ -202,9 +232,9 @@
   {
     "code": "UP-021",
     "path": "upustva/prodaja/UP-021_Izdavanje_izlazne_fakture.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 5,
-    "total_pages": 9,
+    "total_pages": 10,
     "routes": 5,
     "messages": 20,
     "cases": 4
@@ -212,39 +242,39 @@
   {
     "code": "UP-022",
     "path": "upustva/prodaja/UP-022_Ino_kupci_i_poreski_podaci.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 7,
-    "total_pages": 11,
+    "total_pages": 12,
     "routes": 5,
-    "messages": 35,
+    "messages": 36,
     "cases": 4
   },
   {
     "code": "UP-023",
     "path": "upustva/prodaja/UP-023_Avansi_i_konacni_racuni.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 7,
-    "total_pages": 11,
+    "total_pages": 12,
     "routes": 7,
-    "messages": 35,
+    "messages": 36,
     "cases": 3
   },
   {
     "code": "UP-024",
     "path": "upustva/prodaja/UP-024_Neuspjela_fiskalizacija_i_storno.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 7,
-    "total_pages": 11,
+    "total_pages": 12,
     "routes": 5,
-    "messages": 35,
+    "messages": 36,
     "cases": 4
   },
   {
     "code": "UP-025",
     "path": "upustva/prodaja/UP-025_Dostava_racuna_i_fiskalni_promet.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 5,
-    "total_pages": 9,
+    "total_pages": 10,
     "routes": 8,
     "messages": 10,
     "cases": 4
@@ -252,9 +282,9 @@
   {
     "code": "UP-026",
     "path": "upustva/robno/UP-026_Artikli_i_magacini.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 6,
-    "total_pages": 10,
+    "total_pages": 11,
     "routes": 8,
     "messages": 18,
     "cases": 4
@@ -262,9 +292,9 @@
   {
     "code": "UP-027",
     "path": "upustva/robno/UP-027_Nabavka_i_domaca_kalkulacija.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 8,
-    "total_pages": 12,
+    "total_pages": 13,
     "routes": 3,
     "messages": 34,
     "cases": 5
@@ -272,9 +302,9 @@
   {
     "code": "UP-028",
     "path": "upustva/robno/UP-028_Promet_robe_i_povrat_dobavljacu.pdf",
-    "old_pages": 6,
+    "old_pages": 7,
     "added_pages": 18,
-    "total_pages": 24,
+    "total_pages": 25,
     "routes": 16,
     "messages": 98,
     "cases": 6
@@ -282,9 +312,9 @@
   {
     "code": "UP-029",
     "path": "upustva/robno/UP-029_Zalihe_i_robni_izvjestaji.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 2,
-    "total_pages": 6,
+    "total_pages": 7,
     "routes": 3,
     "messages": 0,
     "cases": 3
@@ -292,39 +322,49 @@
   {
     "code": "UP-030",
     "path": "upustva/pos/UP-030_Priprema_kase_i_prodaja.pdf",
-    "old_pages": 4,
-    "added_pages": 4,
+    "old_pages": 5,
+    "added_pages": 3,
     "total_pages": 8,
-    "routes": 3,
-    "messages": 9,
+    "routes": 2,
+    "messages": 5,
     "cases": 4
   },
   {
     "code": "UP-031",
     "path": "upustva/pos/UP-031_POS_ispravke_i_pregledi.pdf",
-    "old_pages": 4,
-    "added_pages": 6,
-    "total_pages": 10,
-    "routes": 13,
-    "messages": 17,
+    "old_pages": 5,
+    "added_pages": 7,
+    "total_pages": 12,
+    "routes": 14,
+    "messages": 27,
     "cases": 4
+  },
+  {
+    "code": "UP-056",
+    "path": "upustva/pos/UP-056_Svakodnevni_rad_kasira.pdf",
+    "old_pages": 2,
+    "added_pages": 2,
+    "total_pages": 4,
+    "routes": 6,
+    "messages": 0,
+    "cases": 3
   },
   {
     "code": "UP-032",
     "path": "upustva/plate/UP-032_Radnici_i_podesavanja_obracuna.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 5,
-    "total_pages": 9,
-    "routes": 5,
-    "messages": 14,
+    "total_pages": 10,
+    "routes": 4,
+    "messages": 11,
     "cases": 4
   },
   {
     "code": "UP-033",
     "path": "upustva/plate/UP-033_Mjesecni_obracun_i_knjizenje.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 8,
-    "total_pages": 12,
+    "total_pages": 13,
     "routes": 4,
     "messages": 34,
     "cases": 5
@@ -332,9 +372,9 @@
   {
     "code": "UP-034",
     "path": "upustva/plate/UP-034_Platne_liste_i_obrasci.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 4,
-    "total_pages": 8,
+    "total_pages": 9,
     "routes": 12,
     "messages": 5,
     "cases": 4
@@ -342,19 +382,29 @@
   {
     "code": "UP-035",
     "path": "upustva/plate/UP-035_Ugovori_i_IRMS.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 4,
-    "total_pages": 8,
+    "total_pages": 9,
     "routes": 5,
     "messages": 15,
     "cases": 4
   },
   {
+    "code": "UP-057",
+    "path": "upustva/plate/UP-057_Kopiranje_plata.pdf",
+    "old_pages": 2,
+    "added_pages": 2,
+    "total_pages": 4,
+    "routes": 1,
+    "messages": 0,
+    "cases": 3
+  },
+  {
     "code": "UP-036",
     "path": "upustva/osnovna-sredstva/UP-036_Registar_i_amortizacija.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 7,
-    "total_pages": 11,
+    "total_pages": 12,
     "routes": 6,
     "messages": 37,
     "cases": 4
@@ -362,9 +412,9 @@
   {
     "code": "UP-037",
     "path": "upustva/osnovna-sredstva/UP-037_Prodaja_i_poreska_amortizacija.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 3,
-    "total_pages": 7,
+    "total_pages": 8,
     "routes": 5,
     "messages": 8,
     "cases": 3
@@ -372,9 +422,9 @@
   {
     "code": "UP-038",
     "path": "upustva/pdv/UP-038_Periodi_i_kontrola_PDV.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 3,
-    "total_pages": 7,
+    "total_pages": 8,
     "routes": 5,
     "messages": 2,
     "cases": 3
@@ -382,9 +432,9 @@
   {
     "code": "UP-039",
     "path": "upustva/pdv/UP-039_PDV_prijava_i_zakljucavanje.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 6,
-    "total_pages": 10,
+    "total_pages": 11,
     "routes": 3,
     "messages": 31,
     "cases": 3
@@ -392,9 +442,9 @@
   {
     "code": "UP-040",
     "path": "upustva/zavrsni-racun/UP-040_Priprema_i_zakljucna_knjizenja.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 4,
-    "total_pages": 8,
+    "total_pages": 9,
     "routes": 4,
     "messages": 9,
     "cases": 3
@@ -402,19 +452,29 @@
   {
     "code": "UP-041",
     "path": "upustva/zavrsni-racun/UP-041_Obrasci_i_izvoz_zavrsnog_racuna.pdf",
-    "old_pages": 6,
+    "old_pages": 7,
     "added_pages": 5,
-    "total_pages": 11,
+    "total_pages": 12,
     "routes": 12,
     "messages": 9,
     "cases": 4
   },
   {
+    "code": "UP-058",
+    "path": "upustva/zavrsni-racun/UP-058_Prelazak_u_novu_godinu.pdf",
+    "old_pages": 2,
+    "added_pages": 2,
+    "total_pages": 4,
+    "routes": 3,
+    "messages": 0,
+    "cases": 3
+  },
+  {
     "code": "UP-042",
     "path": "upustva/izvjestaji/UP-042_Finansijski_i_partnerski_izvjestaji.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 3,
-    "total_pages": 7,
+    "total_pages": 8,
     "routes": 14,
     "messages": 0,
     "cases": 3
@@ -422,9 +482,9 @@
   {
     "code": "UP-043",
     "path": "upustva/izvjestaji/UP-043_Pregledi_po_oblastima_i_jedinicama.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 3,
-    "total_pages": 7,
+    "total_pages": 8,
     "routes": 5,
     "messages": 2,
     "cases": 3
@@ -432,9 +492,9 @@
   {
     "code": "UP-044",
     "path": "upustva/irms/UP-044_Pristup_i_pregledi_na_IRMS.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 5,
-    "total_pages": 9,
+    "total_pages": 10,
     "routes": 10,
     "messages": 15,
     "cases": 4
@@ -442,9 +502,9 @@
   {
     "code": "UP-045",
     "path": "upustva/irms/UP-045_Prenos_PDV_i_IOPPD_prijava.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 6,
-    "total_pages": 10,
+    "total_pages": 11,
     "routes": 2,
     "messages": 31,
     "cases": 4
@@ -452,9 +512,9 @@
   {
     "code": "UP-046",
     "path": "upustva/portali/UP-046_Klijentski_portal.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 3,
-    "total_pages": 7,
+    "total_pages": 8,
     "routes": 11,
     "messages": 0,
     "cases": 4
@@ -462,41 +522,81 @@
   {
     "code": "UP-047",
     "path": "upustva/portali/UP-047_Direktni_fiskalni_portal.pdf",
-    "old_pages": 4,
+    "old_pages": 5,
     "added_pages": 17,
-    "total_pages": 21,
+    "total_pages": 22,
     "routes": 36,
-    "messages": 68,
+    "messages": 70,
     "cases": 5
+  },
+  {
+    "code": "UP-059",
+    "path": "upustva/portali/UP-059_Prvi_koraci_fiskalizacija.pdf",
+    "old_pages": 2,
+    "added_pages": 2,
+    "total_pages": 4,
+    "routes": 3,
+    "messages": 0,
+    "cases": 3
   },
   {
     "code": "UP-048",
     "path": "upustva/administracija/UP-048_Korisnici_i_prava_pristupa.pdf",
-    "old_pages": 4,
-    "added_pages": 6,
+    "old_pages": 5,
+    "added_pages": 5,
     "total_pages": 10,
-    "routes": 7,
-    "messages": 25,
-    "cases": 4
+    "routes": 5,
+    "messages": 21,
+    "cases": 3
   },
   {
     "code": "UP-049",
     "path": "upustva/administracija/UP-049_Podesavanja_i_odrzavanje_rada.pdf",
-    "old_pages": 4,
-    "added_pages": 7,
-    "total_pages": 11,
-    "routes": 8,
-    "messages": 20,
-    "cases": 6
+    "old_pages": 5,
+    "added_pages": 4,
+    "total_pages": 9,
+    "routes": 3,
+    "messages": 12,
+    "cases": 2
   },
   {
     "code": "UP-050",
-    "path": "upustva/administracija/UP-050_Platformska_fiskalna_administracija.pdf",
-    "old_pages": 6,
+    "path": "upustva/admin/UP-050_Platformska_fiskalna_administracija.pdf",
+    "old_pages": 7,
     "added_pages": 15,
-    "total_pages": 21,
+    "total_pages": 22,
     "routes": 15,
-    "messages": 73,
+    "messages": 74,
     "cases": 6
+  },
+  {
+    "code": "UP-051",
+    "path": "upustva/admin/UP-051_Upravljanje_pretplatama.pdf",
+    "old_pages": 8,
+    "added_pages": 2,
+    "total_pages": 10,
+    "routes": 5,
+    "messages": 0,
+    "cases": 1
+  },
+  {
+    "code": "UP-052",
+    "path": "upustva/admin/UP-052_Moja_pretplata.pdf",
+    "old_pages": 2,
+    "added_pages": 3,
+    "total_pages": 5,
+    "routes": 4,
+    "messages": 2,
+    "cases": 3
+  },
+  {
+    "code": "UP-060",
+    "path": "upustva/admin/UP-060_Aktivacija_korisnika.pdf",
+    "old_pages": 3,
+    "added_pages": 8,
+    "total_pages": 11,
+    "routes": 12,
+    "messages": 22,
+    "cases": 7
   }
 ]

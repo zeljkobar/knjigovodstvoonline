@@ -30,6 +30,7 @@ export default async function AdminLayout({
           <Link href="/admin/agencije"><span>▣</span>Agencije</Link>
           <Link href="/admin/agencijski-korisnici"><span>◉</span>Admini agencija</Link>
           <SubscriptionMenu />
+          <Link href="/uputstva-administratora" prefetch={false}><span aria-hidden="true">▥</span>Administratorska uputstva</Link>
           <Link href="/admin/fiskalizacija"><span>▤</span>Fiskalna platforma</Link>
           <Link href="/admin/fiskalizacija/korisnici"><span>◎</span>Fiskalni klijenti</Link>
           <Link href="/admin/fiskalizacija/aplikacije"><span>◇</span>API aplikacije</Link>

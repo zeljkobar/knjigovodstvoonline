@@ -1,5 +1,9 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-22 — Usklađivanje uputstava, koraci 01–11
+
+Pregledano je 12 oblasti. Urađeni su UP-001 do UP-060, privatni katalog i zaštita HTML/PDF datoteka po ulozi. Iz javnog UP-049 premještene su administratorske teme o kopijama i objavi. Ponovljena generacija dala je isti HTML. Provjerene su 673 PDF stranice sa zbirnim dokumentima, pretraga, prikaz na uskom ekranu i lokalni pristup gosta i platforme. Uloge su provjerene i na testnim sesijama. Prošli su provjera pokrivenosti, TypeScript, ciljani ESLint i lokalni npm test (561 prošao, jedan XSD test preskočen). Notion i lokalne oznake su upoređene. Nema stvarne fiskalizacije, novih poslovnih upisa ili prenosa na IRMS. Produkcijska isporuka vodi se odvojeno u [planu](zadaci/17_Plan_uskladjivanja_60_korisnickih_uputstava.md).
+
 ### 2026-12-22 — UP-051, upravljanje pretplatama i licencama
 
 Pripremljeni su HTML i PDF, obnovljen je plan i upisana je samo evidencija u Notion. Provjereni su prikaz svih stranica i odbijanje javnih linkova. Testovi provjeravaju stranicu i datoteke za gosta, klijenta, radnika, administratora agencije, aktivnog i deaktiviranog administratora platforme. Bez izmjena baze i objave.

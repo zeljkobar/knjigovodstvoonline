@@ -375,6 +375,7 @@ export const subNavigation: Record<string, SubNavigationItem[]> = {
     { href: "/agencija/korisnici/audit-log", label: "Dnevnik aktivnosti" }
   ],
   podesavanja: [
+    { href: "/uputstva-administratora", label: "Administratorska uputstva", roles: adminOnly },
     { href: "/agencija/podesavanja/pretplata", label: "Moja pretplata", roles: adminOnly },
     { href: "/agencija/podesavanja/mail-nalozi", label: "Mail nalozi", roles: adminOnly },
     { href: "/agencija/podesavanja/sep", label: "SEP sertifikat", roles: adminOnly },

@@ -10,14 +10,17 @@ export type UserGuide = {
   date: string;
 };
 
-// Public documentation only: unfinished entries and internal planner files are never served.
+// Only explicitly published ranges are public, even if an access tag is lost.
+const publishedCode = /^UP-0(?:0[1-9]|[1-4]\d|5[4-9])$/;
+
 export const userGuides: UserGuide[] = inventory.cjeline.flatMap(section =>
   section.items.flatMap(item => {
-    if ("pristup" in item || item.status !== "Završeno" || !("pdf" in item) ||
+    if (!publishedCode.test(item.oznaka) || "pristup" in item ||
+        item.status !== "Završeno" || !("pdf" in item) ||
         typeof item.pdf !== "string" || item.pdf.startsWith("upustva/admin/")) return [];
     return [{ code: item.oznaka, title: item.naziv, section: section.cjelina,
       description: item.obuhvat, audience: item.publika, pdf: item.pdf,
-      date: "zavrseno_datum" in item ? String(item.zavrseno_datum) : "" }];
+      date: "dopunjeno_datum" in item ? String(item.dopunjeno_datum) : "zavrseno_datum" in item ? String(item.zavrseno_datum) : "" }];
   })
 );
 

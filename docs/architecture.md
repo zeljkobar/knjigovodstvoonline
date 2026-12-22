@@ -1,8 +1,19 @@
 # Arhitektura sistema
 
-### Privatno uputstvo za pretplate (22.12.2026.)
+### Katalog uputstava i ovlašćenja (22.12.2026.)
 
-Na stranici `/admin/pretplate/uputstvo` obavezna je uloga `admin`. Podruta `fajl` zasebno provjerava aktivnog korisnika za HTML, PDF i preuzimanje. Služi samo fiksni UP-051 uz `private, no-store`. Javni katalog izostavlja stavke sa oznakom `pristup` i direktorijum `upustva/admin/`. Javna ruta dodatno odbija stvarne putanje u tom direktorijumu. Datoteke u `upustva/` ne izlagati preko statičkog web servera.
+Javni katalog ima 55 završenih uputstava, UP-001 do UP-049 i UP-054 do UP-059.
+Javna ruta odbija privatne oznake i stvarne putanje unutar `upustva/admin/`.
+Ne izlagati direktorijum `upustva/` preko statičkog web servera.
+
+Na `/uputstva-administratora` i podruti `fajl` zasebno se provjerava trenutna
+uloga. `admin` može otvoriti UP-050, UP-051, UP-052, UP-053 i UP-060.
+`admin_agencije` vidi samo UP-052 i UP-053. Filter u `admin-guides.ts` traži
+podudaranje oznake, statusa, pristupa i imena datoteke. `admin-guide-file.ts`
+provjerava sesiju i stvarnu putanju i šalje privatne fajlove uz `private, no-store`.
+Stara adresa `/admin/pretplate/uputstvo` i dalje služi samo UP-051 platformi.
+Nova izdanja moraju imati usklađene oznake u katalogu, pravila pristupa, evidenciju,
+HTML i PDF i provjeru kroz `tests/user-guides.test.cjs`.
 
 ### Javni centar za pomoć (19.12.2026.)
 

@@ -124,3 +124,88 @@ test('UP-051 checks current admin access on every page, iframe and download requ
   await assert.rejects(page(), /redirect/);
   assert.equal((await file('')).status, 404);
 });
+
+const restricted = ['UP-050', 'UP-051', 'UP-052', 'UP-053', 'UP-060'];
+const shared = ['UP-052', 'UP-053'];
+
+test('60 oznaka, 55 javnih i tačan obuhvat pretrage', async () => {
+  const all = inventory.cjeline.flatMap(section => section.items);
+  assert.equal(all.length, 60);
+  assert.deepEqual(all.map(item => item.oznaka).sort(),
+    Array.from({ length: 60 }, (_, i) => 'UP-' + String(i + 1).padStart(3, '0')));
+  assert.equal(guides.userGuides.length, 55);
+  for (const [term, code] of [['Samo pregled', 'UP-001'], ['bankovnih izvoda', 'UP-017'],
+    ['POS', 'UP-056'], ['SEP', 'UP-013'], ['KUF', 'UP-011'], ['UP-059', 'UP-059']]) {
+    assert.ok(guides.searchUserGuides(term).some(g => g.code === code), term);
+  }
+  for (const code of restricted) {
+    assert.equal(guides.findUserGuide(code), undefined);
+    assert.deepEqual(guides.searchUserGuides(code), []);
+    for (const q of ['', '?format=html', '?format=pdf&preuzmi=1']) {
+      assert.equal((await get(code, q)).status, 404);
+    }
+  }
+  assert.ok(!guides.searchUserGuides('GRATIS').some(g => restricted.includes(g.code)));
+});
+
+test('privatna stranica i datoteke provjeravaju trenutnu ulogu za svaki zahtjev', async () => {
+  let role;
+  const loader = sourceLoader({
+    '@/lib/auth': {
+      getCurrentUser: async () => role && { rola: role },
+      requireAnyRole: async allowed => {
+        if (!allowed.includes(role)) throw Error('redirect');
+        return { rola: role };
+      }
+    },
+    'next/navigation': { notFound() { throw Error('404'); } }
+  });
+  const list = loader('src/lib/admin-guides.ts').adminGuides;
+  const page = loader('src/app/uputstva-administratora/page.tsx').default;
+  const read = loader('src/app/uputstva-administratora/fajl/route.ts').GET;
+  const show = oznaka => page({ searchParams: Promise.resolve({ oznaka }) });
+  for (role of ['admin', 'admin_agencije', 'korisnik_agencije', 'klijent', null]) {
+    const allowed = role === 'admin' ? restricted : role === 'admin_agencije' ? shared : [];
+    assert.deepEqual(list(role).map(g => g.code).sort(), allowed);
+    if (allowed.length) assert.ok(await show());
+    else await assert.rejects(show(), /redirect/);
+    for (const code of [...restricted, 'UP-001', 'UP-099', '../admin']) {
+      if (allowed.includes(code)) assert.ok(await show(code));
+      else await assert.rejects(show(code), /404|redirect/);
+      for (const q of ['', '&format=html', '&format=pdf&preuzmi=1', '&format=txt']) {
+        const r = await read(new Request('http://localhost/uputstva-administratora/fajl?oznaka=' + encodeURIComponent(code) + q));
+        const ok = allowed.includes(code) && q !== '&format=txt';
+        assert.equal(r.status, ok ? 200 : 404, [role, code, q].join('/'));
+        assert.equal(r.headers.get('cache-control'), 'private, no-store');
+        if (!ok) {
+          assert.doesNotMatch(await r.text(), /UP-0|%PDF|<html/);
+        } else if (q.includes('html')) {
+          assert.match(r.headers.get('content-security-policy'), /sandbox/);
+          assert.ok((await r.text()).includes(code));
+        } else {
+          assert.match(r.headers.get('content-disposition'), q ? /^attachment/ : /^inline/);
+          assert.equal(Buffer.from(await r.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+        }
+      }
+    }
+  }
+});
+
+test('nepoznato pravilo, pogrešna putanja i nacrt ne otvaraju privatni vodič', () => {
+  const fixture = structuredClone(inventory);
+  const items = fixture.cjeline.flatMap(c => c.items);
+  items.find(i => i.oznaka === 'UP-052').pristup = 'nepoznato';
+  items.find(i => i.oznaka === 'UP-053').pdf = 'upustva/admin/UP-051_Upravljanje_pretplatama.pdf';
+  items.find(i => i.oznaka === 'UP-060').status = 'U izradi';
+  delete items.find(i => i.oznaka === 'UP-050').pristup;
+  const readFixture = sourceLoader({ '../../upustva/plan/evidencija.json': fixture });
+  assert.deepEqual(readFixture('src/lib/admin-guides.ts').adminGuides('admin').map(g => g.code), ['UP-051']);
+  assert.equal(readFixture('src/lib/user-guides.ts').userGuides.length, 55);
+});
+
+test('samo administrator agencije ima prečicu u podešavanjima', () => {
+  const { getSubNavigation } = load('src/lib/navigation.ts');
+  const visible = role => getSubNavigation('podesavanja', role).some(item => item.href === '/uputstva-administratora');
+  assert.equal(visible('admin_agencije'), true);
+  assert.equal(visible('korisnik_agencije'), false);
+});
