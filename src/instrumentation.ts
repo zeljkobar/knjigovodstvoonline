@@ -1,8 +1,12 @@
 export async function register() {
-  if (process.env.NEXT_RUNTIME === "nodejs" && (process.env.NODE_ENV === "production" || process.env.SEP_AUTOMATION_ENABLED === "true") && process.env.SEP_AUTOMATION_ENABLED !== "false" && process.env.NEXT_PHASE !== "phase-production-build") {
+  // SEP can run on its own while unrelated workers remain disabled.
+  const isolated = process.env.PORTAL_BACKGROUND_DISABLED === "true";
+  const allowSep = !isolated || process.env.SEP_IN_PORTAL === "true";
+  if (allowSep && process.env.NEXT_RUNTIME === "nodejs" && (process.env.NODE_ENV === "production" || process.env.SEP_AUTOMATION_ENABLED === "true") && process.env.SEP_AUTOMATION_ENABLED !== "false" && process.env.NEXT_PHASE !== "phase-production-build") {
     const { startSepAutomation } = await import("./lib/sep-automation");
     startSepAutomation();
   }
+  if (isolated) return;
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NODE_ENV === "production" && process.env.BANK_AUTOMATION_ENABLED === "true" && process.env.NEXT_PHASE !== "phase-production-build") {
     const { startBankAutomation } = await import("./lib/bank-automation");
     startBankAutomation();

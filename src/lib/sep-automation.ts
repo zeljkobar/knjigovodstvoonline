@@ -7,7 +7,7 @@ import { prisma } from "./prisma";
 import { auditLogInTransaction } from "./audit";
 import { decryptSepCredentials } from "./sep-secrets";
 import { downloadSepExcel, SepError } from "./sep-client";
-import { parseSepAutomationExcel, sepAutomationDay, sepAutomationPeriods, sepAutomationScheduledAt } from "./sep-automation-policy";
+import { parseSepAutomationExcel, sepAutomationDay, sepDue, sepAutomationPeriods, sepAutomationScheduledAt } from "./sep-automation-policy";
 import { invoiceExecutionUser, type InvoiceExecution } from "./invoice-execution";
 import { importInvoiceLinks, InvoiceImportError } from "./invoice-import-service";
 import { postInvoiceBookInContext } from "./invoice-book-posting";
@@ -94,6 +94,14 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
       }
       if (!await prisma.agencijaSepSertifikat.count({ where: { id: certificate.id, agencija_id: config.agencija_id, korisnik_id: ownerId, updated_at: certificate.updated_at, is_deleted: false } })) throw new AutomationError("Sertifikat je promijenjen tokom obrade. Ponovite obradu.");
     };
+    // Fail closed if the partial unique index was lost in a restore.
+    const [index] = await prisma.$queryRaw<{ definition: string }[]>`
+      SELECT pg_get_indexdef(indexrelid) AS definition FROM pg_index
+      WHERE indrelid='public.kif_entries'::regclass AND indisunique AND indisvalid AND indisready
+        AND indexrelid=to_regclass('public.kif_entries_active_ikof_key')`;
+    const definition = index?.definition.toLowerCase().replace(/[\s()"]/g, "");
+    if (!definition?.endsWith("usingbtreeagencija_id,firma_id,fiscal_iicwhereis_deleted=falseandfiscal_iicisnotnull"))
+      throw new AutomationError("Nedostaje zaštita od ponavljanja IKOF-a. Provjerite KIF indeks.");
     credentials = decryptSepCredentials(certificate.sifrovani_podaci, `${config.agencija_id}:${ownerId}`);
     for (const period of sepAutomationPeriods(day)) {
       result.periodi.push(`${period.from} — ${period.to}`);
@@ -107,8 +115,10 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         try { parsed = parseSepAutomationExcel(downloaded.excel, firm.pib!, period.from, period.to); }
         finally { downloaded.excel.fill(0); }
         await authorize(execution);
+        if (parsed.total !== downloaded.count || parsed.errors.length || parsed.invoices.length + parsed.skipped !== parsed.total) {
+          throw new AutomationError("Nepotpun ili neispravan SEP izvoz. Provjerite Excel prije ponavljanja. " + parsed.errors.slice(0, 3).join(" "));
+        }
         result.preuzeto += parsed.total; result.preskoceno += parsed.skipped;
-        result.greske.push(...parsed.errors.slice(0, 100));
         const existing = await prisma.kifEntry.findMany({ where: { agencija_id: config.agencija_id, firma_id: firm.id, is_deleted: false, fiscal_iic: { in: parsed.invoices.map(invoice => invoice.iic) } }, select: { fiscal_iic: true, total_gross: true } });
         const known = new Set(existing.map(entry => entry.fiscal_iic));
         const knownAmounts = new Map(existing.map(entry => [entry.fiscal_iic, Math.round(Number(entry.total_gross.toString()) * 100)]));
@@ -117,6 +127,36 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         }
         const newInvoices = parsed.invoices.filter(invoice => !known.has(invoice.iic));
         result.duplikati += parsed.invoices.length - newInvoices.length;
+        if (result.greske.length) continue;
+        // Allow recovery of unposted SEP rows without a journal. Anything ambiguous
+        // must be reviewed before creating a book or changing its journal.
+        const [issues] = await prisma.$queryRaw<{ duplicate: boolean; broken: boolean; manual: boolean }[]>`
+          WITH entries AS (
+            SELECT * FROM kif_entries
+            WHERE agencija_id=${config.agencija_id}::uuid AND firma_id=${firm.id}::uuid AND NOT is_deleted
+          )
+          SELECT EXISTS (
+            SELECT 1 FROM entries WHERE fiscal_iic IS NOT NULL GROUP BY upper(btrim(fiscal_iic)) HAVING count(*)>1
+            UNION ALL
+            SELECT 1 FROM entries GROUP BY kupac_id, customer_invoice_number, invoice_date HAVING count(*)>1
+          ) AS duplicate,
+          EXISTS (
+            SELECT 1 FROM entries e WHERE e.sep_automation AND (
+              nullif(btrim(e.fiscal_iic),'') IS NULL OR
+              (e.posting_status='UNPOSTED' AND e.journal_id IS NOT NULL) OR
+              (e.posting_status='POSTED' AND NOT EXISTS (
+                SELECT 1 FROM nalozi n WHERE n.id=e.journal_id AND n.firma_id=e.firma_id
+                AND n.agencija_id=e.agencija_id AND n.status='POSTED' AND NOT n.is_deleted
+              ))
+            )
+          ) AS broken,
+          EXISTS (
+            SELECT 1 FROM entries WHERE nullif(btrim(fiscal_iic),'') IS NULL
+              AND invoice_date BETWEEN ${period.from}::date AND ${period.to}::date
+          ) AS manual`;
+        if (issues.duplicate) throw new AutomationError("Postoji mogući duplikat u KIF-u. Provjerite knjigu.");
+        if (issues.broken) throw new AutomationError("Povezani nalog nije proknjižen ili je veza sa SEP računom nepotpuna.");
+        if (issues.manual && newInvoices.length) throw new AutomationError("U periodu ima ručnih unosa bez IKOF-a. Provjerite ih prije uvoza.");
         // Also finish only this automation's committed-but-unposted rows after a crash.
         const pendingBefore = await prisma.kifEntry.count({ where: { agencija_id: config.agencija_id, firma_id: firm.id, poslovna_godina_id: year.id, sep_automation: true, posting_status: "UNPOSTED", is_deleted: false, kif_book: { mjesec: Number(period.from.slice(5, 7)), racun_vrsta_id: config.racun_vrsta_id } } });
         if (!newInvoices.length && !pendingBefore) {
@@ -162,8 +202,8 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
 }
 
 export async function runDailySepAutomation(now = new Date()) {
-  const { day, due } = sepAutomationDay(now);
-  if (!due || process.env.SEP_AUTOMATION_ENABLED === "false") return;
+  if (process.env.SEP_AUTOMATION_ENABLED === "false" || !sepDue(now, process.env.SEP_FIRST_DAY)) return;
+  const { day } = sepAutomationDay(now);
   return withSepAutomationLock(async alive => {
     const stop = Date.now() + 5 * 60 * 60 * 1000;
     const configs = await prisma.sepAutomatikaPodesavanje.findMany({ where: { aktivna: true, firma: { aktivan: true, is_deleted: false }, agencija: { aktivan: true, is_deleted: false, is_fiscal_direct_container: false } }, orderBy: [{ agencija_id: "asc" }, { firma_id: "asc" }] });
@@ -204,5 +244,6 @@ export function startSepAutomation() {
   };
   state.sepAutomationTimer = setInterval(() => { void tick(); }, 60000);
   state.sepAutomationTimer.unref();
+  console.info("SEP_PORTAL_TIMER_READY");
   void tick();
 }

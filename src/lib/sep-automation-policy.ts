@@ -5,6 +5,13 @@ export function sepAutomationDay(now = new Date()) {
   const value = (key: string) => parts.find(part => part.type === key)!.value;
   return { day: `${value("year")}-${value("month")}-${value("day")}`, due: Number(value("hour")) >= 4 };
 }
+// Optional cutover fence. An invalid setting must not trigger an early run.
+export function sepDue(now: Date, firstDay?: string) {
+  const { day, due } = sepAutomationDay(now);
+  if (firstDay !== undefined) sepAutomationPeriods(firstDay);
+  return due && (!firstDay || day >= firstDay);
+}
+
 export function sepAutomationPeriods(day: string) {
   const date = new Date(`${day}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) throw new Error("INVALID_DAY");

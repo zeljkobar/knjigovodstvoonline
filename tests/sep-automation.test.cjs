@@ -34,6 +34,7 @@ test("Istek tokom preuzimanja zaustavlja noćni SEP prije prvog poslovnog upisa"
   const { AccountingReadOnly } = sourceLoader()("src/lib/accounting-restriction.ts");
   let expired=false, downloads=0;
   const db={
+    $queryRaw:async()=>[{definition:"CREATE UNIQUE INDEX kif_entries_active_ikof_key ON public.kif_entries USING btree (agencija_id, firma_id, fiscal_iic) WHERE ((is_deleted = false) AND (fiscal_iic IS NOT NULL))"}],
     sepAutomatikaPodesavanje:{count:async()=>1},
     sepAutomatikaObrada:{upsert:async()=>({id:"run"})},
     firma:{findFirst:async()=>({id:"f",pib:"12345678"})},
@@ -52,4 +53,14 @@ test("Istek tokom preuzimanja zaustavlja noćni SEP prije prvog poslovnog upisa"
   const {processSepAutomationCompany}=load("src/lib/sep-automation.ts");
   await assert.rejects(processSepAutomationCompany({agencija_id:"a",firma_id:"f"},"2026-10-16"),AccountingReadOnly);
   assert.equal(downloads,1);
+});
+
+test('cutover waits for 04:00 in Podgorica, including after a restart', () => {
+  const {sepDue}=sourceLoader()('src/lib/sep-automation-policy.ts');
+  const first='2026-12-23';
+  assert.equal(sepDue(new Date('2026-12-22T18:00:00Z'),first),false);
+  assert.equal(sepDue(new Date('2026-12-23T02:59:59Z'),first),false);
+  assert.equal(sepDue(new Date('2026-12-23T03:00:00Z'),first),true);
+  assert.equal(sepDue(new Date('2026-07-23T02:00:00Z')),true);
+  assert.throws(()=>sepDue(new Date(),'2026-02-31'));
 });

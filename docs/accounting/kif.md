@@ -86,6 +86,19 @@ instrumentation timer može zadržati staru funkciju i poslije HMR osvježavanja
   se prije promjena. Izvještaj i ponavljanje su u Dashboard → Automatski obrađena dokumenta; rezultat
   pojedinačne firme ne zaustavlja red ostalih firmi.
 
+### Prelazak na ugrađeni raspored
+
+Prije prelaska sa spoljnog rasporeda provjeriti nezavršene poslove i KIF,
+isključiti stari raspored i sačekati završetak aktivne obrade. Jedini pokretač
+je `startSepAutomation` u aplikaciji. Isti PostgreSQL ključ zaključava sve procese.
+U režimu `PORTAL_BACKGROUND_DISABLED=true` samo SEP može biti izuzet sa
+`SEP_IN_PORTAL=true` i `SEP_AUTOMATION_ENABLED=true`. Opcioni `SEP_FIRST_DAY`
+u formatu YYYY-MM-DD odlaže početak do 04:00 tog dana po vremenu Podgorice.
+Ne uklanja prethodno zakazane poslove. Pri prelasku treba provjeriti pristup
+i SEP-u i MAPR-u. Očekivani zapis pri startu je `SEP_PORTAL_TIMER_READY`.
+Pri nepotpunom izvozu, ručnim unosima bez IKOF-a uz nove račune ili neispravnoj
+vezi sa nalogom provjeriti izvještaj prije ponavljanja. Ne pokretati paralelni tajmer.
+
 ## Pazar
 
 KIF može sadržati i zbirni pazar za firme koje promet evidentiraju preko

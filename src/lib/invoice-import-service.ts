@@ -756,6 +756,20 @@ async function saveKifInvoice(
     const periods = await tx.$queryRaw<{status: string}[]>`SELECT status FROM pdv_periodi WHERE firma_id=${firmaId}::uuid AND datum_od<=${kifBook.kif_date}::date AND datum_do>=${kifBook.kif_date}::date FOR UPDATE`;
     if (periods.some(period => period.status === "LOCKED")) throw new Error("PDV period je zaključan. Za dodavanje računa prvo ga otključajte.");
     if (invoiceDate.getUTCMonth() + 1 !== kifBook.mjesec) throw new Error("Datum računa ne pripada mjesecu KIF knjige.");
+    if (automation) {
+      // Repeat the check under the firm lock. Include deleted and non-canonical IDs
+      // so an ambiguous old document goes to review instead of creating a new one.
+      const ikof = invoice.identifiers.iic.trim().toUpperCase();
+      if (!/^[A-F0-9]{32}$/.test(ikof) || !sellerTin || sellerTin !== companyTin)
+        throw new Error("SEP zahtijeva ispravan IKOF i PIB aktivne firme.");
+      const collisions = await tx.$queryRaw<{ hit: number }[]>`
+        SELECT 1 AS hit FROM fiskalni_izlazni_racuni
+        WHERE agencija_id=${agencijaId}::uuid AND firma_id=${firmaId}::uuid AND upper(btrim(iic))=${ikof}
+        UNION ALL SELECT 1 AS hit FROM kif_entries
+        WHERE agencija_id=${agencijaId}::uuid AND firma_id=${firmaId}::uuid AND upper(btrim(fiscal_iic))=${ikof}
+        LIMIT 1`;
+      if (collisions.length) throw new Error("IKOF već postoji u evidenciji firme. Provjerite dokument.");
+    }
     const knownIic = await tx.kifEntry.findFirst({ where: { agencija_id: agencijaId, firma_id: firmaId, fiscal_iic: invoice.identifiers.iic.toUpperCase(), is_deleted: false }, select: { id: true, internal_kif_number: true } });
     if (knownIic) return { link: invoice.identifiers.qrUrl, status: "duplicate", message: `Račun je već unesen kao ${knownIic.internal_kif_number}.`, entryId: knownIic.id };
 

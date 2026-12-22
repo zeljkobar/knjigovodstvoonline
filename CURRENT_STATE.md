@@ -1,5 +1,9 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-22 — SEP u aplikaciji
+
+Izvorni raspored iz aplikacije ostaje jedini pokretač SEP-a. Samostalan rad SEP-a uz ugašene ostale poslove uključuje se zasebno. Provjere KIF-a, indeksa i izvornog dokumenta zaustavljaju nejasne upise.
+
 ### 2026-12-22 — 60 korisničkih uputstava i tri nivoa pristupa
 
 - [Plan i zapisnik](zadaci/17_Plan_uskladjivanja_60_korisnickih_uputstava.md) · [Evidencija](upustva/plan/evidencija.json) · [Zbirni plan](upustva/plan/Plan_korisnickih_uputstava.pdf).

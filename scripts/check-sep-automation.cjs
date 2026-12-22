@@ -86,6 +86,12 @@ const date=s=>new Date(s+'T00:00:00Z');
   await tx.fiskalniIzlazniRacun.create({data:{agencija_id:agency.id,firma_id:firm.id,poslovna_godina_id:year.id,broj:1,interni_broj:'LOCAL-4',kupac_id:(await tx.komitent.findFirstOrThrow({where:{pib:'87654321'}})).id,broj_racuna:'LOCAL-4',datum_racuna:date('2026-06-12'),datum_prometa:date('2026-06-12'),iic:sourceIic,status:'FISCALIZED'}});
   r=await automation.processSepAutomationCompany(config,'2026-06-20');assert(r.greske.some(e=>e.includes('izvorni dokument')));assert.equal(maprCalls,before);
   console.log('PASS SEP company: memory-only Excel, IKOF preflight, recovery, first POSTED journal, append, balances, locks, revocation, audit rollback, local-source protection');
+  // An older, non-canonical IKOF must still be detected inside the KIF transaction.
+  await tx.fiskalniIzlazniRacun.updateMany({where:{firma_id:firm.id,iic:sourceIic},data:{iic:' '+sourceIic.toLowerCase()+' '}});
+  r=await automation.processSepAutomationCompany(config,'2026-06-20');
+  assert(r.greske.length);assert.equal(r.uvezeno,0);assert.equal(r.proknjizeno,0);
+  assert.equal(await tx.kifEntry.count({where:{firma_id:firm.id}}),3);
+  await tx.fiskalniIzlazniRacun.updateMany({where:{firma_id:firm.id},data:{iic:sourceIic}});
   // Run the actual scheduler over two isolated firms; every remote call must be sequential.
   const other=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Second SEP fixture',pib:'22345678'}});allowedPibs.add(other.pib);
   await tx.poslovnaGodina.create({data:{firma_id:other.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
