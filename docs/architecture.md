@@ -452,6 +452,27 @@ platforme. Serverske akcije evidentiraju zahtjeve za pokretanje.
   Migracije i promjene zaštićenih fajlova zahtijevaju posebnu provjeru.
   Prije objave aplikacije sa bazom servis traži provjerenu OneDrive kopiju.
 
+Izbor **Fiskalni API** pokriva i Worker. Panel šalje jedan zahtjev za
+`fiscal-api`. Servis provjerava oba kontejnera i čita `main` repozitorijuma
+`fiskalizacija_API`. Ako je verzija ista, nema zamjene kontejnera. Sačekati
+da se završi izdavanje računa prije objave nove verzije.
+
+Za novu reviziju oba Docker cilja koriste isti izvor. Priprema mijenja samo
+dvije oznake slika u kopiji aktivnog Compose fajla. Automatske migracije
+moraju ostati isključene. Poslije provjerenog backupa servis pokreće oba
+kontejnera, provjerava njihove slike, zdravstvene provjere, lokalni API i
+prvo Worker očitavanje isteka sertifikata. Greška pri zamjeni pokreće povratak
+prethodne konfiguracije i oba kontejnera. Ako ni povratak ne uspije, naredna
+objava je blokirana do provjere zapisa `pending`.
+
+Izvori postojećeg servisa su u `scripts/ops/panel/`. Verzije odobrenih
+fajlova i konfiguracija rasporeda ostaju na serveru. Panel nema pravo da
+ažurira sopstveni sistemski servis. Opcija `--check-fiscal` instaliranog
+`release.py` gradi dvije privremene slike za aktivnu reviziju kada se ona
+poklapa sa GitHub-om. Ne zamjenjuje kontejnere. Stari fiskalni
+`deploy/deploy-production.sh` koristi prethodni raspored direktorijuma,
+zaseban backup kontejner i automatske migracije. Ne pokretati ga na ovom VPS-u.
+
 Za obnovu VPS-a potrebni su i zasebni serverski servisi, pravila objave
 i zaštićene postavke. Sljedeća dva odjeljka i raniji alati u `scripts/ops/`
 opisuju prethodnu instalaciju. Ne koristiti ih za podešavanje novih panela.

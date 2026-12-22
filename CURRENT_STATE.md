@@ -1,5 +1,11 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-22 — Zajednička objava fiskalnih servisa
+
+Opcija **Fiskalni API** u panelu koristi jednu reviziju za API i Worker.
+Zahtijeva ažurirani serverski `release.py` iz `scripts/ops/panel/`. Izmjene
+servisa za objavu provjeravaju se i postavljaju odvojeno od web aplikacije.
+
 ### 2026-12-22 — Admin sajta
 
 Repozitorijum sadrži produkcijske verzije panela za četiri baze i pet projekata,

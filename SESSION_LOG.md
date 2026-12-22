@@ -1,5 +1,12 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-22 — Fiskalni API i Worker
+
+Sačuvani su izvori servisa koji prima zahtjeve panela. Ažuriran je fiskalni
+dio objave. Testovi u `tests/test_panel_fiscal.py` koriste privremene fajlove
+i simulirani Docker. Provjeravaju pripremu, blokadu migracija, provjeru kopije
+i povratak oba servisa pri grešci. Pokreću se sa Python 3.11 ili novijim.
+
 ### 2026-12-22 — Usklađivanje sa obnovljenim portalom
 
 Preneseno devet postojećih produkcijskih fajlova za izgradnju i panele.
