@@ -44,7 +44,7 @@ Pregled od 21.12.2026. obuhvata **14 djelimičnih i 32 nedostajuće funkcije**. 
 - [x] F162 / [korak 10](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#10-pregled-pretplata-i-isteka) — Pregled isteka, obojeni status sa radnjom na kartici agencije i ručna obnova samo izabrane usluge provjereni lokalno 22.12.2026.
 - [x] F162 / [korak 11](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#11-obavještenja-u-programu) — Moja pretplata, upozorenja i prikaz za četiri uloge provjereni lokalno 22.12.2026.
 - [x] F162 / [korak 12](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#12-testiranje-i-puštanje-u-rad) — Prva faza provjerena i uključena lokalno 22.12.2026. Prije 21.01.2027. provjeriti produženje paketa i zasebno ugovorenih dodataka.
-- [ ] Prije produkcijske objave provjeriti ugovore te instalacije, napraviti i provjeriti njenu rezervnu kopiju i primijeniti postupak iz zapisnika koraka 12.
+- [x] Produkcijska objava 22.12.2026. Kopija obnovljena i provjerena na izdvojenoj instanci, početna prava usklađena, kontrole uključene i provjerene nakon restarta.
 - [ ] F163 (djelimično) — Cijene, PDV, pojedinačni uslovi i GRATIS dostupni su za agenciju, OFFICE i svaku kasu. Preostaje automatska primjena promocija.
 - [ ] F164 (djelimično) — Limiti firmi, korisnika i automatizacija su provjereni. Pri izradi naplate provjeriti uključene količine, komplet i robni dodatak bez dvostruke naplate.
 - [ ] F28 (djelimično) — Arhiviranje oslobađa mjesto i reaktivacija provjerava limit. Preostaju pregled arhiviranog poslovanja i kontrola čestih zamjena.

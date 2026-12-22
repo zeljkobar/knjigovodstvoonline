@@ -1,5 +1,11 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+## 2026-12-22 — Pretplate i licence u produkciji
+
+- Verzija `e3b560f` je na produkciji. Svih 157 migracija je primijenjeno. Obje provjere pretplata i licenci su uključene poslije probne obnove i provjere dodijeljenih prava.
+- Za potvrđenu agenciju važi trajni PREMIUM GRATIS sa robnim, svim modulima i bez ograničenja firmi, korisnika i automatizacija. Dvije postojeće firme imaju po četiri dodjele automatizacija, OFFICE i po jednu POS licencu bez isteka. Cjenovnik i korisnička ovlašćenja su sačuvani.
+- Za naredne objave skripta koristi privatni privremeni direktorijum ako sistemski nije dostupan. Provjerena je izrada PDF-a. [Postupak i povratak](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#12-testiranje-i-puštanje-u-rad).
+
 ## 2026-12-22 — Pretplate, korak 12 završen lokalno
 
 - [Zapisnik i povratak](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#12-testiranje-i-puštanje-u-rad). Na localhostu su uključene provjere knjigovodstva, modula, kvota, OFFICE i POS. Produkcijska konfiguracija nije mijenjana.

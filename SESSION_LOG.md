@@ -1,5 +1,11 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+## 2026-12-22 — Produkcijsko uključivanje pretplata i licenci
+
+- Obnovljena privatna kopija u izdvojenom PostgreSQL-u na serveru. Na kopiji i potom u produkciji prošlo šest migracija i provjera prava. Nakon uključivanja kontrola ponovljena je provjera režima rada, nulte naplate, odvojenih licenci i dostupnosti aplikacije. Nijedan stvarni račun nije izdat radi testa.
+- Lokalno je prošlo 555 testova, uz jedan XSD test predviđen za Windows, i 54 integracione provjere. Usklađene provjere matrice prava, ugovora o radu i OFFICE storna. Pri nastavku storna prikazuje se odgovarajući razlog zaključavanja godine ili PDV perioda.
+- Prvi pokušaj objave zaustavljen je prije migracija zbog nepristupačnog privremenog direktorijuma za Chrome. Provjera je ponovljena u privatnom direktorijumu i dodata je rezervna putanja u skriptu.
+
 ## 2026-12-22 — Lokalno uključivanje pretplata i licenci
 
 - Završene provjere [koraka 12](zadaci/16A_Plan_implementacije_prve_faze_pretplata.md#12-testiranje-i-puštanje-u-rad). Testna fiskalizacija je simulirana. Provjereno svih 16 kombinacija licenci, 500 POS računa uz kontrolni OFFICE, ponovna obrada, zaključavanja, deaktivacija i dva prikaza ekrana.

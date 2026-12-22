@@ -25,6 +25,13 @@ if [ "$(git branch --show-current)" != "$BRANCH" ] || [ -n "$(git status --porce
   exit 1
 fi
 
+# Chrome needs a writable profile directory both for the PDF check and under PM2.
+if [ ! -w "${TMPDIR:-/tmp}" ] || [ ! -x "${TMPDIR:-/tmp}" ]; then
+  export TMPDIR="$HOME/.cache/summa-runtime"
+  mkdir -p -m 700 "$TMPDIR"
+  test -O "$TMPDIR" && test ! -L "$TMPDIR" && test -w "$TMPDIR" || exit 1
+fi
+
 phase pull
 echo "==> Pull latest code"
 git pull --ff-only origin "$BRANCH"

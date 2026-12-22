@@ -384,13 +384,15 @@ Testirati svaku cjelinu tokom razvoja i ponoviti povezane scenarije prije uklju�
 - **Ako je pristup pogrešno ograničen**, zaustaviti dalje uključivanje, vratiti prethodne vrijednosti obje `SUBSCRIPTION_*_ENFORCEMENT` postavke i restartovati web i pozadinske procese. Lokalno su obje prethodno bile isključene. Provjeriti prijavu, radna prava i prodaju. Ispraviti ugovor ili dodjelu uz revizijski trag i ponoviti provjere. Zadržati sve nove poslovne zapise. U slučaju oštećenja podataka obnoviti arhivu u zasebnoj bazi, uporediti nove račune, JIKR, naloge i KIF i uskladiti razlike prije promjene aktivne baze.
 - **Zasebna produkcijska objava** zahtijeva provjeru stvarnih korisnika, licenci i automatizacija na tom serveru, zaseban svjež backup i probnu obnovu, potvrđenu verziju i redovni [postupak objave](../deploy_knjigovodstvo.sh). Kontrole uključiti tek nakon usklađivanja tih ugovora. Ponoviti provjere prije i poslije restarta. Lokalni uslovi se ne prenose automatski u produkciju.
 
-### Priprema produkcije 22.12.2026. — čeka potvrdu objave
+### Produkcijska objava 22.12.2026.
 
 - [x] Popis samo čitanjem na verziji `1801d26`. Jedna aktivna agencija, dvije aktivne firme u produkcijskoj fiskalizaciji i po jedna aktivna kasa za svaku. Nema ranijih pretplata. Svih 151 primijenjenih migracija odgovara fajlovima na serveru.
 - [x] Na praznoj lokalnoj bazi primijeniti svih 157 migracija i provjeriti predložena prava na izmišljenim podacima. Potvrđeni su puni moduli, neograničene kvote, četiri automatizacije za svaku firmu, dvije OFFICE i dvije POS licence, izolacija kasa i ukupno 0,00 €. Transakcija je poništena.
-- [ ] Poslije potvrde verzije i objave ponovo provjeriti obuhvat. Prije migracija obezbijediti svježu kopiju i probnu obnovu u izdvojenoj bazi. Produkcijski nalog aplikacije nema pravo kreiranja baze pa za probnu obnovu koristiti izdvojenu instancu ili bazu pripremljenu za tu namjenu.
-- [ ] Dok su kontrole isključene, samo popisanoj agenciji dodijeliti trajni GRATIS od dana aktivacije. Ugovoriti PREMIUM bez limita firmi i korisnika, uključiti ROBNO i ukloniti limit za noćni SEP. Provjeriti da su ostale tri automatizacije bez limita. Zadržati standardni cjenovnik i lokalne ugovore.
-- [ ] Za obje popisane firme dodijeliti po četiri mjesta za automatizacije, OFFICE i po jednu POS licencu na postojeću kasu, sve trajno besplatno. Sačuvati postavke integracija, sertifikate i korisnička ovlašćenja. Provjeriti revizijski trag, iznos, dostupnost i razdvojenost kasa prije uključivanja kontrola i poslije restarta.
+- [x] Svježa kopija provjerena kontrolnim zbirom i probnom obnovom na izdvojenoj instanci bez mrežnog pristupa. Na obnovljenoj kopiji provjerene migracije i dodjele sa verzijom `e3b560f`. Ponovljen popis prije objave. Nakon objave ukupno 157 migracija.
+- [x] Dok su kontrole isključene, samo popisanoj agenciji dodijeliti trajni GRATIS od dana aktivacije. Ugovoriti PREMIUM bez limita firmi i korisnika, uključiti ROBNO i ukloniti limit za noćni SEP. Provjeriti da su ostale tri automatizacije bez limita. Zadržati standardni cjenovnik i lokalne ugovore.
+- [x] Za obje popisane firme dodijeliti po četiri mjesta za automatizacije, OFFICE i po jednu POS licencu na postojeću kasu, sve trajno besplatno. Sačuvati postavke integracija, sertifikate i korisnička ovlašćenja. Provjeriti revizijski trag, iznos, dostupnost i razdvojenost kasa prije uključivanja kontrola i poslije restarta.
+
+**Rezultat nakon restarta.** Pri uključenim kontrolama provjereni su puni pristup agencije, osam dodjela automatizacija, dvije OFFICE i dvije POS licence. Ukupno za naplatu 0,00 €. Prava se dodjeljuju zasebno za nove firme i kase. Postojeći noćni SEP i veza za OneDrive imaju potrebna prava. Nije pokretano slanje dokumenata van sistema.
 
 ## Odluke prije uključivanja ograničenja
 
