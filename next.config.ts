@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
+  poweredByHeader: false,
+  experimental: { cpus: 3 },
   // Keep the IMAP protocol parser in native Node modules, including during development.
   outputFileTracingIncludes: {
     "/pomoc/**": ["./upustva/**/*.pdf", "./upustva/**/*.html"],

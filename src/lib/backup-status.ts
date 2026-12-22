@@ -2,7 +2,7 @@ export const backupDatabases = [
   { id: "knjigovodstvoonline", label: "Knjigovodstvo", folder: "knjigovodstvoonline" },
   { id: "summa_fiscal", label: "Fiskal API", folder: "fiskal-api" },
   { id: "spedicija", label: "Špedicija", folder: "spedicija" },
-  { id: "turizam_prod", label: "Turizam", folder: "turizam_prod" }
+  { id: "summaweb", label: "Summa Summarum", folder: "summaweb" }
 ] as const;
 
 export type BackupDatabase = typeof backupDatabases[number]["id"];
@@ -46,7 +46,7 @@ function date(value: unknown): string | null {
 export function parseBackupStatus(input: unknown): BackupStatus {
   const raw = object(input), scheduler = object(raw.scheduler);
   const checkedAt = date(raw.checkedAt);
-  if (raw.version !== 1 || !checkedAt || !Array.isArray(raw.databases) || raw.databases.length !== 4) throw new Error("Invalid backup status");
+  if (raw.version !== 1 || !checkedAt || !Array.isArray(raw.databases) || raw.databases.length !== backupDatabases.length) throw new Error("Invalid backup status");
   const rows = raw.databases.map(object);
   const databases = backupDatabases.map(({ id }) => {
     const matches = rows.filter(row => row.database === id);

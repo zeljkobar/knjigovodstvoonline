@@ -71,7 +71,7 @@ test('local development cannot execute processes or connect to production', asyn
   assert.equal(called, false);
 });
 
-test('all eight allowed sites route exactly the selected ID and audit that site', async () => {
+test('each allowed site routes exactly the selected ID and audits that site', async () => {
   for (const { id } of deploySites) {
     const { api, calls } = actions();
     const result = await api.startDeploy({}, form(id));
@@ -89,11 +89,14 @@ test('all eight allowed sites route exactly the selected ID and audit that site'
 test('catalog requires every site exactly once and never mixes active state', () => {
   const value = { version: 3, checkedAt: '2026-11-13T04:00:00Z', running: false, activeSite: null,
     sites: deploySites.map(({ id }) => ({ ...fixture(), site: id })) };
-  assert.equal(parseDeployCatalog(value).sites.length, 8);
+  assert.deepEqual(parseDeployCatalog(value).sites.map(site => site.site),
+    ['knjigovodstvoonline', 'summasummarum', 'spedicija', 'royalservices', 'fiscal-api']);
+  assert.throws(() => parseDeployCatalog({ ...value, sites: value.sites.slice(1) }));
   const invalid = structuredClone(value); invalid.sites[0] = invalid.sites[1];
   assert.throws(() => parseDeployCatalog(invalid));
-  value.running = true; value.activeSite = 'rahmetli'; value.sites[1].running = true;
-  assert.equal(parseDeployCatalog(value).activeSite, 'rahmetli');
+  value.running = true; value.activeSite = 'summasummarum'; value.sites[1].running = true;
+  assert.equal(parseDeployCatalog(value).activeSite, 'summasummarum');
+  assert.throws(() => parseDeployCatalog({ ...value, activeSite: 'rahmetli' }));
   value.sites[0].running = true;
   assert.throws(() => parseDeployCatalog(value));
 });
@@ -110,6 +113,10 @@ test('local and cloud backup outcomes are separate and scoped to selected site',
   for (const change of [{ database: 'summa_fiscal' }, { cloud: 'verified' }, { local: 'not_required' }, { cloud: 'other' }]) {
     assert.throws(() => parseDeployStatus({ ...value, backup: { ...value.backup, ...change } }));
   }
+  value.site = 'summasummarum';
+  assert.throws(() => parseDeployStatus(value));
+  value.backup.database = 'summaweb';
+  assert.equal(parseDeployStatus(value).backup.database, 'summaweb');
   value.site = 'royalservices';
   value.backup = { ...value.backup, database: null, local: 'not_required', cloud: 'not_required', retained: false };
   assert.equal(parseDeployStatus(value).backup.local, 'not_required');

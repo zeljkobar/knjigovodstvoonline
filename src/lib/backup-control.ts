@@ -1,26 +1,21 @@
 import "server-only";
-import { execFile } from "node:child_process";
+import { createConnection } from "node:net";
 import { parseBackupStatus, type BackupStartStatus } from "./backup-status";
 
-function invocation(operation: "status" | "start") {
-  // The web app can only invoke the helper installed on its own server.
-  // There is deliberately no SSH transport or remote database connection.
-  if (process.env.NODE_ENV !== "production" || process.platform !== "linux") throw new Error("BACKUP_SERVER_ONLY");
-  return { file: "/usr/bin/sudo", args: ["-n", "/usr/local/sbin/summa-backup-control", operation] };
-}
-
 async function call(operation: "status" | "start", request?: { requestId: string; actorId: string }): Promise<unknown> {
-  const { file, args } = invocation(operation);
+  if (process.env.NODE_ENV !== "production" || process.platform !== "linux") throw new Error("BACKUP_SERVER_ONLY");
   return new Promise((resolve, reject) => {
-    const child = execFile(file, args, { timeout: 20_000, maxBuffer: 256 * 1024, encoding: "utf8", windowsHide: true }, (error, stdout) => {
-      if (error) return reject(new Error("BACKUP_UNAVAILABLE"));
-      try { resolve(JSON.parse(stdout)); } catch { reject(new Error("BACKUP_INVALID_RESPONSE")); }
-    });
-    child.stdin?.on("error", () => { /* execFile callback reports the actual transport failure. */ });
-    child.stdin?.end(request ? JSON.stringify(request) : "");
+    const sock = createConnection("/run/summa-backup.sock");
+    let result = "";
+    const fail = () => { sock.destroy(); reject(new Error("BACKUP_UNAVAILABLE")); };
+    sock.setEncoding("utf8");
+    sock.setTimeout(10000, fail);
+    sock.on("connect", () => sock.write(JSON.stringify({operation, ...request}) + "\n"));
+    sock.on("error", fail);
+    sock.on("data", text => { result += text; if (result.length > 32768) fail(); });
+    sock.on("end", () => { try { resolve(JSON.parse(result)); } catch { fail(); } });
   });
 }
-
 export async function readBackupControl() {
   return parseBackupStatus(await call("status"));
 }

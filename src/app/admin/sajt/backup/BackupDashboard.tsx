@@ -38,8 +38,8 @@ export function BackupDashboard({ initial, requestId }: { initial: BackupSnapsho
     if (!action.error) setFormId(crypto.randomUUID());
   }, [action, refresh]);
   const healthy = status?.databases.filter(row => backupRowState(row, status).tone === "success").length || 0;
-  const summary = !status ? "Status trenutno nije dostupan" : status.running ? "Backup je u toku" : status.retryPending ? "Čeka se ponovni pokušaj" : status.serviceFailed || healthy < 4 || !status.scheduler.active || !status.scheduler.enabled ? "Potrebna je provjera" : "Kopije su ažurne";
-  const tone = !status ? "warning" : status.running ? "info" : status.serviceFailed ? "error" : healthy === 4 && status.scheduler.active && status.scheduler.enabled ? "success" : "warning";
+  const summary = !status ? "Status trenutno nije dostupan" : status.running ? "Backup je u toku" : status.retryPending ? "Čeka se ponovni pokušaj" : status.serviceFailed || healthy < backupDatabases.length || !status.scheduler.active || !status.scheduler.enabled ? "Potrebna je provjera" : "Kopije su ažurne";
+  const tone = !status ? "warning" : status.running ? "info" : status.serviceFailed ? "error" : healthy === backupDatabases.length && status.scheduler.active && status.scheduler.enabled ? "success" : "warning";
 
   return <div className={`admin-stack ${styles.dashboard}`}>
     <header className="admin-header">
@@ -55,13 +55,13 @@ export function BackupDashboard({ initial, requestId }: { initial: BackupSnapsho
       <div><span className={styles.kicker}>Ukupni status</span><h3>{summary}</h3>
         <p>{!snapshot.available ? snapshot.message : status?.running ? "Pravljenje, šifrovanje, slanje na OneDrive i provjera kopija su u toku." : status?.retryPending ? "Prethodni pokušaj nije uspio. Server će pokušati ponovo prema rasporedu ponavljanja." : "OneDrive status prikazuje posljednje uspješno slanje i provjeru preuzete kopije."}</p>
       </div>
-      {status ? <span className={styles.count}>{healthy} / 4 <small>{status.running ? "završene" : "ažurne kopije"}</small></span> : null}
+      {status ? <span className={styles.count}>{healthy} / {backupDatabases.length} <small>{status.running ? "završene" : "ažurne kopije"}</small></span> : null}
     </section>
 
     <section className={styles.metrics} aria-label="Raspored i čuvanje">
       <div className="metric"><span>Noćni backup</span><strong className="metric-text">Svake noći u 03:00</strong><small>{status ? status.scheduler.active && status.scheduler.enabled ? "Raspored je aktivan" : "Raspored nije aktivan — potrebna provjera" : "Aktivnost rasporeda nije provjerena"} · Crna Gora</small></div>
       <div className="metric"><span>Sljedeći zakazani backup</span><strong className="metric-text">{backupDate(status?.scheduler.nextRunAt || null)}</strong><small>Ručno pokretanje ne mijenja noćni raspored.</small></div>
-      <div className="metric"><span>Čuvanje kopija</span><strong className="metric-text">30 dana</strong><small>Na serveru i OneDrive-u. Stare kopije se brišu poslije provjere nove.</small></div>
+      <div className="metric"><span>Čuvanje kopija</span><strong className="metric-text">30 dana</strong><small>Za nove kopije na VPS-u i OneDrive-u, nakon provjere. Ranije arhive ostaju sačuvane.</small></div>
     </section>
 
     <section className={styles.cards} aria-label="Status baza">
@@ -79,6 +79,11 @@ export function BackupDashboard({ initial, requestId }: { initial: BackupSnapsho
           {row?.lastSuccess ? <details><summary>Naziv posljednje kopije</summary><p className={styles.filename}>{row.lastSuccess.filename}</p></details> : null}
         </article>;
       })}
+      <article className={`admin-panel ${styles.card}`}>
+        <div className={styles.cardHeader}><div><h3>Turizam</h3><span className={styles.database}>turizam_prod</span></div>
+          <span className={`${styles.badge} ${styles.info}`}>Pauzirano</span></div>
+        <p>Ranije kopije ostaju u folderu Summa backup / turizam_prod. Uključiti nakon instalacije Turizma.</p>
+      </article>
     </section>
     <section className={`admin-panel ${styles.footer}`}>
       <p><strong>Posljednja uspješna provjera vraćanja baza:</strong> {backupDate(status?.lastRestoreAt || null)}</p>

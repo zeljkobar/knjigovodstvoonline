@@ -438,7 +438,25 @@ ne smiju se prepisivati. Potrebni su potpuni obuhvat povezanih zapisa i priloga,
 provjera šeme, sigurnosna kopija trenutnog stanja, blokada upisa izabrane
 agencije, audit i testovi obnove/povratka pri grešci.
 
-### Noćni backup produkcijskih baza
+### Admin sajta nakon obnove 22.12.2026.
+
+Za portal se koristi Next.js `standalone`. Oba panela koriste lokalne Unix
+sockete na produkcijskom Linux serveru. Pristup zahtijeva administratora
+platforme. Serverske akcije evidentiraju zahtjeve za pokretanje.
+
+- `/run/summa-backup.sock` prihvata `status` i `start`. Noćni termin je 03:00
+  po vremenu u Podgorici. Kopiraju se PostgreSQL baze `knjigovodstvoonline`,
+  `summa_fiscal` i `spedicija` i MariaDB baza `summaweb`. Turizam je pauziran.
+- `/run/summa-deploy.sock` prihvata `catalog-v3` i `start`. Pet projekata su
+  Knjigovodstvo, Summa Summarum, Špedicija, Royal Services i Fiskalni API.
+  Migracije i promjene zaštićenih fajlova zahtijevaju posebnu provjeru.
+  Prije objave aplikacije sa bazom servis traži provjerenu OneDrive kopiju.
+
+Za obnovu VPS-a potrebni su i zasebni serverski servisi, pravila objave
+i zaštićene postavke. Sljedeća dva odjeljka i raniji alati u `scripts/ops/`
+opisuju prethodnu instalaciju. Ne koristiti ih za podešavanje novih panela.
+
+### Noćni backup produkcijskih baza (prije obnove)
 
 Serverski `summa-backup.timer` pokreće `summa-backup.service` svakog dana u
 03:00 `Europe/Podgorica`, uz nadoknadu propuštenog termina poslije pokretanja
@@ -537,7 +555,7 @@ i dalje ima ograničenje jedinice. UI osvježava status svakih 5 s tokom rada /
 Regresije web dozvola/audita/projekcije su `tests/admin-backup.test.cjs` i dio
 `npm test`; Python regresije pokrivaju opseg, retention i serverski helper.
 
-### Deploy iz admin panela
+### Deploy iz admin panela (prije obnove)
 
 `src/lib/deploy-control.ts` dopušta poziv samo u Linux produkciji, preko
 `sudo -n /usr/local/sbin/summa-deploy-control catalog-v3|start`. Nema SSH veze

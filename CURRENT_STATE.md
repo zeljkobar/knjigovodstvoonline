@@ -1,5 +1,11 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-22 — Admin sajta
+
+Repozitorijum sadrži produkcijske verzije panela za četiri baze i pet projekata,
+postavke izgradnje i zaključane verzije biblioteka. [Veza sa servisima](docs/architecture.md#admin-sajta-nakon-obnove-22122026)
+zahtijeva lokalne sockete na VPS-u. Turizam ostaje pauziran.
+
 ### 2026-12-22 — SEP u aplikaciji
 
 Izvorni raspored iz aplikacije ostaje jedini pokretač SEP-a. Samostalan rad SEP-a uz ugašene ostale poslove uključuje se zasebno. Provjere KIF-a, indeksa i izvornog dokumenta zaustavljaju nejasne upise.

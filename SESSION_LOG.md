@@ -1,5 +1,11 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-22 — Usklađivanje sa obnovljenim portalom
+
+Preneseno devet postojećih produkcijskih fajlova za izgradnju i panele.
+Testovi provjeravaju tačne projekte i baze, uključujući vezu glavnog sajta
+sa bazom `summaweb`. Šema i poslovna logika ostaju iste.
+
 ### 2026-12-22 — SEP u aplikaciji
 
 Dopunjene provjere noćne obrade, ograničen prvi termin za prelazak i testiran paralelni pokušaj uz stvarno PostgreSQL zaključavanje na privremenoj bazi. Bez promjene šeme.

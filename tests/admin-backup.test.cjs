@@ -14,7 +14,8 @@ function fixture() {
 test('public projection exposes exactly four databases and excludes private state', () => {
   const value = fixture(); value.token = 'secret'; value.databases[0].lastSuccess.env = 'secret';
   const parsed = parseBackupStatus(value);
-  assert.equal(parsed.databases.length, 4);
+  assert.deepEqual(parsed.databases.map(row => row.database),
+    ['knjigovodstvoonline', 'summa_fiscal', 'spedicija', 'summaweb']);
   assert.ok(!JSON.stringify(parsed).includes('secret'));
   for (const mutate of [v => v.databases[0].database = 'postgres', v => v.databases[0].lastSuccess.filename = '../key',
     v => v.databases[0].lastSuccess.bytes = -1, v => v.databases[0].phase = '__proto__', v => v.checkedAt = 'invalid']) {

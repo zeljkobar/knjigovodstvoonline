@@ -1,13 +1,10 @@
 export const deploySite = "knjigovodstvoonline" as const;
 export const deploySites = [
-  { id: deploySite, name: "Knjigovodstvo online", description: "Deploy aplikacije sa migracijama baze." },
-  { id: "rahmetli", name: "Rahmetli.me", description: "Preuzimanje izmjena, priprema sajta i restart aplikacije." },
-  { id: "dokumenta", name: "Dokumenta", description: "Preuzimanje izmjena i restart portala dokumenta.summasummarum.me." },
-  { id: "royalservices", name: "Royal Services", description: "Preuzimanje izmjena i restart sajta royalservices.me." },
-  { id: "spedicija", name: "Špedicija", description: "Deploy sa migracijama baze. Zasebno pokretanje migracija nije potrebno." },
-  { id: "fiscal-api", name: "Fiscal API", description: "Postojeći deploy postupak za API i prateće servise, sa provjerom dostupnosti." },
-  { id: "turizam", name: "Turizam", description: "Objava nove verzije sa backup-om, migracijama i provjerom dostupnosti." },
-  { id: "summasummarum", name: "Summasummarum.me — glavni sajt", description: "Preuzimanje izmjena, priprema i restart glavnog sajta summasummarum.me." }
+  { id: deploySite, name: "Knjigovodstvo online", description: "knjigovodstvo.summasummarum.me · Dokumentacija, SEP, fiskalna veza i backup ostaju povezani." },
+  { id: "summasummarum", name: "Summa Summarum, Moj Radnik i Prijavi Radnika", description: "Jedna aplikacija za summasummarum.me, mojradnik.me i prijaviradnika.com." },
+  { id: "spedicija", name: "Špedicija", description: "spedicija.summasummarum.me · Zajednička objava sajta i API-ja." },
+  { id: "royalservices", name: "Royal Services i Cheap Dubrovnik Tours", description: "royalservices.me i cheapdubrovniktours.com · Bluecave.me zadržava preusmjerenje." },
+  { id: "fiscal-api", name: "Fiskalni API", description: "Obje firme koriste ovaj servis. Sačekajte da se završi izdavanje svih računa prije objave." }
 ] as const;
 export type DeploySite = typeof deploySites[number]["id"];
 export function isDeploySite(value: unknown): value is DeploySite {
@@ -21,10 +18,10 @@ export const deployBlockReasons = {
   service_unavailable: "Serverski servis za deploy nije dostupan."
 } as const;
 export const deployPhases = {
-  queued: "Zahtjev je prihvaćen", preflight: "Provjera uslova", backup: "Pravljenje i provjera lokalne kopije baze",
+  queued: "Zahtjev je prihvaćen", preflight: "Provjera uslova", backup: "Provjera novih kopija na OneDrive-u",
   pull: "Preuzimanje nove verzije", dependencies: "Priprema aplikacije", migrations: "Primjena migracija baze",
   generate: "Priprema pristupa bazi", build: "Priprema nove verzije sajta", restart: "Restart aplikacije",
-  health: "Provjera dostupnosti sajta", script: "Izvršavanje deploy postupka", done: "Deploy završen"
+  health: "Provjera dostupnosti sajta", script: "Izvršavanje deploy postupka", same: "Nema izmjena na GitHub-u", conflict: "Potrebno usklađivanje lokalnih izmjena ili zavisnosti", schema: "Promjena baze zahtijeva pregled", drift: "Na serveru postoje dodatne izmjene", rollback: "Prethodna verzija je vraćena", recovery: "Potrebna je hitna provjera oporavka", done: "Deploy završen"
 } as const;
 export type DeployPhase = keyof typeof deployPhases;
 export type DeployStartStatus = "accepted" | "already_running" | "already_requested" | "cooldown" | "setup_required";
@@ -34,8 +31,7 @@ export type DeployBackup = {
   uploadedAt: string | null; retained: boolean;
 };
 const siteDatabases: Record<DeploySite, string | null> = {
-  knjigovodstvoonline: "knjigovodstvoonline", rahmetli: "rahmetli_me", dokumenta: "dokumenta_portal",
-  royalservices: null, spedicija: "spedicija", "fiscal-api": "summa_fiscal", turizam: "turizam_prod", summasummarum: "summasum_"
+  knjigovodstvoonline: "knjigovodstvoonline", royalservices: null, spedicija: "spedicija", "fiscal-api": "summa_fiscal", summasummarum: "summaweb"
 };
 export type DeployStatus = {
   version: 1; site: DeploySite; blockReason: keyof typeof deployBlockReasons | null; ready: boolean; checkedAt: string; running: boolean;
