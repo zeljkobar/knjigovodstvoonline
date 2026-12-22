@@ -1,6 +1,6 @@
 # SUMMA — Plan usklađivanja svih 60 korisničkih uputstava
 
-**Stanje 22.12.2026.** Koraci 01–11 završeni su lokalno. Korak 12 čeka završetak isporuke i provjeru na produkciji. Polazna verzija je `ce8097c`. [Zbirni plan](../upustva/plan/Plan_korisnickih_uputstava.pdf) · [Pregled pokrivenosti](../upustva/plan/Pregled_pokrivenosti_uputstava.pdf) · [Rezultati](#zapisnik-po-koraku).
+**Stanje 22.12.2026.** Koraci 01–11 završeni su lokalno. U koraku 12 verzija [8ce1a62](https://github.com/zeljkobar/knjigovodstvoonline/commit/8ce1a626906e40ba8ff985d2a4c8039586accac4) poslata je na GitHub granu `main`. Objava i provjera na produkciji još čekaju. Polazna verzija je `ce8097c`. [Zbirni plan](../upustva/plan/Plan_korisnickih_uputstava.pdf) · [Pregled pokrivenosti](../upustva/plan/Pregled_pokrivenosti_uputstava.pdf) · [Rezultati](#zapisnik-po-koraku).
 
 **Cilj** je da korisnik prepozna svoj ekran, utvrdi da li ima pravo na radnju, završi postupak i provjeri rezultat. Kada postupak stane, uputstvo mora objasniti šta je već sačuvano, šta čeka i kako nastaviti bez duplog knjiženja, izdavanja ili slanja.
 
@@ -386,7 +386,8 @@ Prvo obraditi sedam ruta koje nedostaju u ranijem pregledu.
 ## 12. Isporuka poslije posebne potvrde
 
 - [x] Pripremiti pregled izmjena, rezultate testiranja, broj uputstava po publici i otvorena ograničenja. Provjeriti da u izmjenama nema lokalnih podataka, privremenih slika, kopija ili nepovezanih fajlova.
-- [ ] Nakon odobrenja za commit i push, uz čistu provjeru tipova, uključiti samo dogovorene izmjene. Zabilježiti verziju. Produkcijsku objavu izvršiti samo kada je odobrena.
+- [x] Nakon provjere tipova poslati dogovorene izmjene na main. Potvrđeno da lokalna i udaljena grana sadrže `8ce1a62`.
+- [ ] Produkcijsku objavu izvršiti po potvrdi za sajt Knjigovodstvo.
 - [ ] Prije objave provjeriti sadržaj isporuke, paket privatnih fajlova i postupak vraćanja prethodne verzije. Poslije objave ponoviti provjere pristupa za goste i obje administratorske uloge, posebno stare UP-050 adrese i prikaz UP-051.
 - [ ] Ako se privatni vodič može otvoriti javno, odmah ograničiti pristup i obustaviti isporuku dok se problem ne otkloni. Povratak na staru verziju mora zadržati zaštitu UP-050. Kod drugih problema provjeriti prethodnu stabilnu verziju, vratiti je po potrebi i ponoviti provjere.
 - [ ] Upisati odvojeno šta je završeno lokalno, šta je poslato u repozitorijum i šta je stvarno provjereno na produkciji.
@@ -475,4 +476,4 @@ Sačuvani su postojeći odgovarajući prikazi. Dodate su ilustracije postupaka i
 | 09 · Pokrivenost | Završeno lokalno | 22.12.2026. | 317 ruta, 568 izvora, 230 posebnih situacija. Provjera prolazi | — |
 | 10 · Evidencije | Završeno lokalno | 22.12.2026. | Notion 60/60, CSV i Excel planer, plan 12 i pregled 48 stranica | — |
 | 11 · Testiranje | Završeno lokalno | 22.12.2026. | 11 testova uputstava, lokalni HTTP i preglednik, provjere tipova i lint. npm test 561 prošao, 1 preskočen | Windows XSD i spoljni servisi |
-| 12 · Isporuka | U toku | 22.12.2026. | Pripremljena verzija za main. Produkcijska objava još nije potvrđena. | Poslije objave provjeriti pristup, javni UP-050 mora vratiti 404. |
+| 12 · Isporuka | U toku | 22.12.2026. | GitHub main · 8ce1a62. Objava na produkciji čeka potvrdu. | Poslije objave provjeriti pristup, javni UP-050 mora vratiti 404. |
