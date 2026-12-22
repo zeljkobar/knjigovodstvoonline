@@ -460,8 +460,10 @@ da se završi izdavanje računa prije objave nove verzije.
 Za novu reviziju oba Docker cilja koriste isti izvor. Priprema mijenja samo
 dvije oznake slika u kopiji aktivnog Compose fajla. Automatske migracije
 moraju ostati isključene. Poslije provjerenog backupa servis pokreće oba
-kontejnera, provjerava njihove slike, zdravstvene provjere, lokalni API i
-prvo Worker očitavanje isteka sertifikata. Greška pri zamjeni pokreće povratak
+kontejnera i provjerava slike, Docker status API-ja i odgovor lokalnog API-ja.
+Worker trenutno nema Docker `HEALTHCHECK`. Servis provjerava da Worker radi
+i da je posljednji pregled isteka sertifikata od pokretanja tog procesa
+uspješno završen. Greška pri zamjeni pokreće povratak
 prethodne konfiguracije i oba kontejnera. Ako ni povratak ne uspije, naredna
 objava je blokirana do provjere zapisa `pending`.
 

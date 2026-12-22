@@ -1,4 +1,4 @@
-import os,sys,stat,hashlib,shutil,pwd,grp,signal,tarfile,uuid,traceback
+import os,sys,stat,hashlib,shutil,pwd,grp,signal,uuid,traceback
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from control import *
@@ -54,6 +54,14 @@ def fiscal_revision(cfg):
  require(len(revisions)==1,'mixed fiscal revisions')
  return revisions.pop()
 
+def worker_ready(started):
+ # The current Worker has no Docker HEALTHCHECK. Its process survives
+ # failed scans, so require a successful scan since this process started.
+ result=sp.run(['/usr/bin/docker','logs','--since',started,'--tail','300','summa-fiscal-worker'],
+               stdout=sp.PIPE,stderr=sp.STDOUT,timeout=8,check=True)
+ messages=re.findall(rb'Certificate expiry scan (completed|failed)\b',result.stdout)
+ return bool(messages) and messages[-1]==b'completed'
+
 def check_pair():
  cfg=fiscal_config(compose)
  rev=fiscal_revision(cfg)
@@ -65,9 +73,13 @@ def check_pair():
     require(conf['Image']==expected and conf['Labels'].get('org.opencontainers.image.revision')==rev,'revision '+target)
     require(info['Image']==run('/usr/bin/docker','image','inspect','--format','{{.Id}}',expected).decode(),'image id '+target)
     require(host['ReadonlyRootfs'] and not host['Privileged'],'isolation '+target)
-    require(state['Running'] and state['Health']['Status']=='healthy','health '+target)
+    require(state['Status']=='running' and state['Running'],'running '+target)
+    if target=='api' or 'Health' in state:
+        require(state.get('Health',{}).get('Status')=='healthy','health '+target)
     if target=='api':
         require(host['CgroupParent']=='summaefi.slice' and host['NetworkMode']=='host','api network')
+    else:
+        require(worker_ready(state['StartedAt']),'worker scan')
  return rev
 
 def health(n):
@@ -141,6 +153,18 @@ def safe_copy(src,dest,group):
     require(src.is_file() and src.stat().st_nlink==1 and not src.name.startswith('.env') and src.stat().st_size<180000000,'file')
     with src.open('rb') as f,dest.open('xb') as out:shutil.copyfileobj(f,out)
     os.chown(dest,0,gid);dest.chmod(0o640 if group else 0o644)
+def docker_build(target,image,rev,context):
+ print('Docker build',target,flush=True)
+ proc=sp.run(['/usr/bin/docker','build','--target',target,'--progress=plain','--label',
+              'org.opencontainers.image.revision='+rev,'-t',image,str(context)],
+             stdout=sp.PIPE,stderr=sp.STDOUT,timeout=1500)
+ if proc.returncode:
+    # Build logs can include private data. Report only known phases and error codes.
+    report=proc.stdout.decode(errors='replace').lower()
+    phase=next((p for p in ('exporting to image','dotnet publish','dotnet restore','load build context','load metadata') if p in report),'start')
+    errors=[e for e in ('permission denied','not found','network is unreachable','no such host','timeout','failed to resolve','no space left','unauthorized','too many requests','failed to fetch','invalid argument','checksum','denied','connection refused','unexpected status') if e in report]
+    codes=sorted(set(re.findall(r'\b(?:nu|cs|msb|netsdk)[0-9]{3,5}\b',report)))[:6]
+    raise RuntimeError('docker build '+target+' '+str(proc.returncode)+' '+phase+' '+', '.join(errors+codes))
 def prepare(n,rev,batch,probe=False):
  new=batch/'new'
  new.mkdir()
@@ -170,18 +194,20 @@ def prepare(n,rev,batch,probe=False):
         service['image']=image
     save(new/'compose',text)
     require(fiscal_config(new/'compose')==before,'compose settings changed')
-    with tempfile.TemporaryFile(dir=batch) as ctx:
-        with tarfile.open(fileobj=ctx,mode='w:') as t:
-            for path in source.rglob('*'):
-                require(not path.is_symlink(),'docker link')
-                if path.is_dir():continue
-                rel=str(path.relative_to(source))
-                require(selected(F,rel) and path.is_file() and path.stat().st_nlink==1,'docker archive')
-                t.add(path,arcname=rel,recursive=False)
+    with tempfile.TemporaryDirectory(dir=batch) as ctx:
+        # Supply a real directory tree to BuildKit. Never use the live project as context.
+        for path in source.rglob('*'):
+            require(not path.is_symlink(),'docker link')
+            if path.is_dir():continue
+            rel=str(path.relative_to(source))
+            require(selected(F,rel) and path.is_file() and path.stat().st_nlink==1,'docker context')
+            dest=Path(ctx)/rel
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(path,dest)
+            dest.chmod(0o755 if rel=='deploy/docker-entrypoint.sh' else 0o644)
         try:
             for target,image in images.items():
-                ctx.seek(0)
-                run('/usr/bin/docker','build','--target',target,'--label','org.opencontainers.image.revision='+rev,'-t',image,'-',stdin=ctx,timeout=1500)
+                docker_build(target,image,rev,ctx)
                 meta=json.loads(run('/usr/bin/docker','image','inspect',image))[0]['Config']
                 require(meta['User']=='summa' and meta['Labels']['org.opencontainers.image.revision']==rev,'image '+target)
                 require(meta['Cmd']==['dotnet','Summa.Fiscal.'+target.capitalize()+'.dll'],'entry '+target)
@@ -210,13 +236,7 @@ def turn_on(n):
  if n==F:
     fiscal_revision(fiscal_config(compose))
     run('/usr/bin/docker','compose','-f',str(compose),'up','--no-build','--pull','never','-d','--force-recreate','--wait','--wait-timeout','150',*fiscal_services,timeout=210)
-    # The worker catches database exceptions and can stay alive after a failed scan.
-    # Check only the new container's startup, without printing its logs.
-    for _ in range(20):
-        logs=run('/usr/bin/docker','logs','--tail','200','summa-fiscal-worker',timeout=8)
-        if b'Certificate expiry scan completed' in logs:return
-        time.sleep(1)
-    raise RuntimeError('worker startup scan')
+    # retry() checks both services, including the first scan, after up and rollback.
 def stop(n):
  if n in svc:ctl('stop',svc[n]+'.service',timeout=110)
 def rollback(n,batch):
