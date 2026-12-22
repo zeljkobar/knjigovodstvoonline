@@ -6,16 +6,16 @@ import {
   MissingInventoryContext
 } from "./_shared";
 
-const nextSections = [
+const sections = [
   {
     href: "/agencija/robno/nabavka",
     title: "Nabavka",
-    description: "Kalkulacije, uvozne kalkulacije i povrati dobavljaču."
+    description: "Domaće kalkulacije i povrati dobavljaču."
   },
   {
     href: "/agencija/robno/prodaja",
     title: "Prodaja",
-    description: "Izlazne fakture, razduženja lagera i povrati kupca."
+    description: "Izlazne fakture, avansi i fiskalne ispravke."
   },
   {
     href: "/agencija/robno/promet",
@@ -25,7 +25,7 @@ const nextSections = [
   {
     href: "/agencija/robno/zalihe",
     title: "Zalihe",
-    description: "Lager lista, kartica artikla, vrijednost i kontrole."
+    description: "Lager lista, kartica artikla i vrijednost zaliha."
   }
 ];
 
@@ -74,13 +74,11 @@ export default async function RobnoPage() {
 
       <section className="inventory-codebook-grid">
         <Link className="inventory-codebook-card" href="/agencija/robno/sifarnici">
-          <span>Implementirano</span>
           <strong>Šifarnici</strong>
           <small>Artikli, grupe, cijene i magacini.</small>
         </Link>
-        {nextSections.map((section) => (
+        {sections.map((section) => (
           <Link className="inventory-codebook-card" href={section.href} key={section.href}>
-            <span>Sljedeća faza</span>
             <strong>{section.title}</strong>
             <small>{section.description}</small>
           </Link>

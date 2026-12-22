@@ -104,7 +104,7 @@
     "src/components/FiscalClientActivationForm.tsx": "2d991ef17357670bc47a550d25114a26677f39a90dad814b1fdb5bc9b02787ac",
     "src/app/agencija/irms/prijave/detalji/[id]/page.tsx": "eefc646438186ab13bf58985bd6958aac8bc0870197e1862db187df997c9ed0d",
     "src/app/agencija/robno/sifarnici/page.tsx": "586006a06bd403f6b897da48de14d2e28c49649c3bd99e02ea5dac3356af3e74",
-    "src/app/agencija/robno/page.tsx": "a83ab08354dd7cb5aa6c74268fea5a81daff07c2ac3420a6771519e209a3f6c3",
+    "src/app/agencija/robno/page.tsx": "cdbd37d6b0e3911a4b47f99b56ac67dc8e24ecf3e1b754b2f63f37f37de5e2d7",
     "src/app/agencija/statistika/page.tsx": "cc1dda32a539d61349087212beb67663421f0df4b43b630fd21af8736434363b",
     "src/app/stampa/kuf/page.tsx": "58c9907db3edc1eb4f694d38948acd05726bab2e5b39f6ee9b87abceecde8f14",
     "src/app/agencija/page.tsx": "d037084a3ab5f481db57f8a9dc8ab8fee9e747635aff3283474d7a0d03d75ed7",
@@ -161,7 +161,7 @@
     "src/app/agencija/blagajna/putni-nalozi/TravelForm.tsx": "9abd7cde962e8ca070cef3c135aeec52db03a2e8634eb97c34ae7c6c2650d9ff",
     "src/app/agencija/blagajna/putni-nalozi/CountrySelect.tsx": "ddb28d94a681f4caaacc97d76d20df645005a46c03aa2082a48e72af76018f9b",
     "src/app/agencija/blagajna/putni-nalozi/PostTravelButton.tsx": "33377bdb2697d78e93f8a5ce1176aa6b7be1e9ef48c03aedb1b1fec66c6af4d7",
-    "src/app/agencija/robno/promet/page.tsx": "919cb657831e7ee5d13fe3408a0e0d92caf3257dd7caa80552db0e7061c42255",
+    "src/app/agencija/robno/promet/page.tsx": "7ba30df30f0c2c5f6a3bc57702bacbf5a3436d8257844f4a05bbff9d647cc1f5",
     "src/app/portal/kupci/novi/page.tsx": "02e2afeb540b72a55f6bcd8c422a3e0a7524e4d7b2ef531b7adec9282fa22b59",
     "src/app/agencija/virmani/page.tsx": "ff8121b6c6c7929323de7281857412f719e254299fb233ebf758e17ffc9d8c0b",
     "src/components/ManualPaymentOrderEditor.tsx": "92344ddf39b9dd2ccf39fadcb34fd5bada86c3b041b77ac776d554674f4380dc",
@@ -4320,7 +4320,7 @@
         "UP-026"
       ],
       "placeholder": false,
-      "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
+      "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni Pregled teksta 20.12.2026: uklonjene razvojne oznake faza; ostaju nazivi i opisi. Poslovni postupak nije promijenjen.",
       "coverage": "Ekran",
       "fallback_variants": []
     },
@@ -6858,7 +6858,7 @@
         "UP-028"
       ],
       "placeholder": false,
-      "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni",
+      "review": "Pregledano prema izvoru interfejsa; posebni slučajevi dopunjeni Pregled teksta 20.12.2026: uklonjene razvojne oznake faza; ostaju nazivi i opisi. Poslovni postupak nije promijenjen.",
       "coverage": "Ekran",
       "fallback_variants": []
     },
