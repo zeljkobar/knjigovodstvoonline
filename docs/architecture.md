@@ -459,6 +459,11 @@ arhive, kontrolera prijave ili administratorskih ruta zahtijeva prethodnu
 provjeru i usklađivanje odobrenih otisaka u `policy.json`. Paket uključuje
 i domene mojradnik.me i prijaviradnika.com.
 
+Za **Špediciju** panel gradi frontend sa `VITE_API_URL=/api` i objavljuje
+`backend/src` bez fajlova `*.test.js`. Promjene prijave, zaključanih zavisnosti
+(uključujući `runtime/`), Prisma šeme i migracija zahtijevaju zaseban pregled.
+Instalirane biblioteke i generisani Prisma klijent ostaju na VPS-u.
+
 Izbor **Fiskalni API** pokriva i Worker. Panel šalje jedan zahtjev za
 `fiscal-api`. Servis provjerava oba kontejnera i čita `main` repozitorijuma
 `fiskalizacija_API`. Ako je verzija ista, nema zamjene kontejnera. Sačekati

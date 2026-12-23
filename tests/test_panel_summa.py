@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 
-class SummaFiles(unittest.TestCase):
+class PanelFiles(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -22,6 +22,18 @@ class SummaFiles(unittest.TestCase):
             import build
         self.b = build
         self.zip = 'public/summasummarum/downloads/bank-statement-downloader.zip'
+
+    def test_spedicija_runtime(self):
+        b = self.b
+        self.assertTrue(b.selected(b.P, 'backend/src/services/invoicePayments.service.js'))
+        self.assertFalse(b.selected(b.P, 'backend/src/services/invoicePayments.test.js'))
+        self.assertFalse(b.selected(b.P, 'backend/.env'))
+        for name in ('backend/src/middleware/auth.js','backend/src/services/auth.service.js',
+                     'runtime/package.json','runtime/package-lock.json',
+                     'backend/prisma/schema.prisma','frontend/package-lock.json'):
+            self.assertTrue(b.locked(b.P, name))
+        self.assertFalse(b.selected(b.P, 'runtime/package.json'))
+        self.assertTrue(b.schema(b.P, 'backend/prisma/migrations/version/migration.sql'))
 
     def test_only_summa_download(self):
         b = self.b

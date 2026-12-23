@@ -1,5 +1,11 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-23 — Špedicija
+
+Pravila panela sada izostavljaju testove iz produkcijskog API-ja Špedicije i
+zadržavaju provjeru oba fajla za prijavu nakon usklađivanja s GitHub-om.
+Testovi izbora fajlova su u `tests/test_panel_summa.py`.
+
 ### 2026-12-22 — Summa Summarum
 
 Revizija `db3db92330645f7af042ca1ac4c3f9e737cb80b3` projekta `moj-sajt`
