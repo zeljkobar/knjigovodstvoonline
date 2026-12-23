@@ -5,11 +5,14 @@ S='summasummarum'
 P='spedicija'
 F='fiscal-api'
 R='royalservices'
+SUMMA_DOWNLOAD='public/summasummarum/downloads/bank-statement-downloader.zip'
 def schema(n,p):
     return p.startswith(('prisma/','backend/prisma/','database/')) or '/Migrations/' in p or p.lower().endswith(('.sql','.prisma'))
 def locked(n,p):
+    if n==S and p in (SUMMA_DOWNLOAD,'src/controllers/authController.js','src/routes/adminRoutes.js'):return True
     return schema(n,p) or Path(p).name in ('package.json','package-lock.json','next.config.ts','tsconfig.json','Dockerfile','.dockerignore','global.json','Summa.Fiscal.sln','docker-entrypoint.sh','vite.config.js') or p.endswith(('.csproj','/appsettings.json')) or n==K and (p.startswith(('src/app/admin/sajt/','src/lib/backup-','src/lib/deploy-')) or p in ('src/lib/sep-automation.ts','src/lib/sep-automation-policy.ts','src/lib/invoice-import-service.ts','src/instrumentation.ts','src/lib/dokumentacija-onedrive.ts','src/lib/fiscal-admin-api.ts','src/lib/auth.ts'))
 def selected(n,p):
+    if n==S and p==SUMMA_DOWNLOAD:return True
     top=p.split('/')[0]
     if any(part.startswith('.') and part not in ('.dockerignore','.eslintrc.json','.htaccess') or part=='node_modules' for part in Path(p).parts):return False
     if p.lower().endswith(('.env','.key','.crt','.pem','.pfx','.p12','.age','.csv','.sql','.zip','.py','.map')):return False

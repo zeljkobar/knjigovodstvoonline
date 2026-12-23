@@ -452,6 +452,13 @@ platforme. Serverske akcije evidentiraju zahtjeve za pokretanje.
   Migracije i promjene zaštićenih fajlova zahtijevaju posebnu provjeru.
   Prije objave aplikacije sa bazom servis traži provjerenu OneDrive kopiju.
 
+Za **Summa Summarum** panel preuzima i
+`public/summasummarum/downloads/bank-statement-downloader.zip` iz odobrene
+Git verzije. To je jedina ZIP arhiva dozvoljena u paketu. Izmjena ili brisanje
+arhive, kontrolera prijave ili administratorskih ruta zahtijeva prethodnu
+provjeru i usklađivanje odobrenih otisaka u `policy.json`. Paket uključuje
+i domene mojradnik.me i prijaviradnika.com.
+
 Izbor **Fiskalni API** pokriva i Worker. Panel šalje jedan zahtjev za
 `fiscal-api`. Servis provjerava oba kontejnera i čita `main` repozitorijuma
 `fiskalizacija_API`. Ako je verzija ista, nema zamjene kontejnera. Sačekati

@@ -1,5 +1,13 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-22 — Summa Summarum
+
+Revizija `db3db92330645f7af042ca1ac4c3f9e737cb80b3` projekta `moj-sajt`
+sadrži sedam produkcijskih izmjena. Nova pravila panela dopuštaju samo
+odobreni ZIP za preuzimanje izvoda. Testovi u `tests/test_panel_summa.py`
+provjeravaju izbor fajlova i blokadu izmjena bez pregleda. Probno sastavljen
+paket poklapa se sa aktivnim kodom na VPS-u.
+
 ### 2026-12-22 — Fiskalni API i Worker
 
 Sačuvani su izvori servisa koji prima zahtjeve panela. Ažuriran je fiskalni
