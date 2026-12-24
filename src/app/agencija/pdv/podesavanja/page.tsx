@@ -1,3 +1,4 @@
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { effectivePdvSettings } from "@/lib/posting-template";
 import { PostingTemplateNotice } from "@/components/PostingTemplateNotice";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
@@ -9,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePdvContext } from "@/lib/pdv-service";
 
 const poruke: Record<string, string> = {
+  vrsta_nedostupna: "Izaberite važeću vrstu naloga za ovu firmu.",
   podesavanja_sacuvana: "PDV podešavanja su sačuvana."
 };
 
@@ -27,14 +29,7 @@ export default async function PdvPodesavanjaPage({ searchParams }: PageProps) {
     prisma.vrstaNaloga.findMany({
       where: {
         aktivan: true,
-        OR: [
-          {
-            firma_id: context.firma.id
-          },
-          {
-            firma_id: null
-          }
-        ]
+        ...journalTypeScope(context.agencijaId, context.firma.id)
       },
       orderBy: {
         sifra: "asc"

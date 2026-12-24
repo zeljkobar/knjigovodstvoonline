@@ -12,6 +12,7 @@ type HomeProps = {
 const errorMessages: Record<string, string> = {
   prazno: "Unesite korisničko ime i lozinku.",
   prijava: "Korisničko ime ili lozinka nijesu ispravni.",
+  provjera: "Potvrda je istekla. Prijavite se ponovo.",
   sesija: "Sesija je istekla. Prijavite se ponovo.",
   lozinka_postavljena: "Lozinka je postavljena. Možete se prijaviti.",
   previse_pokusaja: "Previše neuspješnih pokušaja. Pokušajte ponovo za 15 minuta."

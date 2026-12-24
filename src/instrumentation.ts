@@ -6,6 +6,12 @@ export async function register() {
     const { startSepAutomation } = await import("./lib/sep-automation");
     startSepAutomation();
   }
+  // This explicitly enabled local notification service is independent of portal jobs.
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NODE_ENV === "development" &&
+      process.env.ADMIN_SECURITY_EMAIL_MODE === "smtp") {
+    const { startOwnerAlerts } = await import("./lib/security-alert-worker");
+    startOwnerAlerts();
+  }
   if (isolated) return;
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NODE_ENV === "production" && process.env.BANK_AUTOMATION_ENABLED === "true" && process.env.NEXT_PHASE !== "phase-production-build") {
     const { startBankAutomation } = await import("./lib/bank-automation");

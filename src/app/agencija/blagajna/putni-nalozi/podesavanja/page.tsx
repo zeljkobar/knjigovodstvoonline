@@ -1,3 +1,4 @@
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { effectiveTravelSettings } from "@/lib/posting-template";
 import { PostingTemplateNotice } from "@/components/PostingTemplateNotice";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
@@ -16,7 +17,7 @@ export default async function SettingsPage({searchParams}:{searchParams:Promise<
  const [baseAccounts,overrides,types]=await Promise.all([
  prisma.konto.findMany({where:{aktivan:true,tip_konta:"analiticko"},select:{sifra:true,naziv:true}}),
  prisma.firmaKonto.findMany({where:{firma_id:c.firma.id},select:{sifra:true,naziv:true,aktivan:true,override_type:true,tip_konta:true}}),
- prisma.vrstaNaloga.findMany({where:{aktivan:true,NOT:{sifra:"OPENING_BALANCE"},OR:[{sistemska:true},{agencija_id:c.agencyId,firma_id:null},{agencija_id:c.agencyId,firma_id:c.firma.id}]},orderBy:{naziv:"asc"}})]);
+ prisma.vrstaNaloga.findMany({where:{aktivan:true,NOT:{sifra:"OPENING_BALANCE"},...journalTypeScope(c.agencyId, c.firma.id)},orderBy:{naziv:"asc"}})]);
  const accounts=new Map(baseAccounts.filter(a=>a.sifra.length>=4).map(a=>[a.sifra,a]));
  for(const a of overrides) {if(a.aktivan&&a.override_type!=="DEACTIVATED"&&a.tip_konta==="analiticko"&&a.sifra.length>=4)accounts.set(a.sifra,a);else accounts.delete(a.sifra);}
  return <div className="admin-stack">

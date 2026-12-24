@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import { accountingPaused, recoveryBlock } from "@/lib/fiscal-sale-subscription";
 import "server-only";
 import { Prisma } from "@prisma/client";
@@ -97,7 +98,7 @@ export async function finishAdvanceAccounting(c: OutgoingInvoiceServiceContext, 
         fail("Konto iz šeme avansa nije dostupno analitičko konto.");
       accounts.push(account);
     }
-    const type = await tx.vrstaNaloga.findFirst({ where: { sifra: standardJournalTypes[2][0], aktivan: true, OR: [{ agencija_id: null, firma_id: null, sistemska: true }, { agencija_id: c.agencijaId, firma_id: null }, { agencija_id: c.agencijaId, firma_id: c.firmaId }] } });
+    const type = await tx.vrstaNaloga.findFirst({ where: { sifra: standardJournalTypes[2][0], aktivan: true, ...journalTypeScope(c.agencijaId, c.firmaId) } });
     if (!type)
       fail("Nedostaje dostupna vrsta naloga Izlazni računi.");
     await tx.$executeRaw `SELECT pg_advisory_xact_lock(hashtext(${`${c.firmaId}:${c.poslovnaGodinaId}:${type.id}:journal-number`}))`;

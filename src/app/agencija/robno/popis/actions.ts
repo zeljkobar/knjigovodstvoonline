@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
@@ -353,7 +354,7 @@ export async function postInventoryCount(formData: FormData) {
     if (shortageTotal > BigInt(0)) { neededPurposes.add("STOCK_COUNT_SHORTAGE_EXPENSE"); neededPurposes.add("STOCK_COUNT_SHORTAGE_INVENTORY"); }
     const [settings, journalType] = await Promise.all([
       effectiveDefaultAccounts(tx, { where: { firma_id: firmaId, dokument_tip: inventoryCountPostingScope.documentType, podvrsta: inventoryCountPostingScope.subtype, pdv_stopa_sifra: inventoryCountPostingScope.vatRate, namjena: { in: [...neededPurposes] } } }),
-      tx.vrstaNaloga.findFirst({ where: { sifra: "STOCK_COUNT", aktivan: true, OR: [{ sistemska: true }, { agencija_id: context.agencijaId }, { firma_id: firmaId }] }, select: { id: true, prefiks: true } })
+      tx.vrstaNaloga.findFirst({ where: { sifra: "STOCK_COUNT", aktivan: true, ...journalTypeScope(context.agencijaId, firmaId) }, select: { id: true, prefiks: true } })
     ]);
     if (!journalType) return { ok: false as const, reason: "vrsta_naloga" };
     const settingMap = new Map(settings.map((setting) => [setting.namjena, setting]));

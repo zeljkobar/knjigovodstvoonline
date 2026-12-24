@@ -41,6 +41,15 @@ type LockedCompany = {
  * ostaju sačuvani. AgencijaKomitentIzmjena takođe ostaje: veže agenciju za
  * globalnog partnera, nema firma_id niti podređene firme/FK. Brisanje jedne firme
  * ne smije ukloniti agencijski prikaz zajedničkog partnera.
+ * Migracija 164 provjerava i firmu preko postojećih veza. Stavke se uklanjaju
+ * prije dokumenata, obračunske stavke prije radnika, a privatne vrste naloga
+ * tek poslije naloga i podešavanja. Zajedničke vrste ostaju sačuvane.
+ * AdminObavjestenje referencira samo događaje vlasnika bez firme ili agencije.
+ * Audit pristupa i administracije bez firma_id je zaštićen i ostaje izvan ovog brisanja.
+ * Identitet administratora platforme i njegova obavezna 2FA ostaju van brisanja firme.
+ * DrugiFaktor je vezan za korisnika i njegovu agenciju, bez veze sa firmom.
+ * Provjere prijave i pouzdani uređaji ostaju uz faktor.
+ * Sesije i pozivnice pripadaju korisniku, pokušaji prijave nemaju vezu sa firmom.
  * AgencijaSepSertifikat je lični pristup administratora na nivou agencije,
  * bez FK ka firmi/godini ili podređenih tabela. Ne briše se sa jednom firmom.
  */

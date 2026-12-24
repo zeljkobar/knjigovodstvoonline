@@ -33,10 +33,12 @@ export async function approveCompanyAgencyTransfer(tx: Prisma.TransactionClient,
       WHERE c1.table_schema = 'public' AND c1.column_name = 'firma_id' AND c2.column_name = 'agencija_id'
         -- Ugovorene stavke ostaju izvornoj agenciji. Licence prate firmu
         -- kroz složeni FK na firme, bez izmjene platioca i perioda.
-        AND c1.table_name NOT IN ('firme', 'agencija_knjizenje_template',
+        AND c1.table_name NOT IN ('firme', 'vrste_naloga', 'agencija_knjizenje_template',
           'firma_automatizacije', 'agencija_pretplata_stavke', 'firma_office_licence', 'pos_licence')
       ORDER BY c1.table_name
     `);
+    // The new agency must match the company by the end of this transfer.
+    await tx.$executeRaw`SET CONSTRAINTS firma_agencija_fk, korisnik_agencija_fk DEFERRED`;
     for (const { table_name: table } of tables) {
       if (!/^[a-z0-9_]+$/.test(table)) throw new Error("TRANSFER_TABLE_INVALID");
       if (table === "audit_log") {
@@ -52,6 +54,7 @@ export async function approveCompanyAgencyTransfer(tx: Prisma.TransactionClient,
     if (userIds.length) {
       await tx.korisnik.updateMany({ where: { id: { in: userIds }, agencija_id: request.source_agencija_id }, data: { agencija_id: target.id, rola: "klijent", updated_by: adminId } });
     }
+    await tx.$executeRaw`SET CONSTRAINTS firma_agencija_fk, korisnik_agencija_fk IMMEDIATE`;
     await tx.firmaAgencyTransferRequest.update({ where: { id: request.id }, data: { status: "APPROVED", decided_by: adminId, decided_at: new Date() } });
     return { firmaId: company.id, targetAgencyId: target.id };
   });

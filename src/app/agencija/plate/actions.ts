@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { employeeSnapshot, payrollBlockingIssuesForLine } from "@/lib/payroll-calculation-input";
 import { payrollMinimumControls } from "@/lib/payroll-minimum-control";
@@ -395,17 +396,7 @@ async function effectivePayrollPostingSettings(
     where: {
       sifra: "PAYROLL",
       aktivan: true,
-      OR: [
-        {
-          sistemska: true
-        },
-        {
-          agencija_id: agencijaId
-        },
-        {
-          firma_id: firmaId
-        }
-      ]
+      ...journalTypeScope(agencijaId, firmaId)
     },
     select: {
       id: true
@@ -742,19 +733,7 @@ export async function savePayrollPostingSettings(formData: FormData) {
         where: {
           id: journalTypeId,
           aktivan: true,
-          OR: [
-            {
-              firma_id: context.firma.id
-            },
-            {
-              firma_id: null,
-              agencija_id: context.agencijaId
-            },
-            {
-              firma_id: null,
-              agencija_id: null
-            }
-          ]
+          ...journalTypeScope(context.agencijaId, context.firma.id)
         },
         select: {
           id: true
@@ -1017,9 +996,10 @@ export async function postPayrollCalculation(formData: FormData) {
       const journalType = settings.vrsta_naloga;
       const journalTypeAllowed =
         journalType?.aktivan &&
-        (journalType.sistemska ||
-          journalType.agencija_id === context.agencijaId ||
-          journalType.firma_id === context.firma.id);
+        await tx.vrstaNaloga.findFirst({
+          where: { id: journalType.id, ...journalTypeScope(context.agencijaId, context.firma.id) },
+          select: { id: true }
+        });
 
       if (!journalType || !journalTypeAllowed || (reusableJournal && reusableJournal.vrsta_naloga_id !== journalType.id)) {
         throw new Error("knjizenje_vrsta_naloga");

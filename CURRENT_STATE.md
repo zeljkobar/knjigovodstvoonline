@@ -1,5 +1,43 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-23 — Zaštita veza između firmi i agencija
+
+- Lokalno je primijenjena migracija 164. [Zaštita i granice provjere](docs/architecture.md#pregled-izolacije-po-modulima) obuhvataju dodjele i prava, godinu, dokumente, posredne veze stavki i vlasništvo nad šifarnicima. Vrste naloga imaju jednoznačan opseg u aplikaciji i bazi.
+- Za dva privatna partnera dopunjena je nedostajuća agencija iz njihove firme. Ispravljeni su unos pazara i pamćenje računa privatnog partnera. Poslije restarta potvrđena je ograničena uloga aplikacije. Prošle su 302 provjere veza u 98 tabela. U izdvojenoj bazi odbijena su 34 neispravna upisa.
+- Chromium je provjerio 175 putanja agencije, 6 klijentskih putanja, 18 dokumenata i 12 slučajeva pristupa prilozima. Stranica bezbjednosti potvrđena je zasebno nakon dodavanja privremenog ključa u testno okruženje. Produkcija nije mijenjana.
+
+### 2026-12-23 — Proširena provjera izolacije
+
+- [Pregled po modulima](docs/architecture.md#pregled-izolacije-po-modulima) pokriva radne kontekste, prava, odabrane prikaze i radnje, preuzimanja i sadržaj XLSX, PDF i XML dokumenata. U lokalnoj bazi 297 provjera veza bez neslaganja. Probne izmjene izvršene samo u izdvojenoj bazi.
+- U početnoj provjeri zabilježen je granični slučaj vrste naloga s istovremeno upisanom firmom i agencijom, viđen samo na probnim podacima. Naknadno riješeno zajedničkim uslovom i migracijom 164.
+
+### 2026-12-23 — Lokalna bezbjednosna obavještenja vlasnika
+
+- Migracija 163 dodaje red za slanje upozorenja jedinom administratoru platforme. [Bezbjednost naloga](src/app/admin/bezbjednost/page.tsx) prikazuje posljednjih deset poruka i status slanja.
+- Provjerene sve vrste događaja uz simulirani SMTP i ograničena prava aplikacije. Nakon ispravke SMTP prijave potvrđeni su slanje iz lokalne aplikacije i prijem testne poruke u sandučetu. [Lokalna podešavanja](docs/architecture.md#lokalna-bezbjednosna-obavještenja-vlasnika). Produkcija nije mijenjana.
+
+### 2026-12-23 — Ograničena uloga aplikacije i potvrda administratorskih radnji
+
+- Lokalno je primijenjena migracija 162 za zaštitu istorije pristupa i administracije. Aplikacija radi kao `knjigovodstvo_app`, a vlasnički pristup za migracije je izvan Next.js konfiguracije. Za ovu bazu uključena je SCRAM prijava.
+- Na ovom računaru za migracije koristiti `npm run db:migrate:local`, zatim restartovati server i pokrenuti `npm run db:check-runtime`. [Uputstvo i granice zaštite](docs/architecture.md#lokalna-prava-baze-i-potvrda-administratorskih-radnji).
+- Za osjetljive radnje vlasnika traži se novi kod sa telefona. Na izdvojenoj bazi potvrđena prijava i izvršenje potvrđene radnje s aplikacijskim pravima. Backup i deploy provjereni kroz simulacije. Produkcija nije mijenjana.
+
+### 2026-12-23 — Jedini administrator platforme i izolacija firmi (lokalno)
+
+- Migracija 161 štiti jedini postojeći nalog platforme. Prijava traži podešen ID vlasnika i aktivnu 2FA pri svakoj novoj prijavi. U [Bezbjednosti naloga](src/app/admin/bezbjednost/page.tsx) vlasnik može promijeniti lozinku uz dodatnu potvrdu. Demo skripta više ne kreira i ne mijenja admina.
+- Izabrana firma i godina provjeravaju se na serveru uz aktivnu sesiju, agenciju i važeću dodjelu. [Regresiona provjera](scripts/check-tenant-isolation.cjs) pokriva dvije agencije, tri firme, administratore agencija, radnika i klijenta. [Obuhvat i uslovi prelaska](docs/architecture.md#jedini-administrator-platforme-i-izolacija-firmi). Produkcija nije mijenjana.
+
+### 2026-12-23 — Dobrovoljna dvofaktorska prijava za administratore agencija (lokalno)
+
+- Lokalno primijenjena migracija `20261223170000_admin_dvofaktorska_prijava`. Na stranici [Bezbjednost naloga](src/app/admin/bezbjednost/page.tsx) administrator je povezao Authenticator. Dostupni su zamjena rezervnih kodova, opoziv sesija i istorija pristupa.
+- Za administratora platforme potvrđene su aktivacija i ponovna prijava. Migracija 160 dodaje vezu sa agencijom. Administrator agencije može dobrovoljno povezati svoj telefon kroz [Podešavanja → Bezbjednost naloga](src/app/agencija/podesavanja/bezbjednost/page.tsx). Od migracije 161 samo agencije mogu zapamtiti preglednik na 30 dana. Radnici i klijenti nemaju ovu opciju. Produkcija nije mijenjana. [Pravila probne prijave](docs/architecture.md#lokalna-dvofaktorska-prijava-23122026).
+
+### 2026-12-23 — Zaštita prijave i pozivnica (lokalno)
+
+- Primijenjena je lokalna migracija `20261223161500_zastita_pristupa`. Odjava opoziva jednu sesiju. Promjena lozinke, uloge ili agencije i deaktivacija opozivaju prethodne sesije i otvorene pozivnice. Važi samo posljednji link, jednom, za aktivan nalog u aktivnoj agenciji.
+- Prijava koristi zajedničke brojače u PostgreSQL-u. Četiri administratorske stranice dodatno provjeravaju ulogu prije čitanja podataka.
+- [Pravila i uslovi objave](docs/architecture.md#prijava-i-pozivnice-23122026). Produkcija nije mijenjana. Pri prelasku na novu verziju potrebna je ponovna prijava.
+
 ### 2026-12-22 — Zajednička objava fiskalnih servisa
 
 Opcija **Fiskalni API** u panelu koristi jednu reviziju za API i Worker.

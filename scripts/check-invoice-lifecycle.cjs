@@ -14,7 +14,7 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
   const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Lifecycle fixture',pib:'12345678',pdv_obveznik:true}});
   const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:y,datum_od:new Date(`${y}-01-01`),datum_do:new Date(`${y}-12-31`)}});
   const user=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
-  const partner=await tx.komitent.create({data:{agencija_id:agency.id,firma_id:firm.id,naziv:'Buyer',pib:'87654321'}});
+  const partner=await tx.komitent.create({data:{scope:'COMPANY', agencija_id:agency.id,firma_id:firm.id,naziv:'Buyer',pib:'87654321'}});
   const rate=await tx.pdvStopa.create({data:{agencija_id:agency.id,sifra:'R21',naziv:'21%',procenat:'21'}});
   const unit=await tx.jedinicaMjere.create({data:{sifra:randomUUID(),naziv:'Komad',oznaka:'kom'}});
   const item=await tx.artikal.create({data:{agencija_id:agency.id,firma_id:firm.id,sifra:'1',naziv:'Goods',jedinica_mjere_id:unit.id,pdv_stopa_id:rate.id,usluga:false,prati_zalihe:true}});

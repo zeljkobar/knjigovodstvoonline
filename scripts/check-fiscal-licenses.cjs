@@ -56,7 +56,7 @@ const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cj
  const {finalizePosTransferAccounting}=load('src/lib/pos-transfer-accounting.ts');
  const {generatePosKifBatch,posBatchModes}=load('src/lib/pos-batches.ts');
  const scope={agencija_id:agency.id,firma_id:firm.id};
- const admin=await tx.korisnik.create({data:{korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin'}});
+ const admin=await require("../tests/helpers/platform-owner.cjs")(tx);
  await tx.posPodesavanje.create({data:{...scope,aktivan:true,racunovodstvena_integracija:true}});
  for(const tip of ['MALOPRODAJNA','VELEPRODAJNA']) await tx.cijenaArtikla.create({data:{...scope,tip,artikal_id:item.id,cijena_bez_pdv:'100',cijena_sa_pdv:'121',pdv_stopa_procenat:'21'}});
  const resources=['A','B'].map(code=>({code,deviceId:randomUUID(),unitId:randomUUID(),operatorId:randomUUID()}));
@@ -293,7 +293,8 @@ const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cj
    line_direction:'INFLOW',partner_id:buyer.id,credit_account_code:'2020',allocation_target:'KIF:'+entry.id});
  await submit(statements.postSelectedBankStatements,{statement_id:statement.id});
  assert.equal((await tx.kifEntry.findUniqueOrThrow({where:{id:entry.id}})).payment_status,'PAID');
- const adminLoad=sourceLoader({'@/lib/prisma':{rawPrisma:proxy,prisma:proxy},
+ const adminLoad=sourceLoader({
+   "@/lib/admin-confirmation":{checkAdminCode:async()=>null},'@/lib/prisma':{rawPrisma:proxy,prisma:proxy},
    '@/lib/auth':{requireRole:async role=>{assert.equal(role,'admin');return admin},getCurrentUser:async()=>admin},
    'next/navigation':{redirect:url=>{throw new Redirect(url)}},'next/cache':{revalidatePath(){}}});
  const {changeSubscription}=adminLoad('src/app/admin/pretplate/[agencijaId]/actions.ts');
@@ -359,6 +360,7 @@ const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cj
  await change({...version(renewed),channel:'POS',register:a.id,start:day,payer:'AGENCIJA',period:'SEZONSKI',price:'60'});
  assert.equal((await tx.posLicenca.findFirstOrThrow({where:{pos_register_id:a.id,period:'SEZONSKI'}})).platilac_agencija_id,agency.id);
  const toggle=sourceLoader({
+   "@/lib/admin-confirmation":{requireAdminCode:async()=>{}},
    '@/lib/auth':{requireRole:async()=>admin}, '@/lib/prisma':{prisma:proxy},
    'next/navigation':{redirect:url=>{throw new Redirect(url)}},'next/cache':{revalidatePath(){}}
  })('src/app/admin/actions.ts').toggleAgencija;

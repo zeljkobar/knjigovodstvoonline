@@ -7,7 +7,7 @@ const form=o=>{const f=new FormData();for(const [k,v]of Object.entries(o))f.set(
  const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Rate regression',pdv_obveznik:true}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:new Date('2026-01-01'),datum_do:new Date('2026-12-31')}});
  const user=await tx.korisnik.create({data:{agencija_id:agency.id,rola:'admin_agencije',korisnicko_ime:randomUUID(),lozinka_hash:'disabled'}});
- const partner=await tx.komitent.create({data:{agencija_id:agency.id,firma_id:firm.id,naziv:'Supplier'}});
+ const partner=await tx.komitent.create({data:{scope:'COMPANY', agencija_id:agency.id,firma_id:firm.id,naziv:'Supplier'}});
  const unit=await tx.jedinicaMjere.create({data:{sifra:randomUUID(),naziv:'Komad',oznaka:'kom'}});
  const warehouse=await tx.magacin.create({data:{agencija_id:agency.id,firma_id:firm.id,sifra:'1',naziv:'Retail'}});
  const load=sourceLoader({'@/lib/prisma':{prisma:transactionProxy(tx)},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:u=>{throw Error('REDIRECT:'+u);}},'@/lib/auth':{requireAnyRole:async()=>user,requireRole:async()=>user},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'@/lib/permissions':{hasPermission:async()=>true,hasAllPermissions:async()=>true}});

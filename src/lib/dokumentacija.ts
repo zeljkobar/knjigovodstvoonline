@@ -1,3 +1,4 @@
+import { assignmentOn } from "./company-access";
 import { requireAccountingAgency } from "./accounting-restriction";
 import "server-only";
 import { incomingDocumentPattern } from "./mail-document-policy";
@@ -31,7 +32,7 @@ export async function dokumentaContext(akcija: "view" | "create" | "update", req
   }
   const client = user.rola === "klijent";
   const assigned = client ? await prisma.firma.findMany({ where: { agencija_id: user.agencija_id, aktivan: true,
-      is_deleted: false, korisnici: { some: { korisnik_id: user.id, is_deleted: false } } }, take: 2 }) : [];
+      is_deleted: false, korisnici: { some: assignmentOn(user.id) } }, take: 2 }) : [];
   const companyId = requestedCompany ?? work.firmaId;
   const firma = client
     ? assigned.length === 1 ? assigned[0] : null

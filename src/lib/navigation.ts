@@ -472,7 +472,12 @@ export function getSubNavigation(
   section: string,
   rola: Role,
   permissionKeys: ReadonlySet<string> = new Set(),
-  blocked: readonly ModuleCode[] = []
+  blocked: readonly ModuleCode[] = [],
+  showAccountSecurity = false
 ): SubNavigationItem[] {
-  return filterSubNavigation(subNavigation[section] ?? [], rola, permissionKeys, blocked);
+  const items = filterSubNavigation(subNavigation[section] ?? [], rola, permissionKeys, blocked);
+  if (showAccountSecurity && section === "podesavanja" && rola === "admin_agencije") {
+    items.unshift({ href: "/agencija/podesavanja/bezbjednost", label: "Bezbjednost naloga", roles: adminOnly });
+  }
+  return items;
 }

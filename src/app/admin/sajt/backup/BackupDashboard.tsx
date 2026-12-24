@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminCode } from "@/components/account-security/AdminCode";
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { backupDatabases, backupDate, backupRowState, backupSize, type BackupSnapshot } from "@/lib/backup-status";
 import { getBackupStatus, startBackup } from "./actions";
@@ -46,7 +47,7 @@ export function BackupDashboard({ initial, requestId }: { initial: BackupSnapsho
       <div><p className="eyebrow">Admin sajta</p><h2>Backup baze</h2><p>Sigurnosne kopije sve četiri produkcijske baze.</p></div>
       <div className={styles.actions}>
         <button className={`secondary-button ${styles.secondary}`} type="button" onClick={() => void refresh()} disabled={refreshing}>{refreshing ? "Osvježavam…" : "Osvježi status"}</button>
-        <form action={submit}><input type="hidden" name="request_id" value={formId} /><button className="primary-button" type="submit" disabled={pending || !status || status.running}>{pending ? "Pokrećem…" : status?.running ? "Backup u toku…" : "Pokreni backup sada"}</button></form>
+        <form action={submit}><input type="hidden" name="request_id" value={formId} /><AdminCode disabled={pending || !status || status.running} /><button className="primary-button" type="submit" disabled={pending || !status || status.running}>{pending ? "Pokrećem…" : status?.running ? "Backup u toku…" : "Pokreni backup sada"}</button></form>
       </div>
     </header>
 

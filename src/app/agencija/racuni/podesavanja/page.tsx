@@ -1,3 +1,4 @@
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { PostingTemplateNotice } from "@/components/PostingTemplateNotice";
 import { effectiveDefaultAccounts, effectiveInvoiceType } from "@/lib/posting-template";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
@@ -211,17 +212,7 @@ export default async function RacuniPodesavanjaPage({
         prisma.vrstaNaloga.findMany({
           where: {
             aktivan: true,
-            OR: [
-              {
-                sistemska: true
-              },
-              {
-                agencija_id: user.agencija_id
-              },
-              {
-                firma_id: activeCompany.id
-              }
-            ]
+            ...journalTypeScope(user.agencija_id, activeCompany.id)
           },
           orderBy: [
             {

@@ -1,3 +1,4 @@
+import { assignmentOn } from "./company-access";
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { getCurrentUser, isDirectFiscalTenantUser } from "./auth";
@@ -28,16 +29,6 @@ export type SubscriptionRequest = {
   poslovnaGodinaId?: string;
   datumi?: readonly Date[];
 } & ({ modul: AccountingModule; portal?: false } | (FiscalOperation & { portal?: boolean }));
-
-function assignmentOn(userId: string, day: Date) {
-  return {
-    korisnik_id: userId, is_deleted: false,
-    AND: [
-      { OR: [{ valid_from: null }, { valid_from: { lte: day } }] },
-      { OR: [{ valid_to: null }, { valid_to: { gte: day } }] }
-    ]
-  };
-}
 
 async function portalPermission(
   db: Prisma.TransactionClient, userId: string, request: SubscriptionRequest, day: Date

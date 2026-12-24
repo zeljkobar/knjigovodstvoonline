@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
@@ -73,7 +74,7 @@ async function run(form:FormData,mode:"activate"|"sale") {
       if(accounts.some(a=>a.analitika_obavezna||a.koristi_radnu_jedinicu))throw new Error("Izabrana konta zahtijevaju dodatne analitičke dimenzije; ovaj tok podržava konta bez obaveznih dimenzija.");
       // Refuse double disposal if the invoice journal already credits this asset's cost account.
       if(await tx.stavkaNaloga.findFirst({where:{nalog_id:source.id,konto_id:cost.id,potrazuje:{gt:0}}}))throw new Error("Izvorni nalog već sadrži isknjiženje na kontu sredstva. Potrebno je povezivanje postojećeg isknjiženja.");
-      const type=await tx.vrstaNaloga.findFirst({where:{sifra:"MANUAL",aktivan:true,OR:[{agencija_id:null},{agencija_id:scope.agencija_id}]}});if(!type)throw new Error("Nedostaje vrsta ručnog naloga.");
+      const type=await tx.vrstaNaloga.findFirst({where:{sifra:"MANUAL",aktivan:true,...journalTypeScope(scope.agencija_id, scope.firma_id)}});if(!type)throw new Error("Nedostaje vrsta ručnog naloga.");
       await tx.$queryRaw(Prisma.sql`SELECT id FROM vrste_naloga WHERE id=${type.id}::uuid FOR UPDATE`);
       const last=await tx.nalog.findFirst({where:{firma_id:scope.firma_id,poslovna_godina_id:year.id,vrsta_naloga_id:type.id},orderBy:{broj:"desc"}});
       let disposalJournalId:string|null=null;

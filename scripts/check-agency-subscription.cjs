@@ -27,9 +27,7 @@ test("Odobrenje, posebne cijene, obnova, GRATIS, probni rad i izolacija", async 
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2027-01-01T08:00:00Z") });
   const rollback = new Error("ROLLBACK");
   await assert.rejects(db.$transaction(async tx => {
-    const { id: actor } = await tx.korisnik.create({ data: {
-      rola: "admin", korisnicko_ime: randomUUID(), lozinka_hash: "disabled", aktivan: false
-    } });
+    const { id: actor } = await require("../tests/helpers/platform-owner.cjs")(tx);
     await initializeCatalog(tx, actor);
     const codes = await tx.pretplataPaket.findMany();
     async function agency(naziv) {

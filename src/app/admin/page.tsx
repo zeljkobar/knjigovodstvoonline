@@ -1,7 +1,10 @@
+import { requireRole } from "@/lib/auth";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ potvrda?: string }> }) {
+  await requireRole("admin");
+  const confirmation = (await searchParams).potvrda;
   const [brojAgencija, brojFirmi, brojKorisnika, zadnjeAgencije] =
     await Promise.all([
       prisma.agencija.count({ where: { is_fiscal_direct_container: false } }),
@@ -30,6 +33,10 @@ export default async function AdminPage() {
 
   return (
     <div className="admin-stack">
+      {confirmation && <p className="status-banner error" role="alert">
+        {confirmation === "limit" ? "Previše pokušaja potvrde. Sačekaj 15 minuta." :
+          "Radnja nije izvršena. Vrati se na prethodnu stranicu i unesi novi kod iz aplikacije Authenticator."}
+      </p>}
       <header className="admin-header">
         <div>
           <p className="eyebrow">Pregled sistema</p>

@@ -39,7 +39,7 @@ export function isFiscalPortalUser(
 }
 
 export async function getCurrentUser(db: Prisma.TransactionClient = prisma) {
-  const session = await readSession();
+  const session = await readSession(db);
 
   if (!session) {
     return null;
@@ -49,6 +49,7 @@ export async function getCurrentUser(db: Prisma.TransactionClient = prisma) {
     where: {
       id: session.korisnikId,
       rola: session.rola,
+      agencija_id: session.agencijaId,
       aktivan: true,
       is_deleted: false
     },

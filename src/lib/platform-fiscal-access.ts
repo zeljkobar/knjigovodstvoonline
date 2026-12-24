@@ -1,3 +1,4 @@
+import { replaceInvitation } from "./invitations";
 import { withCapacity } from "./agency-capacity";
 import { accountingChecksEnabled } from "./accounting-restriction";
 import "server-only";
@@ -84,11 +85,11 @@ export async function renewPlatformFiscalInvitation(actor: {
         throw new FiscalAccessError("SAMO_PLATFORM_ADMIN");
     return prisma.$transaction(async (tx) => {
         await tx.$executeRaw `SELECT pg_advisory_xact_lock(hashtext(${`fiscal-access:${userId}`}))`;
-        const grant = await tx.korisnikFirma.findFirst({ where: { firma_id: firmaId, korisnik_id: userId, fiscal_portal_enabled: true, is_deleted: false, firma: { aktivan: true, is_deleted: false }, korisnik: { aktivan: true, is_deleted: false } }, include: { firma: { select: { agencija_id: true } }, korisnik: { select: { id: true, email: true, korisnicko_ime: true, agencija_id: true } } } });
+        const grant = await tx.korisnikFirma.findFirst({ where: { firma_id: firmaId, korisnik_id: userId, fiscal_portal_enabled: true, is_deleted: false, firma: { aktivan: true, is_deleted: false }, korisnik: { aktivan: true, is_deleted: false } }, include: { firma: { select: { agencija_id: true } }, korisnik: { select: { id: true, rola: true, email: true, korisnicko_ime: true, agencija_id: true } } } });
         if (!grant?.korisnik.email || grant.korisnik.agencija_id !== grant.firma.agencija_id)
             throw new FiscalAccessError("KORISNIK_NIJE_KLIJENT_FIRME");
-        await tx.pozivnica.updateMany({ where: { korisnik_id: userId, iskorisceno_at: null }, data: { expires_at: new Date() } });
-        await tx.pozivnica.create({ data: { korisnik_id: userId, token_hash: tokenHash, expires_at: new Date(Date.now() + 7 * 86400000) } });
+        if (!await replaceInvitation(tx, grant.korisnik, tokenHash))
+            throw new FiscalAccessError("KORISNIK_NIJE_KLIJENT_FIRME");
         await auditLogInTransaction(tx, { korisnikId: actor.id, agencijaId: grant.firma.agencija_id, firmaId, modul: "admin.fiskalizacija", akcija: "fiscal_invitation_renewed", tipEntiteta: "Korisnik", entitetId: userId, upisiAktivnost: false });
         return grant.korisnik;
     });

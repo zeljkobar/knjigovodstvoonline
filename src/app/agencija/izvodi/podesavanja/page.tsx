@@ -1,3 +1,4 @@
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import Link from "next/link";
 import { driveChildren, driveItemPath, graph, oneDriveAccess, type DriveItem } from "@/lib/dokumentacija-onedrive";
 import { saveStatementArchiveFolder } from "./archive-actions";
@@ -140,17 +141,7 @@ export default async function PodesavanjaIzvodaPage({
       prisma.vrstaNaloga.findMany({
         where: {
           aktivan: true,
-          OR: [
-            {
-              agencija_id: user.agencija_id
-            },
-            {
-              agencija_id: null
-            },
-            {
-              firma_id: firma.id
-            }
-          ]
+          ...journalTypeScope(user.agencija_id, firma.id)
         },
         orderBy: {
           naziv: "asc"

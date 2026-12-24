@@ -1,3 +1,4 @@
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { effectivePayrollSettings } from "@/lib/posting-template";
 import { PostingTemplateNotice } from "@/components/PostingTemplateNotice";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
@@ -158,19 +159,7 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
           prisma.vrstaNaloga.findMany({
             where: {
               aktivan: true,
-              OR: [
-                {
-                  firma_id: context.firma.id
-                },
-                {
-                  firma_id: null,
-                  agencija_id: context.user.agencija_id
-                },
-                {
-                  firma_id: null,
-                  agencija_id: null
-                }
-              ]
+              ...journalTypeScope(context.user.agencija_id, context.firma.id)
             },
             orderBy: {
               sifra: "asc"

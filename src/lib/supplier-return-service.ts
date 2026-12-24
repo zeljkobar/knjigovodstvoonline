@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { auditLogInTransaction } from "./audit";
@@ -194,7 +195,7 @@ export async function postSupplierReturn(tx: Prisma.TransactionClient, c: Return
     journalLines.push({ konto_id: account.id, komitent_id: purpose === "RETURN_SUPPLIER" ? doc.dobavljac_id : null, poslovna_jedinica_id: doc.poslovna_jedinica_id, duguje: money(amount > BigInt(0) ? amount : BigInt(0)), potrazuje: money(amount < BigInt(0) ? -amount : BigInt(0)), redni_broj: journalLines.length + 1, opis: `${field.label} · ${doc.interni_broj}`, broj_dokumenta: doc.broj_odobrenja, datum_dokumenta: doc.datum, created_by: c.userId, updated_by: c.userId });
   }
   if ([...signed.values()].reduce((sum, n) => sum + n, BigInt(0)) !== BigInt(0) || base + vat <= BigInt(0)) returnFail("Povrat nije izbalansiran ili je iznos nula.");
-  const type = await tx.vrstaNaloga.findFirst({ where: { sifra: "SUPPLIER_RETURN", aktivan: true, OR: [{ sistemska: true, agencija_id: null, firma_id: null }, { agencija_id: c.agencyId, firma_id: null }, { agencija_id: c.agencyId, firma_id: c.companyId }] } });
+  const type = await tx.vrstaNaloga.findFirst({ where: { sifra: "SUPPLIER_RETURN", aktivan: true, ...journalTypeScope(c.agencyId, c.companyId) } });
   if (!type) returnFail("Nedostaje vrsta naloga za povrat dobavljaču.");
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`journal-number:${c.companyId}:${c.yearId}:${type.id}`}))`;
   const last = await tx.nalog.findFirst({ where: { firma_id: c.companyId, poslovna_godina_id: c.yearId, vrsta_naloga_id: type.id }, orderBy: { broj: "desc" } });

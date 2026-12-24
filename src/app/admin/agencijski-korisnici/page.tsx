@@ -1,3 +1,5 @@
+import { AdminCode } from "@/components/account-security/AdminCode";
+import { requireRole } from "@/lib/auth";
 import {
   createAgencijskiKorisnik,
   resendAgencijskiPoziv,
@@ -20,12 +22,14 @@ const poruke: Record<string, string> = {
   korisnik_obavezno: "Korisnicko ime, email i agencija su obavezni.",
   korisnik_greska: "Korisnik nije sacuvan. Provjerite korisnicko ime ili email.",
   email_greska: "Korisnik je sacuvan, ali email nije poslat. Provjerite SMTP podesavanja.",
+  pozivnica_odbijena: "Provjerite da li su nalog i agencija aktivni i da li je e-mail adresa ažurna.",
   email_nedostaje: "Korisnik nema email adresu za slanje pozivnice."
 };
 
 export default async function AgencijskiKorisniciPage({
   searchParams
 }: AgencijskiKorisniciPageProps) {
+  await requireRole("admin");
   const params = await searchParams;
   const message = params?.poruka ? poruke[params.poruka] : null;
   const currentPage = Math.max(1, parseInt(params?.stranica ?? "1"));
@@ -114,7 +118,7 @@ export default async function AgencijskiKorisniciPage({
               ))}
             </select>
           </label>
-          <button type="submit">Posalji pozivnicu</button>
+          <AdminCode /><button type="submit">Posalji pozivnicu</button>
         </form>
       </section>
 
@@ -145,9 +149,9 @@ export default async function AgencijskiKorisniciPage({
                   <td>{korisnik.agencija?.naziv || "-"}</td>
                   <td>
                     {korisnik.pozivnice[0]?.iskorisceno_at
-                      ? "Iskoriscena"
+                      ? "Iskorišćena"
                       : korisnik.pozivnice[0]
-                        ? "Poslata"
+                        ? korisnik.pozivnice[0].expires_at <= new Date() ? "Istekla" : "Poslata"
                         : "Nema"}
                   </td>
                   <td>
@@ -165,14 +169,14 @@ export default async function AgencijskiKorisniciPage({
                           type="hidden"
                           value={String(!korisnik.aktivan)}
                         />
-                        <button className="table-button" type="submit">
+                        <AdminCode /><button className="table-button" type="submit">
                           {korisnik.aktivan ? "Deaktiviraj" : "Aktiviraj"}
                         </button>
                       </form>
                       <form action={resendAgencijskiPoziv}>
                         <input name="id" type="hidden" value={korisnik.id} />
-                        <button className="table-button" type="submit">
-                          Posalji link
+                        <AdminCode /><button className="table-button" type="submit" disabled={!korisnik.aktivan}>
+                          Pošalji link
                         </button>
                       </form>
                     </div>

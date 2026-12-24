@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminCode } from "@/components/account-security/AdminCode";
 import { useMemo, useState } from "react";
 
 type Agency = { id: string; naziv: string; pib: string | null };
@@ -27,7 +28,7 @@ export function FiscalClientActivationForm({
       <label><span>Agencija</span><select name="agencija_id" value={agencyId} onChange={(event) => setAgencyId(event.target.value)} required><option value="">Izaberi agenciju</option>{agencies.map((agency) => <option key={agency.id} value={agency.id}>{agency.naziv}{agency.pib ? ` — ${agency.pib}` : ""}</option>)}</select></label>
       <label><span>Postojeća firma</span><select name="firma_id" required><option value="">Izaberi firmu</option>{available.map((company) => <option key={company.id} value={company.id}>{company.naziv}{company.pib ? ` — PIB ${company.pib}` : ""}</option>)}</select></label>
       <div><strong>Postojeći podaci ostaju isti</strong><small>Firmi se dodaje fiskalizacija bez novog zapisa, korisnika ili poslovne godine.</small></div>
-      <button type="submit">Uključi fiskalizaciju</button>
+      <AdminCode /><button type="submit">Uključi fiskalizaciju</button>
     </> : <>
       <label><span>Puni naziv firme</span><input name="naziv" required /></label>
       <label><span>Skraćeni naziv</span><input name="skraceni_naziv" /></label>
@@ -38,7 +39,7 @@ export function FiscalClientActivationForm({
       <div><strong>Pristup vlasnika firme (opciono)</strong><small>Ako popuniš oba polja, klijent dobija pozivnicu i pristup samo svojoj firmi.</small></div>
       <label><span>Korisničko ime klijenta</span><input name="korisnicko_ime" /></label>
       <label><span>E-mail klijenta</span><input name="email" type="email" /></label>
-      <button type="submit">Dodaj direktnog fiskalnog klijenta</button>
+      <AdminCode /><button type="submit">Dodaj direktnog fiskalnog klijenta</button>
     </>}
   </form>;
 }

@@ -1,4 +1,5 @@
 "use server";
+import { checkAdminCode } from "@/lib/admin-confirmation";
 
 import { requireRole } from "@/lib/auth";
 import { auditLog } from "@/lib/audit";
@@ -21,6 +22,8 @@ export async function startDeploy(_previous: DeployActionState, data: FormData):
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(requestId)) return { error: true, message: "Osvježite stranicu pa pokušajte ponovo." };
   const site = data.get("site");
   if (!isDeploySite(site)) return { error: true, message: "Izaberite jedan od podržanih sajtova." };
+  const error = await checkAdminCode(admin.id, data, "deploy");
+  if (error) return { error: true, message: error };
   const name = deploySites.find(target => target.id === site)!.name;
   // Only an allowlisted site ID is accepted. Commands and paths stay in the root helper.
   try {

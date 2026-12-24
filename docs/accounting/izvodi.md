@@ -57,7 +57,8 @@ stavke, import sesiju, kontrole, povezivanje sa fakturama i generiše jedan nalo
   - izmjena zajedničkog pravila može se sačuvati kao override za aktivnu firmu,
     bez mijenjanja zajedničkog šablona,
   - ručno povezivanje partnera pamti žiro račun kao agencijski zajednički račun
-    kad je moguće, da se isti račun ne uči po svakoj firmi,
+    za globalne i agencijske komitente. Za privatne komitente pravilo ostaje
+    u njihovoj firmi i ne prepisuje zajedničko pravilo,
   - prenos između dva bankovna računa iste firme prepoznaje se kao interni prenos
     i koristi konto banke drugog računa iz podešavanja izvoda,
   - ignorisanje stavki,

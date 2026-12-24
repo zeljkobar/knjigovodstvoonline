@@ -1,3 +1,4 @@
+import { AdminCode } from "@/components/account-security/AdminCode";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { fiscalAdminApi } from "@/lib/fiscal-admin-api";
@@ -87,7 +88,7 @@ export default async function FiscalApiApplicationsPage({ searchParams }: Props)
                     <RotateKeyForm id={client.id} />
                     <form action={deactivateFiscalApiClient}>
                       <input type="hidden" name="client_id" value={client.id} />
-                      <button>Deaktiviraj aplikaciju</button>
+                      <AdminCode /><button>Deaktiviraj aplikaciju</button>
                     </form>
                   </> : isCurrent ? <p>Zaštićena je jer je ovaj sajt trenutno koristi.</p> : <p>Pristup je ugašen.</p>}
                 </div>

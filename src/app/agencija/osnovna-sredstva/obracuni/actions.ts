@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { Prisma } from "@prisma/client";
 import { redirect } from "next/navigation";
@@ -150,7 +151,7 @@ export async function postDepreciation(form: FormData) {
       }
       let journalId: string | null = null;
       if (snapshot.totalCents > 0) {
-        const type = await tx.vrstaNaloga.findFirst({ where: { sifra: "DEPRECIATION", OR: [{ agencija_id: scope.agencija_id }, { agencija_id: null }] }, orderBy: { agencija_id: "asc" } });
+        const type = await tx.vrstaNaloga.findFirst({ where: { sifra: "DEPRECIATION", ...journalTypeScope(scope.agencija_id, scope.firma_id) }, orderBy: { agencija_id: "asc" } });
         if (!type) throw new Error("Nije podešena vrsta naloga Amortizacija.");
         await tx.$queryRaw(Prisma.sql`SELECT id FROM vrste_naloga WHERE id=${type.id}::uuid FOR UPDATE`);
         const last = await tx.nalog.findFirst({ where: { firma_id: scope.firma_id, poslovna_godina_id: scope.poslovna_godina_id, vrsta_naloga_id: type.id }, orderBy: { broj: "desc" }, select: { broj: true } });

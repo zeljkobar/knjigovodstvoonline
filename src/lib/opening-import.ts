@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import "server-only";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { Prisma } from "@prisma/client";
@@ -163,7 +164,7 @@ export async function commitOpeningImport(token: string, choices: ImportChoices)
     const periods = await tx.$queryRaw<Array<{ status: string }>>`SELECT status FROM pdv_periodi WHERE firma_id=${actor.companyId}::uuid AND datum_od<=${year.datum_od}::date AND datum_do>=${year.datum_od}::date FOR UPDATE`;
     if (periods.some(p => p.status === "LOCKED")) importFail("PDV period je zaključan.");
     if (await tx.nalog.findFirst({ where: { firma_id: actor.companyId, poslovna_godina_id: actor.yearId, is_deleted: false, vrsta_naloga: { sifra: "OPENING_BALANCE" } } })) importFail("Za ovu firmu i godinu već postoji početno stanje. Novi uvoz nije dozvoljen.");
-    const type = await tx.vrstaNaloga.findFirst({ where: { sifra: "OPENING_BALANCE", aktivan: true, OR: [{ sistemska: true }, { agencija_id: actor.agencyId, firma_id: null }, { agencija_id: actor.agencyId, firma_id: actor.companyId }] } });
+    const type = await tx.vrstaNaloga.findFirst({ where: { sifra: "OPENING_BALANCE", aktivan: true, ...journalTypeScope(actor.agencyId, actor.companyId) } });
     if (!type) importFail("Nedostaje aktivna vrsta naloga Početno stanje.");
     if (choices.unitId && (!uuid.test(choices.unitId) || !await tx.poslovnaJedinica.findFirst({ where: { id: choices.unitId, firma_id: actor.companyId, agencija_id: actor.agencyId, aktivna: true, is_deleted: false } }))) importFail("Poslovna jedinica nije dostupna.");
     const available = await accounts(tx, actor);

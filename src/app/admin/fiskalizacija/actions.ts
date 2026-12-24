@@ -1,4 +1,5 @@
 "use server";
+import { requireAdminCode } from "@/lib/admin-confirmation";
 
 import { CapacityError, withCapacity } from "@/lib/agency-capacity";
 
@@ -6,7 +7,8 @@ import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auditLog } from "@/lib/audit";
+import { auditLog, auditLogInTransaction } from "@/lib/audit";
+import { accessRequestMetadata } from "@/lib/rate-limit";
 import { requireRole } from "@/lib/auth";
 import { sendInvitationEmail } from "@/lib/email";
 import { fiscalAdminApi, FiscalAdminApiError } from "@/lib/fiscal-admin-api";
@@ -15,7 +17,7 @@ import { isFiscalSetupStep, selectFiscalTestResources } from "@/lib/fiscal-setup
 import { fiscalOnboardingStatus } from "@/lib/fiscal-admin-status";
 import { describeControlTestFailure, FISCAL_CONTROL_TEST_FAILURE } from "@/lib/fiscal-control-test";
 import { FISCAL_DEVICE_ID_PATTERN, linkProductionEnu, ProductionEnuLinkError } from "@/lib/fiscal-production-enu";
-import { createInvitationToken, createInvitationUrl } from "@/lib/invitations";
+import { createInvitationToken, createInvitationUrl, replaceInvitation } from "@/lib/invitations";
 import { prisma } from "@/lib/prisma";
 import { approveCompanyAgencyTransfer } from "@/lib/company-agency-transfer";
 import {
@@ -29,6 +31,7 @@ function text(formData: FormData, key: string) {
 
 export async function approveFiscalCompanyAgencyTransfer(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "approveFiscalCompanyAgencyTransfer");
   const requestId = text(formData, "request_id");
   if (!requestId) redirect("/admin/fiskalizacija/korisnici?poruka=TRANSFER_GRESKA");
   try {
@@ -46,6 +49,7 @@ export async function approveFiscalCompanyAgencyTransfer(formData: FormData) {
 
 export async function rejectFiscalCompanyAgencyTransfer(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "rejectFiscalCompanyAgencyTransfer");
   const requestId = text(formData, "request_id");
   const reason = text(formData, "reason");
   const request = await prisma.firmaAgencyTransferRequest.findFirst({ where: { id: requestId, status: "PENDING" }, select: { id: true, firma_id: true, target_agencija_id: true } });
@@ -69,6 +73,7 @@ function fiscalDetailFeedback(formData: FormData, firmaId: string, code: string,
 
 export async function onboardFiscalCompany(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "onboardFiscalCompany");
   const firmaId = text(formData, "firma_id");
   const softwareCode = text(formData, "software_code");
   const maintainerCode = text(formData, "maintainer_code");
@@ -145,6 +150,7 @@ export async function refreshFiscalReadiness(formData: FormData) {
 
 export async function setFiscalSuspension(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "setFiscalSuspension");
   const firmaId = text(formData, "firma_id");
   const suspend = text(formData, "suspend") === "true";
   const reason = text(formData, "reason");
@@ -191,8 +197,9 @@ export async function setFiscalSuspension(formData: FormData) {
   fiscalDetailFeedback(formData, firmaId, suspend ? "FIRMA_SUSPENDOVANA" : "FIRMA_AKTIVIRANA");
 }
 
-async function fiscalContext(formData: FormData, firmaId: string) {
+async function fiscalContext(formData: FormData, firmaId: string, operation: string) {
   const admin = await requireRole("admin");
+  if (operation !== "acknowledgeFiscalCertificateAlert") await requireAdminCode(admin.id, formData, operation);
   const link = await prisma.fiscalCompanyLink.findUnique({ where: { firma_id: firmaId } });
   if (!link?.fiscal_api_company_id) fiscalDetailFeedback(formData, firmaId, "FIRMA_NIJE_POVEZANA");
   return { admin, link, actor: { id: admin.id, name: admin.korisnicko_ime } };
@@ -205,7 +212,7 @@ function handleFiscalActionError(formData: FormData, firmaId: string, error: unk
 
 export async function updateFiscalTestCodes(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { admin, actor, link } = await fiscalContext(formData, firmaId);
+  const { admin, actor, link } = await fiscalContext(formData, firmaId, "updateFiscalTestCodes");
   const firma = await prisma.firma.findFirst({ where: { id: firmaId, is_deleted: false }, select: { pib: true } });
   if (!firma?.pib) fiscalDetailFeedback(formData, firmaId, "FIRMA_ILI_PIB_NEDOSTAJE");
   const softwareCode = text(formData, "software_code");
@@ -240,7 +247,7 @@ export async function updateFiscalTestCodes(formData: FormData) {
 
 export async function createFiscalBusinessUnit(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "createFiscalBusinessUnit");
   try {
     await fiscalAdminApi.createBusinessUnit(link.fiscal_api_company_id!, {
       code: text(formData, "code"), name: text(formData, "name"),
@@ -253,7 +260,7 @@ export async function createFiscalBusinessUnit(formData: FormData) {
 
 export async function createFiscalDevice(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "createFiscalDevice");
   try {
     await fiscalAdminApi.createDevice(link.fiscal_api_company_id!, {
       businessUnitId: text(formData, "business_unit_id"),
@@ -266,7 +273,7 @@ export async function createFiscalDevice(formData: FormData) {
 
 export async function createFiscalOperator(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "createFiscalOperator");
   try {
     await fiscalAdminApi.createOperator(link.fiscal_api_company_id!, {
       operatorCode: text(formData, "operator_code"), firstName: text(formData, "first_name"), lastName: text(formData, "last_name")
@@ -282,7 +289,7 @@ export async function uploadFiscalCertificate(formData: FormData) {
   const password = text(formData, "password");
   if (!(file instanceof File) || file.size === 0 || file.size > 5 * 1024 * 1024) fiscalDetailFeedback(formData, firmaId, "CERT_UPLOAD_INVALID_FILE");
   if (!/\.(pfx|p12)$/i.test(file.name) || !password) fiscalDetailFeedback(formData, firmaId, "CERT_UPLOAD_INVALID_FILE");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "uploadFiscalCertificate");
   const outbound = new FormData();
   outbound.set("file", file, file.name);
   outbound.set("password", password);
@@ -296,7 +303,7 @@ export async function uploadFiscalCertificate(formData: FormData) {
 export async function activateFiscalCertificate(formData: FormData) {
   const firmaId = text(formData, "firma_id");
   const certificateId = text(formData, "certificate_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "activateFiscalCertificate");
   try {
     await fiscalAdminApi.activateCertificate(link.fiscal_api_company_id!, certificateId, actor);
   } catch (error) { handleFiscalActionError(formData, firmaId, error); }
@@ -306,11 +313,11 @@ export async function activateFiscalCertificate(formData: FormData) {
 
 export async function confirmFiscalTest(formData: FormData) {
   const firmaId = text(formData, "firma_id");
+  const { admin, actor, link } = await fiscalContext(formData, firmaId, "confirmFiscalTest");
   const invoiceId = text(formData, "invoice_id");
   const confirmation = text(formData, "confirmation");
   const firma = await prisma.firma.findUnique({ where: { id: firmaId }, select: { pib: true } });
   if (!firma?.pib || confirmation !== `CONFIRM_TEST:${firma.pib}` || !invoiceId) fiscalDetailFeedback(formData, firmaId, "POTVRDA_NIJE_ISPRAVNA");
-  const { admin, actor, link } = await fiscalContext(formData, firmaId);
   try {
     const result = await fiscalAdminApi.confirmTest(link.fiscal_api_company_id!, invoiceId, confirmation, actor);
     await prisma.fiscalCompanyLink.update({ where: { id: link.id }, data: { onboarding_status: "TEST_ACTIVE", fiscal_environment: "Test", last_correlation_id: result.correlationId, updated_by: admin.id } });
@@ -321,7 +328,7 @@ export async function confirmFiscalTest(formData: FormData) {
 
 export async function fiscalizeAndConfirmControlTest(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { admin, actor, link } = await fiscalContext(formData, firmaId);
+  const { admin, actor, link } = await fiscalContext(formData, firmaId, "fiscalizeAndConfirmControlTest");
   const idempotencyKey = text(formData, "idempotency_key");
   if (!idempotencyKey || idempotencyKey.length > 200) fiscalDetailFeedback(formData, firmaId, "CONTROL_TEST_INVALID");
   const firma = await prisma.firma.findFirst({
@@ -456,7 +463,7 @@ export async function configureFiscalProductionProfile(formData: FormData) {
       !payload.businessUnitName || !payload.operatorCode || !payload.isSoftwareCertified) {
     fiscalDetailFeedback(formData, firmaId, "PRODUCTION_PROFILE_REQUIRED_FIELDS");
   }
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "configureFiscalProductionProfile");
   try {
     await fiscalAdminApi.updateProductionProfile(link.fiscal_api_company_id!, payload, actor);
   } catch (error) { handleFiscalActionError(formData, firmaId, error); }
@@ -466,10 +473,10 @@ export async function configureFiscalProductionProfile(formData: FormData) {
 
 export async function activateFiscalProduction(formData: FormData) {
   const firmaId = text(formData, "firma_id");
+  const { admin, actor, link } = await fiscalContext(formData, firmaId, "activateFiscalProduction");
   const confirmation = text(formData, "confirmation");
   const firma = await prisma.firma.findUnique({ where: { id: firmaId }, select: { pib: true } });
   if (!firma?.pib || confirmation !== `ACTIVATE_PRODUCTION:${firma.pib}`) fiscalDetailFeedback(formData, firmaId, "POTVRDA_NIJE_ISPRAVNA");
-  const { admin, actor, link } = await fiscalContext(formData, firmaId);
   try {
     const result = await fiscalAdminApi.activateProduction(link.fiscal_api_company_id!, confirmation, actor);
     await prisma.fiscalCompanyLink.update({ where: { id: link.id }, data: { onboarding_status: "PRODUCTION_ACTIVE", fiscal_environment: "Production", last_correlation_id: result.correlationId, updated_by: admin.id } });
@@ -480,10 +487,10 @@ export async function activateFiscalProduction(formData: FormData) {
 
 export async function returnFiscalCompanyToTest(formData: FormData) {
   const firmaId = text(formData, "firma_id");
+  const { admin, actor, link } = await fiscalContext(formData, firmaId, "returnFiscalCompanyToTest");
   const confirmation = text(formData, "confirmation");
   const firma = await prisma.firma.findUnique({ where: { id: firmaId }, select: { pib: true } });
   if (!firma?.pib || confirmation !== `RETURN_TO_TEST:${firma.pib}`) fiscalDetailFeedback(formData, firmaId, "POTVRDA_NIJE_ISPRAVNA");
-  const { admin, actor, link } = await fiscalContext(formData, firmaId);
   try {
     const result = await fiscalAdminApi.returnToTest(link.fiscal_api_company_id!, confirmation, actor);
     await prisma.fiscalCompanyLink.update({ where: { id: link.id }, data: { onboarding_status: "IN_PROGRESS", fiscal_environment: "Test", last_correlation_id: result.correlationId, updated_by: admin.id } });
@@ -494,7 +501,7 @@ export async function returnFiscalCompanyToTest(formData: FormData) {
 
 export async function linkExistingFiscalProductionEnu(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "linkExistingFiscalProductionEnu");
   const firma = await prisma.firma.findFirst({
     where: { id: firmaId, agencija_id: link.agencija_id, is_deleted: false },
     select: { pib: true }
@@ -524,12 +531,12 @@ export async function linkExistingFiscalProductionEnu(formData: FormData) {
 
 export async function registerFiscalProductionEnu(formData: FormData) {
   const firmaId = text(formData, "firma_id");
+  const { actor, link } = await fiscalContext(formData, firmaId, "registerFiscalProductionEnu");
   const internalCode = text(formData, "internal_code");
   const confirmation = text(formData, "confirmation");
   const validFrom = text(formData, "valid_from");
   const firma = await prisma.firma.findUnique({ where: { id: firmaId }, select: { pib: true } });
   if (!firma?.pib || !internalCode || !validFrom || confirmation !== `REGISTER_PRODUCTION_ENU:${firma.pib}:${internalCode}`) fiscalDetailFeedback(formData, firmaId, "POTVRDA_NIJE_ISPRAVNA");
-  const { actor, link } = await fiscalContext(formData, firmaId);
   try {
     await fiscalAdminApi.registerProductionEnu(link.fiscal_api_company_id!, { internalCode, validFrom, confirmation }, actor);
   } catch (error) { handleFiscalActionError(formData, firmaId, error); }
@@ -540,7 +547,7 @@ export async function registerFiscalProductionEnu(formData: FormData) {
 export async function acknowledgeFiscalCertificateAlert(formData: FormData) {
   const firmaId = text(formData, "firma_id");
   const alertId = text(formData, "alert_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "acknowledgeFiscalCertificateAlert");
   try { await fiscalAdminApi.acknowledgeCertificateAlert(link.fiscal_api_company_id!, alertId, actor); }
   catch (error) { handleFiscalActionError(formData, firmaId, error); }
   revalidatePath(`/admin/fiskalizacija/${firmaId}`);
@@ -549,7 +556,7 @@ export async function acknowledgeFiscalCertificateAlert(formData: FormData) {
 
 export async function updateFiscalIdentity(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "updateFiscalIdentity");
   const payload = {
     legalName: text(formData, "legal_name"),
     shortName: text(formData, "short_name") || null,
@@ -569,7 +576,7 @@ export async function updateFiscalIdentity(formData: FormData) {
 export async function updateFiscalBusinessUnit(formData: FormData) {
   const firmaId = text(formData, "firma_id");
   const id = text(formData, "resource_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "updateFiscalBusinessUnit");
   try { await fiscalAdminApi.updateBusinessUnit(link.fiscal_api_company_id!, id, { code: text(formData, "code"), name: text(formData, "name"), address: text(formData, "address") || null, town: text(formData, "town") || null }, actor); }
   catch (error) { handleFiscalActionError(formData, firmaId, error); }
   revalidatePath(`/admin/fiskalizacija/${firmaId}`);
@@ -578,7 +585,7 @@ export async function updateFiscalBusinessUnit(formData: FormData) {
 
 export async function toggleFiscalBusinessUnit(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "toggleFiscalBusinessUnit");
   try { await fiscalAdminApi.setBusinessUnitActive(link.fiscal_api_company_id!, text(formData, "resource_id"), text(formData, "active") === "true", actor); }
   catch (error) { handleFiscalActionError(formData, firmaId, error); }
   revalidatePath(`/admin/fiskalizacija/${firmaId}`);
@@ -587,7 +594,7 @@ export async function toggleFiscalBusinessUnit(formData: FormData) {
 
 export async function updateFiscalDevice(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "updateFiscalDevice");
   try { await fiscalAdminApi.updateDevice(link.fiscal_api_company_id!, text(formData, "resource_id"), { businessUnitId: text(formData, "business_unit_id"), tcrCode: text(formData, "tcr_code"), internalCode: text(formData, "internal_code") }, actor); }
   catch (error) { handleFiscalActionError(formData, firmaId, error); }
   revalidatePath(`/admin/fiskalizacija/${firmaId}`);
@@ -596,7 +603,7 @@ export async function updateFiscalDevice(formData: FormData) {
 
 export async function toggleFiscalDevice(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "toggleFiscalDevice");
   try { await fiscalAdminApi.setDeviceActive(link.fiscal_api_company_id!, text(formData, "resource_id"), text(formData, "active") === "true", actor); }
   catch (error) { handleFiscalActionError(formData, firmaId, error); }
   revalidatePath(`/admin/fiskalizacija/${firmaId}`);
@@ -605,7 +612,7 @@ export async function toggleFiscalDevice(formData: FormData) {
 
 export async function updateFiscalOperator(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "updateFiscalOperator");
   try { await fiscalAdminApi.updateOperator(link.fiscal_api_company_id!, text(formData, "resource_id"), { operatorCode: text(formData, "operator_code"), firstName: text(formData, "first_name") || null, lastName: text(formData, "last_name") || null }, actor); }
   catch (error) { handleFiscalActionError(formData, firmaId, error); }
   revalidatePath(`/admin/fiskalizacija/${firmaId}`);
@@ -614,7 +621,7 @@ export async function updateFiscalOperator(formData: FormData) {
 
 export async function toggleFiscalOperator(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "toggleFiscalOperator");
   try { await fiscalAdminApi.setOperatorActive(link.fiscal_api_company_id!, text(formData, "resource_id"), text(formData, "active") === "true", actor); }
   catch (error) { handleFiscalActionError(formData, firmaId, error); }
   revalidatePath(`/admin/fiskalizacija/${firmaId}`);
@@ -623,7 +630,7 @@ export async function toggleFiscalOperator(formData: FormData) {
 
 export async function deactivateFiscalCertificate(formData: FormData) {
   const firmaId = text(formData, "firma_id");
-  const { actor, link } = await fiscalContext(formData, firmaId);
+  const { actor, link } = await fiscalContext(formData, firmaId, "deactivateFiscalCertificate");
   try { await fiscalAdminApi.deactivateCertificate(link.fiscal_api_company_id!, text(formData, "certificate_id"), actor); }
   catch (error) { handleFiscalActionError(formData, firmaId, error); }
   revalidatePath(`/admin/fiskalizacija/${firmaId}`);
@@ -643,8 +650,21 @@ export async function scanFiscalCertificateExpirations() {
 
 export type ApiClientActionState = { error?: string; apiKey?: string; clientId?: string };
 
+async function keyChangeAudit(id: string, action: "key_created" | "key_rotated") {
+  try {
+    await auditLog({
+      korisnikId: id, modul: "admin.api", akcija: action, tipEntiteta: "FiscalApiClient",
+      upisiAktivnost: false
+    });
+  } catch {
+    // The external change already succeeded. Keep the one-time response available to the owner.
+    console.error("Evidencija izmjene API ključa nije dostupna.");
+  }
+}
+
 export async function createFiscalApiClient(_previous: ApiClientActionState, formData: FormData): Promise<ApiClientActionState> {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "createFiscalApiClient");
   const permissions = formData.getAll("permissions").map(String);
   const companyIds = formData.getAll("company_ids").map(String);
   const name = text(formData, "name");
@@ -652,6 +672,7 @@ export async function createFiscalApiClient(_previous: ApiClientActionState, for
   try {
     const expiresRaw = text(formData, "expires_at");
     const result = await fiscalAdminApi.createApiClient({ name, permissions, companyIds, expiresAt: expiresRaw ? new Date(expiresRaw).toISOString() : null }, { id: admin.id, name: admin.korisnicko_ime });
+    await keyChangeAudit(admin.id, "key_created");
     revalidatePath("/admin/fiskalizacija/aplikacije");
     return { apiKey: result.data.apiKey, clientId: result.data.client.clientId };
   } catch (error) {
@@ -661,12 +682,14 @@ export async function createFiscalApiClient(_previous: ApiClientActionState, for
 
 export async function rotateFiscalApiClientKey(_previous: ApiClientActionState, formData: FormData): Promise<ApiClientActionState> {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "rotateFiscalApiClientKey");
   try {
     const actor = { id: admin.id, name: admin.korisnicko_ime };
     const clientId = text(formData, "client_id");
     const clients = await fiscalAdminApi.listApiClients(actor);
     if (clients.data.find((x) => x.id === clientId)?.clientId === process.env.FISCAL_API_CLIENT_ID) return { error: "Ključ aplikacije koju ovaj sajt trenutno koristi ne rotira se iz njenog sopstvenog panela." };
     const result = await fiscalAdminApi.rotateApiClientKey(clientId, actor);
+    await keyChangeAudit(admin.id, "key_rotated");
     revalidatePath("/admin/fiskalizacija/aplikacije");
     return { apiKey: result.data.apiKey, clientId: result.data.client.clientId };
   } catch (error) {
@@ -676,6 +699,7 @@ export async function rotateFiscalApiClientKey(_previous: ApiClientActionState, 
 
 export async function deactivateFiscalApiClient(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "deactivateFiscalApiClient");
   try {
     const actor = { id: admin.id, name: admin.korisnicko_ime };
     const clientId = text(formData, "client_id");
@@ -719,6 +743,7 @@ async function getDirectFiscalContainer(adminId: string) {
 
 export async function createFiscalClient(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "createFiscalClient");
   const clientType = text(formData, "client_type");
   const agencijaId = text(formData, "agencija_id");
   const existingFirmaId = text(formData, "firma_id");
@@ -840,6 +865,7 @@ export async function createFiscalClient(formData: FormData) {
 
 export async function createFiscalUser(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "createFiscalUser");
   const firmaId = text(formData, "firma_id");
   const username = text(formData, "korisnicko_ime");
   const email = text(formData, "email");
@@ -912,6 +938,7 @@ export async function createFiscalUser(formData: FormData) {
 
 export async function toggleFiscalUser(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "toggleFiscalUser");
   const userId = text(formData, "korisnik_id");
   const active = text(formData, "aktivan") === "true";
   const user = await prisma.korisnik.findFirst({
@@ -940,16 +967,26 @@ export async function toggleFiscalUser(formData: FormData) {
 
 export async function resendFiscalUserInvitation(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "resendFiscalUserInvitation");
   const userId = text(formData, "korisnik_id");
   const user = await prisma.korisnik.findFirst({
     where: { id: userId, rola: "korisnik_agencije", firme: { some: { access_type: "FISCAL_OPERATOR", is_deleted: false } } },
-    select: { id: true, korisnicko_ime: true, email: true, agencija_id: true, firme: { where: { access_type: "FISCAL_OPERATOR", is_deleted: false }, select: { firma_id: true }, take: 1 } }
+    select: { id: true, rola: true, korisnicko_ime: true, email: true, agencija_id: true, firme: { where: { access_type: "FISCAL_OPERATOR", is_deleted: false }, select: { firma_id: true }, take: 1 } }
   });
   if (!user?.email) redirect("/admin/fiskalizacija/korisnici?poruka=EMAIL_NEDOSTAJE");
   const { token, tokenHash } = createInvitationToken();
-  await prisma.pozivnica.create({ data: { korisnik_id: user.id, token_hash: tokenHash, expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) } });
+  const metadata = await accessRequestMetadata();
+  const renewed = await prisma.$transaction(async tx => {
+    if (!await replaceInvitation(tx, user, tokenHash)) return false;
+    await auditLogInTransaction(tx, {
+      korisnikId: admin.id, agencijaId: user.agencija_id, firmaId: user.firme[0]?.firma_id,
+      modul: "admin.fiskalizacija", akcija: "fiscal_user_invitation_resent",
+      tipEntiteta: "Korisnik", entitetId: user.id, upisiAktivnost: false
+    }, metadata);
+    return true;
+  });
+  if (!renewed) redirect("/admin/fiskalizacija/korisnici?poruka=POZIVNICA_ODBIJENA");
   await sendInvitationEmail({ to: user.email, korisnickoIme: user.korisnicko_ime, inviteUrl: createInvitationUrl(token) });
-  await auditLog({ korisnikId: admin.id, agencijaId: user.agencija_id, firmaId: user.firme[0]?.firma_id, modul: "admin.fiskalizacija", akcija: "fiscal_user_invitation_resent", tipEntiteta: "Korisnik", entitetId: user.id, upisiAktivnost: false });
   revalidatePath("/admin/fiskalizacija/korisnici");
   redirect("/admin/fiskalizacija/korisnici?poruka=POZIVNICA_POSLATA");
 }

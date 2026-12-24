@@ -13,7 +13,7 @@ const load=sourceLoader({'@/lib/prisma':{prisma:db}}),service=load('src/lib/sett
   const year=await db.poslovnaGodina.create({data:{firma_id:company.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
   const partner=await db.komitent.create({data:{agencija_id:agency.id,scope:'AGENCY',naziv:'Concurrency partner'}});
   const account=await db.firmaKonto.create({data:{firma_id:company.id,sifra:'2020',naziv:'Kupci',tip_konta:'analiticko',analitika_obavezna:true,override_type:'CUSTOM'}});
-  const type=await db.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'QA',prefiks:'QA'}});
+  const type=await db.vrstaNaloga.create({data:{sistemska: true, sifra:randomUUID(),naziv:'QA',prefiks:'QA'}});
   for(const [index,amount] of [100,-100].entries())await db.nalog.create({data:{agencija_id:agency.id,firma_id:company.id,poslovna_godina_id:year.id,vrsta_naloga_id:type.id,broj:index+1,datum:date('2026-02-01'),status:'POSTED',kreirao_korisnik_id:admin.id,stavke:{create:{konto_id:account.id,komitent_id:partner.id,duguje:amount>0?'100':'0',potrazuje:amount<0?'100':'0',redni_broj:1}}}});
   const scope={agencyId:agency.id,companyId:company.id,yearId:year.id,userId:admin.id};
   const input={date:'2026-12-31',accountId:account.id,partnerIds:[partner.id],mode:'EXACT'};

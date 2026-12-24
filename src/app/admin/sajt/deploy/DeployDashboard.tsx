@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminCode } from "@/components/account-security/AdminCode";
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { backupDate } from "@/lib/backup-status";
 import { deployPhases, deploySites, deployBlockReasons, type DeploySite, type DeploySnapshot } from "@/lib/deploy-status";
@@ -53,7 +54,7 @@ export function DeployDashboard({ initial, requestId }: { initial: DeploySnapsho
         <button className="secondary-button" type="button" onClick={() => void refresh()} disabled={refreshing}>{refreshing ? "Osvježavam…" : "Osvježi status"}</button>
         <form action={submit} onSubmit={event => { if (!window.confirm("Provjeriti GitHub i objaviti novu verziju za " + site.name + "? " + site.description)) event.preventDefault(); }}>
           <input type="hidden" name="request_id" value={formId} /><input type="hidden" name="site" value={selectedSite} />
-          <button className="primary-button" disabled={pending || !status?.ready || busy}>{pending ? "Pokrećem…" : busy ? "Deploy u toku…" : `Pokreni deploy · ${site.name}`}</button>
+          <AdminCode key={site.id} disabled={pending || !status?.ready || busy} /><button className="primary-button" disabled={pending || !status?.ready || busy}>{pending ? "Pokrećem…" : busy ? "Deploy u toku…" : `Pokreni deploy · ${site.name}`}</button>
         </form>
       </div>
     </header>

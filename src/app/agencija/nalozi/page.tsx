@@ -1,3 +1,4 @@
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
@@ -126,17 +127,7 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
       ? await prisma.vrstaNaloga.findMany({
           where: {
             aktivan: true,
-            OR: [
-              {
-                sistemska: true
-              },
-              {
-                agencija_id: user.agencija_id
-              },
-              {
-                firma_id: activeCompany.id
-              }
-            ]
+            ...journalTypeScope(user.agencija_id, activeCompany.id)
           },
           orderBy: {
             naziv: "asc"

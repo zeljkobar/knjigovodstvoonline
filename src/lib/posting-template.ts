@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import "server-only";
 import type { Prisma } from "@prisma/client";
 
@@ -44,13 +45,18 @@ export async function effectiveDefaultAccount<T extends Prisma.FirmaPodrazumijev
 
 export async function templateJournalType(db: Db, id: string | null, agencyId: string, companyId: string) {
   if (!id) return null;
-  const type = await db.vrstaNaloga.findFirst({ where: { id, aktivan: true } });
-  if (!type) return null;
-  if ((type.firma_id === companyId && type.agencija_id === agencyId) || (!type.firma_id && (type.agencija_id === agencyId || (!type.agencija_id && type.sistemska)))) return type;
-  // A company-specific type cannot be used on another company. Match a permitted
-  // equivalent by prefix; do not silently bind a foreign company's ID.
-  if (type.agencija_id !== agencyId || !type.prefiks) return null;
-  return db.vrstaNaloga.findFirst({ where: { aktivan: true, prefiks: type.prefiks, OR: [{ firma_id: companyId, agencija_id: agencyId }, { firma_id: null, agencija_id: agencyId }, { firma_id: null, agencija_id: null, sistemska: true }] }, orderBy: { sifra: "asc" } });
+  const scope = journalTypeScope(agencyId, companyId);
+  const local = await db.vrstaNaloga.findFirst({ where: { id, aktivan: true, ...scope } });
+  if (local) return local;
+  // Only the approved template can supply a prefix. Never return its private type.
+  const template = await companyPostingTemplate(db, companyId);
+  if (!template || template.agencija_id !== agencyId) return null;
+  const source = await db.vrstaNaloga.findFirst({
+    where: { id, aktivan: true, sistemska: false, firma_id: template.id, agencija_id: null },
+    select: { prefiks: true }
+  });
+  if (!source?.prefiks) return null;
+  return db.vrstaNaloga.findFirst({ where: { aktivan: true, prefiks: source.prefiks, ...scope }, orderBy: { sifra: "asc" } });
 }
 
 /** Resolve inherited account codes in the TARGET chart; never return a template account ID. */

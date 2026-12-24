@@ -221,9 +221,7 @@ export async function POST(request: Request) {
       const existingBankAccount = await tx.partnerBankAccount.findFirst({
         where: {
           agencija_id: agencijaId,
-          firma_id: {
-            equals: null
-          },
+          firma_id: komitent.scope === "COMPANY" ? firma.id : null,
           normalized_account_number: normalizedAccount
         },
         select: {
@@ -248,7 +246,7 @@ export async function POST(request: Request) {
         await tx.partnerBankAccount.create({
           data: {
             agencija_id: agencijaId,
-            firma_id: null,
+            firma_id: komitent.scope === "COMPANY" ? firma.id : null,
             partner_id: komitent.id,
             account_number: accountNumber,
             normalized_account_number: normalizedAccount,

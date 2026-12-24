@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { accountingPaused } from "@/lib/fiscal-sale-subscription";
 import { DokumentaError, linkKufDocument, lockDocumentKufTarget, uuidPattern } from "@/lib/dokumentacija";
@@ -562,17 +563,7 @@ export async function saveInvoicePostingRules(formData: FormData) {
       where: {
         id: journalTypeId,
         aktivan: true,
-        OR: [
-          {
-            sistemska: true
-          },
-          {
-            agencija_id: user.agencija_id
-          },
-          {
-            firma_id: invoiceType.firma_id
-          }
-        ]
+        ...journalTypeScope(user.agencija_id, invoiceType.firma_id)
       },
       select: {
         id: true
@@ -1058,7 +1049,7 @@ async function resolveCopiedJournalTypeId(
   }
 
   if (
-    sourceJournalType.sistemska ||
+    (sourceJournalType.sistemska && !sourceJournalType.firma_id && !sourceJournalType.agencija_id) ||
     (sourceJournalType.agencija_id === agencijaId && sourceJournalType.firma_id === null)
   ) {
     return sourceJournalType.id;
@@ -1068,17 +1059,7 @@ async function resolveCopiedJournalTypeId(
     where: {
       aktivan: true,
       sifra: sourceJournalType.sifra,
-      OR: [
-        {
-          sistemska: true
-        },
-        {
-          agencija_id: agencijaId
-        },
-        {
-          firma_id: targetFirmaId
-        }
-      ]
+      ...journalTypeScope(agencijaId, targetFirmaId)
     },
     select: {
       id: true
@@ -3281,12 +3262,14 @@ function parsePazarPayments(formData: FormData, totalCents: number) {
 
 async function ensurePazarCustomer(
   tx: Prisma.TransactionClient,
+  agencijaId: string,
   firmaId: string
 ) {
   const customerName = "KRAJNJI POTROŠAČI – PAZAR";
   const existing = await tx.komitent.findFirst({
     where: {
       scope: "COMPANY",
+      agencija_id: agencijaId,
       firma_id: firmaId,
       naziv: customerName,
       aktivan: true
@@ -3301,6 +3284,7 @@ async function ensurePazarCustomer(
       data: {
         naziv: customerName,
         scope: "COMPANY",
+        agencija_id: agencijaId,
         firma_id: firmaId,
         aktivan: true
       },
@@ -3574,7 +3558,7 @@ export async function createKifPazar(formData: FormData) {
       }
     }
 
-    const customer = await ensurePazarCustomer(tx, firma.id);
+    const customer = await ensurePazarCustomer(tx, user.agencija_id!, firma.id);
     const lastEntry = await tx.kifEntry.findFirst({
       where: {
         firma_id: firma.id,

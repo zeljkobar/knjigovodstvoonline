@@ -1,4 +1,5 @@
 "use server";
+import { checkAdminCode } from "@/lib/admin-confirmation";
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
@@ -22,6 +23,8 @@ export async function startBackup(_previous: StartBackupState, formData: FormDat
   const admin = await requireRole("admin");
   const requestId = String(formData.get("request_id") || "");
   if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(requestId)) return { error: true, message: "Osvježite stranicu pa pokušajte ponovo." };
+  const error = await checkAdminCode(admin.id, formData, "backup");
+  if (error) return { error: true, message: error };
   try {
     await auditLog({ korisnikId: admin.id, modul: "admin.backup", akcija: "backup_requested", tipEntiteta: "ServerBackup", entitetId: requestId, novaVrijednost: { databases: backupDatabases.map(item => item.id) }, upisiAktivnost: false });
   } catch {

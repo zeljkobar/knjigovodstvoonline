@@ -76,7 +76,7 @@ async function response(fn,data){try{await fn(form(data));throw Error('No redire
  const journalType=await tx.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Travel QA',prefiks:'PNQA',agencija_id:agency.id}});
  const accounts=[];
  for(const [sifra,analitika_obavezna] of [['52901',false],['52902',false],['52903',false],['46301',true]]) accounts.push(await tx.firmaKonto.create({data:{firma_id:firm.id,sifra,naziv:'Travel QA',tip_konta:'analiticko',analitika_obavezna}}));
- const partner=await tx.komitent.create({data:{naziv:'Employee QA',agencija_id:agency.id,firma_id:firm.id}});
+ const partner=await tx.komitent.create({data:{scope:'COMPANY', naziv:'Employee QA',agencija_id:agency.id,firma_id:firm.id}});
  const postBase={firma_id:firm.id,godina_id:year.id,id:company.id,verzija:company.updated_at.toISOString(),datum_knjizenja:'2026-12-22',komitent_id:partner.id};
  const post=extra=>response(actions.postTravel,{...postBase,...extra});
  assert.match(await post({}),/vrstu naloga/);

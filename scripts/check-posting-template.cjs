@@ -114,7 +114,7 @@ const date=s=>new Date(s+'T00:00:00Z');
  const ambiguousSetting=await tx.bankStatementAccountSetting.create({data:{agencija_id:agency.id,firma_id:source.id,company_bank_account_id:ambiguousBank.id,bank_account_konto_id:accounts['520091'].id,journal_type_id:kind.id}});
  assert.equal(await helper.effectiveBankSetting(tx,target.id,targetBank.id,true),null,'ambiguous bank mappings require local configuration');
  await tx.bankStatementAccountSetting.delete({where:{id:ambiguousSetting.id}});
- const privateKind=await tx.vrstaNaloga.create({data:{agencija_id:agency.id,firma_id:source.id,sifra:randomUUID(),naziv:'Private template type',prefiks:'TPL'}});
+ const privateKind=await tx.vrstaNaloga.create({data:{firma_id:source.id,sifra:randomUUID(),naziv:'Private template type',prefiks:'TPL'}});
  assert.equal((await helper.templateJournalType(tx,privateKind.id,agency.id,target.id)).id,kind.id);
 
  await tx.bankPostingRule.create({data:{agencija_id:agency.id,firma_id:source.id,rule_type:'DESCRIPTION',direction:'OUTFLOW',description_contains:'Commission',account_id:accounts['520091'].id,account_code:'520091'}});

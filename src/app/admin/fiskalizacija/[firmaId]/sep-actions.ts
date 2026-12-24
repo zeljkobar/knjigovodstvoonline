@@ -1,4 +1,5 @@
 "use server";
+import { checkAdminCode } from "@/lib/admin-confirmation";
 
 import { createSecureContext } from "node:tls";
 import { requireRole } from "@/lib/auth";
@@ -74,6 +75,8 @@ async function saveSigningCertificate(
 
 export async function importFiscalSetupFromSep(firmaId: string, form: FormData): Promise<{ error: string } | { results: SepFiscalResults; signing?: SigningResult }> {
   const admin = await requireRole("admin");
+  const error = await checkAdminCode(admin.id, form, "importFiscalSetupFromSep");
+  if (error) return { error };
   const firma = await prisma.firma.findFirst({
     where: { id: firmaId, is_deleted: false },
     select: { id: true, agencija_id: true, pib: true },

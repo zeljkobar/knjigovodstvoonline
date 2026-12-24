@@ -63,6 +63,7 @@ export async function GET(request: NextRequest) {
 
   return new Response(xml, {
     headers: {
+      "Cache-Control": "private, no-store",
       "Content-Disposition": `attachment; filename="${asciiFileName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
       "Content-Type": "application/xml; charset=utf-8"
     }

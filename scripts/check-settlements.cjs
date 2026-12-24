@@ -14,7 +14,7 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_SETTLEMENTS');const date=s=
  const partner=await tx.komitent.create({data:{agencija_id:agency.id,scope:'AGENCY',naziv:'Settlement partner'}});
  const account=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'2020',naziv:'Kupci',tip_konta:'analiticko',analitika_obavezna:true,override_type:'CUSTOM'}});
  const bank=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'2410',naziv:'Banka',tip_konta:'analiticko',override_type:'CUSTOM'}});
- const type=await tx.vrstaNaloga.findFirst()||await tx.vrstaNaloga.create({data:{sifra:'QA',naziv:'QA',prefiks:'QA'}});
+ const type=await tx.vrstaNaloga.findFirst()||await tx.vrstaNaloga.create({data:{sistemska: true, sifra:'QA',naziv:'QA',prefiks:'QA'}});
  let num=800000;async function journal(amount,doc,yearId=year.id,day='2026-03-01',source_type='MANUAL'){return tx.nalog.create({data:{agencija_id:agency.id,firma_id:company.id,poslovna_godina_id:yearId,vrsta_naloga_id:type.id,broj:++num,datum:date(day),status:'POSTED',source_type,kreirao_korisnik_id:admin.id,stavke:{create:[{konto_id:account.id,komitent_id:partner.id,duguje:amount>0?String(amount):'0',potrazuje:amount<0?String(-amount):'0',broj_dokumenta:doc,redni_broj:1},{konto_id:bank.id,duguje:amount<0?String(-amount):'0',potrazuje:amount>0?String(amount):'0',redni_broj:2}]}},include:{stavke:true}});}
  const inv=await journal(100,'A'),inv2=await journal(200,'B'),pay=await journal(-250,'PAY');
  const scope={agencyId:agency.id,companyId:company.id,yearId:year.id,userId:admin.id};

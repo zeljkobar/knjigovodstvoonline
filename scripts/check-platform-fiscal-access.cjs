@@ -7,7 +7,7 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_FISCAL_ACCESS_FIXTURE');
 (async()=>{try{await db.$transaction(async tx=>{
  const agency=await tx.agencija.create({data:{naziv:'Fiscal access rollback fixture'}});
  const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Fiscal fixture'}});
- const admin=await tx.korisnik.create({data:{korisnicko_ime:randomUUID(),rola:'admin',lozinka_hash:'disabled-fixture'}});
+ const admin=await require("../tests/helpers/platform-owner.cjs")(tx);
  await tx.fiscalCompanyLink.create({data:{firma_id:firm.id,agencija_id:agency.id}});
  let failAudit=false;
  const service=sourceLoader({'./prisma':{prisma:transactionProxy(tx)},'./audit':{auditLogInTransaction:async(_tx,q)=>{if(failAudit)throw Error('AUDIT_FAILED');assert.equal(q.agencijaId,agency.id);}}})('src/lib/platform-fiscal-access.ts');

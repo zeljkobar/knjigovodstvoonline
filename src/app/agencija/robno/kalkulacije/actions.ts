@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
@@ -1497,11 +1498,7 @@ export async function postCalculation(formData: FormData) {
         where: {
           sifra: standardJournalTypes[3][0],
           aktivan: true,
-          OR: [
-            { sistemska: true },
-            { agencija_id: context.agencijaId },
-            { firma_id: firmaId }
-          ]
+          ...journalTypeScope(context.agencijaId, firmaId)
         },
         select: { id: true, prefiks: true }
       }),

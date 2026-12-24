@@ -11,7 +11,7 @@ async function call(fn,data){try{await fn(form(data));throw Error('NO_REDIRECT')
  const firm=await tx.firma.create({data:{agencija_id:a.id,naziv:'Test employer',pib:'12345678',adresa:'Test address'}}),foreign=await tx.firma.create({data:{agencija_id:b.id,naziv:'Foreign employer'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:new Date('2026-01-01'),datum_do:new Date('2026-12-31')}});
  await tx.firmaOdgovornoLice.create({data:{agencija_id:a.id,firma_id:firm.id,ime_prezime:'Test Director',uloga:'IZVRSNI_DIREKTOR',primarno:true}});
- const platform=await tx.korisnik.create({data:{korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin'}});
+ const platform=await require("../tests/helpers/platform-owner.cjs")(tx);
  const admin=await tx.korisnik.create({data:{agencija_id:a.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
  const worker=await tx.korisnik.create({data:{agencija_id:a.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
  let user=platform;

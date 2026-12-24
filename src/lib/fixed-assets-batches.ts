@@ -33,7 +33,7 @@ export async function buildAssetBatch(tx: Prisma.TransactionClient, scope: Asset
   const ids = [...new Set([debitOverride, creditOverride, ...assets.flatMap(a => a.parametri.flatMap(p => [p.konto_troska_id, p.konto_ispravke_id]))].filter((id): id is string => Boolean(id)))];
   const accounts = await tx.firmaKonto.findMany({ where: { id: { in: ids }, firma_id: scope.firma_id }, orderBy: { id: "asc" } });
   if ([debitOverride, creditOverride].some(id => id && !accounts.some(a => a.id === id))) throw new Error("Konto ne pripada izabranoj firmi.");
-  const partners = await tx.komitent.findMany({ where: { id: { in: assets.flatMap(a => a.parametri.flatMap(p => p.komitent_id ? [p.komitent_id] : [])) }, OR: [{ agencija_id: null }, { agencija_id: scope.agencija_id, firma_id: null }, { agencija_id: scope.agencija_id, firma_id: scope.firma_id }] }, select: { id: true }, orderBy: { id: "asc" } });
+  const partners = await tx.komitent.findMany({ where: { id: { in: assets.flatMap(a => a.parametri.flatMap(p => p.komitent_id ? [p.komitent_id] : [])) }, OR: [{ scope: "GLOBAL", agencija_id: null, firma_id: null }, { scope: "AGENCY", agencija_id: scope.agencija_id, firma_id: null }, { scope: "COMPANY", agencija_id: scope.agencija_id, firma_id: scope.firma_id }] }, select: { id: true }, orderBy: { id: "asc" } });
   const units = await tx.poslovnaJedinica.findMany({ where: { agencija_id: scope.agencija_id, firma_id: scope.firma_id, aktivna: true, is_deleted: false }, select: { id: true }, orderBy: { id: "asc" } });
   const snapshot: AssetBatchSnapshot = { schema_version: 1, debitOverride, creditOverride, totalCents: 0, excluded: [], postingErrors: [], coverage: [], lines: [] };
   for (const asset of assets) {

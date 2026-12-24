@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import { effectiveDefaultAccounts, effectiveInvoiceType } from "@/lib/posting-template";
 import "server-only";
 import type { Prisma } from "@prisma/client";
@@ -453,6 +454,7 @@ export async function postInvoiceBookInContext(
 
       const journalType = await tx.vrstaNaloga.findFirst({
         where: {
+          ...journalTypeScope(user.agencija_id, firma.id),
           id: journalTypeId,
           aktivan: true
         },
@@ -1032,6 +1034,7 @@ export async function postInvoiceBookInContext(
 
     const journalType = await tx.vrstaNaloga.findFirst({
       where: {
+        ...journalTypeScope(user.agencija_id, firma.id),
         id: journalTypeId,
         aktivan: true
       },

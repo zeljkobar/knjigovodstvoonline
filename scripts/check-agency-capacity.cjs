@@ -9,6 +9,8 @@ process.env.SUBSCRIPTION_ACCOUNTING_ENFORCEMENT = "true";
 let session;
 const login = u => { session = { korisnikId: u.id, rola: u.rola }; };
 const load = sourceLoader({
+  // Only exercise capacity after the platform administrator has confirmed.
+  "@/lib/admin-confirmation": { requireAdminCode: async () => {} },
   "@/lib/session": { readSession: async () => session },
   "@/lib/email": { sendInvitationEmail: async () => { throw Error("Unexpected invitation"); } },
   "@/lib/invitations": { createInvitationToken: () => ({ tokenHash: randomUUID(), token: "" }), createInvitationUrl: () => "" },
@@ -117,6 +119,9 @@ async function test() {
   await db.korisnikFirma.create({ data: {
     korisnik_id: directUser.id, firma_id: incoming.id, access_type: "FISCAL_OPERATOR", fiscal_portal_enabled: true
   } });
+  const privateType = await db.vrstaNaloga.create({ data: {
+    firma_id: incoming.id, sifra: randomUUID(), naziv: "Transfer"
+  } });
   const extra = await db.agencijaPretplataStavka.create({ data: {
     ...terms, pretplata_id: sub.id, usluga: "DODATNA_FIRMA", vrsta: "GRATIS_PRIVREMENO", kvota: 1, istice_at: today
   } });
@@ -126,6 +131,11 @@ async function test() {
   const moved = await db.korisnik.findUniqueOrThrow({ where: { id: directUser.id } });
   assert.equal(moved.agencija_id, agencija_id);
   assert.equal(moved.rola, "klijent");
+  const movedGrant = await db.korisnikFirma.findFirstOrThrow({ where: { korisnik_id: moved.id, firma_id: incoming.id } });
+  assert.equal(movedGrant.agencija_pristupa_id, agencija_id);
+  const movedType = await db.vrstaNaloga.findUniqueOrThrow({ where: { id: privateType.id } });
+  assert.equal(movedType.agencija_id, null);
+  assert.equal(movedType.firma_id, incoming.id);
   assert.deepEqual(await usage("users"), { count: 2, limit: 2 });
   assert.deepEqual(await usage("firms"), { count: 11, limit: 11 });
   await db.agencijaPretplataStavka.update({ where: { id: extra.id }, data: { samo_pregled: true, updated_by: created_by } });

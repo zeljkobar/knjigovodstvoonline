@@ -7,11 +7,13 @@ const { mock } = require("node:test");
 const { sourceLoader } = require("../tests/helpers/source-loader.cjs");
 const url = new URL(process.env.DATABASE_URL);
 assert.ok(["localhost", "127.0.0.1"].includes(url.hostname) && /^\/summa_step06_check_\d+$/.test(url.pathname));
+process.env.SESSION_SECRET = randomUUID();
 process.env.SUBSCRIPTION_ACCOUNTING_ENFORCEMENT = "true";
 mock.timers.enable({ apis: ["Date"], now: new Date("2026-10-14T21:59:59Z") });
 let session;
 const load = sourceLoader({
-  "@/lib/session": { readSession: async () => session, createSession: async value => { session = value; } },
+  "@/lib/admin-confirmation": { requireAdminCode: async () => {} },
+  "@/lib/session": { readSession: async () => session, createSession: async value => async () => { session = value; } },
   "next/cache": { revalidatePath() {} },
   "next/navigation": { redirect: path => { throw Error(path); } },
   "next/headers": { headers: async () => new Map() }

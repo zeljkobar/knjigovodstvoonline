@@ -15,7 +15,7 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
  year=await db.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:new Date('2026-01-01'),datum_do:new Date('2026-12-31')}});
  user=await db.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
  type=await db.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Concurrent journal',prefiks:'CQ',agencija_id:agency.id}});
- partner=await db.komitent.create({data:{naziv:'Concurrent buyer',agencija_id:agency.id,firma_id:firm.id}});
+ partner=await db.komitent.create({data:{scope:'COMPANY', naziv:'Concurrent buyer',agencija_id:agency.id,firma_id:firm.id}});
  const scope={agencija_id:agency.id,firma_id:firm.id,poslovna_godina_id:year.id};
  const accounts={};
  for(const code of ['2010','6000','2600']) accounts[code]=await db.firmaKonto.create({data:{firma_id:firm.id,sifra:code,naziv:code,tip_konta:'analiticko',analitika_obavezna:code==='2010'}});

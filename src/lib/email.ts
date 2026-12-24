@@ -14,8 +14,9 @@ function getRequiredEnv(name: string) {
   return value;
 }
 
-function createSmtpTransporter() {
+function createSmtpTransporter(securityAlert = false) {
   return nodemailer.createTransport({
+    ...(securityAlert ? { requireTLS: true, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000 } : {}),
     host: getRequiredEnv("SMTP_HOST"),
     port: Number(getRequiredEnv("SMTP_PORT")),
     secure: process.env.SMTP_SECURE === "true",
@@ -158,4 +159,16 @@ export async function sendFiscalAgencyTransferRequestEmail({
       <p>Summa Summarum</p>
     `
   });
+}
+
+export async function sendSecurityAlert(to: string, message: { subject: string; text: string }, auditId: string) {
+  const transport = createSmtpTransporter(true);
+  try {
+    const result = await transport.sendMail({
+      from: SYSTEM_EMAIL_FROM, to, subject: message.subject, text: message.text,
+      messageId: `<security-${auditId}@summasummarum.me>`,
+      disableFileAccess: true, disableUrlAccess: true
+    });
+    if (!result.accepted.length) throw Error("SMTP nije prihvatio poruku.");
+  } finally { transport.close(); }
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SubscriptionMenu } from "./pretplate/SubscriptionMenu";
 import { ThemePicker } from "@/components/ThemePicker";
 import { logout } from "@/app/actions";
+import { canManageSecurity } from "@/lib/two-factor";
 import { requireRole } from "@/lib/auth";
 
 export default async function AdminLayout({
@@ -36,6 +37,7 @@ export default async function AdminLayout({
           <Link href="/admin/fiskalizacija/aplikacije"><span>◇</span>API aplikacije</Link>
           <Link href="/admin/radna-mjesta"><span>▤</span>Radna mjesta</Link>
           <Link href="/admin/globalni-partneri"><span>◇</span>Globalni partneri</Link>
+          {canManageSecurity(user) && <Link href="/admin/bezbjednost">◇ Bezbjednost naloga</Link>}
           <Link href="/admin/sajt"><span aria-hidden="true">⚙</span>Admin sajta</Link>
         </nav>
 

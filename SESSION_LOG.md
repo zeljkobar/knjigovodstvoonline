@@ -1,5 +1,39 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-23 — Lokalna migracija 164 i prošireni testovi izolacije
+
+Usklađene vrste naloga, šabloni, unos pazara i čuvanje privatnih računa partnera. Dva postojeća privatna partnera dobila su nedostajuću agenciju svoje firme. Nakon probne transakcije s poništavanjem primijenjena migracija 164 samo na lokalnu bazu, obnovljen Prisma klijent i restartovan server. Potvrđeni ograničena uloga, 302 provjere veza bez neslaganja i pokrivenost svih 98 direktnih tabela kod brisanja firme. Na izdvojenim bazama odbijena 34 neispravna upisa, potvrđeni prenos firme, privatne vrste, promjena agencije dodjele i brisanje probne firme uz očuvanje tuđih podataka.
+
+Prošlo 59 integracionih skripti, dodatne provjere pretplata, 567 testova, TypeScript, Prisma i ciljani ESLint. XSD test predviđen za Windows provjeren odvojeno sa xmllint na macOS-u, uključujući odbijanje neispravnog XML-a. Chromium provjerio 18 dokumenata, 12 pristupa prilozima, portale i odbijanje pogrešnog konteksta prije poziva spoljnih servisa. Pregledano 175 putanja agencije i 6 klijenta. Jedini izuzetak u grupnom prolazu bila je stranica bezbjednosti bez konfigurisanog ključa (404). Prošla je zasebno s privremenim 2FA ključem i provjerom identiteta probnog korisnika. [Postupak i granice provjere](docs/architecture.md#pregled-izolacije-po-modulima). Bez objave.
+
+### 2026-12-23 — Provjera izolacije po modulima
+
+Proširen test za dvije agencije, tri firme i dvije godine. Prošli testovi prikaza, ovlašćenja, priloga i izvoza, uključujući lokalni Chromium i ograničenu aplikacijsku ulogu. Poslije vraćanja transakcije u probnoj bazi nema firmi. Lokalna baza pregledana samo zbirno uz zabranu upisa. Prošlo 297 provjera veza, 58 postojećih integracionih skripti, dodatne provjere pretplata, 567 testova, provjera tipova i ciljani ESLint. Preskočen jedan XSD test. [Obuhvat i nalaz za šifarnik](docs/architecture.md#pregled-izolacije-po-modulima). Bez objave i poziva spoljnih servisa.
+
+### 2026-12-23 — Lokalna email upozorenja vlasnika
+
+Primijenjena migracija 163 i ograničena prava za red obavještenja. Na izdvojenoj bazi provjerene prijave, rezervni kodovi, promjena lozinke, backup, deploy i API ključevi, odvajanje agencija, paralelna obrada, ponovni pokušaji i pauza pri neispravnoj SMTP prijavi. Prošlo 58 integracionih skripti, 567 testova, provjera prava, pokrivenosti brisanja firme, tipova i ciljani ESLint. Jedan XSD test preskočen. Stvarni SMTP odbio je provjeru prijave greškom 535. Nakon ispravke SMTP prijave poslata je jedna testna poruka kroz funkciju za slanje upozorenja i potvrđen je prijem u sandučetu vlasnika. Produkcija nije mijenjana.
+
+### 2026-12-23 — Razdvajanje PostgreSQL prava i potvrda administratorskih radnji
+
+Lokalna migracija 162 i zasebna aplikacijska uloga sa SCRAM prijavom. Potvrđene obje konekcije i sačuvana sesija vlasnika. U izdvojenoj bazi provjerena ograničenja za aplikaciju, uključujući prijavu, knjiženje, izolaciju firmi, pristup pretplatama, potvrdu i status agencije. U testu konkurentnog pokretanja backupa i deploya samo je jedan simulirani servis prihvatio zahtjev. Provjereni limit, odbijanje rezervnog i ponovljenog koda i zaštita audita. Prošlo 57 integracionih skripti, 567 testova, provjera tipova i ciljani ESLint. Jedan XSD test preskočen. Produkcija nije mijenjana.
+
+### 2026-12-23 — Jedini admin i provjera izolacije
+
+Lokalna migracija 161 primijenjena poslije provjere ID-a i aktivne 2FA. Postojeća sesija sačuvana. Demo skripta više ne postavlja lozinke postojećim korisnicima. Uvedena provjera konteksta na serveru, važenja dodjele i pristupa originalima. Zbirna kontrola lokalne baze prošla bez neslaganja za provjerene veze. Na odvojenim bazama prošlo svih 57 integracionih skripti sa osnovnim postavkama testnih podataka. Posebno provjereni aktivni režim pretplate, prenos firme i ograničenje upisa. Prošli TSC, ciljani ESLint i 567 automatskih testova uz jedan preskočeni XSD test. Bez objave.
+
+### 2026-12-23 — Dobrovoljna 2FA za administratore agencija
+
+Potvrđene prijave i odbijanje pogrešnog koda lokalnog administratora. Primijenjena lokalna migracija 160. U izdvojenoj bazi provjerene dvije agencije, povjerenje na 30 dana, oporavak, opoziv, reaktivacija i zabrana za radnike i klijente. Chromium je potvrdio kompletan tok i uz režim „Samo pregled“. Provjeren prikaz na 390 px sa dugim korisničkim imenom. Prošli TSC, ciljani ESLint i 567 testova, uz jedan preskočeni test za Windows. Bez objave i automatskog uključivanja.
+
+### 2026-12-23 — Lokalni pilot 2FA
+
+Dodata zaštita Authenticator kodom, rezervni kodovi, opcionalno povjerenje na sedam dana, sesije i istorija pristupa za jednog administratora. Primijenjena lokalna migracija 159. U zasebnoj bazi testirane su konkurentne provjere, istek, opoziv, jednokratnost, ograničenje pokušaja i promjena zaštite. Chromium je provjerio QR, uključivanje, prijavu, opoziv i oporavak sa sintetičkim nalogom. Stvarni nalog čeka potvrdu sa korisnikovog telefona. Produkcija nije mijenjana.
+
+### 2026-12-23 — Prijava, sesije i pozivnice
+
+Migracija 158 primijenjena lokalno, Prisma obnovljena. U zasebnom PostgreSQL-u provjereni istovremeni zahtjevi, opoziv, reaktivacija, vraćanje transakcije pri grešci audita, pretplate i fiskalna prava. Lokalno je provjereno preusmjeravanje gosta i slanje forme bez tokena u Chromiumu sa i bez JavaScripta. TSC, redovni testovi i provjera brisanja firme prošli. Test XSD-a predviđen samo za Windows je preskočen. Bez slanja pošte i produkcijskih izmjena.
+
 ### 2026-12-23 — Špedicija
 
 Pravila panela sada izostavljaju testove iz produkcijskog API-ja Špedicije i

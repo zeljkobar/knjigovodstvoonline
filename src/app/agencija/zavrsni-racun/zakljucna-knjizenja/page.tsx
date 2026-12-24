@@ -1,3 +1,4 @@
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import Link from "next/link";
 import { JournalEntryForm } from "@/components/JournalEntryForm";
 import {
@@ -223,17 +224,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
       where: {
         sifra: finalAccountTypeCode,
         aktivan: true,
-        OR: [
-          {
-            sistemska: true
-          },
-          {
-            agencija_id: user.agencija_id
-          },
-          {
-            firma_id: workContext.firmaId
-          }
-        ]
+        ...journalTypeScope(user.agencija_id, workContext.firmaId)
       },
       select: {
         id: true,

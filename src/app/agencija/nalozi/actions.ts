@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingAgency } from "@/lib/accounting-restriction";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 
@@ -384,17 +385,7 @@ export async function createJournal(formData: FormData) {
       where: {
         id: vrstaNalogaId,
         aktivan: true,
-        OR: [
-          {
-            sistemska: true
-          },
-          {
-            agencija_id: firma.agencija_id
-          },
-          {
-            firma_id: firma.id
-          }
-        ]
+        ...journalTypeScope(firma.agencija_id, firma.id)
       },
       select: {
         id: true,

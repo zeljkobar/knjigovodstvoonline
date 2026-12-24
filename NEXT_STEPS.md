@@ -1,5 +1,27 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Bezbjednost pristupa (23.12.2026.)
+
+- [x] Lokalno uvedena upozorenja za vlasnika platforme i provjereno slanje sa simuliranim SMTP servisom.
+- [x] Ispravljena SMTP prijava nakon greške 535 i potvrđen prijem testne poruke u sandučetu vlasnika.
+- [ ] Pri sljedećoj prijavi iz novog preglednika provjeriti automatsko slanje iz reda obavještenja.
+- [x] Lokalno provjereni opoziv sesija, jednokratne pozivnice, ograničenje prijave i direktne provjere uloge na četiri administratorske stranice.
+- [ ] Prije objave provjeriti IP zaglavlja na ulaznom proxyju i izostavljanje parametara pozivnice u logovima. Primijeniti [postupak prelaska](docs/architecture.md#prijava-i-pozivnice-23122026) i provjeriti prijavu, odjavu i ponovno slanje na kontrolisanom nalogu.
+- [x] Lokalni pilot 2FA za jedan administratorski nalog. Automatska provjera i test u Chromiumu sprovedeni na odvojenom testnom nalogu.
+- [x] Potvrđene dvije prijave lokalnog administratora sa telefonom i odbijanje neispravnog koda. Generisano je deset rezervnih kodova. Njihovo čuvanje je privatno.
+- [x] Administratori agencija mogu dobrovoljno uključiti 2FA lokalno. Provjerene dvije odvojene agencije, suspenzija, povjerenje i ograničenja po ulozi.
+- [ ] Prije širenja planirati oporavak bez pristupa telefonu i rezervnim kodovima i pravila drugih uloga.
+- [x] Migracija 161 i serverska provjera vezuju jedinog administratora za postojeći ID i obaveznu 2FA.
+- [x] Provjereni agencija, firma, poslovna godina, prava, dokumenti i odabrani izvozi na dvije testne agencije i tri firme.
+- [x] Razdvojeni lokalni pristup aplikacije i migracija, provjerena prava i obavezni novi kod za osjetljive radnje vlasnika.
+- [ ] Na produkciji odvojiti sistemske naloge i pristup migracionim tajnama, pregledati pravila prijave na nivou cijele PostgreSQL instance i provjeriti proces objave na kopiji.
+- [ ] Prije objave pripremiti aktivan faktor vlasnika na ciljnoj bazi, konfiguraciju, odvojene uloge baze i provjeren oporavak. Vidjeti [uslove prelaska](docs/architecture.md#jedini-administrator-platforme-i-izolacija-firmi).
+- [x] [Proširena izolacija po modulima](docs/architecture.md#pregled-izolacije-po-modulima) uz provjeru sadržaja dokumenata, portala i veza u lokalnoj bazi.
+- [x] Vrste naloga su isključivo sistemske, agencijske ili privatne za firmu. Lokalna migracija 164 štiti i veze između agencije, firme, godine, dodjela, šifarnika i dokumenata.
+- [ ] Prije eventualne objave provjeriti migraciju 164 na izdvojenoj kopiji ciljne baze, uključujući postojeće vlasnike šifarnika i pravila prenosa firme.
+- [x] Proširena provjera u Chromiumu na preuzimanja, portale i odbijanje neusklađenih zahtjeva za integracije u zasebnom lokalnom okruženju sa probnim nalozima.
+- [ ] Prije uključivanja stvarnih integracija provjeriti i uspješno preuzimanje sa njihovim odvojenim testnim nalozima.
+
 ## Plan do 31.12.2026. — otvorene stavke iz pregleda programa
 
 Cilj je završiti otvorene stavke do kraja godine. Redoslijed ispod je prijedlog prioriteta. Evidencija ne znači da je rad započet ili da je rok potvrđen za svaku novu funkciju.

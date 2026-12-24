@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminCode } from "@/components/account-security/AdminCode";
 import { useActionState } from "react";
 import {
   createFiscalApiClient,
@@ -168,7 +169,7 @@ export function CreateApiClientForm({
           <strong>Ključ će biti prikazan samo jednom.</strong>
           <p>Odmah ga kopiraj u bezbjedno čuvanje tajni aplikacije.</p>
         </div>
-        <button disabled={pending}>
+        <AdminCode /><button disabled={pending}>
           {pending ? "Kreiranje…" : "Kreiraj aplikaciju i ključ"}
         </button>
       </section>
@@ -185,7 +186,7 @@ export function RotateKeyForm({ id }: { id: string }) {
   return (
     <form className="api-inline-action" action={action}>
       <input type="hidden" name="client_id" value={id} />
-      <button disabled={pending}>{pending ? "Rotiranje…" : "Rotiraj ključ"}</button>
+      <AdminCode /><button disabled={pending}>{pending ? "Rotiranje…" : "Rotiraj ključ"}</button>
       <SecretResult state={state} />
     </form>
   );

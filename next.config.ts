@@ -3,6 +3,16 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  async headers() {
+    return ["/postavi-lozinku", "/admin/bezbjednost", "/agencija/podesavanja/bezbjednost", "/potvrda-prijave"].map(source => ({
+      source,
+      headers: [
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin" },
+        { key: "Cache-Control", value: "private, no-store" }
+      ]
+    }));
+  },
   experimental: { cpus: 3 },
   // Keep the IMAP protocol parser in native Node modules, including during development.
   outputFileTracingIncludes: {

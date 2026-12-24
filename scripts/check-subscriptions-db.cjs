@@ -18,9 +18,7 @@ async function verify(tx) {
   const reject = async (fn, reason) => {
     await assert.rejects(nested.$transaction(fn), reason);
   };
-  const actor = await tx.korisnik.create({ data: {
-    korisnicko_ime: randomUUID(), lozinka_hash: "disabled", aktivan: false, rola: "admin"
-  } });
+  const actor = await require("../tests/helpers/platform-owner.cjs")(tx);
   const direct = await tx.agencija.findFirst({ where: { is_fiscal_direct_container: true, is_deleted: false } })
     ?? await tx.agencija.create({ data: { naziv: "Test DIRECT", is_fiscal_direct_container: true } });
   const target = await tx.agencija.create({ data: { naziv: "Test cilj" } });

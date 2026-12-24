@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 
 import { carrySettlementDetails } from "@/lib/settlements";
@@ -148,17 +149,7 @@ export async function generateOpeningBalance(formData: FormData) {
           where: {
             sifra: openingBalanceJournalType,
             aktivan: true,
-            OR: [
-              {
-                sistemska: true
-              },
-              {
-                agencija_id: user.agencija_id!
-              },
-              {
-                firma_id: firmaId
-              }
-            ]
+            ...journalTypeScope(user.agencija_id!, firmaId)
           },
           select: {
             id: true,

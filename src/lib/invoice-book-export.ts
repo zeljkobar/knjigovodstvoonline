@@ -101,6 +101,7 @@ export function workbookBuffer(
 export function workbookResponse(buffer: Buffer, fileName: string) {
   return new Response(new Uint8Array(buffer), {
     headers: {
+      "Cache-Control": "private, no-store",
       "Content-Disposition": `attachment; filename="${fileName}"`,
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     }

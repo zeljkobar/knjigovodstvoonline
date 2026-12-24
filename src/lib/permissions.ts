@@ -1,3 +1,4 @@
+import { assignmentOn } from "./company-access";
 import { moduleDenied } from "./module-access";
 import { permissionModule, type ModuleCode } from "./module-policy";
 import type { Prisma } from "@prisma/client";
@@ -102,6 +103,7 @@ export async function hasRolePermission(
       where: {
         id: firmaId,
         agencija_id: user.agencija_id,
+        aktivan: true,
         is_deleted: false
       },
       select: {
@@ -119,11 +121,11 @@ export async function hasRolePermission(
   if (firmaId) {
     const firmaPristup = await db.korisnikFirma.findFirst({
       where: {
-        korisnik_id: user.id,
+        ...assignmentOn(user.id),
         firma_id: firmaId,
-        is_deleted: false,
         firma: {
           agencija_id: user.agencija_id,
+          aktivan: true,
           is_deleted: false
         }
       },

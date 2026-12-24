@@ -7,7 +7,7 @@ const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cj
  const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:new Date('2026-01-01'),datum_do:new Date('2026-12-31')}});
  const user=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
  await tx.korisnikFirma.create({data:{firma_id:firm.id,korisnik_id:user.id}});
- const partner=await tx.komitent.create({data:{agencija_id:agency.id,firma_id:firm.id,naziv:'Supplier'}});
+ const partner=await tx.komitent.create({data:{scope:'COMPANY', agencija_id:agency.id,firma_id:firm.id,naziv:'Supplier'}});
  const unit=await tx.jedinicaMjere.create({data:{sifra:randomUUID(),naziv:'Komad',oznaka:'kom'}});
  const warehouse=await tx.magacin.create({data:{agencija_id:agency.id,firma_id:firm.id,sifra:'1',naziv:'Fixture'}});
  const type=await tx.vrstaNaloga.create({data:{agencija_id:agency.id,sifra:randomUUID(),naziv:'Fixture',prefiks:'KAL'}});

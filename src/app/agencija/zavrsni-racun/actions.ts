@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 
 import { redirect } from "next/navigation";
@@ -772,17 +773,7 @@ export async function createFinalClosingJournal(formData: FormData) {
         where: {
           sifra: finalAccountTypeCode,
           aktivan: true,
-          OR: [
-            {
-              sistemska: true
-            },
-            {
-              agencija_id: context.agencijaId
-            },
-            {
-              firma_id: context.firmaId
-            }
-          ]
+          ...journalTypeScope(context.agencijaId, context.firmaId)
         },
         select: {
           id: true,

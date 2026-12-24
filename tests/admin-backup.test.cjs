@@ -36,6 +36,7 @@ test('failed, missing, stale and active copies cannot appear healthy by old meta
 function actions({ denied = false, auditFails = false, transportFails = false, response = 'accepted' } = {}) {
   const calls = [];
   const load = sourceLoader({
+    '@/lib/admin-confirmation': { checkAdminCode: async () => null },
     '@/lib/auth': { requireRole: async role => { calls.push(['auth', role]); if (denied) throw new Error('redirect'); return { id: actorId }; } },
     '@/lib/audit': { auditLog: async value => { calls.push(['audit', value]); if (auditFails) throw new Error('audit unavailable'); } },
     '@/lib/backup-control': { readBackupControl: async () => { calls.push(['read']); if (transportFails) throw new Error('secret raw output'); return fixture(); },

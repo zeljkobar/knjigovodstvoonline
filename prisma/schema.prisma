@@ -34,6 +34,7 @@ enum KomitentScope {
 }
 
 model Agencija {
+  drugiFaktori DrugiFaktor[]
   pojedinacnePonude          PretplataPaket[]
   irmsPrijave IrmsPrijava[]
   irmsSinhronizacije IrmsSinhronizacija[]
@@ -137,6 +138,7 @@ model Agencija {
   @@map("agencije")
 }
 
+/// Jedini aktivni admin bez agencije. Parcijalni indeks i zaštita identiteta u migraciji jedini_admin_platforme.
 model Korisnik {
   tema_paleta String @default("blue")
   tema_rezim String @default("light")
@@ -162,12 +164,15 @@ model Korisnik {
   kreirani_nalozi     Nalog[]
   auditLogovi         AuditLog[]
   pozivnice           Pozivnica[]
+  sesije              KorisnickaSesija[]
+  drugiFaktor         DrugiFaktor?
   prava               KorisnikPravo[]
   aktivnosti          AktivnostDogadjaj[]
   obnovljenePretplate AgencijaPretplata[] @relation("PretplatuObnovio")
   otvorenePosSmjene   PosSmjena[]         @relation("PosSmjenuOtvorio")
   zatvorenePosSmjene  PosSmjena[]         @relation("PosSmjenuZatvorio")
 
+  @@unique([agencija_id, id])
   @@map("korisnici")
 }
 
@@ -223,6 +228,69 @@ model IrmsSinhronizacija {
   @@map("irms_sinhronizacije")
 }
 
+/// Aktivirani faktor administratora platforme je zaštićen okidačem u bazi.
+model DrugiFaktor {
+  agencija_id        String?   @db.Uuid
+  agencija           Agencija? @relation(fields: [agencija_id], references: [id], onDelete: Restrict)
+  korisnik_id        String    @id @db.Uuid
+  korisnik           Korisnik  @relation(fields: [korisnik_id], references: [id], onDelete: Cascade)
+  tajna_sifrovana    String
+  aktivirano_at      DateTime?
+  priprema_sesija    String?
+  priprema_istice_at DateTime?
+  zadnji_korak       Int?
+  rezervni_kodovi    String[]  @default([])
+  provjere           ProvjeraPrijave[]
+  uredjaji           PouzdaniUredjaj[]
+
+  @@index([agencija_id])
+  @@map("korisnik_2fa")
+}
+
+model ProvjeraPrijave {
+  token_hash  String      @id
+  korisnik_id String      @db.Uuid
+  faktor      DrugiFaktor @relation(fields: [korisnik_id], references: [korisnik_id], onDelete: Cascade)
+  expires_at  DateTime
+
+  @@index([korisnik_id])
+  @@map("provjere_prijave")
+}
+
+model PouzdaniUredjaj {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  korisnik_id String      @db.Uuid
+  faktor      DrugiFaktor @relation(fields: [korisnik_id], references: [korisnik_id], onDelete: Cascade)
+  token_hash  String      @unique
+  opis        String
+  expires_at  DateTime
+
+  @@index([korisnik_id])
+  @@map("pouzdani_uredjaji")
+}
+
+model KorisnickaSesija {
+  id          String   @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  opis        String   @default("Preglednik")
+  token_hash  String   @id
+  korisnik_id String   @db.Uuid
+  korisnik    Korisnik @relation(fields: [korisnik_id], references: [id], onDelete: Cascade)
+  expires_at  DateTime
+
+  @@index([korisnik_id])
+  @@index([expires_at])
+  @@map("korisnicke_sesije")
+}
+
+model PokusajiPrijave {
+  kljuc      String   @id
+  broj       Int
+  expires_at DateTime
+
+  @@index([expires_at])
+  @@map("pokusaji_prijave")
+}
+
 model Pozivnica {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   korisnik_id    String    @db.Uuid
@@ -232,6 +300,7 @@ model Pozivnica {
   iskorisceno_at DateTime?
   created_at     DateTime  @default(now())
 
+  @@index([korisnik_id, created_at])
   @@map("pozivnice")
 }
 
@@ -495,6 +564,7 @@ model FirmaBankovniRacun {
 
   @@unique([firma_id, broj_racuna])
   @@index([agencija_id, firma_id])
+  @@unique([id, firma_id])
   @@map("firma_bankovni_racuni")
 }
 
@@ -570,6 +640,8 @@ model FirmaUgovor {
 }
 
 model KorisnikFirma {
+  /// Derived by PostgreSQL. Only deleted assignments have no active agency.
+  agencija_pristupa_id String? @db.Uuid
   fiscal_portal_enabled Boolean @default(false)
   fiscal_portal_permissions String[] @default([])
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -896,6 +968,7 @@ model PoslovnaGodina {
   osPromjene                    OsPromjena[]
 
   @@unique([firma_id, godina])
+  @@unique([id, firma_id])
   @@map("poslovne_godine")
 }
 
@@ -1104,6 +1177,7 @@ model FirmaKonto {
   osParametarTrosak         OsParametar[]                  @relation("OsParametarKontoTroska")
 
   @@unique([firma_id, sifra])
+  @@unique([id, firma_id])
   @@map("firma_konta")
 }
 
@@ -1156,6 +1230,7 @@ model RacunVrsta {
   @@unique([firma_id, dokument_tip, sifra])
   @@index([agencija_id, firma_id, dokument_tip, aktivna])
   @@index([vrsta_naloga_id])
+  @@unique([id, firma_id])
   @@map("racun_vrste")
 }
 
@@ -1245,6 +1320,7 @@ model GrupaArtikla {
   @@unique([firma_id, sifra])
   @@index([agencija_id, firma_id, aktivna, is_deleted])
   @@index([firma_id, naziv])
+  @@unique([id, firma_id])
   @@map("grupe_artikala")
 }
 
@@ -1290,6 +1366,7 @@ model PoslovnaJedinica {
   @@unique([firma_id, sifra])
   @@index([agencija_id, firma_id, aktivna, is_deleted])
   @@index([firma_id, naziv])
+  @@unique([id, firma_id])
   @@map("poslovne_jedinice")
 }
 
@@ -1332,6 +1409,7 @@ model Magacin {
   @@index([agencija_id, firma_id, aktivan, is_deleted])
   @@index([firma_id, naziv])
   @@index([poslovna_jedinica_id])
+  @@unique([id, firma_id])
   @@map("magacini")
 }
 
@@ -1382,6 +1460,7 @@ model Artikal {
   @@index([grupa_artikla_id])
   @@index([jedinica_mjere_id])
   @@index([pdv_stopa_id])
+  @@unique([id, firma_id])
   @@map("artikli")
 }
 
@@ -1489,6 +1568,7 @@ model Kalkulacija {
   @@index([poslovna_jedinica_id, datum_kalkulacije])
   @@index([dobavljac_id, broj_racuna_dobavljaca])
   @@index([firma_id, fiscal_iic, fiscal_seller_tin, fiscal_datetime])
+  @@unique([id, firma_id])
   @@map("kalkulacije")
 }
 
@@ -2098,6 +2178,7 @@ model KufEntry {
   @@index([firma_id, poslovna_godina_id, vat_transaction_type])
   @@index([firma_id, poslovna_godina_id, posting_mode, posting_status])
   @@index([poslovna_jedinica_id, invoice_date])
+  @@unique([id, firma_id])
   @@map("kuf_entries")
 }
 
@@ -2132,6 +2213,7 @@ model KufBook {
   @@index([agencija_id, firma_id, poslovna_godina_id, status])
   @@index([racun_vrsta_id])
   @@index([firma_id, poslovna_godina_id, mjesec])
+  @@unique([id, firma_id])
   @@map("kuf_books")
 }
 
@@ -2232,6 +2314,7 @@ model KifEntry {
   @@index([firma_id, poslovna_godina_id, vat_transaction_type])
   @@index([firma_id, poslovna_godina_id, posting_mode, posting_status])
   @@index([poslovna_jedinica_id, invoice_date])
+  @@unique([id, firma_id])
   @@map("kif_entries")
 }
 
@@ -2328,6 +2411,7 @@ model FiskalniIzlazniRacun {
   @@index([original_invoice_id])
   @@index([poslovna_jedinica_id, datum_racuna])
   @@index([avansni_racun_id], map: "fiskalni_racun_avans_idx")
+  @@unique([id, firma_id])
   @@map("fiskalni_izlazni_racuni")
 }
 
@@ -2457,6 +2541,7 @@ model PosKifBatch {
 
   @@index([firma_id, aggregation_mode, period_from, period_to])
   @@index([agencija_id, firma_id, poslovna_godina_id, status])
+  @@unique([id, firma_id])
   @@map("pos_kif_batches")
 }
 
@@ -2624,6 +2709,7 @@ model KifBook {
   @@index([agencija_id, firma_id, poslovna_godina_id, status])
   @@index([racun_vrsta_id])
   @@index([firma_id, poslovna_godina_id, mjesec])
+  @@unique([id, firma_id])
   @@map("kif_books")
 }
 
@@ -2662,6 +2748,7 @@ model KifPazarPayment {
   @@map("kif_pazar_payments")
 }
 
+/// Migration 164 enforces exclusive system, agency or company ownership and scoped references in PostgreSQL.
 model VrstaNaloga {
   id                    String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id           String?                       @db.Uuid
@@ -2738,6 +2825,7 @@ model Nalog {
   @@unique([firma_id, poslovna_godina_id, vrsta_naloga_id, broj])
   @@index([agencija_id, firma_id, poslovna_godina_id, status])
   @@index([poslovna_jedinica_id, datum])
+  @@unique([id, firma_id])
   @@map("nalozi")
 }
 
@@ -2771,6 +2859,7 @@ model OsKategorija {
 
   @@unique([firma_id, sifra])
   @@index([agencija_id, firma_id, aktivna, is_deleted])
+  @@unique([id, firma_id])
   @@map("os_kategorije")
 }
 
@@ -2816,6 +2905,7 @@ model OsnovnoSredstvo {
   @@unique([firma_id, inventarski_broj])
   @@index([agencija_id, firma_id, status, is_deleted])
   @@index([firma_id, kategorija_id, naziv])
+  @@unique([id, firma_id])
   @@map("osnovna_sredstva")
 }
 
@@ -2860,6 +2950,7 @@ model OsParametar {
 
   @@unique([sredstvo_id, vazi_od])
   @@index([agencija_id, firma_id, vazi_od])
+  @@unique([id, firma_id])
   @@map("os_parametri")
 }
 
@@ -2900,6 +2991,7 @@ model OsPromjena {
 
   @@index([agencija_id, firma_id, poslovna_godina_id, status, datum])
   @@index([sredstvo_id, datum, status, is_deleted])
+  @@unique([id, firma_id])
   @@map("os_promjene")
 }
 
@@ -2983,6 +3075,7 @@ model BankStatement {
   @@index([agencija_id, firma_id, poslovna_godina_id, status])
   @@index([poslovna_jedinica_id, statement_date])
   @@unique([firma_id, sadrzaj_hash])
+  @@unique([id, firma_id])
   @@map("bank_statements")
 }
 
@@ -3177,6 +3270,7 @@ model PdvPeriod {
 
   @@unique([firma_id, poslovna_godina_id, mjesec])
   @@index([agencija_id, firma_id, poslovna_godina_id, status])
+  @@unique([id, firma_id])
   @@map("pdv_periodi")
 }
 
@@ -3682,6 +3776,7 @@ model PlateRadnik {
 
   @@index([agencija_id, firma_id, aktivan, is_deleted])
   @@index([agencija_id, firma_id, prezime, ime])
+  @@unique([id, firma_id])
   @@map("plate_radnici")
 }
 
@@ -3829,6 +3924,7 @@ model PlateObracun {
   @@unique([nalog_id])
   @@index([agencija_id, firma_id, poslovna_godina_id, status])
   @@index([poslovna_jedinica_id, datum_obracuna])
+  @@unique([id, firma_id])
   @@map("plate_obracuni")
 }
 
@@ -3856,6 +3952,7 @@ model PlateObracunRadnik {
 
   @@unique([obracun_id, radnik_id])
   @@index([agencija_id, firma_id, obracun_id])
+  @@unique([id, firma_id])
   @@map("plate_obracun_radnici")
 }
 
@@ -3953,7 +4050,9 @@ model StavkaNaloga {
   @@map("stavke_naloga")
 }
 
+/// Okidač čuva istoriju autentifikacije i administracije bez veze sa firmom.
 model AuditLog {
+  adminObavjestenje AdminObavjestenje?
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   korisnik_id      String?   @db.Uuid
   korisnik         Korisnik? @relation(fields: [korisnik_id], references: [id])
@@ -3977,6 +4076,21 @@ model AuditLog {
   @@index([firma_id, created_at])
   @@index([modul, akcija])
   @@map("audit_log")
+}
+
+model AdminObavjestenje {
+  audit_id          String    @id @db.Uuid
+  audit             AuditLog  @relation(fields: [audit_id], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  status            String
+  primalac_hash     String?
+  pokusaji          Int       @default(0)
+  naredni_pokusaj   DateTime  @default(now())
+  poslato_at        DateTime?
+  created_at        DateTime  @default(now())
+
+  @@index([status, naredni_pokusaj])
+  @@index([created_at])
+  @@map("admin_obavjestenja")
 }
 
 model AgencijaMailNalog {
@@ -4088,6 +4202,7 @@ model OsObracun {
   pokrica OsObracunPokrice[]
   @@unique([firma_id, poslovna_godina_id, period_od, period_do])
   @@index([agencija_id, firma_id, poslovna_godina_id])
+  @@unique([id, firma_id])
   @@map("os_obracuni")
 }
 model OsObracunStavka {
@@ -4149,6 +4264,7 @@ model OsPoreskaGodina {
   updated_by String @db.Uuid
   obracuni OsPoreskiObracun[] @relation("PoreskaGodinaObracuni")
   @@index([agencija_id, firma_id])
+  @@unique([id, firma_id])
   @@map("os_poreske_godine")
 }
 model OsPoreskiObracun {
@@ -4173,6 +4289,7 @@ model OsPoreskiObracun {
   potvrdjen_by String? @db.Uuid
   @@unique([poslovna_godina_id, revizija])
   @@index([agencija_id, firma_id, poslovna_godina_id])
+  @@unique([id, firma_id])
   @@map("os_poreski_obracuni")
 }
 
@@ -4519,6 +4636,7 @@ model PrimljeniDokument {
   @@unique([drive_id, naziv_u_oblaku])
   @@index([agencija_id, firma_id, poslovna_godina_id, status])
   @@index([kuf_entry_id])
+  @@unique([id, firma_id])
   @@map("primljeni_dokumenti")
 }
 

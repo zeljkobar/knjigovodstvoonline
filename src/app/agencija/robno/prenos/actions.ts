@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
@@ -574,11 +575,7 @@ export async function postInventoryTransfer(formData: FormData) {
           where: {
             sifra: "WAREHOUSE_TRANSFER",
             aktivan: true,
-            OR: [
-              { sistemska: true },
-              { agencija_id: context.agencijaId },
-              { firma_id: firmaId }
-            ]
+            ...journalTypeScope(context.agencijaId, firmaId)
           },
           select: { id: true, prefiks: true }
         })

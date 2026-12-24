@@ -46,7 +46,11 @@ async function seedPermissionsIfMissing({ agencijaId, korisnikId, firmaId, actio
 }
 
 async function main() {
-  const lozinkaHash = await bcrypt.hash("test1234", 12);
+  const demoPassword = process.env.DEMO_SEED_PASSWORD;
+  if (!demoPassword || [...demoPassword.trim()].length < 16 || Buffer.byteLength(demoPassword) > 72) {
+    throw Error("Za demo naloge postavite DEMO_SEED_PASSWORD od najmanje 16 znakova i najviše 72 bajta.");
+  }
+  const lozinkaHash = await bcrypt.hash(demoPassword, 12);
 
   const agencija = await prisma.agencija.upsert({
     where: {
@@ -75,30 +79,13 @@ async function main() {
     }
   });
 
-  const admin = await prisma.korisnik.upsert({
-    where: {
-      korisnicko_ime: "admin"
-    },
-    update: {
-      lozinka_hash: lozinkaHash,
-      aktivan: true
-    },
-    create: {
-      korisnicko_ime: "admin",
-      lozinka_hash: lozinkaHash,
-      rola: "admin"
-    }
-  });
+  if (firma.agencija_id !== agencija.id) throw Error("Pogrešna demo firma.");
 
   const agencijskiKorisnik = await prisma.korisnik.upsert({
     where: {
       korisnicko_ime: "agencija"
     },
-    update: {
-      lozinka_hash: lozinkaHash,
-      aktivan: true,
-      agencija_id: agencija.id
-    },
+    update: {},
     create: {
       korisnicko_ime: "agencija",
       lozinka_hash: lozinkaHash,
@@ -111,11 +98,7 @@ async function main() {
     where: {
       korisnicko_ime: "radnik"
     },
-    update: {
-      lozinka_hash: lozinkaHash,
-      aktivan: true,
-      agencija_id: agencija.id
-    },
+    update: {},
     create: {
       korisnicko_ime: "radnik",
       lozinka_hash: lozinkaHash,
@@ -128,11 +111,7 @@ async function main() {
     where: {
       korisnicko_ime: "klijent"
     },
-    update: {
-      lozinka_hash: lozinkaHash,
-      aktivan: true,
-      agencija_id: agencija.id
-    },
+    update: {},
     create: {
       korisnicko_ime: "klijent",
       lozinka_hash: lozinkaHash,
@@ -140,6 +119,12 @@ async function main() {
       agencija_id: agencija.id
     }
   });
+
+  for (const [user, role] of [[agencijskiKorisnik, "admin_agencije"], [radnikAgencije, "korisnik_agencije"], [klijent, "klijent"]]) {
+    if (user.agencija_id !== agencija.id || user.rola !== role || user.is_deleted) {
+      throw Error("Demo korisnik već pripada drugom kontekstu.");
+    }
+  }
 
   await prisma.korisnikFirma.upsert({
     where: {
@@ -197,11 +182,7 @@ async function main() {
     actions: ["view"]
   });
 
-  console.log("Seed korisnici su spremni:");
-  console.log(`- ${admin.korisnicko_ime} / test1234`);
-  console.log("- agencija / test1234");
-  console.log("- radnik / test1234");
-  console.log("- klijent / test1234");
+  console.log("Demo korisnici su spremni.");
 }
 
 main()

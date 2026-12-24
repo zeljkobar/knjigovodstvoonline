@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import "server-only";
 import { manualBankAllocationsValid } from "./bank-manual-journal";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
@@ -69,10 +70,7 @@ export async function replacementOptions() {
     const [baseAccounts, companyAccounts, journalTypes] = await Promise.all([
       tx.konto.findMany({ where: { tip_konta: "analiticko" }, orderBy: { sifra: "asc" } }),
       tx.firmaKonto.findMany({ where: { firma_id: actor.companyId }, orderBy: { sifra: "asc" } }),
-      tx.vrstaNaloga.findMany({ where: { OR: [
-        { agencija_id: null, firma_id: null }, { agencija_id: actor.agencyId, firma_id: null },
-        { agencija_id: actor.agencyId, firma_id: actor.companyId }
-      ] }, orderBy: { naziv: "asc" }, select: { id: true, naziv: true, prefiks: true } })
+      tx.vrstaNaloga.findMany({ where: { ...journalTypeScope(actor.agencyId, actor.companyId) }, orderBy: { naziv: "asc" }, select: { id: true, naziv: true, prefiks: true } })
     ]);
     const accounts = new Map(baseAccounts.map(a => [a.sifra, { code: a.sifra, name: a.naziv, active: a.aktivan }]));
     for (const account of companyAccounts) accounts.set(account.sifra, { code: account.sifra, name: account.naziv,
@@ -127,10 +125,7 @@ async function replacementSnapshot(tx: Prisma.TransactionClient, actor: Actor, f
   const dateFrom = parseDate(filter.dateFrom), dateTo = parseDate(filter.dateTo);
   if ((dateFrom && (dateFrom < year.datum_od || dateFrom > year.datum_do)) ||
       (dateTo && (dateTo < year.datum_od || dateTo > year.datum_do))) fail("Period mora biti unutar aktivne poslovne godine.");
-  const type = await tx.vrstaNaloga.findFirst({ where: { id: filter.journalTypeId, OR: [
-    { agencija_id: null, firma_id: null }, { agencija_id: actor.agencyId, firma_id: null },
-    { agencija_id: actor.agencyId, firma_id: actor.companyId }
-  ] } });
+  const type = await tx.vrstaNaloga.findFirst({ where: { id: filter.journalTypeId, ...journalTypeScope(actor.agencyId, actor.companyId) } });
   if (!type) fail("Vrsta naloga nije dostupna ovoj firmi.");
   const source = await tx.firmaKonto.findUnique({ where: { firma_id_sifra: { firma_id: actor.companyId, sifra: filter.from } } });
   if (!source) fail("Trenutni konto nema knjiženja u kontnom planu aktivne firme.");

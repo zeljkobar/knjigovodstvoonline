@@ -1,4 +1,5 @@
 "use server";
+import { requireAdminCode } from "@/lib/admin-confirmation";
 
 import { CapacityError, withCapacity } from "@/lib/agency-capacity";
 
@@ -9,11 +10,13 @@ import mysql from "mysql2/promise";
 import { redirect } from "next/navigation";
 import { protectedCompanies } from "@/lib/fiscal-license-admin";
 import { auditLog, auditLogInTransaction } from "@/lib/audit";
+import { accessRequestMetadata } from "@/lib/rate-limit";
 import { requireRole } from "@/lib/auth";
 import { sendInvitationEmail } from "@/lib/email";
 import {
   createInvitationToken,
-  createInvitationUrl
+  createInvitationUrl,
+  replaceInvitation
 } from "@/lib/invitations";
 import { prisma } from "@/lib/prisma";
 
@@ -23,6 +26,7 @@ function value(formData: FormData, key: string) {
 
 export async function createAgencija(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "createAgencija");
 
   const naziv = value(formData, "naziv");
 
@@ -70,6 +74,7 @@ export async function createAgencija(formData: FormData) {
 
 export async function toggleAgencija(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "toggleAgencija");
 
   const id = value(formData, "id");
   const aktivan = value(formData, "aktivan") === "true";
@@ -101,6 +106,7 @@ export async function toggleAgencija(formData: FormData) {
 
 export async function createAgencijskiKorisnik(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "createAgencijskiKorisnik");
 
   const korisnickoIme = value(formData, "korisnicko_ime");
   const email = value(formData, "email");
@@ -182,6 +188,7 @@ export async function createAgencijskiKorisnik(formData: FormData) {
 
 export async function resendAgencijskiPoziv(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "resendAgencijskiPoziv");
 
   const id = value(formData, "id");
 
@@ -195,10 +202,10 @@ export async function resendAgencijskiPoziv(formData: FormData) {
   const korisnik = await prisma.korisnik.findFirst({
     where: {
       id,
-      rola: "admin_agencije"
+      rola: "admin_agencije", agencija: { is_fiscal_direct_container: false }
     },
     select: {
-      id: true,
+      id: true, rola: true,
       korisnicko_ime: true,
       email: true,
       agencija_id: true
@@ -209,24 +216,17 @@ export async function resendAgencijskiPoziv(formData: FormData) {
     redirect("/admin/agencijski-korisnici?poruka=email_nedostaje");
   }
 
-  await prisma.pozivnica.create({
-    data: {
-      korisnik_id: korisnik.id,
-      token_hash: tokenHash,
-      expires_at: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7)
-    }
+  const metadata = await accessRequestMetadata();
+  const renewed = await prisma.$transaction(async tx => {
+    if (!await replaceInvitation(tx, korisnik, tokenHash)) return false;
+    await auditLogInTransaction(tx, {
+      korisnikId: admin.id, agencijaId: korisnik.agencija_id, modul: "admin.korisnici",
+      akcija: "resend_invitation", tipEntiteta: "Korisnik", entitetId: korisnik.id,
+      upisiAktivnost: false
+    }, metadata);
+    return true;
   });
-
-  await auditLog({
-    korisnikId: admin.id,
-    agencijaId: korisnik.agencija_id,
-    modul: "admin.korisnici",
-    akcija: "resend_invitation",
-    tipEntiteta: "Korisnik",
-    entitetId: korisnik.id,
-    napomena: "Ponovo poslata pozivnica adminu agencije",
-    upisiAktivnost: false
-  });
+  if (!renewed) redirect("/admin/agencijski-korisnici?poruka=pozivnica_odbijena");
 
   try {
     await sendInvitationEmail({
@@ -244,6 +244,7 @@ export async function resendAgencijskiPoziv(formData: FormData) {
 
 export async function toggleKorisnik(formData: FormData) {
   const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, formData, "toggleKorisnik");
 
   const id = value(formData, "id");
   const aktivan = value(formData, "aktivan") === "true";
@@ -515,8 +516,9 @@ function normalizeDate(value: unknown): Date | null {
   return null;
 }
 
-export async function runGlobalPartnerImport(_prev: ImportResult): Promise<ImportResult> {
-  await requireRole("admin");
+export async function runGlobalPartnerImport(_prev: ImportResult, form: FormData): Promise<ImportResult> {
+  const admin = await requireRole("admin");
+  await requireAdminCode(admin.id, form, "runGlobalPartnerImport");
 
   const pool = await mysql.createPool({
     host: process.env.OLD_MYSQL_HOST ?? "localhost",

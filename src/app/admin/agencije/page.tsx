@@ -1,3 +1,5 @@
+import { AdminCode } from "@/components/account-security/AdminCode";
+import { requireRole } from "@/lib/auth";
 import { countedFirms, countedUsers } from "@/lib/agency-capacity";
 import { podgoricaBusinessDate } from "@/lib/subscription-policy";
 import Link from "next/link";
@@ -22,6 +24,7 @@ const poruke: Record<string, string> = {
 };
 
 export default async function AgencijePage({ searchParams }: AgencijePageProps) {
+  await requireRole("admin");
   const params = await searchParams;
   const message = params?.poruka ? poruke[params.poruka] : null;
   const currentPage = Math.max(1, parseInt(params?.stranica ?? "1"));
@@ -100,7 +103,7 @@ export default async function AgencijePage({ searchParams }: AgencijePageProps) 
             <span>Email</span>
             <input name="email" type="email" />
           </label>
-          <button type="submit">Sacuvaj agenciju</button>
+          <AdminCode /><button type="submit">Sacuvaj agenciju</button>
         </form>
       </section>
 
@@ -149,7 +152,7 @@ export default async function AgencijePage({ searchParams }: AgencijePageProps) 
                         type="hidden"
                         value={String(!agencija.aktivan)}
                       />
-                      <button className="table-button" type="submit">
+                      <AdminCode /><button className="table-button" type="submit">
                         {agencija.aktivan ? "Deaktiviraj" : "Aktiviraj"}
                       </button>
                     </form>}

@@ -9,9 +9,10 @@ type PostaviLozinkuPageProps = {
 
 const errorMessages: Record<string, string> = {
   token: "Link za postavljanje lozinke nije ispravan.",
+  duga: "Lozinka može imati najviše 72 bajta. Slova sa kvačicama i neki simboli zauzimaju više bajtova.",
   kratka: "Lozinka mora imati najmanje 8 karaktera.",
   nepoklapanje: "Lozinka i potvrda lozinke se ne poklapaju.",
-  nevalidan: "Pozivnica je istekla ili je vec iskoriscena."
+  nevalidan: "Pozivnica više ne važi. Koristite posljednji poslati link ili se obratite administratoru."
 };
 
 export default async function PostaviLozinkuPage({

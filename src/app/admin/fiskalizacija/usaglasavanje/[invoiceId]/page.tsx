@@ -1,3 +1,4 @@
+import { AdminCode } from "@/components/account-security/AdminCode";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { prepareFiscalEnvironmentRepair, FiscalEnvironmentRepairError } from "@/lib/fiscal-environment-repair";
@@ -21,7 +22,7 @@ export default async function EnvironmentRepairPage({ params, searchParams }: { 
       {plan.reasons.length ? <><h4>Dopuna nije dozvoljena</h4><ul>{plan.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul></> : <form action={confirmMissingFiscalEnvironment}>
         <input type="hidden" name="invoiceId" value={plan.local.id}/><input type="hidden" name="version" value={plan.local.updated_at.toISOString()}/>
         <label><input type="checkbox" name="confirmation" value="CONFIRM_ENVIRONMENT" required/> Potvrđujem dopunu nedostajućeg okruženja prema ovom API računu.</label>
-        <button className="primary-button" type="submit">Potvrdi okruženje</button>
+        <AdminCode /><button className="primary-button" type="submit">Potvrdi okruženje</button>
       </form>}
     </section> : null}
   </div>;

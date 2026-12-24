@@ -1,5 +1,7 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
+
 import { requireAccountingWrite } from "@/lib/accounting-write";
 
 import { mutatePdv, PdvFlowError, type PdvOperation } from "@/lib/pdv-period-flow";
@@ -201,6 +203,12 @@ export async function savePdvSettings(formData: FormData) {
   const directions = formData.getAll("smjer").map((item) => String(item).toUpperCase());
   const accountIds = formData.getAll("konto_id").map((item) => String(item));
 
+  const journalTypeId = nullableId(formData, "vrsta_naloga_id");
+  if (journalTypeId && !await prisma.vrstaNaloga.findFirst({
+    where: { id: journalTypeId, aktivan: true, ...journalTypeScope(context.agencijaId, context.firma.id) },
+    select: { id: true }
+  })) redirectPdv("/agencija/pdv/podesavanja", "vrsta_nedostupna");
+
   const settings = await prisma.pdvPodesavanja.upsert({
     where: {
       firma_id_poslovna_godina_id: {
@@ -209,7 +217,7 @@ export async function savePdvSettings(formData: FormData) {
       }
     },
     update: {
-      vrsta_naloga_id: nullableId(formData, "vrsta_naloga_id"),
+      vrsta_naloga_id: journalTypeId,
       opis_naloga: value(formData, "opis_naloga") || "PDV prijava za period {period}",
       updated_by: context.user.id
     },
@@ -217,7 +225,7 @@ export async function savePdvSettings(formData: FormData) {
       agencija_id: context.agencijaId,
       firma_id: context.firma.id,
       poslovna_godina_id: context.poslovnaGodina.id,
-      vrsta_naloga_id: nullableId(formData, "vrsta_naloga_id"),
+      vrsta_naloga_id: journalTypeId,
       opis_naloga: value(formData, "opis_naloga") || "PDV prijava za period {period}",
       created_by: context.user.id,
       updated_by: context.user.id

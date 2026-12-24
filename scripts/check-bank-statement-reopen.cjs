@@ -18,7 +18,7 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
  const year=await tx.poslovnaGodina.create({data:{firma_id:company.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
  const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
- const partner=await tx.komitent.create({data:{agencija_id:agency.id,firma_id:company.id,naziv:'Partner'}});
+ const partner=await tx.komitent.create({data:{scope:'COMPANY', agencija_id:agency.id,firma_id:company.id,naziv:'Partner'}});
  const type=await tx.vrstaNaloga.findFirst({where:{sifra:'BANK_STATEMENT',aktivan:true}})||await tx.vrstaNaloga.create({data:{sifra:'BANK_STATEMENT',naziv:'Izvodi',prefiks:'IZV',sistemska:true}});
  const accounts={};for(const code of ['2410','2020','2021','4330'])accounts[code]=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:code,naziv:'Fixture '+code,tip_konta:'analiticko',analitika_obavezna:code!=='2410'}});
  const bank=await tx.firmaBankovniRacun.create({data:{agencija_id:agency.id,firma_id:company.id,broj_racuna:'530-12345-67',naziv_banke:'Fixture bank'}});
@@ -114,7 +114,7 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
  assert.match(await reply(service.updateBankStatementLines,compact),/stavke_sacuvane/);
  assert.equal((await tx.bankStatementLine.findUniqueOrThrow({where:{id:cbcgLines[0].id}})).partner_id,partner.id);
  assert.deepEqual(await tx.bankStatementLine.findUniqueOrThrow({where:{id:cbcgLines[1].id}}),cbcgLines[1]);
- assert.equal((await tx.partnerBankAccount.findFirstOrThrow({where:{agencija_id:agency.id,normalized_account_number:'5301910913'}})).partner_id,partner.id);
+ assert.equal((await tx.partnerBankAccount.findFirstOrThrow({where:{agencija_id:agency.id,firma_id:company.id,normalized_account_number:'5301910913'}})).partner_id,partner.id);
  assert.match(await reply(service.updateBankStatementLines,compact),/izvod_promijenjen/);
  html=renderToStaticMarkup(await page({searchParams:Promise.resolve({izvod:cbcgStatement.id})}));assert.doesNotMatch(html,/>CBCG<\/button>/);
  await tx.bankStatementLine.update({where:{id:cbcgLines[0].id},data:{partner_id:null,posting_status:'NEEDS_REVIEW'}});

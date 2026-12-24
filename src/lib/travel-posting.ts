@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import { Prisma } from "@prisma/client";
 import { TravelError, type TravelData, type TravelPostingScheme } from "./travel-orders";
 
@@ -15,7 +16,7 @@ export async function travelPostingAccount(tx: Prisma.TransactionClient, firmaId
 }
 export async function travelJournalType(tx: Prisma.TransactionClient, id: string, agencyId: string, firmaId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw new TravelError("Izaberite vrstu naloga za knjiženje.");
-  const type = await tx.vrstaNaloga.findFirst({ where: { id, aktivan: true, NOT: { sifra: "OPENING_BALANCE" }, OR: [{ sistemska: true }, { agencija_id: agencyId, firma_id: null }, { agencija_id: agencyId, firma_id: firmaId }] } });
+  const type = await tx.vrstaNaloga.findFirst({ where: { id, aktivan: true, NOT: { sifra: "OPENING_BALANCE" }, ...journalTypeScope(agencyId, firmaId) } });
   if (!type) throw new TravelError("Vrsta naloga nije dostupna.");
   return type;
 }

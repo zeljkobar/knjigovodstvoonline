@@ -1,3 +1,4 @@
+import { AdminCode } from "@/components/account-security/AdminCode";
 import Link from "next/link";
 import {requireRole} from "@/lib/auth";
 import { fiscalEnvironmentLabel, fiscalOnboardingLabel } from "@/lib/fiscal-admin-status";
@@ -8,6 +9,7 @@ import { FiscalClientActivationForm } from "@/components/FiscalClientActivationF
 type Props = { searchParams?: Promise<{ poruka?: string }> };
 
 const messages: Record<string, string> = {
+  POZIVNICA_ODBIJENA: "Provjerite da li su nalog i agencija aktivni i da li je e-mail adresa ažurna.",
   KLIJENT_OBAVEZNA_POLJA: "Izaberite način saradnje i unesite naziv firme i PIB. Agencija je obavezna samo za klijenta agencije.",
   PRISTUP_OBAVEZNA_POLJA: "Za pristup klijenta unesite i korisničko ime i e-mail.",
   AGENCIJA_NIJE_PRONADJENA: "Izabrana agencija nije pronađena.",
@@ -74,7 +76,7 @@ export default async function FiscalClientsPage({ searchParams }: Props) {
       <div className="panel-header"><h3>Zahtjevi za povezivanje sa agencijom</h3><span>{transferRequests.length}</span></div>
       <div className="table-wrap"><table><thead><tr><th>Firma</th><th>Datum početka</th><th>Ciljna agencija</th><th>Akcija</th></tr></thead><tbody>{transferRequests.map((request) => {
         const agency = agencies.find((item) => item.id === request.target_agencija_id);
-        return <tr key={request.id}><td><strong>{request.firma.naziv}</strong><small>PIB {request.firma.pib ?? "—"}</small></td><td>{request.accounting_start_date.toLocaleDateString("sr-Latn-ME")}</td><td>{agency?.naziv ?? "Nepoznata agencija"}</td><td><div className="table-actions"><form action={approveFiscalCompanyAgencyTransfer}><input type="hidden" name="request_id" value={request.id} /><button type="submit">Odobri</button></form><form action={rejectFiscalCompanyAgencyTransfer}><input type="hidden" name="request_id" value={request.id} /><input name="reason" placeholder="Razlog odbijanja" /><button className="danger-button" type="submit">Odbij</button></form></div></td></tr>;
+        return <tr key={request.id}><td><strong>{request.firma.naziv}</strong><small>PIB {request.firma.pib ?? "—"}</small></td><td>{request.accounting_start_date.toLocaleDateString("sr-Latn-ME")}</td><td>{agency?.naziv ?? "Nepoznata agencija"}</td><td><div className="table-actions"><form action={approveFiscalCompanyAgencyTransfer}><input type="hidden" name="request_id" value={request.id} /><AdminCode /><button type="submit">Odobri</button></form><form action={rejectFiscalCompanyAgencyTransfer}><input type="hidden" name="request_id" value={request.id} /><input name="reason" placeholder="Razlog odbijanja" /><AdminCode /><button className="danger-button" type="submit">Odbij</button></form></div></td></tr>;
       })}</tbody></table></div>
     </section> : null}
 

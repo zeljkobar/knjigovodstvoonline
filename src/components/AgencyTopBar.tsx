@@ -28,6 +28,7 @@ type AgencyTopBarProps = {
   blocked?: ModuleCode[];
   userName: string;
   userRole: SessionUser["rola"];
+  showAccountSecurity?: boolean;
   years: Array<{
     id: string;
     godina: number;
@@ -46,6 +47,7 @@ export function AgencyTopBar({
   blocked = [],
   userName,
   userRole,
+  showAccountSecurity = false,
   years
 }: AgencyTopBarProps) {
   const pathname = usePathname();
@@ -92,7 +94,7 @@ export function AgencyTopBar({
   const section = getSectionFromPath(pathname);
   const currentSection = navigation.find((item) => item.section === section);
   const subItems = currentSection
-    ? getSubNavigation(section, userRole, new Set(permissionKeys), blocked)
+    ? getSubNavigation(section, userRole, new Set(permissionKeys), blocked, showAccountSecurity)
     : [];
   const activeSubItem = subItems.find(
     (item) =>

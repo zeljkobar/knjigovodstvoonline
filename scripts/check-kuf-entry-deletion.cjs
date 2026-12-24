@@ -27,7 +27,7 @@ async function response(action,data) {
   const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
   const client=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'klijent'}});
   for(const u of [worker,client]) await tx.korisnikFirma.create({data:{firma_id:firm.id,korisnik_id:u.id}});
-  const partner=await tx.komitent.create({data:{agencija_id:agency.id,firma_id:firm.id,naziv:'Buyer fixture',is_foreign:true}});
+  const partner=await tx.komitent.create({data:{scope:'COMPANY', agencija_id:agency.id,firma_id:firm.id,naziv:'Buyer fixture',is_foreign:true}});
   const type=await tx.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Fixture journal',prefiks:'TEST',agencija_id:agency.id}});
   const accounts={};
   for(const code of ['2010','4300','6000','5000','2600','2700','2410']) accounts[code]=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:code,naziv:'Fixture '+code,tip_konta:'analiticko',analitika_obavezna:code==='2010'||code==='4300'}});

@@ -99,7 +99,7 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_CORPORATE_TAX'),date=s=>new
  await assert.rejects(()=>accountSettings.saveTaxAccountSettings({...config,agencyId:other.id,revision:1}),/Agencija/);
  currentUser=worker;await assert.rejects(()=>accountSettings.saveTaxAccountSettings({...config,revision:1}),/administrator/);currentUser=admin;
  const accounts={};for(const code of ['1000','6000','5510','5540','5599'])accounts[code]=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:code,naziv:code,tip_konta:'analiticko'}});
- const type=await tx.vrstaNaloga.create({data:{sifra:'PD_'+randomUUID().slice(0,8),naziv:'PD QA',prefiks:'PQ'}});
+ const type=await tx.vrstaNaloga.create({data:{sistemska: true, sifra:'PD_'+randomUUID().slice(0,8),naziv:'PD QA',prefiks:'PQ'}});
  let number=0;
  const journal=async(status,typeId=type.id,amount='100000',deleted=false)=>tx.nalog.create({data:{firma_id:company.id,poslovna_godina_id:year.id,vrsta_naloga_id:typeId,broj:++number,datum:year.datum_do,status,is_deleted:deleted,
   stavke:{create:[{konto_id:accounts['1000'].id,duguje:amount,potrazuje:'0',redni_broj:1},{konto_id:accounts['6000'].id,duguje:'0',potrazuje:amount,redni_broj:2}]}}});

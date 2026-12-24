@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminCode } from "@/components/account-security/AdminCode";
 import { useActionState } from "react";
 import { runGlobalPartnerImport, type ImportResult } from "@/app/admin/actions";
 
@@ -18,7 +19,7 @@ export function ImportPartnersButton() {
         mijenjaju — dodaju se samo oni kojih nema (po PIB-u).
       </p>
       <form action={action}>
-        <button className="primary-btn" disabled={isPending} type="submit">
+        <AdminCode /><button className="primary-btn" disabled={isPending} type="submit">
           {isPending ? "Import u toku..." : "Pokreni import"}
         </button>
       </form>

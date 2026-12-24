@@ -1,4 +1,5 @@
 "use server";
+import { checkAdminCode } from "@/lib/admin-confirmation";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -12,6 +13,10 @@ import { CatalogError } from "@/lib/subscription-catalog";
 
 export async function changeSubscription(state: DecisionState, form: FormData): Promise<DecisionState> {
   const admin = await requireRole("admin");
+  if (form.get("intent") === "confirm") {
+    const error = await checkAdminCode(admin.id, form, "changeSubscription");
+    if (error) return { error };
+  }
   const agency = String(form.get("agency"));
   try {
     const result = await rawPrisma.$transaction(async tx => {

@@ -33,7 +33,7 @@ const db=new PrismaClient(),rollback=new Error('THEME_ROLLBACK');
  mocks['@/lib/audit']={auditLogInTransaction:async()=>{throw Error('AUDIT_FAILURE');}};
  await assert.rejects(()=>sourceLoader(mocks)('src/app/tema/actions.ts').saveTheme('green','light'),/AUDIT_FAILURE/);
  assert.equal((await tx.korisnik.findUniqueOrThrow({where:{id:user.id}})).tema_paleta,prior.tema_paleta);
- actor=await tx.korisnik.create({data:{korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin'}});
+ actor=await require("../tests/helpers/platform-owner.cjs")(tx);
  assert.equal((await saveTheme('graphite','dark')).ok,true);
  const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Theme purge fixture'}});
  await tx.korisnikFirma.create({data:{korisnik_id:user.id,firma_id:firm.id}});

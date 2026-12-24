@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminCode } from "@/components/account-security/AdminCode";
 import { useActionState, useState, type ReactNode } from "react";
 import { updateCatalog } from "./actions";
 import styles from "./catalog.module.css";
@@ -14,7 +15,7 @@ export function CatalogForm({ operation, label, children, compact = false }: {
     {children}
     <div className={compact ? undefined : styles.footer}>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      <button className={compact ? styles.secondary : styles.button} disabled={pending} type="submit">
+      <AdminCode /><button className={compact ? styles.secondary : styles.button} disabled={pending} type="submit">
         {pending ? "Čuvanje…" : label}
       </button>
     </div>

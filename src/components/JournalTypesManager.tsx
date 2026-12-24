@@ -1,3 +1,4 @@
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { createJournalType } from "@/app/agencija/nalozi/actions";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -43,11 +44,7 @@ export async function JournalTypesManager({
   const firmIds = firme.map((firma) => firma.id);
   const vrste = await prisma.vrstaNaloga.findMany({
     where: {
-      OR: [
-        { sistemska: true },
-        { agencija_id: user.agencija_id },
-        { firma_id: { in: firmIds } }
-      ]
+      ...journalTypeScope(user.agencija_id, firmIds)
     },
     orderBy: [{ sistemska: "desc" }, { naziv: "asc" }],
     select: {

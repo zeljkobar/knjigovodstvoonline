@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import { postBankSettlements } from "./bank-settlements";
 import "server-only";
 import type { Prisma } from "@prisma/client";
@@ -159,7 +160,7 @@ export async function saveManualBankJournal(actor: ManualBankActor, form: FormDa
     let journalId = current.journal?.id;
     if (!journalId) {
       const setting = await effectiveBankSetting(tx, actor.companyId, current.statement.company_bank_account_id, true);
-      const type = setting?.journal_type ?? await tx.vrstaNaloga.findFirst({ where: { sifra: "BANK_STATEMENT", aktivan: true } });
+      const type = setting?.journal_type ?? await tx.vrstaNaloga.findFirst({ where: {...journalTypeScope(actor.agencyId, actor.companyId),  sifra: "BANK_STATEMENT", aktivan: true } });
       if (!type || !type.aktivan) fail("izvod_greska");
       if (type.agencija_id && type.agencija_id !== actor.agencyId || type.firma_id && type.firma_id !== actor.companyId) fail("izvod_greska");
       const number = Number(current.statement.statement_number);

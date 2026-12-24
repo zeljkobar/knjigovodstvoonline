@@ -1,3 +1,4 @@
+import { assignmentOn } from "./company-access";
 import "server-only";
 import { cache } from "react";
 import { notFound } from "next/navigation";
@@ -24,7 +25,7 @@ export const getClientContext = cache(async () => {
   const work = await readWorkContext();
   const companies = await prisma.firma.findMany({
     where: { agencija_id: user.agencija_id!, aktivan: true, is_deleted: false,
-      korisnici: { some: { korisnik_id: user.id, is_deleted: false } } },
+      korisnici: { some: assignmentOn(user.id) } },
     select: { id: true, naziv: true, pib: true, pdv_obveznik: true },
     orderBy: { naziv: "asc" }
   });

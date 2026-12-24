@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import { requireAutomation, AutomationDenied } from "./automation-access";
 import { requireAccountingAgency } from "./accounting-restriction";
 import { withPartnerAgency } from "./agency-partner-context";
@@ -2015,7 +2016,12 @@ async function findPartnersByAccounts(
 
   const ziroAccounts = await prisma.komitentZiroRacun.findMany({
     where: {
-      aktivan: true
+      aktivan: true,
+      komitent: { aktivan: true, OR: [
+        { firma_id: firmaId },
+        { firma_id: null, agencija_id: agencijaId },
+        { firma_id: null, agencija_id: null, scope: "GLOBAL" }
+      ] }
     },
     select: {
       broj_racuna: true,
@@ -2741,29 +2747,19 @@ export async function updateBankStatementLines(formData: FormData) {
 
         if (normalizedAccount) {
           if (partnerId) {
-            const learnedAccount =
-              await tx.partnerBankAccount.findFirst({
-                where: {
-                  agencija_id: agencijaId,
-                  firma_id: {
-                    equals: null
-                  },
-                  normalized_account_number: normalizedAccount
-                },
-                select: {
-                  id: true
-                }
-              }) ??
-              await tx.partnerBankAccount.findFirst({
-              where: {
-                agencija_id: agencijaId,
-                firma_id: firma.id,
-                normalized_account_number: normalizedAccount,
-                is_active: true
-              },
-              select: {
-                id: true
-              }
+            const owner = await tx.komitent.findFirst({
+              where: { id: partnerId, OR: [
+                { firma_id: firma.id },
+                { firma_id: null, agencija_id: agencijaId },
+                { firma_id: null, agencija_id: null, scope: "GLOBAL" }
+              ] },
+              select: { firma_id: true }
+            });
+            if (!owner) throw new Error("Partner nije dostupan ovoj firmi.");
+            // A private partner can never replace the agency's shared mapping.
+            const learnedAccount = await tx.partnerBankAccount.findFirst({
+              where: { agencija_id: agencijaId, firma_id: owner.firma_id, normalized_account_number: normalizedAccount },
+              select: { id: true }
             });
 
             if (learnedAccount) {
@@ -2783,7 +2779,7 @@ export async function updateBankStatementLines(formData: FormData) {
               await tx.partnerBankAccount.create({
                 data: {
                   agencija_id: agencijaId,
-                  firma_id: null,
+                  firma_id: owner.firma_id,
                   partner_id: partnerId,
                   account_number: savedLine.counterparty_account_number ?? normalizedAccount,
                   normalized_account_number: normalizedAccount,
@@ -3293,17 +3289,7 @@ export async function saveBankStatementAccountSettings(formData: FormData) {
             where: {
               id: journalTypeId,
               aktivan: true,
-              OR: [
-                {
-                  agencija_id: agencijaId
-                },
-                {
-                  agencija_id: null
-                },
-                {
-                  firma_id: firma.id
-                }
-              ]
+              ...journalTypeScope(agencijaId, firma.id)
             },
             select: {
               id: true
@@ -3613,6 +3599,7 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
     await assertBankStatementAccess(tx, { userId: user.id, agencyId: agencijaId }, firmaId, ["post"]);
     const defaultJournalType = await tx.vrstaNaloga.findFirst({
       where: {
+        ...journalTypeScope(agencijaId, firmaId),
         aktivan: true,
         sifra: "BANK_STATEMENT"
       },
@@ -3672,7 +3659,9 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
       if (draftJournal && draftJournal.status !== "DRAFT") throw new BankStatementError("izvod_greska");
       const bankSetting = await effectiveBankSetting(tx, firmaId, statement.company_bank_account_id, true);
       const journalType = draftJournal
-        ? await tx.vrstaNaloga.findUniqueOrThrow({ where: { id: draftJournal.vrsta_naloga_id } })
+        ? await tx.vrstaNaloga.findFirstOrThrow({
+            where: { id: draftJournal.vrsta_naloga_id, ...journalTypeScope(agencijaId, firmaId) }
+          })
         : bankSetting?.journal_type ?? defaultJournalType;
 
       const openingBalance = Math.round(Number(statement.opening_balance) * 100);
@@ -3721,7 +3710,7 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
       }
       if (validAccounts.find(account => account.id === statement.bank_account_konto_id)?.analitika_obavezna) throw new Error("Konto banke zahtijeva partnera; potrebna je ručna provjera.");
       for (const line of activeLines) {
-        if (line.partner_id && !await tx.komitent.findFirst({ where: { id: line.partner_id, OR: [{ agencija_id: null }, { agencija_id: agencijaId, firma_id: null }, { agencija_id: agencijaId, firma_id: firmaId }] } })) throw new Error("Partner nije dostupan ovoj firmi.");
+        if (line.partner_id && !await tx.komitent.findFirst({ where: { id: line.partner_id, OR: [{ scope: "GLOBAL", agencija_id: null, firma_id: null }, { scope: "AGENCY", agencija_id: agencijaId, firma_id: null }, { scope: "COMPANY", agencija_id: agencijaId, firma_id: firmaId }] } })) throw new Error("Partner nije dostupan ovoj firmi.");
       }
       const broj = draftJournal?.broj ?? parseStatementJournalNumber(statement.statement_number);
 

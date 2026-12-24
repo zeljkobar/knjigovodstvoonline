@@ -1,4 +1,5 @@
 "use server";
+import { checkAdminCode } from "@/lib/admin-confirmation";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -11,6 +12,8 @@ import {
 
 export async function updateCatalog(_state: string, form: FormData) {
   const user = await requireRole("admin");
+  const error = await checkAdminCode(user.id, form, "updateCatalog");
+  if (error) return error;
   const operation = form.get("operation");
   let result: string;
   try {

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminCode } from "@/components/account-security/AdminCode";
 import { startTransition, useActionState, useState, type ReactNode } from "react";
 import type { VrstaPretplate } from "@prisma/client";
 import { contractServices as serviceNames, extraNames, isAutomation } from "@/lib/automation-policy";
@@ -19,7 +20,7 @@ export function Decision({ target, operation, label, children }: {
   const [dirty, setDirty] = useState(false);
   const confirm = state.token && !dirty;
   // Keep edited controls intact between the preview and confirmation requests.
-  return <form method="post" className={css.form} inert={pending} onChange={() => setDirty(true)}
+  return <form method="post" className={css.form} inert={pending} onChange={event => { if (event.target.getAttribute("name") !== "admin_otp") setDirty(true); }}
     onSubmit={event => {
       event.preventDefault();
       const values = new FormData(event.currentTarget);
@@ -39,6 +40,7 @@ export function Decision({ target, operation, label, children }: {
       {state.summary?.map((line, index) => <div key={index}>{line}</div>)}
     </div>}
     <div className={css.operations}>
+      {confirm && <AdminCode />}
       <button type="submit"
         className={confirm ? css.button : css.secondary} disabled={pending}>
         {pending ? "Provjera…" : confirm ? "Potvrdi promjenu" : label}

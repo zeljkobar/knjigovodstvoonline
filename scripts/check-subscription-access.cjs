@@ -28,9 +28,9 @@ test("Pristup u otvorenoj sesiji i neposredno prije upisa", async t => {
     const foreign = await tx.firma.create({ data: { agencija_id: other.id, naziv: "Tuđa" } });
     const scope = { agencija_id, firma_id: firm.id };
     const makeUser = rola => tx.korisnik.create({ data: {
-      rola, agencija_id: rola === "admin" ? null : agencija_id, korisnicko_ime: randomUUID(), lozinka_hash: "disabled"
+      rola, agencija_id, korisnicko_ime: randomUUID(), lozinka_hash: "disabled"
     } });
-    const platform = await makeUser("admin");
+    const platform = await require("../tests/helpers/platform-owner.cjs")(tx);
     const owner = await makeUser("admin_agencije");
     const worker = await makeUser("korisnik_agencije");
     const login = user => { session = { korisnikId: user.id, rola: user.rola }; };

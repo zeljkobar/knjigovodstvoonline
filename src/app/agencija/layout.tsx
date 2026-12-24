@@ -1,3 +1,4 @@
+import { accessibleCompanies } from "@/lib/company-access";
 import { accountingSnapshot } from "@/lib/subscription-notices";
 import { AccountingNotice } from "@/components/AccountingNotice";
 import { DokumentaKufWorkspace } from "@/components/DokumentaKufImport";
@@ -9,6 +10,7 @@ import { requireAgencyWorkspaceUser } from "@/lib/auth";
 import { getAgencyNavigation } from "@/lib/navigation";
 import { permissionKey } from "@/lib/permission-policy";
 import { prisma } from "@/lib/prisma";
+import { canManageSecurity } from "@/lib/two-factor";
 import { readWorkContext } from "@/lib/work-context";
 
 export default async function AgencijaLayout({
@@ -36,24 +38,7 @@ export default async function AgencijaLayout({
           }
         }),
         prisma.firma.findMany({
-          where:
-            user.rola === "admin_agencije"
-              ? {
-                  agencija_id: user.agencija_id,
-                  is_deleted: false,
-                  aktivan: true
-                }
-              : {
-                  agencija_id: user.agencija_id,
-                  is_deleted: false,
-                  aktivan: true,
-                  korisnici: {
-                    some: {
-                      korisnik_id: user.id,
-                      is_deleted: false
-                    }
-                  }
-                },
+          where: accessibleCompanies({ ...user, agencija_id: user.agencija_id }),
           orderBy: {
             naziv: "asc"
           },
@@ -131,6 +116,7 @@ export default async function AgencijaLayout({
           years={poslovneGodine}
           userName={user.korisnicko_ime}
           userRole={user.rola}
+          showAccountSecurity={canManageSecurity(user)}
         />
         {snapshot && <AccountingNotice key={activeFirm?.id} initial={snapshot}/>}
         {children}

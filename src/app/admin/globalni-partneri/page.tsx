@@ -1,3 +1,4 @@
+import { requireRole } from "@/lib/auth";
 import Link from "next/link";
 import { createGlobalPartner, updateGlobalPartner } from "../actions";
 import { ImportPartnersButton } from "@/components/ImportPartnersButton";
@@ -26,6 +27,7 @@ const poruke: Record<string, string> = {
 export default async function GlobalniPartneriPage({
   searchParams,
 }: GlobalniPartneriPageProps) {
+  await requireRole("admin");
   const params = await searchParams;
   const message = params?.poruka ? poruke[params.poruka] : null;
   const editPartnerId = params?.partner ?? "";

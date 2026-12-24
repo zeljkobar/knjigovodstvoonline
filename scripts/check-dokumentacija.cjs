@@ -20,7 +20,7 @@ async function check(tx) {
   const foreignScope = { agencija_id: otherAgency.id, firma_id: other.id, poslovna_godina_id: otherYear.id };
   const admin = await tx.korisnik.create({ data: { agencija_id: agency.id, korisnicko_ime: "documentation-qa",
     lozinka_hash: "disabled", rola: "admin_agencije" } });
-  const supplier = await tx.komitent.create({ data: { agencija_id: agency.id, firma_id: firm.id, naziv: "Dobavljač" } });
+  const supplier = await tx.komitent.create({ data: {scope:'COMPANY',  agencija_id: agency.id, firma_id: firm.id, naziv: "Dobavljač" } });
   const journalType = await tx.vrstaNaloga.create({ data: { agencija_id: agency.id, sifra: "DOC",
     naziv: "Dokumentacija", prefiks: "DOC" } });
   const driveId = "test-drive";

@@ -242,7 +242,8 @@ test('admin SEP lookup keeps a successful environment if the other fails and doe
   const environments = [];
   const password = 'never-return-this-password';
   const action = sourceLoader({
-    '@/lib/auth': { requireRole: async role => {
+    '@/lib/admin-confirmation': { checkAdminCode: async () => null },
+      '@/lib/auth': { requireRole: async role => {
       assert.equal(role, 'admin');
       if (!allowed) throw new Error('FORBIDDEN');
       return { id: 'admin' };
@@ -308,6 +309,7 @@ test('one SEP submission can save the same certificate for signing only after co
     };
     const { FiscalAdminApiError } = load('src/lib/fiscal-admin-api.ts');
     const { importFiscalSetupFromSep } = sourceLoader({
+      '@/lib/admin-confirmation': { checkAdminCode: async () => null },
       '@/lib/auth': { requireRole: async () => ({ id: 'admin', korisnicko_ime: 'Admin' }) },
       '@/lib/prisma': { prisma: { ...tx, $transaction: async fn => fn(tx) } },
       '@/lib/audit': { auditLog: async input => audit.push(input) },

@@ -72,9 +72,9 @@ const rollback = new Error('ROLLBACK_CLIENT_PORTAL');
  context={firmaId:other.id,poslovnaGodinaId:otherYear.id};
  assert.equal((await portal.getClientContext()).firma.id,company.id);
  context={firmaId:company.id,poslovnaGodinaId:year.id};
- const partner = await tx.komitent.create({data:{naziv:'Allowed partner',agencija_id:agency.id,firma_id:company.id}});
- const hiddenPartner = await tx.komitent.create({data:{naziv:'Hidden partner',agencija_id:agency.id,firma_id:other.id}});
- const type = await tx.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Client regression'}});
+ const partner = await tx.komitent.create({data:{scope:'COMPANY', naziv:'Allowed partner',agencija_id:agency.id,firma_id:company.id}});
+ const hiddenPartner = await tx.komitent.create({data:{scope:'COMPANY', naziv:'Hidden partner',agencija_id:agency.id,firma_id:other.id}});
+ const type = await tx.vrstaNaloga.create({data:{sistemska: true, sifra:randomUUID(),naziv:'Client regression'}});
  const balancing = await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'9999',naziv:'Balance',tip_konta:'analiticko'}});
  let number=0;
  for (const [tip, config] of Object.entries(policy.clientPartnerTypes)) {
@@ -113,7 +113,7 @@ const rollback = new Error('ROLLBACK_CLIENT_PORTAL');
   const account=await tx.firmaKonto.findFirstOrThrow({where:{firma_id:company.id,sifra:settings.sifra_konta}});
   for(const [index,amount] of ['1250.25','8450.50','3200.00','-9000.00'].entries()) {
    const customer=tip==='kupci';
-   const party=await tx.komitent.create({data:{naziv:names[index],agencija_id:agency.id,firma_id:company.id}});
+   const party=await tx.komitent.create({data:{scope:'COMPANY', naziv:names[index],agencija_id:agency.id,firma_id:company.id}});
    await tx.nalog.create({data:{...scope,vrsta_naloga_id:type.id,broj:++number,datum:new Date('2026-03-01'),status:'POSTED',stavke:{create:[
     {konto_id:account.id,komitent_id:party.id,duguje:customer?amount:'0',potrazuje:customer?'0':amount,redni_broj:1},
     {konto_id:balancing.id,duguje:customer?'0':amount,potrazuje:customer?amount:'0',redni_broj:2}

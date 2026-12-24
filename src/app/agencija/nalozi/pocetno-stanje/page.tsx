@@ -1,3 +1,4 @@
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import Link from "next/link";
 import { requireAnyRole } from "@/lib/auth";
 import { journalStatusLabel, journalStatuses } from "@/lib/journals";
@@ -118,17 +119,7 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
       where: {
         sifra: openingBalanceJournalType,
         aktivan: true,
-        OR: [
-          {
-            sistemska: true
-          },
-          {
-            agencija_id: user.agencija_id
-          },
-          {
-            firma_id: targetYear.firma.id
-          }
-        ]
+        ...journalTypeScope(user.agencija_id, targetYear.firma.id)
       },
       select: {
         id: true

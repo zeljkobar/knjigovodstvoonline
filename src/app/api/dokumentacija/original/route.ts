@@ -1,3 +1,4 @@
+import { accessibleCompanies } from "@/lib/company-access";
 import { NextRequest } from "next/server";
 import { getCurrentUser, isDirectFiscalTenantUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
   const value = id ?? kuf;
   if (!value || !uuidPattern.test(value) || (kuf && !uuidPattern.test(kuf))) return new Response(null, { status: 404 });
   const where = { agencija_id: user.agencija_id, status: { notIn: ["UPLOAD", "UKLONJENO", "BRISANJE"] },
-    firma: { aktivan: true, is_deleted: false, agencija_id: user.agencija_id },
+    firma: accessibleCompanies({ ...user, agencija_id: user.agencija_id }),
     ...(id ? { id } : {}),
     ...(kuf ? { kuf_entry_id: kuf, kuf_entry: { is_deleted: false } } : {}),
     ...(user.rola === "klijent" ? { poslao_id: user.id } : {}) };

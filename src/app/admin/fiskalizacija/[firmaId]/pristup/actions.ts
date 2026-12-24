@@ -1,4 +1,5 @@
 "use server";
+import { requireAdminCode } from "@/lib/admin-confirmation";
 import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import { redirect } from "next/navigation";
@@ -9,6 +10,7 @@ import { createInvitationToken, createInvitationUrl } from "@/lib/invitations";
 import { sendInvitationEmail } from "@/lib/email";
 export async function saveFiscalAccess(form: FormData) {
     const admin = await requireRole("admin");
+    await requireAdminCode(admin.id, form, "saveFiscalAccess");
     const firmaId = String(form.get("firma_id") ?? "");
     const operation = String(form.get("operation") ?? "");
     if (!/^[a-f0-9-]{36}$/i.test(firmaId) || !["grant", "create", "revoke"].includes(operation))
@@ -37,6 +39,7 @@ export async function saveFiscalAccess(form: FormData) {
 }
 export async function resendFiscalAccessInvitation(form: FormData) {
     const admin = await requireRole("admin");
+    await requireAdminCode(admin.id, form, "resendFiscalAccessInvitation");
     const firmaId = String(form.get("firma_id") ?? ""), userId = String(form.get("korisnik_id") ?? "");
     if (!/^[a-f0-9-]{36}$/i.test(firmaId) || !/^[a-f0-9-]{36}$/i.test(userId))
         throw new Error("Neispravan zahtjev.");

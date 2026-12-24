@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
@@ -195,7 +196,7 @@ export async function postInventoryWriteOff(formData: FormData) {
     if (!document.stavke.length) return { ok: false as const, reason: "bez_stavki" };
     const [settings, journalType] = await Promise.all([
       effectiveDefaultAccounts(tx, { where: { firma_id: firmaId, dokument_tip: inventoryWriteOffPostingScope.documentType, podvrsta: inventoryWriteOffPostingScope.subtype, pdv_stopa_sifra: inventoryWriteOffPostingScope.vatRate, namjena: { in: inventoryWriteOffPostingFields.map((field) => field.purpose) } } }),
-      tx.vrstaNaloga.findFirst({ where: { sifra: "WRITE_OFF", aktivan: true, OR: [{ sistemska: true }, { agencija_id: context.agencijaId }, { firma_id: firmaId }] }, select: { id: true, prefiks: true } })
+      tx.vrstaNaloga.findFirst({ where: { sifra: "WRITE_OFF", aktivan: true, ...journalTypeScope(context.agencijaId, firmaId) }, select: { id: true, prefiks: true } })
     ]);
     if (!journalType) return { ok: false as const, reason: "vrsta_naloga" };
     const settingMap = new Map(settings.map((setting) => [setting.namjena, setting]));

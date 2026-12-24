@@ -1,10 +1,12 @@
 "use server";
+import { requireAdminCode } from "@/lib/admin-confirmation";
 import { requireRole } from "@/lib/auth";
 import { savePlatformPosSetup,PosSetupError } from "@/lib/platform-pos-setup";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 export async function configurePlatformPos(form:FormData) {
   const admin=await requireRole("admin");
+  await requireAdminCode(admin.id, form, "configurePlatformPos");
   const value=(key:string)=>String(form.get(key)??"");
   const firmaId=value("firma_id");
   if(!/^[a-f0-9-]{36}$/i.test(firmaId)) throw Error("Neispravna firma.");

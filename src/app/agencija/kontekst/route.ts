@@ -1,3 +1,4 @@
+import { accessibleCompanies } from "@/lib/company-access";
 import { NextResponse } from "next/server";
 import { requireAgencyWorkspaceUser } from "@/lib/auth";
 import { internalRedirect } from "@/lib/internal-redirect";
@@ -37,26 +38,9 @@ export async function GET(request: Request) {
     return response;
   }
 
-  const companyWhere =
-    user.rola === "admin_agencije"
-      ? {
-          id: requestedCompanyId,
-          agencija_id: user.agencija_id,
-          is_deleted: false,
-          aktivan: true
-        }
-      : {
-          id: requestedCompanyId,
-          agencija_id: user.agencija_id,
-          is_deleted: false,
-          aktivan: true,
-          korisnici: {
-            some: {
-              korisnik_id: user.id,
-              is_deleted: false
-            }
-          }
-        };
+  const companyWhere = {
+    id: requestedCompanyId, ...accessibleCompanies({ ...user, agencija_id: user.agencija_id })
+  };
 
   const firma = await prisma.firma.findFirst({
     where: companyWhere,

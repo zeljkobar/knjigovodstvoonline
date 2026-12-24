@@ -15,11 +15,11 @@ async function redirect(action,data){try{await action(form(data));throw Error('E
  const year=await tx.poslovnaGodina.create({data:{firma_id:company.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
  const oldYear=await tx.poslovnaGodina.create({data:{firma_id:company.id,godina:2025,datum_od:date('2025-01-01'),datum_do:date('2025-12-31')}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}}),worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
- const bankType=await tx.vrstaNaloga.findFirst({where:{sifra:'BANK_STATEMENT',aktivan:true}})||await tx.vrstaNaloga.create({data:{sifra:'BANK_STATEMENT',naziv:'Izvodi',prefiks:'IZV'}});
+ const bankType=await tx.vrstaNaloga.findFirst({where:{sifra:'BANK_STATEMENT',aktivan:true}})||await tx.vrstaNaloga.create({data:{sistemska: true, sifra:'BANK_STATEMENT',naziv:'Izvodi',prefiks:'IZV'}});
  const otherType=await tx.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Another journal',agencija_id:agency.id,prefiks:'X'}});
  const foreignType=await tx.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Private type',agencija_id:foreignAgency.id}});
  const accounts={};for(const code of['2410','2415','4140','4147','9101','9102','9103'])accounts[code]=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:code,naziv:'Fixture '+code,tip_konta:'analiticko',analitika_obavezna:code==='9101',koristi_radnu_jedinicu:code==='9102',aktivan:code!=='9103'}});
- const partner=await tx.komitent.create({data:{agencija_id:agency.id,firma_id:company.id,naziv:'Lender'}});
+ const partner=await tx.komitent.create({data:{scope:'COMPANY', agencija_id:agency.id,firma_id:company.id,naziv:'Lender'}});
  const scope={agencija_id:agency.id,firma_id:company.id,poslovna_godina_id:year.id};
  const bank=await tx.firmaBankovniRacun.create({data:{agencija_id:agency.id,firma_id:company.id,broj_racuna:'530-112233-22',naziv_banke:'Fixture bank'}});
  await tx.bankStatementAccountSetting.create({data:{agencija_id:agency.id,firma_id:company.id,company_bank_account_id:bank.id,bank_account_konto_id:accounts['2410'].id,journal_type_id:bankType.id}});

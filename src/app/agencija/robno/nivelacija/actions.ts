@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
@@ -232,7 +233,7 @@ export async function postInventoryPriceAdjustment(formData: FormData) {
     if (document.magacin.tip_prodaje !== "RETAIL") return { ok: false as const, reason: "magacin" };
     const [settings, journalType] = await Promise.all([
       effectiveDefaultAccounts(tx, { where: { firma_id: firmaId, dokument_tip: inventoryPriceAdjustmentPostingScope.documentType, podvrsta: inventoryPriceAdjustmentPostingScope.subtype, pdv_stopa_sifra: inventoryPriceAdjustmentPostingScope.vatRate, namjena: { in: inventoryPriceAdjustmentPostingFields.map((field) => field.purpose) } } }),
-      tx.vrstaNaloga.findFirst({ where: { sifra: "PRICE_ADJUSTMENT", aktivan: true, OR: [{ sistemska: true }, { agencija_id: context.agencijaId }, { firma_id: firmaId }] }, select: { id: true, prefiks: true } })
+      tx.vrstaNaloga.findFirst({ where: { sifra: "PRICE_ADJUSTMENT", aktivan: true, ...journalTypeScope(context.agencijaId, firmaId) }, select: { id: true, prefiks: true } })
     ]);
     if (!journalType) return { ok: false as const, reason: "vrsta_naloga" };
     const settingMap = new Map(settings.map((setting) => [setting.namjena, setting]));

@@ -66,9 +66,7 @@ test("Katalog, ugovoreni uslovi, pregled i potvrda jedne stavke", async t => {
   t.after(() => db.$disconnect());
   const rollback = new Error("ROLLBACK");
   await assert.rejects(db.$transaction(async tx => {
-    const { id: actor } = await tx.korisnik.create({ data: {
-      rola: "admin", korisnicko_ime: randomUUID(), lozinka_hash: "disabled", aktivan: false
-    } });
+    const { id: actor } = await require("../tests/helpers/platform-owner.cjs")(tx);
     const { id: agency } = await tx.agencija.create({ data: { naziv: "Test" } });
     const today = podgoricaBusinessDate();
     const tomorrow = new Date(+today + 86400000);

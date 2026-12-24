@@ -28,7 +28,7 @@ async function response(action,data) {
   const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
   const client=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'klijent'}});
   for(const u of [worker,client]) await tx.korisnikFirma.create({data:{firma_id:firm.id,korisnik_id:u.id}});
-  const partner=await tx.komitent.create({data:{agencija_id:agency.id,firma_id:firm.id,naziv:'Buyer fixture',is_foreign:true}});
+  const partner=await tx.komitent.create({data:{scope:'COMPANY', agencija_id:agency.id,firma_id:firm.id,naziv:'Buyer fixture',is_foreign:true}});
   const type=await tx.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Fixture journal',prefiks:'TEST',agencija_id:agency.id}});
   const accounts={};
   for(const code of ['2010','4300','6000','5000','2600','2700','2410']) accounts[code]=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:code,naziv:'Fixture '+code,tip_konta:'analiticko',analitika_obavezna:code==='2010'||code==='4300'}});
@@ -77,7 +77,8 @@ async function response(action,data) {
   assert.match(await response(journals.postJournal,{nalog_id:blocked.id}),/nalog_greska/);
   user=admin;
   assert.equal(await permissions.hasPermission(admin,{firmaId:other.id,modul:'nalozi',akcija:'post'}),false);
-  const outsider=await tx.nalog.create({data:{agencija_id:foreignAgency.id,firma_id:other.id,poslovna_godina_id:foreignYear.id,vrsta_naloga_id:type.id,broj:1,sifra:'FOREIGN',datum:date('2026-06-15'),kreirao_korisnik_id:admin.id}});
+  const outsideType=await tx.vrstaNaloga.create({data:{agencija_id:foreignAgency.id,sifra:randomUUID(),naziv:'Other agency'}});
+  const outsider=await tx.nalog.create({data:{agencija_id:foreignAgency.id,firma_id:other.id,poslovna_godina_id:foreignYear.id,vrsta_naloga_id:outsideType.id,broj:1,sifra:'FOREIGN',datum:date('2026-06-15'),kreirao_korisnik_id:admin.id}});
   assert.match(await response(journals.postJournal,{nalog_id:outsider.id}),/nalog_greska/);
   await tx.poslovnaGodina.update({where:{id:year.id},data:{zakljucena:true}});
   assert.match(await response(journals.postJournal,{nalog_id:blocked.id}),/godina_zakljucena/);

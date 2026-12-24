@@ -1,5 +1,6 @@
 "use server";
 
+import { journalTypeScope } from "@/lib/journal-type-scope";
 import { currentRestriction, requireAccountingWrite } from "@/lib/accounting-write";
 import { recoveryBlock, deferredAccounting } from "@/lib/fiscal-sale-subscription";
 import { finishAdvanceAccounting } from "@/lib/advance-invoice-accounting";
@@ -287,11 +288,7 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
         where: {
           sifra: standardJournalTypes[2][0],
           aktivan: true,
-          OR: [
-            { sistemska: true },
-            { agencija_id: ctx.user.agencija_id },
-            { firma_id: firmaId }
-          ]
+          ...journalTypeScope(ctx.user.agencija_id, firmaId)
         },
         select: { id: true, prefiks: true }
       })

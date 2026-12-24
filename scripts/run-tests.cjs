@@ -13,6 +13,7 @@ function run(args) {
   if(result.status!==0) process.exit(result.status||1);
 }
 if(!dbOnly) {
+  run(['--test', 'tests/access-security.test.cjs']);
   run(['scripts/check-outgoing-invoice-delete.cjs']);
   run(['--test', 'tests/fiscal-buyer.test.cjs', 'tests/fiscal-item-name.test.cjs']);
   run(['--test','tests/irms-server.test.cjs','tests/irms-vat.test.cjs','tests/irms-ioppd.test.cjs','tests/payroll-irms-comparison.test.cjs','tests/payroll-irms-import.test.cjs','tests/employment-contract-readiness.test.cjs']);
@@ -33,7 +34,7 @@ if(dbOnly||all) {
   if(!/_test(?:_|$)/i.test(url.pathname)) throw new Error('Naziv testne baze mora sadržati _test.');
   process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;
   process.env.SESSION_SECRET=randomBytes(32).toString('hex');
-  for(const name of ['fiscal-delivery','platform-fiscal-access','corporate-tax','opening-import','settlements','settlements-concurrency','sep','mapr-import-cache','agency-partner-overrides','travel-orders','pdv-periods','pdv-concurrency','payroll-euro','payroll-minimum','payroll-concurrency','payroll-lifecycle','payroll-copy','payroll-copy-concurrency','calculation-deletion','supplier-return','advance-invoices','invoice-book-creation','kuf-entry-deletion','dokumentacija','calculation-rates','agency-financial-templates','account-length','employment-contracts','job-position-import','deadlines','agency-statistics','bank-statement-warnings','bank-statement-reopen','bank-manual-journal','bank-statement-reopen-concurrency','journal-account-replacement','journal-account-replacement-concurrency','agency-profile','accounting-core','accounting-concurrency','invoice-lifecycle','office-storno','client-portal','fixed-assets','fixed-assets-tax','mail-import','mail-document-reception','sep-automation','theme','posting-template','foreign-partner-posting','mail-accounts','pazar-import','pazar-import-concurrency']) {
+  for(const name of ['access-security','two-factor','owner-email','tenant-isolation','company-constraints','fiscal-delivery','platform-fiscal-access','corporate-tax','opening-import','settlements','settlements-concurrency','sep','mapr-import-cache','agency-partner-overrides','travel-orders','pdv-periods','pdv-concurrency','payroll-euro','payroll-minimum','payroll-concurrency','payroll-lifecycle','payroll-copy','payroll-copy-concurrency','calculation-deletion','supplier-return','advance-invoices','invoice-book-creation','kuf-entry-deletion','dokumentacija','calculation-rates','agency-financial-templates','account-length','employment-contracts','job-position-import','deadlines','agency-statistics','bank-statement-warnings','bank-statement-reopen','bank-manual-journal','bank-statement-reopen-concurrency','journal-account-replacement','journal-account-replacement-concurrency','agency-profile','accounting-core','accounting-concurrency','invoice-lifecycle','office-storno','client-portal','fixed-assets','fixed-assets-tax','mail-import','mail-document-reception','sep-automation','theme','posting-template','foreign-partner-posting','mail-accounts','pazar-import','pazar-import-concurrency']) {
     run(['scripts/check-'+name+'.cjs']);
   }
 }

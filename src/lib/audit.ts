@@ -1,3 +1,4 @@
+import { queueOwnerAlert } from "./security-alerts";
 import { headers } from "next/headers";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
@@ -46,7 +47,8 @@ export async function auditLogInTransaction(
 ) {
   const activityDate = new Date();
 
-  await tx.auditLog.create({
+  const record = await tx.auditLog.create({
+    select: { id: true },
     data: {
       korisnik_id: korisnikId ?? null,
       agencija_id: agencijaId ?? null,
@@ -63,6 +65,9 @@ export async function auditLogInTransaction(
     }
   });
 
+  if (record && korisnikId && !agencijaId && !firmaId) {
+    await queueOwnerAlert(tx, record.id, korisnikId, modul, akcija);
+  }
   if (upisiAktivnost && korisnikId) {
     await tx.aktivnostDogadjaj.create({
       data: {

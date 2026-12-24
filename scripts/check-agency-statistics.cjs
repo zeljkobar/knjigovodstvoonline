@@ -8,7 +8,7 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK');
  const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Stats company'}}),other=await tx.firma.create({data:{agencija_id:foreign.id,naziv:'Other'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:new Date('2026-01-01'),datum_do:new Date('2026-12-31')}});
  const user=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}}),worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
- const partner=await tx.komitent.create({data:{agencija_id:agency.id,firma_id:firm.id,naziv:'Partner'}});
+ const partner=await tx.komitent.create({data:{scope:'COMPANY', agencija_id:agency.id,firma_id:firm.id,naziv:'Partner'}});
  const type=await tx.vrstaNaloga.create({data:{agencija_id:agency.id,sifra:randomUUID(),naziv:'Stats',prefiks:'T'}});
  const scope={agencija_id:agency.id,firma_id:firm.id,poslovna_godina_id:year.id};
  const jan=new Date('2026-01-15'),feb=new Date('2026-02-15');

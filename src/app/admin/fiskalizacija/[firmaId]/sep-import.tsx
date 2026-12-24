@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminCode } from "@/components/account-security/AdminCode";
 import { useEffect, useState } from "react";
 import { SUMMA_FISCAL_SOFTWARE } from "@/lib/fiscal-setup";
 import type { SepFiscalResults, SepFiscalSnapshot } from "@/lib/sep-fiscal-setup";
@@ -56,6 +57,7 @@ export function SepSetupImport({ firmaId, storageKey, hasFiscalProfile }: { firm
         <small>{hasFiscalProfile ? "Ako firma još nema aktivan sertifikat, čuva se u šifrovanom trezoru i aktivira se u koraku „Sertifikat“."
           : "Ova opcija kreira i početni testni profil, koristeći podatke firme iz aplikacije i testne kodove softvera Summa Fiscal. Sertifikat se aktivira kasnije."}</small>
       </div>
+      <AdminCode />
       <button type="submit" disabled={pending}>{pending ? "Preuzimanje je u toku…" : "Preuzmi iz testnog i produkcionog SEP-a"}</button>
     </form>
     <p>Koristi sertifikat kojim klijent na oba SEP portala bira „Nastavi kao korisnik“. PIB ne unosiš. Ako ne označiš čuvanje za potpisivanje, fajl i lozinka služe samo za prijavu.</p>

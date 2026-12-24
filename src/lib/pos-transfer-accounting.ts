@@ -1,3 +1,4 @@
+import { journalTypeScope } from "./journal-type-scope";
 import { deferredAccounting, recoveryBlock } from "@/lib/fiscal-sale-subscription";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 import { Prisma } from "@prisma/client";
@@ -41,7 +42,7 @@ export async function finalizePosTransferAccounting(input: {
 
     const [settings, journalType] = await Promise.all([
       effectiveDefaultAccounts(tx, { where: { firma_id: input.firmaId, dokument_tip: outgoingInvoicePostingScope.documentType, podvrsta: outgoingInvoicePostingScope.subtype } }),
-      tx.vrstaNaloga.findFirst({ where: { sifra: standardJournalTypes[2][0], aktivan: true, OR: [{ sistemska: true }, { agencija_id: input.agencijaId }, { firma_id: input.firmaId }] }, select: { id: true, prefiks: true } })
+      tx.vrstaNaloga.findFirst({ where: { sifra: standardJournalTypes[2][0], aktivan: true, ...journalTypeScope(input.agencijaId, input.firmaId) }, select: { id: true, prefiks: true } })
     ]);
     if (!journalType) return { ok: false as const, reason: "vrsta_naloga" };
     const correction = invoice.document_type === "POS_RETURN";

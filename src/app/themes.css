@@ -89,7 +89,7 @@
   :root[data-mode="dark"] .client-balance-panel.suppliers { --chart-color: #91ddce; --chart-light: #173832; }
 
   .user-context { display: flex; align-items: center; gap: 16px; }
-  .theme-user-identity { display: grid; gap: 3px; }
+  .theme-user-identity { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
   .theme-user-group, .admin-theme-toolbar { display: flex; align-items: center; gap: 12px; }
   .admin-theme-toolbar { justify-content: flex-end; margin-bottom: 12px; color: var(--muted); }
   .theme-control { display: inline-flex; flex: 0 0 auto; }

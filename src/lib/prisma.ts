@@ -17,11 +17,11 @@ if (process.env.NODE_ENV !== "production") globalForPrisma.rawPrisma = rawPrisma
 
 const requestActor = cache(async () => {
   let session;
-  try { session = await readSession(); } catch { return null; }
+  try { session = await readSession(rawPrisma); } catch { return null; }
   if (!session) return null;
   if (session.rola === "admin") return { platform: true as const };
   const user = await rawPrisma.korisnik.findFirst({
-    where: { id: session.korisnikId, rola: session.rola, aktivan: true, is_deleted: false,
+    where: { id: session.korisnikId, rola: session.rola, agencija_id: session.agencijaId, aktivan: true, is_deleted: false,
       agencija: { aktivan: true, is_deleted: false } },
     select: { agencija_id: true }
   });
