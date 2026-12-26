@@ -10,6 +10,7 @@ const { spawnSync } = require('node:child_process');
 const { PrismaClient } = require('@prisma/client');
 const { File } = require('node:buffer');
 const { sourceLoader, transactionProxy } = require('../tests/helpers/source-loader.cjs');
+if(new URL(process.env.DATABASE_URL).hostname!=='127.0.0.1')throw Error('Local DB required');
 const db = new PrismaClient(), rollback = new Error('ROLLBACK_SEP_FIXTURES');
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'sep-regression-'));
 const openssl = process.platform === 'win32' ? 'C:/Program Files/Git/usr/bin/openssl.exe' : 'openssl';
@@ -30,6 +31,9 @@ global.File = File;
       const foreign = await tx.agencija.create({data:{naziv:'SEP other agency'}});
       const admin = await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
       const other = await tx.korisnik.create({data:{agencija_id:foreign.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+      const {sepSubscription}=require('../tests/helpers/sep-subscription.cjs');
+      await sepSubscription(tx,agency,admin);
+      await sepSubscription(tx,foreign,other);
       const firm = await tx.firma.create({data:{agencija_id:agency.id,naziv:'SEP regression company',pib:'00000000'}});
       let user = {...admin,agencija:{is_fiscal_direct_container:false}}, failAudit = false;
       const audit = sourceLoader({'server-only':{},'next/headers':{headers:async()=>new Map()},'./prisma':{prisma:tx}})('src/lib/audit.ts');
@@ -51,12 +55,12 @@ global.File = File;
         try {await actions.saveSepCertificate(form);throw new Error('MISSING_REDIRECT');} catch(e) {return e.message;}
       }
       assert.match(await save('wrong-password'), /poruka=sertifikat/);
-      assert.equal(await tx.agencijaSepSertifikat.count(),0);
+      assert.equal(await tx.agencijaSepSertifikat.count({where:{agencija_id:agency.id}}),0);
       assert.match(await save(), /poruka=sacuvano/);
       const record = await tx.agencijaSepSertifikat.findFirstOrThrow({where:{korisnik_id:admin.id}});
       assert(!record.sifrovani_podaci.includes('fixture-password'));
       assert.equal(crypto.decryptSepCredentials(record.sifrovani_podaci,`${agency.id}:${admin.id}`).jmbg,'0000000000000');
-      const auditRecord = await tx.auditLog.findFirstOrThrow({where:{modul:'sep'}});
+      const auditRecord = await tx.auditLog.findFirstOrThrow({where:{modul:'sep',agencija_id:agency.id,entitet_id:record.id,akcija:'SAVE_CERTIFICATE'}});
       assert.equal(auditRecord.nova_vrijednost,null);assert.equal(auditRecord.stara_vrijednost,null);
       failAudit = true; assert.match(await save(), /poruka=sertifikat/); failAudit = false;
       assert.equal((await tx.agencijaSepSertifikat.findUniqueOrThrow({where:{id:record.id}})).sifrovani_podaci,record.sifrovani_podaci);
@@ -88,4 +92,4 @@ global.File = File;
     }
     fs.rmdirSync(folder);
   }
-})().catch(()=>{console.error('SEP DB regression failed. No real SEP requests were sent.');process.exitCode=1;});
+})().catch(error=>{console.error('SEP DB regression failed. No real SEP requests were sent.',error.name,error.code,error.stack?.split('\n').find(line=>line.includes('check-sep.cjs:')));process.exitCode=1;});

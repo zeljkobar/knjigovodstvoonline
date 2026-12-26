@@ -7,13 +7,27 @@ import { prisma } from "./prisma";
 import { auditLogInTransaction } from "./audit";
 import { decryptSepCredentials } from "./sep-secrets";
 import { downloadSepExcel, SepError } from "./sep-client";
-import { parseSepAutomationExcel, sepAutomationDay, sepDue, sepAutomationPeriods, sepAutomationScheduledAt } from "./sep-automation-policy";
+import { sendPendingSepWarnings } from "./sep-notification";
+import { transferSepOffice } from "./sep-office";
+import { nextSepAttempt, parseSepAutomationExcel, sepAutomationDay, sepDue, sepAutomationPeriods, sepAutomationScheduledAt } from "./sep-automation-policy";
 import { invoiceExecutionUser, type InvoiceExecution } from "./invoice-execution";
 import { importInvoiceLinks, InvoiceImportError } from "./invoice-import-service";
 import { postInvoiceBookInContext } from "./invoice-book-posting";
 import { hasPermission } from "./permissions";
 
 class AutomationError extends Error {}
+function downloadFailure(error: SepError) {
+  const reasons: Record<string, string> = {
+    TIMEOUT: "SEP nije odgovorio u predviđenom roku.",
+    NETWORK_ERROR: "Prekinuta je veza sa SEP-om.",
+    TLS_ERROR: "Provjerite sertifikat i sigurnu vezu sa SEP-om.",
+    NOT_AUTHORIZED: "Provjerite ovlašćenje za firmu na SEP-u.",
+    CERTIFICATE_NOT_REGISTERED: "Sertifikat nije registrovan na SEP-u.",
+    LOGIN_FAILED: "Prijava na SEP nije uspjela.",
+    HTTP_404: "Tražena stranica SEP-a nije dostupna."
+  };
+  return [reasons[error.code] ?? "SEP preuzimanje nije uspjelo.", error.step && "Korak — " + error.step, "(" + error.code + ")"].filter(Boolean).join(" ");
+}
 const dayDate = (day: string) => new Date(`${day}T00:00:00Z`);
 const monthEnd = (from: string) => new Date(Date.UTC(Number(from.slice(0, 4)), Number(from.slice(5, 7)), 0));
 
@@ -57,27 +71,29 @@ async function ensureBook(execution: InvoiceExecution, typeId: string, from: str
   });
 }
 
-export async function processSepAutomationCompany(config: SepAutomatikaPodesavanje, day: string, alive: () => Promise<void> = async () => {}) {
-  return withPartnerAgency(config.agencija_id, () => processCompany(config, day, alive));
+export async function processSepAutomationCompany(config: SepAutomatikaPodesavanje, day: string, alive: () => Promise<void> = async () => {}, clock = () => new Date()) {
+  return withPartnerAgency(config.agencija_id, () => processCompany(config, day, alive, clock));
 }
 
-async function processCompany(config: SepAutomatikaPodesavanje, day: string, alive: () => Promise<void>) {
+async function processCompany(config: SepAutomatikaPodesavanje, day: string, alive: () => Promise<void>, clock: () => Date) {
   const deadline = Date.now() + 20 * 60 * 1000;
+  let failure: SepError | undefined;
   const result = { preuzeto: 0, uvezeno: 0, duplikati: 0, preskoceno: 0, proknjizeno: 0, greske: [] as string[], periodi: [] as string[] };
   let credentials: ReturnType<typeof decryptSepCredentials> | undefined;
   let ownerId: string | undefined;
-  const guard = async () => {
+  const guard = async (finishing = false) => {
     await alive();
     await requireAutomation(prisma, config.agencija_id, config.firma_id, "SEP_NOCNI");
     await requireAccountingAgency(prisma, config.agencija_id, config.firma_id, "IZLAZNI_RACUNI");
-    if (Date.now() > deadline) throw new AutomationError("Dostignuto je ograničenje od 20 minuta za firmu. Preostali računi nastavljaju se narednom obradom.");
+    if (!finishing && Date.now() > deadline) throw new AutomationError("Dostignuto je ograničenje od 20 minuta za firmu. Preostali računi nastavljaju se narednom obradom.");
     const active = await prisma.sepAutomatikaPodesavanje.count({ where: { id: config.id, agencija_id: config.agencija_id, firma_id: config.firma_id, aktivna: true, revizija: config.revizija } });
     if (!active) throw new AutomationError("Postavke automatike su promijenjene ili isključene. Obrada je zaustavljena.");
   };
   await guard();
+  const started = clock();
   const run = await prisma.sepAutomatikaObrada.upsert({ where: { firma_id_dan: { firma_id: config.firma_id, dan: dayDate(day) } },
-    create: { agencija_id: config.agencija_id, firma_id: config.firma_id, dan: dayDate(day), status: "RUNNING", pokusaji: 1, pocetak: new Date() },
-    update: { status: "RUNNING", pokusaji: { increment: 1 }, pocetak: new Date(), kraj: null } });
+    create: { agencija_id: config.agencija_id, firma_id: config.firma_id, dan: dayDate(day), status: "RUNNING", pokusaji: 1, pocetak: started },
+    update: { status: "RUNNING", pokusaji: { increment: 1 }, pocetak: started, kraj: null, sljedeci_pokusaj: null } });
   try {
     const firm = await prisma.firma.findFirst({ where: { id: config.firma_id, agencija_id: config.agencija_id, aktivan: true, is_deleted: false } });
     if (!firm || !/^\d{8}$/.test(firm.pib ?? "")) throw new AutomationError("Firma nije aktivna ili nema ispravan PIB.");
@@ -110,7 +126,10 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         if (!year || year.zakljucena) throw new AutomationError("Nema otvorene poslovne godine za period.");
         const execution = { ...base, yearId: year.id };
         await authorize(execution);
-        const downloaded = await downloadSepExcel(credentials, firm.pib!, period.from, period.to);
+        const downloaded = await downloadSepExcel(credentials, firm.pib!, period.from, period.to).catch(error => {
+          if (error instanceof SepError) failure = error;
+          throw error;
+        });
         let parsed: ReturnType<typeof parseSepAutomationExcel>;
         try { parsed = parseSepAutomationExcel(downloaded.excel, firm.pib!, period.from, period.to); }
         finally { downloaded.excel.fill(0); }
@@ -121,9 +140,9 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         result.preuzeto += parsed.total; result.preskoceno += parsed.skipped;
         const existing = await prisma.kifEntry.findMany({ where: { agencija_id: config.agencija_id, firma_id: firm.id, is_deleted: false, fiscal_iic: { in: parsed.invoices.map(invoice => invoice.iic) } }, select: { fiscal_iic: true, total_gross: true } });
         const known = new Set(existing.map(entry => entry.fiscal_iic));
-        const knownAmounts = new Map(existing.map(entry => [entry.fiscal_iic, Math.round(Number(entry.total_gross.toString()) * 100)]));
+        const knownAmounts = new Map(existing.map(entry => [entry.fiscal_iic, entry.total_gross.times(100).toNumber()]));
         for (const invoice of parsed.invoices) {
-          if (known.has(invoice.iic) && knownAmounts.get(invoice.iic) !== Math.round((invoice.metadata.total ?? 0) * 100) && result.greske.length < 100) result.greske.push(`${invoice.iic}: SEP i KIF imaju različit ukupan iznos. Potrebna je ručna provjera.`);
+          if (known.has(invoice.iic) && knownAmounts.get(invoice.iic) !== invoice.cents && result.greske.length < 100) result.greske.push(`Račun ${invoice.number}: SEP i KIF imaju različit ukupan iznos. Potrebna je ručna provjera.`);
         }
         const newInvoices = parsed.invoices.filter(invoice => !known.has(invoice.iic));
         result.duplikati += parsed.invoices.length - newInvoices.length;
@@ -166,16 +185,36 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         }
         await authorize(execution);
         const book = await ensureBook(execution, config.racun_vrsta_id, period.from);
+        const originals = await prisma.fiskalniIzlazniRacun.findMany({
+          where: { agencija_id: config.agencija_id, firma_id: firm.id, is_deleted: false,
+            iic: { in: newInvoices.flatMap(i => [i.iic, i.iic.toLowerCase()]) } },
+          select: { id: true, iic: true, broj_racuna: true, interni_broj: true, sales_channel: true, kif_status: true }
+        });
+        const byIic = new Map(originals.map(item => [item.iic?.toUpperCase(), item]));
         for (const invoice of newInvoices) {
           await authorize(execution);
+          const original = byIic.get(invoice.iic);
+          if (original) {
+            let message: string | null = "Račun postoji kao izvorni dokument. Provjerite njegov nalog i prenos u KIF.";
+            if (original.sales_channel === "OFFICE" && original.kif_status === "NOT_REQUIRED") {
+              message = config.office_bez_naloga
+                ? await transferSepOffice(config, execution, book.id, original.id, invoice, () => authorize(execution))
+                : "OFFICE račun postoji kao izvorni dokument bez obaveznog prenosa u KIF. Provjerite opciju za OFFICE u SEP podešavanjima.";
+            }
+            if (!message) result.uvezeno++;
+            else if (result.greske.length < 100) result.greske.push(`${original.interni_broj} · ${original.broj_racuna} — ${message}`);
+            continue;
+          }
           const imported = await importInvoiceLinks({ documentType: "KIF", bookId: book.id, links: [invoice.link], metadata: [invoice.metadata], automation: true }, execution, () => authorize(execution));
           result.uvezeno += imported.summary.success; result.duplikati += imported.summary.duplicate;
           for (const error of imported.results.filter(item => item.status === "error")) {
-            if (result.greske.length < 100) result.greske.push(`${invoice.iic}: ${error.message}`);
+            if (result.greske.length < 100) result.greske.push(`Račun ${error.invoiceNumber ?? invoice.number} — ${error.message}`);
           }
         }
         await authorize(execution);
-        const pending = await prisma.kifEntry.findMany({ where: { agencija_id: config.agencija_id, firma_id: firm.id, poslovna_godina_id: year.id, kif_book_id: book.id, sep_automation: true, posting_status: "UNPOSTED", journal_id: null, is_deleted: false }, select: { id: true } });
+        const pending = await prisma.kifEntry.findMany({ where: { agencija_id: config.agencija_id, firma_id: firm.id, poslovna_godina_id: year.id, kif_book_id: book.id, sep_automation: true, posting_status: "UNPOSTED", journal_id: null, is_deleted: false }, select: { id: true, source_type: true } });
+        if (!config.office_bez_naloga && pending.some(entry => entry.source_type === "OUTGOING_INVOICE"))
+          throw new AutomationError("U KIF-u je nedovršen prenos OFFICE računa. Provjerite knjiženje i SEP podešavanja.");
         if (pending.length) {
           const posted = await postInvoiceBookInContext({ documentType: "KIF", bookId: book.id, finalize: true, entryIds: pending.map(entry => entry.id), beforeWrite: () => authorize(execution) }, execution);
           if (!posted.ok) throw new AutomationError(posted.reason === "knjizenje_rucni_nacrt" ? "Postojeći nalog je ručno ostavljen u nacrtu. Provjerite ga i proknjižite prije nastavka automatike." : posted.reason === "knjizenje_ino_konto" ? "U KIF šemi nije podešeno konto ino kupca. Dopunite ga u Računi / Podešavanja." : `Knjiženje nije završeno (${posted.reason}). Provjerite KIF šemu, konta i zaključavanja.`);
@@ -183,7 +222,7 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         }
       } catch (error) {
         if (error instanceof AccountingReadOnly) throw error;
-        if (result.greske.length < 100) result.greske.push(error instanceof AutomationError || error instanceof InvoiceImportError ? error.message : error instanceof SepError ? `SEP preuzimanje nije uspjelo (${error.code}).` : "Obrada perioda nije završena. Provjerite SEP pristup, šemu i prava pa ponovite.");
+        if (result.greske.length < 100) result.greske.push(error instanceof AutomationError || error instanceof InvoiceImportError ? error.message : error instanceof SepError ? downloadFailure(error) : "Obrada perioda nije završena. Provjerite SEP pristup, šemu i prava pa ponovite.");
       }
     }
   } catch (error) {
@@ -193,15 +232,24 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
     if (credentials) { credentials.pfx = ""; credentials.password = ""; credentials.jmbg = ""; }
   }
   // If the global lock connection was lost, leave RUNNING for recovery; never overlap a new owner.
-  await guard();
+  await guard(true);
+  const finished = clock();
+  const next = failure ? nextSepAttempt(day, finished, failure.code) : null;
+  const status = next ? "PENDING" : result.greske.length ? "REVIEW" : "DONE";
+  const notify = failure && !next && !run.rucno && !run.obavjestenje;
   await prisma.$transaction(async tx => {
-    await tx.sepAutomatikaObrada.update({ where: { id: run.id }, data: { status: result.greske.length ? "REVIEW" : "DONE", kraj: new Date(), rezultat: result } });
-    await auditLogInTransaction(tx, { korisnikId: ownerId, agencijaId: config.agencija_id, firmaId: config.firma_id, modul: "sep", akcija: "AUTO_SEP_RUN", tipEntiteta: "SepAutomatikaObrada", entitetId: run.id, novaVrijednost: { dan: day, ...result }, upisiAktivnost: false });
+    await tx.sepAutomatikaObrada.update({ where: { id: run.id, agencija_id: config.agencija_id, firma_id: config.firma_id, pokusaji: run.pokusaji },
+      data: { status, kraj: finished, rezultat: result, sljedeci_pokusaj: next, rucno: false,
+        ...(notify ? { obavjestenje: "READY", mail_nakon: finished } : {}) } });
+    await auditLogInTransaction(tx, { korisnikId: ownerId, agencijaId: config.agencija_id, firmaId: config.firma_id, modul: "sep", akcija: "AUTO_SEP_RUN", tipEntiteta: "SepAutomatikaObrada", entitetId: run.id, novaVrijednost: { dan: day, ...result, pokusaj: run.pokusaji, rucno: run.rucno,
+      pocetak: started, kraj: finished, sljedeci: next, status, korak: failure?.step, kod: failure?.code }, upisiAktivnost: false });
   });
   return result;
 }
 
 export async function runDailySepAutomation(now = new Date()) {
+  const offset = now.getTime() - Date.now();
+  const clock = () => new Date(Date.now() + offset);
   if (process.env.SEP_AUTOMATION_ENABLED === "false" || !sepDue(now, process.env.SEP_FIRST_DAY)) return;
   const { day } = sepAutomationDay(now);
   return withSepAutomationLock(async alive => {
@@ -218,13 +266,24 @@ export async function runDailySepAutomation(now = new Date()) {
           if (day !== first && config.updated_at <= sepAutomationScheduledAt(first)) await prisma.sepAutomatikaObrada.createMany({ data: { agencija_id: config.agencija_id, firma_id: config.firma_id, dan: dayDate(first) }, skipDuplicates: true });
           // A firm enabled after today's 04:00 starts next night, unless explicitly queued by its admin.
           if (config.updated_at <= sepAutomationScheduledAt(day)) await prisma.sepAutomatikaObrada.createMany({ data: { agencija_id: config.agencija_id, firma_id: config.firma_id, dan: dayDate(day) }, skipDuplicates: true });
-          const jobs = await prisma.sepAutomatikaObrada.findMany({ where: { firma_id: config.firma_id, agencija_id: config.agencija_id, dan: { lte: dayDate(day) }, status: { in: ["PENDING", "RUNNING"] } }, orderBy: { dan: "asc" } });
+          const jobs = await prisma.sepAutomatikaObrada.findMany({ where: { firma_id: config.firma_id, agencija_id: config.agencija_id, dan: { lte: dayDate(day) }, status: { in: ["PENDING", "RUNNING"] }, OR: [{ sljedeci_pokusaj: null }, { sljedeci_pokusaj: { lte: clock() } }] }, orderBy: { dan: "asc" } });
           for (const job of jobs) {
             await alive();
             if (Date.now() > stop) break;
-            try { await processSepAutomationCompany(config, job.dan.toISOString().slice(0, 10), alive); }
+            try {
+              if (job.status === "RUNNING" && job.pocetak) {
+                await prisma.$transaction(tx => auditLogInTransaction(tx, {
+                  agencijaId: config.agencija_id, firmaId: config.firma_id, modul: "sep", akcija: "SEP_INTERRUPTED",
+                  tipEntiteta: "SepAutomatikaObrada", entitetId: job.id, upisiAktivnost: false,
+                  novaVrijednost: { pokusaj: job.pokusaji, rucno: job.rucno, pocetak: job.pocetak, greske: ["Prekinuta obrada. Posao nastavljen."] }
+                }));
+              }
+              await processSepAutomationCompany(config, job.dan.toISOString().slice(0, 10), alive, clock);
+            }
             catch { await alive(); console.error("SEP automatika: obrada firme prekinuta; nezavršeni posao ostaje za nastavak."); }
           }
+          await alive();
+          await sendPendingSepWarnings(config, clock());
         });
       } catch (error) {
         if (!(error instanceof AccountingReadOnly)) console.warn("SEP automatika: provjera firme nije uspjela.", config.firma_id);

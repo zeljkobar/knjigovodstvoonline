@@ -64,3 +64,71 @@ test('cutover waits for 04:00 in Podgorica, including after a restart', () => {
   assert.equal(sepDue(new Date('2026-07-23T02:00:00Z')),true);
   assert.throws(()=>sepDue(new Date(),'2026-02-31'));
 });
+
+test('Privremene greške prate lokalne termine i preskaču propuštene termine',()=>{
+ const {nextSepAttempt}=sourceLoader()('src/lib/sep-automation-policy.ts');
+ for(const [day,hour] of [['2026-12-26',3],['2026-03-29',2],['2026-10-25',3]]) {
+   const at=minutes=>new Date(Date.parse(day+'T00:00:00Z')+(hour*60+minutes)*60000);
+   for(const code of ['TIMEOUT','NETWORK_ERROR','HTTP_404','HTTP_408','HTTP_429','HTTP_503','TABLE_CHANGED_RETRY']){
+     for(const [now,next] of [[0,15],[15,60],[76,120],[120,180],[194,240]])
+       assert.deepEqual(nextSepAttempt(day,at(now),code),at(next));
+     assert.equal(nextSepAttempt(day,at(240),code),null);
+   }
+   for(const code of ['HTTP_403','LOGIN_FAILED','TLS_ERROR','NOT_AUTHORIZED','INVALID_PERIOD','kif_fiskalni_period'])
+     assert.equal(nextSepAttempt(day,at(1),code),null);
+ }
+});
+
+test('SEP bilježi bezbjedan naziv koraka na kojem je zahtjev istekao',async()=>{
+ const {SepError}=sourceLoader()('src/lib/sep-transport.ts');
+ const transport=async path=>{
+   if(path.endsWith('/tables')) throw new SepError('TIMEOUT');
+   return true;
+ };
+ const {downloadSepExcel}=sourceLoader({'@/lib/sep-transport':{SepError,withSepTransport:async(e,p,k,run)=>run(transport)}})('src/lib/sep-client.ts');
+ await assert.rejects(downloadSepExcel({pfx:'AA==',password:'secret',jmbg:'1111111111111'},'12345678','2026-12-01','2026-12-25'),
+   e=>e.code==='TIMEOUT'&&e.step==='čitanje računa, strana 1');
+});
+
+test('Mail koristi samo adresu administratora, TLS i stabilnu oznaku obrade',async()=>{
+ const sent=[];
+ const load=sourceLoader({nodemailer:{createTransport:settings=>({sendMail:async msg=>{
+   assert.equal(settings.requireTLS,true);sent.push(msg);return {accepted:[msg.to]};
+ },close(){}})}});
+ const env=['SMTP_HOST','SMTP_PORT','SMTP_USER','SMTP_PASS'];
+ const saved=env.map(k=>process.env[k]);
+ try {
+   env.forEach(k=>{process.env[k]=k==='SMTP_PORT'?'587':'test';});
+   await load('src/lib/email.ts').sendSepWarning('test@example.invalid','fixture','2026-12-26','QA');
+   assert.deepEqual(sent[0].to,[{name:'',address:'test@example.invalid'}]);
+   assert.match(sent[0].messageId,/sep-fixture/);
+   assert.match(sent[0].text,/2026-12-26/);
+   assert.equal(sent[0].attachments,undefined);
+ } finally {env.forEach((k,i)=>{if(saved[i]===undefined)delete process.env[k];else process.env[k]=saved[i];});}
+});
+
+test('Pregled prikazuje ručne i automatske pokušaje samo pripadajuće firme',async()=>{
+ const {renderToStaticMarkup}=require('react-dom/server');
+ const firm={id:'f',naziv:'Test firma',aktivan:true,poslovne_godine:[{godina:2026,id:'g'}]};
+ const start=new Date('2026-12-26T03:00:00Z'),end=new Date(+start+35000);
+ const run={id:'r',firma:firm,firma_id:'f',dan:start,created_at:start,pocetak:start,kraj:end,pokusaji:2,
+  sljedeci_pokusaj:new Date('2026-12-26T03:15:00Z'),status:'PENDING',rezultat:{greske:['TIMEOUT']}};
+ const event=(id,firma_id,rucno)=>({id,firma_id,entitet_id:'r',created_at:end,akcija:'AUTO_SEP_RUN',
+  nova_vrijednost:{rucno,pocetak:start.toISOString(),kraj:end.toISOString(),greske:[id]}});
+ const load=sourceLoader({
+   '@/lib/sep-context':{getSepAdmin:async()=>({agencyId:'a',user:{agencija_id:'a'}})},
+   '@/lib/work-context':{readWorkContext:async()=>({firmaId:'f',poslovnaGodinaId:'g'})},
+   '@/lib/imap-access-policy':{canAccessAgencyImap:()=>false},
+   '@/app/agencija/podesavanja/sep-automatika/actions':{retrySepAutomation:async()=>{}},
+   'next/link':({children})=>children,
+   '@/lib/prisma':{prisma:{firma:{findMany:async()=>[firm]},sepAutomatikaObrada:{findMany:async()=>[run]},
+    sepAutomatikaPodesavanje:{findMany:async()=>[{firma_id:'f'}]},auditLog:{findMany:async({where})=>{
+     assert.equal(where.agencija_id,'a');assert.equal(where.firma_id,'f');assert.deepEqual(where.entitet_id.in,['r']);
+     return [event('auto','f',false),event('manual','f',true),event('SECRET','other',false)];
+    }}}}
+ });
+ const page=load('src/app/agencija/automatski-obradjena-dokumenta/page.tsx').default;
+ const html=renderToStaticMarkup(await page({searchParams:Promise.resolve({izvor:'SEP'})}));
+ for(const text of ['04:00:00','04:00:35','35 s','04:15:00','Automatski','Ručno','Istorija pokušaja (2)'])assert(html.includes(text),text);
+ assert(!html.includes('SECRET'));
+});

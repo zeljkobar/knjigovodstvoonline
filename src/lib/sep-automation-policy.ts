@@ -50,7 +50,7 @@ export function sepAutomationScheduledAt(day: string) {
   return new Date(wallTime(`${day} 04:00:00`));
 }
 
-export type SepAutomationInvoice = { link: string; iic: string; metadata: { link: string; buyerName?: string; buyerTin?: string; invoiceNumber?: string; total?: number } };
+export type SepAutomationInvoice = { day: string; number: string; cents: number; link: string; iic: string; metadata: { link: string; buyerName?: string; buyerTin?: string; invoiceNumber?: string; total?: number } };
 export function parseSepAutomationExcel(bytes: Buffer, pib: string, from: string, to: string) {
   const book = XLSX.read(bytes, { type: "buffer", cellDates: false });
   const sheet = book.Sheets[book.SheetNames[0]];
@@ -68,14 +68,30 @@ export function parseSepAutomationExcel(bytes: Buffer, pib: string, from: string
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Podgorica", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(crtd));
       if (day < from || day > to) throw new Error("Datum računa je izvan traženog perioda.");
       const bu = String(row["Kod poslovne jedinice"] ?? "").trim(), cr = String(row["ENU kod"] ?? "").trim();
-      const ord = Number(row["Redni broj"]), total = Number(String(row["Ukupna cijena (€)"] ?? "").replace(",", "."));
+      const ord = Number(row["Redni broj"]);
+      const amount = /^(-?)(\d+)(?:[.,](\d{1,2}))?$/.exec(String(row["Ukupna cijena (€)"] ?? "").trim());
+      if (!amount) throw new Error("Neispravan iznos računa.");
+      const cents = Number(amount[1] + amount[2] + (amount[3] ?? "").padEnd(2, "0"));
+      if (!Number.isSafeInteger(cents)) throw new Error("Neispravan iznos računa.");
+      const total = cents / 100;
       if (row["Ukupna cijena (€)"] === "" || !bu || !cr || !Number.isSafeInteger(ord) || ord < 1 || !Number.isFinite(total)) throw new Error("Nedostaju podaci za MAPR link.");
       if (seen.has(iic)) { skipped++; continue; } seen.add(iic);
       const params = new URLSearchParams({ iic, tin: pib, crtd, ord: String(ord), bu, cr, prc: total.toFixed(2) });
       const link = `https://mapr.tax.gov.me/ic/#/verify?${params}`;
       const digits = String(row["PIB kupca"] ?? "").replace(/\D/g, "");
-      invoices.push({ link, iic, metadata: { link, buyerName: String(row["Ime kupca"] ?? "").trim(), buyerTin: digits.length === 7 ? `0${digits}` : digits, invoiceNumber: `${ord}/${day.slice(0, 4)}`, total } });
+      invoices.push({ day, number: [bu, ord, day.slice(0,4), cr].join("/"), cents, link, iic, metadata: { link, buyerName: String(row["Ime kupca"] ?? "").trim(), buyerTin: digits.length === 7 ? `0${digits}` : digits, invoiceNumber: `${ord}/${day.slice(0, 4)}`, total } });
     } catch (error) { errors.push(`Red ${index + 2}: ${error instanceof Error ? error.message : "Neispravni podaci."}`); }
   }
   return { invoices, errors, skipped, total: rows.length };
+}
+
+// Fixed local slots. A late wake-up consumes just one slot, never a burst of overdue calls.
+export function nextSepAttempt(day: string, finished: Date, code: string) {
+  if (!/^(TIMEOUT|NETWORK_ERROR|HTTP_(404|408|425|429|5\d\d)|TABLE_CHANGED_RETRY)$/.test(code)) return null;
+  const start = sepAutomationScheduledAt(day).getTime();
+  for (const minutes of [15, 60, 120, 180, 240]) {
+    const slot = new Date(start + minutes * 60000);
+    if (slot > finished) return slot;
+  }
+  return null;
 }

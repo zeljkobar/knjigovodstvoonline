@@ -108,8 +108,27 @@ export async function downloadSepExcel(credentials: SepCredentials, pib: string,
   const pfx = Buffer.from(credentials.pfx, "base64");
   try {
     return await withSepTransport("production", pfx, credentials.password, async transport => {
-      await transport("/kickstart/login", { username: null, password: null });
-      return exportSepExcel(transport, pib, credentials.jmbg, from, to);
+      const steps: Record<string, string> = {
+        "/eficg/api/checkIfCertificateExists": "provjera sertifikata",
+        "/eficg/api/checkIfTaxpayerExists": "provjera firme",
+        "/eficg/api/checkIfAuthorizedRepresentative": "provjera ovlašćenja",
+        "/kickstart/api/getI18n": "preuzimanje naziva kolona",
+        "/eficg/api/getExcel": "preuzimanje Excel dokumenta"
+      };
+      let step = "otvaranje SEP sesije";
+      let page = 0;
+      const tracked: SepTransport = async (path, data, options) => {
+        step = path === "/eficg/api/tables" ? `čitanje računa, strana ${++page}` :
+          steps[path] ?? "prijava firme";
+        return transport(path, data, options);
+      };
+      try {
+        await transport("/kickstart/login", { username: null, password: null });
+        return await exportSepExcel(tracked, pib, credentials.jmbg, from, to);
+      } catch (error) {
+        if (error instanceof SepError) throw new SepError(error.code, step);
+        throw new SepError("INVALID_RESPONSE", step);
+      }
     });
   } finally { pfx.fill(0); }
 }

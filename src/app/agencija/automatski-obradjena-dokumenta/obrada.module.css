@@ -1,0 +1,14 @@
+.list {display: grid; gap: 1rem; min-width: 0}
+.item {border: 1px solid var(--border, #c9d6e4); border-radius: .75rem; padding: 1rem; min-width: 0; overflow-wrap: anywhere}
+.head, .timing {display: flex; align-items: baseline; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap}
+.timing {justify-content: start; margin: .6rem 0; font-variant-numeric: tabular-nums; font-size: .91rem}
+.stats {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr)); gap: .6rem; margin: .85rem 0}
+.stats div {border-left: 3px solid #83a8ca; padding-left: .65rem}
+.stats dt {font-size: .82rem; opacity: .84}
+.stats dd {margin: .2rem 0 0; font-weight: 700; font-size: 1.1rem}
+.history {margin: .8rem 0}
+.history summary {cursor: pointer; font-weight: 600}
+.history ol {padding-left: 1.3rem}
+.history li {margin: .65rem 0; padding: .6rem; border-top: 1px solid var(--border, #c9d6e4)}
+.item p {margin: .45rem 0; white-space: normal}
+.alert {border-left: 3px solid #ce9419; padding-left: .7rem}

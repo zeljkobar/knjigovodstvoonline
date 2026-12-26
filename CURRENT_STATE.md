@@ -1,5 +1,10 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-26 — Lokalna SEP automatika i OFFICE prenos
+- Migracija 165 `20261226093000_sep_ponavljanje` je primijenjena lokalno. Privremene greške preuzimanja poslije 04:00 zakazuju prvi naredni termin među 04:15, 05:00, 06:00, 07:00 i 08:00 po vremenu u Podgorici. Zahtjev traje najviše 90 sekundi, a SEP sesija do 300 sekundi. Pregled prikazuje detalje iz audita, grešku i naredni termin.
+- Nakon konačnog neuspjeha zakazanog preuzimanja email ide aktivnom administratoru agencije čiji je sertifikat izabran. Neuspjelo slanje ima do tri pokušaja u razmacima od 15 minuta. Bez adrese ili prava pregled prikazuje upozorenje.
+- Opcija po firmi za OFFICE račune je početno isključena. Običan fiskalizovan račun bez obaveze prenosa i bez naloga povezuje se sa KIF-om po provjeri identiteta, iznosa i poreza. Knjiži se kroz mjesečni KIF. Računi sa sopstvenim nalogom zadržavaju redovni prenos.
+
 ### 2026-12-23 — Zaštita veza između firmi i agencija
 
 - Lokalno je primijenjena migracija 164. [Zaštita i granice provjere](docs/architecture.md#pregled-izolacije-po-modulima) obuhvataju dodjele i prava, godinu, dokumente, posredne veze stavki i vlasništvo nad šifarnicima. Vrste naloga imaju jednoznačan opseg u aplikaciji i bazi.

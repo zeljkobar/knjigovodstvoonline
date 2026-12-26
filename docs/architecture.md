@@ -446,6 +446,20 @@ broj/kupca/datum/iznos; nejasni slučajevi prijavljuju se bez novog upisa.
 Automatika završava samo svoje redove: prvi nalog je atomarno POSTED, dopuna
 čuva isti nalog i ranije stavke; postojeći ručni nacrt zahtijeva intervenciju.
 Konfiguracija i certifikat se ponovo provjeravaju nakon udaljenog čitanja.
+
+Od lokalne migracije 165 privremeni neuspjeh SEP preuzimanja ostavlja PENDING
+sa vremenom narednog pokušaja. Raspored koristi Europe/Podgorica i preskače
+propuštene termine. AUTO_SEP_RUN čuva početak, kraj, način pokretanja, rezultat
+i korak greške u istoj transakciji sa dnevnim rezultatom. Slanje upozorenja
+vlasniku izabranog sertifikata poslije konačnog neuspjeha ima odvojene
+pokušaje na istom dnevnom zapisu. Prekid nakon prihvatanja SMTP poruke a prije
+upisa potvrde može dovesti do ponovne isporuke sa istim Message-ID.
+
+Opcija office_bez_naloga omogućava samo jednoznačan OFFICE izvor FINALIZED
+sa NOT_REQUIRED, bez postojećeg knjiženja, nakon zaključavanja i provjere firme,
+godine, PDV perioda, IKOF-a, broja, kupca, datuma i iznosa. Veza sa KIF redom,
+poreske stavke i audit nastaju zajedno. KIF_RULES knjiži red kroz zajednički
+nalog knjige. WAITING_KIF sa sopstvenim nalogom ostaje u SOURCE_DOCUMENT toku.
 Rezultati/audit čuvaju brojače, IKOF reference i bezbjedne greške bez tajni ili
 JSON sadržaja računa. Purge briše obrade i postavke prije KIF vrsta/firme;
 agencijski administratorski sertifikat se zadržava.

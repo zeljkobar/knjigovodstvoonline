@@ -1,3 +1,4 @@
+import styles from "./obrada.module.css";
 import Link from "next/link";
 import { getSepAdmin } from "@/lib/sep-context";
 import { prisma } from "@/lib/prisma";
@@ -22,6 +23,26 @@ function validDay(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
+}
+const mailStates: Record<string, string> = {
+  READY: "Email upozorenje čeka slanje.", SENT: "Email upozorenje poslato.",
+  FAILED: "Slanje upozorenja nije uspjelo. Provjerite SMTP.",
+  NO_EMAIL: "Email nije poslat. Provjerite adresu i prava vlasnika SEP sertifikata."
+};
+const timeFormat = new Intl.DateTimeFormat("sr-Latn-ME", { timeZone: "Europe/Podgorica", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+function timestamp(value: unknown) {
+  const d = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null;
+  return d && Number.isFinite(+d) ? d : null;
+}
+function Timing({ start, end, day }: { start: unknown; end: unknown; day: string }) {
+  const a = timestamp(start), b = timestamp(end);
+  const display = (d: Date) => (sepAutomationDay(d).day === day ? "" : d.toLocaleDateString("sr-Latn-ME", {timeZone:"Europe/Podgorica"}) + " ") + timeFormat.format(d);
+  const seconds = a && b ? Math.max(0, Math.round((+b - +a) / 1000)) : null;
+  return <div className={styles.timing}>
+    {a && <span>Početak <strong>{display(a)}</strong></span>}
+    {b && <span>Kraj <strong>{display(b)}</strong></span>}
+    {seconds !== null && <span>Trajanje <strong>{seconds >= 60 ? Math.floor(seconds/60) + " min " : ""}{seconds%60} s</strong></span>}
+  </div>;
 }
 type Query = { firma?: string; izvor?: string; status?: string; od?: string; do?: string; poruka?: string };
 export default async function AutomaticDocumentsPage({ searchParams }: { searchParams: Promise<Query> }) {
@@ -55,6 +76,21 @@ export default async function AutomaticDocumentsPage({ searchParams }: { searchP
     })
   ].filter(row => row.day >= from && row.day <= to && (!status || row.status === status))
     .sort((a, b) => b.day.localeCompare(a.day) || b.time.getTime() - a.time.getTime()).slice(0, 100);
+  const visibleRuns = new Map(sepRuns.map(run => [run.id, run]));
+  const ids = rows.filter(row => row.source === "SEP").map(row => row.id);
+  const audit = ids.length ? await prisma.auditLog.findMany({
+    where: { ...scope, modul: "sep", akcija: { in: ["AUTO_SEP_RUN", "SEP_INTERRUPTED"] },
+      tip_entiteta: "SepAutomatikaObrada", entitet_id: { in: ids } },
+    select: { id: true, firma_id: true, entitet_id: true, created_at: true, nova_vrijednost: true, akcija: true },
+    orderBy: { created_at: "asc" }
+  }) : [];
+  const attempts = new Map<string, typeof audit>();
+  for (const event of audit) {
+    if (!event.entitet_id || visibleRuns.get(event.entitet_id)?.firma_id !== event.firma_id) continue;
+    const history = attempts.get(event.entitet_id) ?? [];
+    history.push(event);
+    attempts.set(event.entitet_id, history);
+  }
   function contextLink(firmId: string, day: string, returnTo: string) {
     const firm = firms.find(item => item.id === firmId);
     const year = firm?.poslovne_godine.find(item => item.godina === Number(day.slice(0, 4)));
@@ -71,16 +107,57 @@ export default async function AutomaticDocumentsPage({ searchParams }: { searchP
       <div className="form-actions"><button type="submit">Prikaži</button><Link className="secondary-button" href={path}>Poništi filtere</Link></div>
     </form>{from > to ? <p role="alert">Datum od mora biti prije datuma do.</p> : null}</section>
     <section className="admin-panel"><div className="panel-header"><h2>Pregled obrada</h2><span>{rows.length} obrada · {rows.filter(row => row.status === "REVIEW").length} za provjeru · {rows.reduce((sum, row) => sum + row.posted, 0)} proknjiženih dokumenata</span></div>
-      <p className="muted-text">Prikazano je do 100 posljednjih obrada u izabranom periodu. Za SEP je dan datum zakazane obrade. Crtica znači da izvor ne vodi taj podatak.</p>
-      <div className="table-wrap"><table className="admin-table"><thead><tr><th>Dan / firma</th><th>Izvor</th><th>Status</th><th>Preuzeto</th><th>Uvezeno</th><th>Duplikati</th><th>Preskočeno</th><th>Proknjiženo</th><th>Detalji / akcije</th></tr></thead><tbody>{rows.length ? rows.map(row => {
+      <p className="muted-text">Do 100 posljednjih obrada. Za SEP je prikazan datum zakazane obrade i rezultat posljednjeg završenog pokušaja. Vrijeme je po Podgorici.</p>
+      <div className={styles.list}>{rows.length ? rows.map(row => {
         const firm = firms.find(item => item.id === row.firmId);
         const bookDay = validDay(row.periods[0]?.slice(0, 10)) ?? row.day;
-        return <tr key={`${row.source}:${row.id}`}><td>{new Date(`${row.day}T00:00:00Z`).toLocaleDateString("sr-Latn-ME", { timeZone: "UTC" })}<br/><strong>{row.firmName}</strong></td><td>{row.source === "SEP" ? "SEP računi" : "Email / izvodi"}</td><td><span className={`status-pill ${row.status === "REVIEW" ? "status-pill--warning" : "status-pill--info"}`}>{statuses[row.status] ?? row.status}</span>{row.attempts !== null ? <p className="muted-text">Pokušaji: {row.attempts}</p> : null}</td><td>{row.downloaded ?? "—"}</td><td>{row.imported}</td><td>{row.duplicates ?? "—"}</td><td>{row.skipped ?? "—"}</td><td>{row.posted}</td><td>
-          {row.periods.map(period => <p key={period}>{period}</p>)}{row.review ? <p>{row.review} dokumenata zahtijeva provjeru.</p> : null}{row.errors.map((error, index) => <p key={index}>{error}</p>)}
+        const run = row.source === "SEP" ? visibleRuns.get(row.id) : undefined;
+        const history = attempts.get(row.id) ?? [];
+        const latest = object(history.at(-1)?.nova_vrijednost);
+        const active = run && enabled.has(run.firma_id);
+        return <article className={styles.item} key={row.source+row.id}>
+          <div className={styles.head}>
+            <strong>{new Date(row.day+"T00:00:00Z").toLocaleDateString("sr-Latn-ME", { timeZone: "UTC" })} · {row.firmName} · {run ? "SEP računi" : "Email / izvodi"}</strong>
+            <span className={`status-pill ${row.status === "REVIEW" ? "status-pill--warning" : row.status === "DONE" ? "status-pill--success" : "status-pill--info"}`}>
+              {run?.sljedeci_pokusaj ? (active ? "Čeka ponavljanje" : "Automatika isključena") : statuses[row.status] ?? row.status}
+            </span>
+          </div>
+          {row.periods.map(period => <p key={period} className="muted-text">Period računa {period}</p>)}
+          {run && <>
+            <Timing start={run.pocetak} end={run.kraj} day={row.day}/>
+            {run.status === "RUNNING" ? (run.rucno ? "Ručna obrada" : "Automatska obrada") :
+              typeof latest.rucno === "boolean" && (latest.rucno ? "Posljednji pokušaj je pokrenut ručno." : "Posljednji pokušaj je pokrenut automatski.")}
+            {active && run.sljedeci_pokusaj && <p><strong>Sljedeći pokušaj u {timeFormat.format(run.sljedeci_pokusaj)}</strong></p>}
+            {run.status === "PENDING" && run.rucno && <p>Ručno ponavljanje je u redu za obradu.</p>}
+          </>}
+          <dl className={styles.stats}>
+            {row.downloaded !== null && <div><dt>Preuzeto</dt><dd>{row.downloaded}</dd></div>}
+            <div><dt>Uvezeno</dt><dd>{row.imported}</dd></div>
+            {row.duplicates !== null && <div><dt>Duplikati</dt><dd>{row.duplicates}</dd></div>}
+            {row.skipped !== null && <div><dt>Preskočeno</dt><dd>{row.skipped}</dd></div>}
+            <div><dt>Proknjiženo</dt><dd>{row.posted}</dd></div>
+          </dl>
+          {row.review ? <p>{row.review} dokumenata zahtijeva provjeru.</p> : null}
+          {row.errors.map((error, index) => <p className={styles.alert} key={index}>{error}</p>)}
+          {run?.obavjestenje && <p>{mailStates[run.obavjestenje]}</p>}
+          {run && <details className={styles.history}><summary>Istorija pokušaja ({run.pokusaji})</summary>
+            <ol>{history.map((event, index) => {
+              const data = object(event.nova_vrijednost);
+              const interrupted = event.akcija === "SEP_INTERRUPTED";
+              const last = index === history.length - 1 && run.status !== "RUNNING";
+              return <li key={event.id}>
+                <strong>{typeof data.rucno === "boolean" ? data.rucno ? "Ručno" : "Automatski" : "Ranija obrada"}</strong>
+                <Timing day={row.day} start={data.pocetak ?? (last ? run.pocetak : null)} end={interrupted ? null : data.kraj ?? event.created_at}/>
+                {!interrupted && <span>Preuzeto {count(data.preuzeto)} · Uvezeno {count(data.uvezeno)} · Duplikati {count(data.duplikati)} · Preskočeno {count(data.preskoceno)} · Proknjiženo {count(data.proknjizeno)}</span>}
+                {errors(data.greske).map((message, i) => <p key={i} className={styles.alert}>{message}</p>)}
+              </li>;
+            })}{run.status === "RUNNING" && <li>{run.rucno ? "Ručno" : "Automatski"} · U toku<Timing day={row.day} start={run.pocetak} end={null}/></li>}</ol>
+            {!history.length && run.status !== "RUNNING" && <p>Nema zabilježenih pokušaja.</p>}
+          </details>}
           {firm?.aktivan && row.firmId ? <div className="form-actions"><Link className="table-button" href={contextLink(row.firmId, bookDay, row.source === "SEP" ? "/agencija/racuni/pregled-kif" : "/agencija/izvodi")}>{row.source === "SEP" ? "KIF knjige" : "Izvodi"}</Link>{row.source === "BANK" && row.status === "REVIEW" ? <Link className="table-button" href={contextLink(row.firmId, row.day, "/agencija/izvodi/imap")}>Provjeri mailove</Link> : null}</div> : null}
           {row.source === "SEP" && row.status === "REVIEW" && row.firmId && enabled.has(row.firmId) ? row.firmId === work.firmaId ? <form action={retrySepAutomation}><input type="hidden" name="firma_id" value={row.firmId}/><input type="hidden" name="dan" value={row.day}/><button className="secondary-button" type="submit">Ponovi obradu</button></form> : <Link className="table-button" href={contextLink(row.firmId, row.day, `${path}?firma=${row.firmId}`)}>Izaberi firmu za ponavljanje</Link> : null}
-        </td></tr>;
-      }) : <tr><td colSpan={9}>Nema automatskih obrada za izabrane filtere.</td></tr>}</tbody></table></div>
+        </article>;
+      }) : <p>Nema automatskih obrada za izabrane filtere.</p>}</div>
     </section>
     {activeFirm && enabled.has(activeFirm.id) ? <section className="admin-panel"><h2>SEP — {activeFirm.naziv}</h2><p>Ponovno preuzimanje preskače već uvezene IKOF-e i dodaje firmu u red nakon 04:00.</p><form action={retrySepAutomation}><input type="hidden" name="firma_id" value={activeFirm.id}/><button type="submit" className="secondary-button">Ponovi današnju SEP obradu</button></form></section> : null}
   </div>;

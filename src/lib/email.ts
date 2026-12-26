@@ -172,3 +172,17 @@ export async function sendSecurityAlert(to: string, message: { subject: string; 
     if (!result.accepted.length) throw Error("SMTP nije prihvatio poruku.");
   } finally { transport.close(); }
 }
+
+export async function sendSepWarning(to: string, runId: string, day: string, company: string) {
+  const transport = createSmtpTransporter(true);
+  try {
+    const result = await transport.sendMail({
+      from: SYSTEM_EMAIL_FROM, to: [{ name: "", address: to }],
+      subject: "SUMMA · SEP preuzimanje nije uspjelo",
+      text: `Za firmu ${company} nije uspjelo zakazano preuzimanje računa za dan ${day}. Nema više zakazanih pokušaja za taj dan. Otvorite Dashboard → Automatski obrađena dokumenta, pregledajte istoriju i po potrebi ponovite obradu.`,
+      messageId: `<sep-${runId}@summasummarum.me>`,
+      disableFileAccess: true, disableUrlAccess: true
+    });
+    if (!result.accepted.length) throw Error("SMTP nije prihvatio poruku.");
+  } finally { transport.close(); }
+}

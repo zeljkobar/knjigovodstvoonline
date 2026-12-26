@@ -18,6 +18,7 @@ function done(message: string, destination = path): never { revalidatePath(path)
 export async function saveSepAutomation(form: FormData) {
   await requireAccountingWrite();
   const context = await getSepCompany(String(form.get("firma_id") ?? ""));
+  const office = form.get("office_bez_naloga") === "on";
   const enabled = form.get("aktivna") === "on";
   const certificateId = String(form.get("sertifikat_id") ?? ""), typeId = String(form.get("racun_vrsta_id") ?? "");
   const revision = Number(form.get("revizija") ?? 0);
@@ -35,10 +36,10 @@ export async function saveSepAutomation(form: FormData) {
       const certificate = await tx.agencijaSepSertifikat.findFirst({ where: { id: certificateId, agencija_id: context.agencyId, is_deleted: false, sifrovani_podaci: { not: null }, korisnik: { agencija_id: context.agencyId, rola: "admin_agencije", aktivan: true, is_deleted: false } } });
       const type = await effectiveInvoiceType(tx, context.firm.id, typeId);
       if (!certificate || !type || !type.aktivna || type.agencija_id !== context.agencyId || type.dokument_tip !== "KIF" || (enabled && (!sepKeyConfigured() || !type.vrsta_naloga_id || !type.kontiranjePravila.length))) return "podaci";
-      await tx.sepAutomatikaPodesavanje.upsert({ where: { firma_id: context.firm.id }, create: { agencija_id: context.agencyId, firma_id: context.firm.id, sertifikat_id: certificate.id, racun_vrsta_id: type.id, aktivna: enabled }, update: { sertifikat_id: certificate.id, racun_vrsta_id: type.id, aktivna: enabled, revizija: { increment: 1 } } });
+      await tx.sepAutomatikaPodesavanje.upsert({ where: { firma_id: context.firm.id }, create: { agencija_id: context.agencyId, firma_id: context.firm.id, sertifikat_id: certificate.id, racun_vrsta_id: type.id, office_bez_naloga: office, aktivna: enabled }, update: { sertifikat_id: certificate.id, racun_vrsta_id: type.id, office_bez_naloga: office, aktivna: enabled, revizija: { increment: 1 } } });
     }
     if (accountingChecksEnabled()) await setAutomation(tx, context.agencyId, context.firm.id, context.user.id, "SEP_NOCNI", enabled);
-    await auditLogInTransaction(tx, { korisnikId: context.user.id, agencijaId: context.agencyId, firmaId: context.firm.id, modul: "sep", akcija: "SAVE_AUTOMATION", tipEntiteta: "Firma", entitetId: context.firm.id, staraVrijednost: previous ? { aktivna: previous.aktivna, sertifikat_id: previous.sertifikat_id, racun_vrsta_id: previous.racun_vrsta_id } : undefined, novaVrijednost: { aktivna: enabled, sertifikat_id: !enabled && previous ? previous.sertifikat_id : certificateId, racun_vrsta_id: !enabled && previous ? previous.racun_vrsta_id : typeId } });
+    await auditLogInTransaction(tx, { korisnikId: context.user.id, agencijaId: context.agencyId, firmaId: context.firm.id, modul: "sep", akcija: "SAVE_AUTOMATION", tipEntiteta: "Firma", entitetId: context.firm.id, staraVrijednost: previous ? { office_bez_naloga: previous.office_bez_naloga, aktivna: previous.aktivna, sertifikat_id: previous.sertifikat_id, racun_vrsta_id: previous.racun_vrsta_id } : undefined, novaVrijednost: { office_bez_naloga: enabled ? office : previous?.office_bez_naloga, aktivna: enabled, sertifikat_id: !enabled && previous ? previous.sertifikat_id : certificateId, racun_vrsta_id: !enabled && previous ? previous.racun_vrsta_id : typeId } });
     return "sacuvano";
   }).catch(error => {
     if (error instanceof AutomationDenied) return "kvota";
@@ -59,10 +60,12 @@ export async function retrySepAutomation(form: FormData) {
     const config = await tx.sepAutomatikaPodesavanje.findFirst({ where: { firma_id: context.firm.id, agencija_id: context.agencyId, aktivna: true } });
     if (!config) return "iskljuceno";
     if (!await automationAllowed(tx, context.agencyId, context.firm.id, "SEP_NOCNI")) return "kvota";
+    await tx.$queryRaw`SELECT id FROM sep_automatika_obrade WHERE agencija_id=${context.agencyId}::uuid
+      AND firma_id=${context.firm.id}::uuid AND dan=${date}::date FOR UPDATE`;
     const run = await tx.sepAutomatikaObrada.findUnique({ where: { firma_id_dan: { firma_id: context.firm.id, dan: date } } });
     if (!run && day !== today) return "podaci";
     if (run?.status === "RUNNING") return "u_toku";
-    await tx.sepAutomatikaObrada.upsert({ where: { firma_id_dan: { firma_id: context.firm.id, dan: date } }, create: { agencija_id: context.agencyId, firma_id: context.firm.id, dan: date }, update: { status: "PENDING", kraj: null } });
+    await tx.sepAutomatikaObrada.upsert({ where: { firma_id_dan: { firma_id: context.firm.id, dan: date } }, create: { agencija_id: context.agencyId, firma_id: context.firm.id, dan: date, rucno: true }, update: { status: "PENDING", rucno: true, sljedeci_pokusaj: null, mail_nakon: null, ...(run?.obavjestenje === "READY" ? { obavjestenje: null, mail_pokusaji: 0 } : {}) } });
     await auditLogInTransaction(tx, { korisnikId: context.user.id, agencijaId: context.agencyId, firmaId: context.firm.id, modul: "sep", akcija: "QUEUE_AUTOMATION_RETRY", tipEntiteta: "Firma", entitetId: context.firm.id, novaVrijednost: { dan: day } });
     return "zakazano";
   });

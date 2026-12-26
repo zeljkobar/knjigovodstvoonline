@@ -1,5 +1,9 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### SEP (26.12.2026.)
+- [x] Lokalno provjereni termini, oporavak poslije grešaka, evidencija pokušaja, upozorenja i prenos OFFICE računa u KIF na sintetičkim podacima.
+- [ ] Prije objave provjeriti adresu izabranog administratora i da li firma knjiži OFFICE račune kroz KIF. Na odobrenoj objavi primijeniti migraciju 165 i regenerisati klijent. Provjeriti prvi stvarni noćni ciklus i isporuku upozorenja.
+
 ### Bezbjednost pristupa (23.12.2026.)
 
 - [x] Lokalno uvedena upozorenja za vlasnika platforme i provjereno slanje sa simuliranim SMTP servisom.

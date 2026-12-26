@@ -1,5 +1,8 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-26 — SEP ponavljanje i zaštita od duplog knjiženja
+Lokalna migracija 165, provjere šest termina i SMTP ponavljanja, istorija u pregledu i dobrovoljan OFFICE prenos. Lokalni PostgreSQL testovi sa poništavanjem transakcija provjerili su dvije firme, prenos, ravnotežu naloga, sertifikate i trajno brisanje probne firme. Spoljni servisi su simulirani. Prikaz istorije provjeren na 390 i 1140 piksela. Bez izmjena na produkciji.
+
 ### 2026-12-23 — Lokalna migracija 164 i prošireni testovi izolacije
 
 Usklađene vrste naloga, šabloni, unos pazara i čuvanje privatnih računa partnera. Dva postojeća privatna partnera dobila su nedostajuću agenciju svoje firme. Nakon probne transakcije s poništavanjem primijenjena migracija 164 samo na lokalnu bazu, obnovljen Prisma klijent i restartovan server. Potvrđeni ograničena uloga, 302 provjere veza bez neslaganja i pokrivenost svih 98 direktnih tabela kod brisanja firme. Na izdvojenim bazama odbijena 34 neispravna upisa, potvrđeni prenos firme, privatne vrste, promjena agencije dodjele i brisanje probne firme uz očuvanje tuđih podataka.

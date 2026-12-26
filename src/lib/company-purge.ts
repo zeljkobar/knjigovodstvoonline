@@ -118,6 +118,7 @@ export async function purgeCompanyData(
   await izvrsi("agencija_knjizenje_template", Prisma.sql`DELETE FROM agencija_knjizenje_template WHERE firma_id=${firmaId}::uuid`);
   // administrator certificates remain agency-owned. IKOF columns disappear with KIF rows.
   await izvrsi("firma_automatizacije", Prisma.sql`DELETE FROM firma_automatizacije WHERE firma_id=${firmaId}::uuid`);
+  // Remove scheduled SEP attempts and pending email together with their daily row.
   await izvrsi("sep_automatika_obrade", Prisma.sql`DELETE FROM sep_automatika_obrade WHERE firma_id=${firmaId}::uuid`);
   await izvrsi("sep_automatika_podesavanja", Prisma.sql`DELETE FROM sep_automatika_podesavanja WHERE firma_id=${firmaId}::uuid`);
 

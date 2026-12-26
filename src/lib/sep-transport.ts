@@ -2,7 +2,7 @@ import "server-only";
 import https from "node:https";
 
 export class SepError extends Error {
-  constructor(readonly code: string) { super(code); }
+  constructor(readonly code: string, readonly step?: string) { super(code); }
 }
 
 export type SepEnvironment = "test" | "production";
@@ -10,7 +10,7 @@ export type SepTransport = (path: string, data: unknown, options?: { form?: bool
 
 export async function withSepTransport<T>(
   environment: SepEnvironment, pfx: Buffer, password: string,
-  work: (transport: SepTransport) => Promise<T>, timeout = 120000,
+  work: (transport: SepTransport) => Promise<T>, timeout = 300000,
 ): Promise<T> {
   const agent = new https.Agent({ pfx, passphrase: password, keepAlive: true, maxSockets: 1 });
   let token = "";
@@ -41,7 +41,7 @@ export async function withSepTransport<T>(
         if (size > 20 * 1024 * 1024) response.destroy(new SepError("RESPONSE_TOO_LARGE"));
         else chunks.push(chunk);
       });
-      response.on("error", () => reject(new SepError("NETWORK_ERROR")));
+      response.on("error", error => reject(error instanceof SepError ? error : new SepError("NETWORK_ERROR")));
       response.on("end", () => {
         const bytes = Buffer.concat(chunks);
         if (options.binary) { resolve(bytes); return; }
@@ -55,9 +55,9 @@ export async function withSepTransport<T>(
         } catch (error) { reject(error instanceof SepError ? error : new SepError("INVALID_JSON")); }
       });
     });
-    const timer = setTimeout(() => request.destroy(new SepError("TIMEOUT")), Math.min(30000, deadline - Date.now()));
+    const timer = setTimeout(() => request.destroy(new SepError("TIMEOUT")), Math.min(90000, deadline - Date.now()));
     request.on("close", () => clearTimeout(timer));
-    request.on("error", error => reject(error instanceof SepError ? error : new SepError("NETWORK_ERROR")));
+    request.on("error", error => reject(error instanceof SepError ? error : new SepError(/CERT|SSL|TLS|PFX|PASSPHRASE/.test((error as NodeJS.ErrnoException).code ?? "") ? "TLS_ERROR" : "NETWORK_ERROR")));
     request.end(body);
   });
   try { return await work(transport); }
