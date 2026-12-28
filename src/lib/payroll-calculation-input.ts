@@ -72,9 +72,6 @@ export function payrollBlockingIssuesForLine({
     issues.push(`${employeeName}: nedostaje JMBG.`);
   }
 
-  if (!(employee.poreska_opstina ?? employee.opstina)?.trim()) {
-    issues.push(`${employeeName}: nedostaje poreska opština/opština.`);
-  }
 
   if (!line.sifra_primanja_id || !line.vrsta_obracuna_id) {
     issues.push(`${employeeName}: nedostaje šifra primanja ili vrsta obračuna.`);

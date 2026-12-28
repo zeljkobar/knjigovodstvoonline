@@ -94,18 +94,18 @@ export default async function ObradaIzvodaPage() {
           <p className="empty-state">Nema stavki izvoda za obradu.</p>
         ) : (
           <div className="responsive-table">
-            <table>
+            <table className="bank-table">
               <thead>
                 <tr>
-                  <th>Izvod</th>
-                  <th>Datum</th>
-                  <th>Opis</th>
-                  <th>Partner</th>
-                  <th>Konto</th>
-                  <th>Odliv</th>
-                  <th>Priliv</th>
-                  <th>Status</th>
-                  <th>Akcija</th>
+                  <th scope="col">Izvod</th>
+                  <th scope="col">Datum</th>
+                  <th scope="col">Opis</th>
+                  <th scope="col">Partner</th>
+                  <th scope="col">Konto</th>
+                  <th scope="col" className="bank-amount">Odliv</th>
+                  <th scope="col" className="bank-amount">Priliv</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Akcija</th>
                 </tr>
               </thead>
               <tbody>
@@ -114,22 +114,22 @@ export default async function ObradaIzvodaPage() {
 
                   return (
                     <tr key={line.id}>
-                      <td>
+                      <td data-label="Izvod">
                         <strong>{line.bank_statement.statement_number}</strong>
                         <small>
                           {line.bank_statement.company_bank_account.naziv_banke} ·{" "}
                           {line.bank_statement.company_bank_account.broj_racuna}
                         </small>
                       </td>
-                      <td>{displayDate(line.posting_date)}</td>
-                      <td>
+                      <td data-label="Datum">{displayDate(line.posting_date)}</td>
+                      <td data-label="Opis">
                         <strong>{line.description}</strong>
                         <small>
                           {line.counterparty_account_number ?? "-"}
                           {line.payment_code ? ` · šifra ${line.payment_code}` : ""}
                         </small>
                       </td>
-                      <td>
+                      <td data-label="Partner">
                         {line.partner ? (
                           <>
                             <strong>{line.partner.naziv}</strong>
@@ -139,11 +139,11 @@ export default async function ObradaIzvodaPage() {
                           "-"
                         )}
                       </td>
-                      <td>{account ? `${account.sifra} - ${account.naziv}` : "-"}</td>
-                      <td>{money(Number(line.outflow_amount))}</td>
-                      <td>{money(Number(line.inflow_amount))}</td>
-                      <td>{lineStatusLabels[line.posting_status] ?? line.posting_status}</td>
-                      <td>
+                      <td data-label="Konto">{account ? `${account.sifra} - ${account.naziv}` : "-"}</td>
+                      <td data-label="Odliv" className="bank-amount">{money(Number(line.outflow_amount))}</td>
+                      <td data-label="Priliv" className="bank-amount">{money(Number(line.inflow_amount))}</td>
+                      <td data-label="Status">{lineStatusLabels[line.posting_status] ?? line.posting_status}</td>
+                      <td data-label="Akcija">
                         <Link
                           className="secondary-button compact-button"
                           href={`/agencija/izvodi?izvod=${line.bank_statement.id}&tab=nalog`}

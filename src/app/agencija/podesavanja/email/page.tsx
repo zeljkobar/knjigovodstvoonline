@@ -69,7 +69,7 @@ export default async function AgencyEmailSettingsPage({ searchParams }: PageProp
           </div>
         </dl>
 
-        <form action={saveAgencyEmailSettings} className="admin-form">
+        <form action={saveAgencyEmailSettings} className="admin-form reply-settings">
           <label>
             <span>Reply-To adresa</span>
             <input

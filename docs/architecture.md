@@ -565,6 +565,48 @@ platforme. Serverske akcije evidentiraju zahtjeve za pokretanje.
   Migracije i promjene zaštićenih fajlova zahtijevaju posebnu provjeru.
   Prije objave aplikacije sa bazom servis traži provjerenu OneDrive kopiju.
 
+#### Knjigovodstvo — potpisana objava i migracije
+
+Vlasnik pokreće Deploy u administratorskom panelu uz postojeću 2FA potvrdu.
+Socket prihvata samo identitet, projekat i oznaku zahtjeva. Panel nema polje
+za SQL, naziv grane, putanju do programa ili izbor druge baze.
+
+Prije objave osjetljivih izmjena vlasnik na Macu pregleda promjene od aktivnog
+commita do vrha grane main, posebno migracije, dozvole i kompatibilnost
+prethodne aplikacije. Iz provjerene kopije alata pokreće
+`python3 -IB scripts/ops/panel/approve.py PUNI_COMMIT` i potvrđuje oznaku.
+Alat koristi [OpenSSH potpisivanje](https://man.openbsd.org/ssh-keygen.1)
+sa posebnom namjenom potpisa. Javni potpis je u anotiranoj Git oznaci
+`summa-approved-<commit>`. Pristup GitHub-u i prijava na sajt sami ne daju
+potpis za novu verziju. Privatni ključ za potpisivanje ostaje na Macu.
+Ako se main promijeni prije objave osjetljivih fajlova, potreban je pregled
+novog commita. Ne premještati oznaku. Server uz uspješnu verziju veže
+odobrene otiske u vlastitoj evidenciji. Naredne objave bez promjene
+zaštićenih fajlova koriste već odobrene otiske.
+
+Izolovana izgradnja provjerava Git stablo i odobrenje, generiše Prisma klijent
+i gradi aplikaciju bez pristupa produkcijskoj bazi. Servis ponovo provjerava
+potpis, sadržaj svih migracija i odnos sa aktivnom verzijom. Nepotpuna migracija,
+odstupanje kontrolne sume, uklanjanje ili umetanje ranije migracije prekida posao.
+Prva verzija podržava dodavanje kolona ograničenog skupa tipova uz literalne
+podrazumijevane vrijednosti i jednostavne CHECK uslove na novim kolonama.
+Ostali SQL, uključujući brisanje, preimenovanje, prenos podataka, izmjene
+prava, nove tabele i proizvoljne izraze, zahtijeva odvojenu pripremu.
+
+Nakon provjere svježe kopije na OneDrive-u za probu se koristi dodatni privremeni
+pg_dump sa istog servera. [Obnova](https://www.postgresql.org/docs/16/app-pgrestore.html)
+ide u novu bazu bez prava pristupa za aplikaciju. Istorija i migracije se
+provjeravaju na kopiji prije stvarnog upisa. Kopija se briše na kraju probe.
+Pod zaključavanjem SEP obrade ponovo se provjeravaju main i stanje aktivnih
+fajlova. DDL i Prisma istorija se potvrđuju jednom PostgreSQL transakcijom pod
+ulogom vlasnika baze. Aplikacijska uloga ostaje ograničena. Potom slijede zamjena
+aplikacije i generisanog klijenta i provjera zdravlja. Neuspjeh pri primjeni
+migracije ne ostavlja djelimične izmjene. Ako poslije uspješnog upisa zakaže
+nova aplikacija, vraćaju se prethodni kod i klijent. Dodatne kolone ostaju
+sačuvane. Ponovni pokušaj provjerava evidenciju i preskače već primijenjen SQL.
+Prekinutu zamjenu sa oznakom pending mora pregledati operator. Prije uklanjanja
+oznake provjeriti aplikaciju, klijent, bazu i sačuvanu prethodnu verziju.
+
 Za **Summa Summarum** panel preuzima i
 `public/summasummarum/downloads/bank-statement-downloader.zip` iz odobrene
 Git verzije. To je jedina ZIP arhiva dozvoljena u paketu. Izmjena ili brisanje
@@ -866,6 +908,13 @@ Agencija, firma i poslovna godina se biraju u gornjoj traci; svi moduli rade nad
 tim izborom (`src/lib/work-context.ts`, `src/app/agencija/kontekst/`).
 Gornji birači traže potvrdu u nativnom modalu prije navigacije; Odustani/Escape
 zadržavaju trenutnu firmu/godinu. Backend provjere kontekst rute ostaju obavezne.
+Agencija je vezana za trenutnu sesiju. Birač firme pretražuje naziv, skraćeni
+naziv i PIB u rezultatu `accessibleCompanies`. Podaci za širi pregled sa kartice
+firme dolaze samo administratoru agencije, a za direktora se bira samo ime
+aktivnog izvršnog direktora iz iste agencije. U pregledaču su po nalogu i agenciji
+sačuvani samo identifikatori omiljenih i najviše 12 nedavnih firmi. Ti spiskovi
+filtriraju dostupne firme i ne određuju pravo pristupa. Pregled firme ne mijenja
+kontekst. Potvrda izbora ili Enter u pretrazi koristi postojeću rutu za promjenu.
 Direktni `/portal` ne prikazuje birače: backend automatski bira jedinu
 dozvoljenu firmu i važeću poslovnu godinu, ali ih ponovo provjerava pri svakom
 zahtjevu.

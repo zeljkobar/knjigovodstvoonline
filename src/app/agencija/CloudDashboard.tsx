@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DashboardIcon } from "./DashboardGraphics";
 import { scanStatementCloud, statementCloudFolders } from "@/lib/bank-statement-cloud";
 import { listIncomingFiles, type DokumentaScope } from "@/lib/dokumentacija";
 import { prisma } from "@/lib/prisma";
@@ -16,16 +17,15 @@ export async function StatementCloudCard({ scope, year }: { scope: DokumentaScop
       review: rows.filter(row => row.status === "REVIEW").length
     };
   } catch {
-    return <article className="admin-panel"><h3>OneDrive izvodi</h3><p>Broj trenutno nije dostupan.</p>
-      <Link href="/agencija/izvodi/onedrive" prefetch={false}>Otvori pregled</Link></article>;
+    // Keep the overview link available when the scan fails.
   }
-  return <article className="admin-panel">
-    <div className="panel-header">
-      <h3>Neproknjiženi OneDrive izvodi</h3>
-      <Link className="table-link" href="/agencija/izvodi/onedrive" prefetch={false}>Pregled i uvoz</Link>
-    </div>
-    <p><strong>{summary.toImport + summary.toPost}</strong> ukupno</p>
-    <small>{summary.toImport} čeka uvoz · {summary.toPost} čeka knjiženje{summary.review > 0 && ` · ${summary.review} za provjeru`}</small>
+  return <article>
+    <header>
+      <h3><DashboardIcon name="cloud" /> Neproknjiženi OneDrive izvodi</h3>
+      <Link href="/agencija/izvodi/onedrive" prefetch={false}>Pregled i uvoz <DashboardIcon name="arrow" /></Link>
+    </header>
+    {summary ? <p><strong>{summary.toImport + summary.toPost}</strong> ukupno · {summary.toImport} čeka uvoz · {summary.toPost} čeka knjiženje{summary.review > 0 && ` · ${summary.review} za provjeru`}</p>
+      : <p>Broj trenutno nije dostupan.</p>}
   </article>;
 }
 
@@ -67,11 +67,11 @@ export async function IncomingCloudCard({ scope, year }: { scope: DokumentaScope
   } catch {
     // Keep the rest of the dashboard available if OneDrive is unreachable.
   }
-  return <article className="admin-panel">
-    <div className="panel-header">
-      <h3>Računi u folderu Primljeno</h3>
-      <Link className="table-link" href="/agencija/dokumentacija" prefetch={false}>Otvori dokumentaciju</Link>
-    </div>
+  return <article>
+    <header>
+      <h3><DashboardIcon name="cloud" /> Računi u folderu Primljeno</h3>
+      <Link href="/agencija/dokumentacija" prefetch={false}>Otvori dokumentaciju <DashboardIcon name="arrow" /></Link>
+    </header>
     {count === null ? <p>Broj trenutno nije dostupan.</p> : <p><strong>{count}</strong> računa i nerazvrstanih skenova za obradu</p>}
   </article>;
 }

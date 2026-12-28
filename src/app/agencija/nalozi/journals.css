@@ -1,0 +1,206 @@
+@media screen {
+  .admin-main:has(> .journals) .workspace-topbar .section-tabs {
+    gap: clamp(10px, calc(9cqw - 95px), 24px);
+    justify-content: space-between;
+  }
+  .journals .journal-detail-grid div { padding: 10px 14px; border-color: var(--line); }
+  .journals .journal-detail-grid strong { font-size: 13px; margin: 3px 0; overflow-wrap: anywhere; }
+
+  .journals .compact-form.journal-filter-form { grid-template-columns: 1.3fr 1fr 1.35fr 156px 156px auto; }
+  .journals .journal-filters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .journals :is(.journal-type-form, .partner-form, .balance-filter-form) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .journals .journal-type-form .form-wide { grid-column: 1 / -2; }
+  .journals :is(.journal-type-form, .partner-form, .admin-form:has(.account-replacement-fields)) > button { justify-self: end; }
+  .journals .admin-form:has(.account-replacement-fields) { grid-template-columns: minmax(0, 1fr); }
+  .journals .account-replacement-fields { grid-template-columns: 1fr 1fr 1.2fr 156px 156px; }
+
+  .journals .journal-overview :is(td, th):is(:nth-child(6), :nth-child(7)) { text-align: right; white-space: nowrap; }
+  .journals .journal-overview td:nth-child(4) { overflow-wrap: anywhere; min-width: 115px; }
+  .journals .admin-table:has(.balance-total-row) :is(td, th):nth-child(n+3):not(:last-child),
+  .journals .balance-total-row td:not([colspan]) { text-align: right; white-space: nowrap; }
+  .journals .admin-table:has(.balance-total-row) :is(td, th):nth-child(8) { text-align: right; white-space: nowrap; }
+  .journals .balance-total-row td {
+    background: var(--surface-blue);
+    color: var(--foreground);
+    border-top: 2px solid var(--border);
+    font-weight: 700;
+  }
+  .journals .admin-form .balance-summary-toggle {
+    display: flex;
+    min-height: 36px;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    gap: 8px;
+  }
+  .journals .balance-level-options { min-width: 0; padding: 0; min-height: 0; border: 0; }
+  .journals .balance-level-options legend { text-transform: none; padding: 0; margin-bottom: 4px; }
+  .journals .account-card-detail { grid-template-columns: minmax(0, 1fr); }
+  .journals .account-card-header-actions { max-width: 100%; overflow-wrap: anywhere; }
+  .journals .account-card-sidebar { padding: 0; }
+  .journals .account-card-detail .card-header h2 { font-size: 17px; }
+  .journals .partner-list-filters { grid-template-columns: 1.6fr repeat(3, 1fr); }
+  .journals .partner-list-filters + p { margin-bottom: 12px; }
+  .journals nav.admin-actions { margin-top: 12px; }
+  .journals .admin-form:has(input[type="file"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .journals .admin-form label:has(> input[type="file"]) { grid-column: auto; }
+  .journals .admin-form label small { font-size: 12px; color: var(--muted); font-weight: 450; }
+  .journals input[type="file"]::file-selector-button {
+    border: 0;
+    background: var(--surface-blue);
+    color: var(--accent);
+    border-radius: 5px;
+    padding: 4px 8px;
+    margin-right: 9px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .journals .journal-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    color: var(--muted);
+    background: var(--surface-alt);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .journals .journal-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .journals .journal-state[data-status="POSTED"] { color: var(--success-text); background: var(--success-soft); }
+  .journals .journal-state[data-status="DRAFT"] { color: var(--accent); background: var(--surface-blue); }
+  .journals :is(.pagination, .pagination-pages) { flex-wrap: wrap; gap: 6px; }
+  .journals :is(.pagination-page, .pagination-btn) { padding: 5px 9px; font-size: 12px; }
+
+  /* The journal header follows the existing keyboard order, including the optional unit. */
+  .journals .journal-header-form :is(input, select) { height: 36px; }
+  .journals .journal-header-form { grid-template-columns: 1fr 165px 1.6fr; }
+  .journals .journal-header-form:has([name="poslovna_jedinica_id"]) { grid-template-columns: 1fr 165px .95fr 1.3fr; }
+  .journals .journal-shortcuts {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .journals .journal-shortcuts li { display: inline-flex; align-items: center; gap: 6px; }
+  .journals .journal-shortcuts kbd {
+    padding: 2px 6px;
+    color: var(--foreground);
+    background: var(--surface-alt);
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    font: 600 11px/1.4 "Inter Variable", Arial, sans-serif;
+  }
+  .journals .journal-lines-table { min-width: 880px; }
+  .journals .journal-lines-table th { padding: 9px 4px; white-space: nowrap; }
+  .journals .journal-partner-cell .partner-search-input-row button {
+    min-width: 32px;
+    flex-basis: 32px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface-blue);
+    color: var(--accent);
+    font: 600 17px/1 "Inter Variable", Arial, sans-serif;
+    cursor: pointer;
+  }
+  .journals .journal-partner-cell .partner-search-input-row button:hover {
+    background: var(--workspace-active);
+    color: var(--on-strong);
+  }
+  .journals .journal-lines-table td { padding: 4px 3px; }
+  .journals .journal-lines-table :is(th, td):first-child { text-align: center; color: var(--muted); }
+  .journals .journal-lines-table :is(th, td):is(:nth-child(6), :nth-child(7)) { width: 132px; }
+  .journals .journal-lines-table input:not([type="hidden"]) {
+    min-height: 32px;
+    border-radius: 6px;
+    padding: 5px 6px;
+  }
+  .journals .journal-lines-table input[type="number"] { appearance: textfield; }
+  .journals .journal-lines-table input[type="number"]::-webkit-inner-spin-button { appearance: none; }
+  .journals .journal-lines-table :is(input[type="number"], th:nth-child(n+8)) { text-align: right; }
+  .journals .journal-lines-table tbody tr:focus-within { background: var(--surface-blue); }
+  .journals .journal-balance-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .journals .journal-balance-summary div { border-radius: 10px; padding: 10px 14px; }
+  .journals .journal-balance-summary span { font-size: 12px; font-weight: 550; letter-spacing: normal; text-transform: none; }
+  .journals .journal-balance-summary strong { font: 800 18px/1.4 var(--display); }
+  .journals .journal-actions { margin-top: 14px; }
+}
+
+@container (max-width: 930px) {
+  .journals :is(.compact-form.journal-filter-form, .journal-filters, .account-replacement-fields) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .journals :is(.journal-type-form, .partner-form, .balance-filter-form) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 720px) {
+  .journals :is(.compact-form.journal-filter-form, .admin-form, .journal-filters, .account-replacement-fields, .journal-header-form:has([name="poslovna_jedinica_id"])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .journals .account-card-workspace { grid-template-columns: minmax(0, 1fr); }
+  .journals .account-card-sidebar { position: static; }
+  .journals .account-card-account-list { min-height: 0; max-height: 265px; }
+  .journals .journal-header-form label:last-child:nth-child(3) { grid-column: 1 / -1; }
+  .journals .journal-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .journals .journal-shortcuts { display: grid; grid-template-columns: auto auto; gap: 7px 12px; }
+  .journals .journal-shortcuts li { font-size: 11px; }
+}
+@container (max-width: 930px) {
+  .journals .journal-lines-table, .journals .journal-lines-table tbody { display: block; min-width: 0; }
+  .journals .journal-lines-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .journals .journal-lines-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px 2px;
+    border-top: 1px solid var(--line);
+  }
+  .journals .journal-lines-table tbody tr td[data-label] {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+    text-align: left;
+  }
+  .journals .journal-lines-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .journals .journal-lines-table td:first-child { grid-column: 1 / -1; font-weight: 700; }
+  .journals .journal-lines-table tbody td:first-child::before { display: inline; margin-right: 4px; font-size: 13px; }
+  .journals .journal-partner-cell .partner-search-results { left: auto; min-width: min(260px, 80cqw); }
+  .journals .journal-lines-table input[type="date"] { font-size: 12px; padding-inline: 2px; }
+}
+@container (max-width: 620px) {
+  .journals .journal-lines-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 510px) {
+  .journals :is(.compact-form.journal-filter-form, .admin-form, .journal-filters, .account-replacement-fields, .journal-detail-grid, .journal-header-form:has([name="poslovna_jedinica_id"]), .journal-balance-summary, .balance-options) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .journals .journal-type-form .form-wide { grid-column: 1 / -1; }
+  .journals .admin-form:has(input[type="file"]) { grid-template-columns: minmax(0, 1fr); }
+  .journals :is(.admin-header, .panel-header) { flex-direction: row; text-align: left; }
+  .journals .journal-balance-summary { gap: 6px; }
+  .journals .journal-balance-summary div { display: flex; justify-content: space-between; align-items: center; }
+  .journals :is(.metric, .stat-card) { padding-block: 11px; }
+  .journals .journal-actions > button { width: 100%; }
+  .journals :is(.pagination, .journal-pagination) { justify-content: center; flex-wrap: wrap; gap: 8px; }
+}

@@ -1,9 +1,113 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-28 — Prozori agencije, virmani i navigacija
+- Brzi unos partnera, artikla i usluge, otvorene stavke i potvrde radnji koriste zajednički prozor. Usklađeni su i izbor firme, potvrda poslovne godine, teme, pretraga partnera i konta te potvrda brisanja u KUF-u.
+- U brzom unosu Enter vodi kroz polja do dugmeta za čuvanje, a Esc zatvara prozor. Dok je prozor otvoren F9 ne šalje KUF i ne knjiži nalog u pozadini. Isto važi za učitavanje PDV-a na F8 i prečice naloga.
+- Usklađeni su naslov, kartice i spiskovi virmana. Žuti obrazac zadržava raspored, prečice i štampu. Na užim ekranima po potrebi se pomjera samo obrazac.
+- Izbor modula i kartice prati izvor fiskalne dostave, fiskalne portale, izdvojeni bruto bilans i obavještenje o ograničenju izmjene.
+
+### 2026-12-28 — Pomoćne stranice agencije
+- Dostava fiskalnih dokumenata, istorija, adresar, izdvojeni bruto bilans i obavještenje o nesačuvanoj izmjeni koriste zajedničke stilove. Usklađeni su javna pretraga i čitač uputstava.
+- U agenciji Enter vodi kroz polja dostave i kontakta, u tekstu poruke dodaje red, a u pretrazi primjenjuje filter. Esc zatvara otvoreni kontakt i vraća fokus na njegov naslov. Slanje traži potvrdu na dugmetu.
+
+### 2026-12-28 — Podstranice Dashboarda agencije
+- Rokovi, Automatski obrađena dokumenta, Aktivnosti radnika, Upozorenja i Statistika koriste zajednički izgled obrazaca i tabela. Na širim ekranima Statistika zadržava naziv firme pri pomjeranju tabele.
+- Virmani zadržavaju prvobitni izgled kreditnog naloga. Enter prelazi na sljedeće polje, a na kraju na prvo dostupno dugme. Shift + Enter dodaje red u svrsi plaćanja. Dok je fokus u obrascu, F8 čuva nacrt, F9 čuva i priprema štampu, a F10 čuva šablon. Iznad virmana prikazane su prečice za dostupna dugmad. Štampa koristi označene virmane, a brisanje ima zaseban obrazac za svaki red.
+- U filterima Enter primjenjuje period, a pri unosu dva datuma prvo prelazi na kraj perioda. U napomeni roka ostaje unos novog reda.
+
+### 2026-12-28 — POS / Kasa
+- Prodaja, fiskalni računi, izvještaji i podešavanja agencije koriste zajedničke stilove. Usklađeni su i smjene, zbirna obrada, storno, promet, žurnali i detaljni izvještaji. Izbor kase dostupan je i na telefonu.
+- Enter u pretrazi dodaje jedini rezultat ili jedinstveno podudaranje šifre ili barkoda. Kod više mogućnosti fokusira prvi artikal. Esc prazni pretragu ili zatvara mobilni prikaz računa. Enter u polju kupca ne pokreće naplatu.
+
+### 2026-12-28 — Administracija agencije
+- Korisnici i prava i Podešavanja koriste stil IRMS-a. Dugačke tabele zadržavaju zaglavlje, a matrica prava i nazive redova. Kontni plan i PDV stope otvaraju izmjenu na zahtjev. Sistem grupiše veze do dostupnih podešavanja.
+- Enter u poljima za unos vodi do sljedećeg polja ili dugmeta za potvrdu. U pretragama primjenjuje filter, a u dnevniku prelazi sa početnog na završni datum prije primjene. Esc zatvara izmjenu.
+
+### 2026-12-28 — IRMS
+- Poreske prijave i detalji, analitička kartica, obaveze i osiguranici koriste stil Izvještaja. U dugim tabelama zaglavlje ostaje vidljivo. Ime i JMB osiguranika su u zajedničkoj koloni koja na širim ekranima ostaje vidljiva pri pomjeranju tabele.
+- Enter vodi kroz datume kartice i na kraju prikazuje karticu. U obavezama pokreće preračunavanje, a u filterima osiguranika vodi od imena preko JMB-a do opštine. Preuzimanje prijava ima zasebno dugme.
+
+### 2026-12-27 — Izvještaji
+- Svih 12 stavki koristi stil Završnog računa. Iznosi su poravnati, duge tabele zadržavaju zaglavlje, a IOS prikazuje broj izabranih partnera uz grupnu štampu.
+- Enter u filterima perioda vodi na završni datum i primjenjuje period. U tekstualnoj pretrazi konta, lagera i IOS-a odmah primjenjuje upit. Izbor konta i prijedlozi partnera zadržavaju svoje komande.
+
+### 2026-12-27 — Završni račun
+- Devet stavki menija koristi zajednički izgled sa Osnovnim sredstvima. Priprema vodi do pregleda i obrazaca. Duge tabele obrazaca i podešavanja zadržavaju zaglavlje pri listanju.
+- Enter vodi kroz polja za korekcije, podešavanja, prijavu PD i XML. F8 čuva aktivne korekcije ili prijavu PD. U zaključnom nalogu F8 čuva nacrt, a F10 popunjava razliku. Arhiviranje, podešavanja za sve firme i izvoz imaju zasebnu potvrdu dugmetom.
+
+### 2026-12-27 — Osnovna sredstva
+- Registar, obračuni, poreska amortizacija i podešavanja koriste isti stil formi i tabela kao Plate. Filteri su uz tabelu registra, a novi unos je podijeljen u četiri cjeline.
+- Enter vodi kroz polja, Shift+Enter dodaje red u opisu, a F8 čuva ispravku učinka ili poreska stanja i promjene u odgovarajućoj formi.
+
+### 2026-12-27 — Plate i kalkulator zarada
+- Spisak zaposlenih koristi provjere kartice i za zaposlene uvezene iz IRMS-a. Dopuna vodi do označenih polja, a za nivo kvalifikacije administratora vodi do radnog mjesta. Račun za virman prikazan je odvojeno.
+- [Kartica zaposlenog](src/app/agencija/plate/page.tsx) pri ručnom unosu i izmjeni aktivnog radnika prikazuje greške uz polja i čuva unesene vrijednosti. Server provjerava lične podatke, radno vrijeme i iznos prema vrsti obračuna. Za redovan rad provjerava i podatke o ugovoru i kvalifikaciju radnog mjesta. Tekući račun ostaje upozorenje u obračunu.
+- Za redovne zarade prirez uvećava trošak poslodavca. Opština izabrane poslovne jedinice ili firme čuva se u stavci i koristi za virman i odvojene OPP-ND prijave. Nepoznata opština za oporezivo primanje zaustavlja obračun. Stari knjiženi dokumenti su sačuvani.
+- [Kalkulator zarada](src/app/agencija/plate/kalkulator/page.tsx) poredi decembar 2026. i januar 2027. iz neta, bruto 1, bruto 2 ili koeficijenta. Simulacija aktivnih zaposlenih koristi standardnu zaradu, nivo radnog mjesta i procenat rada. Godišnja projekcija koristi 12 jednakih mjeseci. Excel izvoz provjerava prava i ostavlja audit zapis.
+- Probni model koristi razrede do 700 €, do 12.000 € i preko 12.000 €. Za redovnu bruto zaradu po koeficijentu nulta vrijednost aktivira 90/100 € i posebni dio od 70% vrijednosti koeficijenta. Potvrđena doplata do minimalca ne mijenja ugovor. Knjiženje koje koristi nepotvrđene stope od 2027. je zaustavljeno do provjere propisa.
+
+### 2026-12-26 — Plate
+- [Plate](src/app/agencija/plate/layout.tsx) koriste zajednički izgled radnog prostora. Kartica zaposlenog razdvaja lične podatke, ugovor i obračun. Odjava se otvara u redu zaposlenog. Obustave i Arhiva obračuna su i dalje u pripremi.
+- Enter vodi do sljedećeg polja u obrascima za unos. Shift + Enter dodaje red u napomeni. F8 čuva izmjenu zaposlenog ili postojeće stavke obračuna. Kreiranje, obrada, knjiženje i odjava imaju zasebna dugmad.
+
+### 2026-12-26 — Robno
+- [Robno](src/app/agencija/robno/layout.tsx) koristi zajedničke stilove Blagajne. Nabavka, Prodaja i Zalihe imaju preglede sa vezama do podstranica. Uvozne kalkulacije, razduženja lagera, povrat kupca i kontrole zaliha ostaju u pripremi.
+- Enter pomjera fokus u obrascu, a u brzom unosu kalkulacije dodaje stavku na kraju reda. U stavkama fakture Enter otvara novi red, a F8 čuva nacrt. Prazan posljednji red iza unesenih stavki ne sprečava čuvanje. Završavanje i fiskalizacija ostaju zasebne radnje.
+
+### 2026-12-26 — Izlazne fakture agencije
+- Ovlašćeni korisnik agencije s aktivnim knjigovodstvom može pripremiti običnu fakturu bez dodatka Robno i OFFICE licence. Firma bez Summa veze može završiti fakturu uz dostupne Naloge i KIF. Usluge ne mijenjaju lager. Završavanje razdužuje robu u izabranom magacinu, kreira nacrt naloga i ostavlja fakturu za preuzimanje u KIF.
+- Za povezanu firmu agencija koristi istu OFFICE licencu firme. Bez aktivne licence dozvoljeni su nacrt i štampa uz odgovarajuća prava. Posebna pravila za avanse, POS i direktni portal ostaju na snazi.
+
+### 2026-12-26 — Blagajna
+- [Blagajna](src/app/agencija/blagajna/layout.tsx) koristi iste stilove kao Izvodi na spisku putnih naloga, obrascu za unos i izmjenu, relacijama i podešavanjima. Enter vodi na sljedeće polje, Shift + Enter dodaje red u višerednom tekstu, a F8 čuva putni nalog u izabranom statusu. Knjiženje je zasebna radnja.
+
+### 2026-12-26 — Izvodi
+- [Izvodi](src/app/agencija/izvodi/layout.tsx) koriste iste stilove kao KIF/KUF na devet stavki menija, detalju izvoda i uvozu sa OneDrive-a. Na uskom ekranu redovi imaju oznake uz vrijednosti. Ručni nalog prikazuje prečice iz Naloga, uz F9 za korisnike sa pravom knjiženja.
+
+### 2026-12-26 — PDV
+- [PDV](src/app/agencija/pdv/layout.tsx) koristi zajedničke stilove sa KIF/KUF-om i Nalozima na svih sedam stavki menija i detalju arhivske verzije. Iznosi u tabelama su poravnati desno. Na uskim ekranima oznake su uz vrijednosti, a obrazac prijave razlikuje polja za unos i obračunate iznose.
+
+### 2026-12-26 — KIF/KUF
+- [KIF/KUF](src/app/agencija/racuni/layout.tsx) i Nalozi koriste zajedničke stilove za naslove, obrasce, dugmad i tabele. Na početnoj stranici su linkovi za pregled knjiga prema pravima za aktivnu firmu.
+- Usklađeno je svih osam stavki menija, uključujući detalje knjiga, unos računa, pazar i fiskalne portale. Na uskom ekranu iznosi i polja u tabelama imaju oznake uz vrijednosti.
+
+### 2026-12-26 — Nalozi
+- [Nalozi](src/app/agencija/nalozi/layout.tsx) koriste kompaktne forme i tabele na svih 12 stavki menija, detalju naloga i uvozu početnog stanja. Zaglavlje novog naloga na računaru je u jednom redu. Na manjim ekranima polja se prelamaju uz isti redosljed unosa.
+- Prečice su vidljive na novom nalogu i pri izmjeni stavki nacrta. Enter prelazi u sljedeće polje ili red, F8 čuva, F9 knjiži sačuvani nacrt uz odgovarajuće pravo, a F10 popunjava razliku i odmah osvježava zbirove.
+
+### 2026-12-26 — Aktivna firma i dokumentacija
+- Unos bankovnog računa prati izbor u gornjoj traci. Server prije upisa provjerava da je firma i dalje aktivna u radnom prostoru. Izbor druge firme briše započeti unos. „Uredi račune“ sa kartice druge firme prvo aktivira tu firmu.
+- Ostali obrasci u modulu Firme i podrazumijevana konta predlažu aktivnu firmu. Ostaje moguć namjerni izbor druge dostupne firme. U Dokumentaciji su usklađeni fontovi i dugmad.
+
+### 2026-12-26 — Firme
+- [Firme](src/app/agencija/firme/layout.tsx) koriste zajednički stil na svih devet stranica i kartici firme. Na računaru su polja visoka 36 px, a na telefonu se redovi tabela prikazuju sa nazivima polja. Kartica firme prikazuje ugovoreni dan plaćanja u mjesecu ili rok u danima.
+
+### 2026-12-26 — Pregled agencije
+- [Dashboard](src/app/agencija/page.tsx) vizuelno odvaja statistiku agencije od naloga i dokumenata za izabranu firmu i godinu. Administrator može iz statistike otvoriti firme, radnike i klijente. Izbor kartice i redova za obradu vodi u odgovarajući modul. Prilagođeni su prikaz na telefonu, podmeni dashboarda i OneDrive kartice.
+
+### 2026-12-26 — Upozorenja o zauzetim mjestima
+- Upozorenje se prikazuje samo kad sistem odbije dodavanje ili aktiviranje radnika ili firme, odnosno dodjelu automatizacije zbog limita. Korisnik ga može zatvoriti. Iskorišćenost je dostupna u „Moja pretplata“. Obavještenja o isteku i ograničenju rada ostaju vidljiva.
+
+### 2026-12-26 — Gornja traka i izbor firme
+- Svi moduli agencije koriste isti izgled gornjeg menija. Oba nivoa podvlače aktivnu stavku i pomjeraju je u vidljivi dio trake na užim ekranima.
+- [Gornja traka](src/components/AgencyTopBar.tsx) prikazuje agenciju prijavljenog naloga i odabir firme i poslovne godine. [Izbor firme](src/components/CompanyPicker.tsx) dodaje pretragu, pregled prije potvrde, omiljene i nedavne firme. Dodatni podaci iz kartice firme dostupni su administratoru agencije. Izbor teme, pomoć i potvrda promjene godine su zadržani.
+
+### 2026-12-26 — Bočni meni agencije i administratora
+- Lokalno su usklađeni [bočni meni](src/components/WorkspaceSidebar.tsx) i [stilovi](src/app/workspace-sidebar.css) sa izgledom Summa Summarum. Inter i Manrope se učitavaju lokalno. Navigacija prikazuje grupe dozvoljenih stavki, a korisnik i odjava ostaju na dnu. Izbor palete i režima je sačuvan.
+
+### 2026-12-26 — Servis za potpisane objave knjigovodstva
+- Instaliran je provjeren serverski dio. Zaštićene izmjene imaju nezavisnu potvrdu za tačan Git commit. Servis provjerava potpis u izolovanoj izgradnji i prije postupka nad bazom. Dodatne kolone i podržani CHECK uslovi prolaze probu i transakciju. Ostali SQL se zaustavlja radi pregleda.
+- SEP verzija 14476bd je potpisana i provjerena na VPS-u. Izgradnja, generisani Prisma klijent i proba migracije 165 na obnovljenoj kopiji su prošli. Prilikom završne provjere aktivan je ostao 2b3f400 i 164 produkcijske migracije. Dopune teksta korisničkog interfejsa su lokalne.
+
 ### 2026-12-26 — Lokalna SEP automatika i OFFICE prenos
 - Migracija 165 `20261226093000_sep_ponavljanje` je primijenjena lokalno. Privremene greške preuzimanja poslije 04:00 zakazuju prvi naredni termin među 04:15, 05:00, 06:00, 07:00 i 08:00 po vremenu u Podgorici. Zahtjev traje najviše 90 sekundi, a SEP sesija do 300 sekundi. Pregled prikazuje detalje iz audita, grešku i naredni termin.
 - Nakon konačnog neuspjeha zakazanog preuzimanja email ide aktivnom administratoru agencije čiji je sertifikat izabran. Neuspjelo slanje ima do tri pokušaja u razmacima od 15 minuta. Bez adrese ili prava pregled prikazuje upozorenje.
 - Opcija po firmi za OFFICE račune je početno isključena. Običan fiskalizovan račun bez obaveze prenosa i bez naloga povezuje se sa KIF-om po provjeri identiteta, iznosa i poreza. Knjiži se kroz mjesečni KIF. Računi sa sopstvenim nalogom zadržavaju redovni prenos.
+
+### 2026-12-24 — Produkcija pripremljena za objavu 2b3f400
+
+- Produkcijska baza je na migraciji 164. Pripremljeni su zaseban faktor vlasnika, deset rezervnih kodova, ograničena aplikacijska uloga, generisani Prisma klijent i odobreni otisci za panel. Šifrovana kopija za oporavak čuva se odvojeno od repozitorijuma.
+- Probna izgradnja prošla je na VPS-u. Prilikom završne provjere bila je aktivna prethodna verzija 5040631. Objavu aplikacije pokreće vlasnik iz panela. Nova prijava i potvrde u produkcijskom interfejsu čekaju tu objavu. Aktivacija 2FA za agencije i slanje bezbjednosnih obavještenja vlasniku ostaju razvojne funkcije u ovoj reviziji.
 
 ### 2026-12-23 — Zaštita veza između firmi i agencija
 

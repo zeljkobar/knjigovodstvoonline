@@ -3,6 +3,8 @@
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { employeeSnapshot, payrollBlockingIssuesForLine } from "@/lib/payroll-calculation-input";
+import { provisionalPayroll } from "@/lib/payroll-legislation";
+import { payrollMunicipality, findMunicipalitySurtax, savedMunicipality } from "@/lib/municipalities";
 import { payrollMinimumControls } from "@/lib/payroll-minimum-control";
 import { payrollLineResultData } from "@/lib/payroll-line-data";
 import { assertPayrollJournalAccess } from "@/lib/payroll-journal";
@@ -465,10 +467,11 @@ async function effectiveIncomeType(
   agencijaId: string,
   firmaId: string,
   incomeTypeId?: string | null,
-  category: string = payrollCategories.regularWork
+  category: string = payrollCategories.regularWork,
+  db: Prisma.TransactionClient = prisma
 ) {
   if (incomeTypeId) {
-    const explicitIncomeType = await prisma.plateSifraPrimanja.findFirst({
+    const explicitIncomeType = await db.plateSifraPrimanja.findFirst({
       where: {
         id: incomeTypeId,
         aktivan: true,
@@ -494,7 +497,7 @@ async function effectiveIncomeType(
     }
   }
 
-  const candidates = await prisma.plateSifraPrimanja.findMany({
+  const candidates = await db.plateSifraPrimanja.findMany({
     where: {
       sifra: defaultIncomeCodeForPayrollCategory(category),
       kategorija: category,
@@ -972,11 +975,19 @@ export async function postPayrollCalculation(formData: FormData) {
       const periods = await tx.$queryRaw<Array<{status:string}>>`SELECT status FROM pdv_periodi WHERE firma_id=${context.firma.id}::uuid AND datum_od<=${calculation.datum_obracuna}::date AND datum_do>=${calculation.datum_obracuna}::date FOR UPDATE`;
       if (periods.some(p => p.status === "LOCKED")) throw new Error("pdv_period_zakljucan");
       const monthlyHistory = await postedMonthlyPayrollLines(tx, calculation);
+      // EPA 1278 was returned on 24 December. Allow previews but no final posting of provisional rules.
+      const location = await payrollMunicipality(tx, calculation);
+      const currentRate = await findMunicipalitySurtax(location, new Date(Date.UTC(calculation.godina, calculation.mjesec - 1, 1)), tx);
       const minimumControls = await payrollMinimumControls(calculation, tx, true);
       if (minimumControls.some(control => control.result.issues.length)) throw new Error("minimalac_provjera");
+      if (provisionalPayroll(calculation.godina, calculation.stavke)) throw new Error("euro_nepotvrdjen");
       for (const control of minimumControls) await tx.plateObracunRadnik.update({where:{id:control.workerId},data:{minimalac_kontrola:JSON.parse(JSON.stringify(control.result))}});
       for (const line of calculation.stavke) {
         const details = line.detalji as Record<string, unknown> | null;
+        if (details?.payrollVersion !== 2) throw new Error("obracun_porez_promijenjen");
+        if ((details.monthlyProgressiveTax || line.porez_cent > 0) &&
+            (!currentRate || savedMunicipality(details) !== currentRate.opstina ||
+              Number(currentRate.stopa) !== Number(line.stopa_prireza))) throw new Error("prirez_nedostaje");
         if (details?.monthlyHistoryKey !== payrollHistoryKey(monthlyHistory, line.radnik_id)) {
           throw new Error("obracun_porez_promijenjen");
         }
@@ -1020,7 +1031,9 @@ export async function postPayrollCalculation(formData: FormData) {
       const activeComponentCodes = new Set(activeRules.map((rule) => rule.komponenta));
 
       if (
-        hasPayrollPostingAggregateConflict(activeComponentCodes, amountByComponent)
+        hasPayrollPostingAggregateConflict(activeComponentCodes, amountByComponent,
+          calculation.stavke.every(line => !line.prirez_cent ||
+            (line.detalji as { employerSurtax?: boolean } | null)?.employerSurtax === true))
       ) {
         throw new Error("knjizenje_duple_komponente");
       }
@@ -1228,7 +1241,7 @@ export async function postPayrollCalculation(formData: FormData) {
   } catch (error) {
     const knownMessages = new Set([
       "godina_zakljucena", "prava", "pdv_period_zakljucan",
-      "obracun_porez_promijenjen",
+      "obracun_porez_promijenjen", "prirez_nedostaje", "euro_nepotvrdjen",
       "minimalac_provjera",
       "obracun_ne_postoji",
       "obracun_vec_proknjizen",
@@ -1362,11 +1375,9 @@ export async function updatePayrollEmployee(formData: FormData) {
 async function savePayrollEmployee(formData:FormData,editing:boolean) {
  const context=await requirePlateActionContext(editing?"update":"create","/agencija/plate");
  const ime=text(formData.get("ime")),prezime=text(formData.get("prezime"));
- const neto=parseMoneyToCents(formData.get("neto_iznos")),bruto=parseMoneyToCents(formData.get("bruto_iznos")),fiksniDio=parseMoneyToCents(formData.get("fiksni_dio"));
- if(!ime||!prezime||neto===null||bruto===null||fiksniDio===null||neto<0||bruto<0||fiksniDio<0)redirect("/agencija/plate?poruka=radnik_nevalidan");
  if(text(formData.get("firma_id"))!==context.firma.id||text(formData.get("godina_id"))!==context.godina.id)redirect("/agencija/plate?poruka=kontekst");
  try {
- await prisma.$transaction(async tx=>{
+ const invalid = await prisma.$transaction(async tx=>{
   await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${context.godina.id}::uuid FOR UPDATE`;
   await tx.$queryRaw`SELECT id FROM firme WHERE id=${context.firma.id}::uuid FOR UPDATE`;
   const year=await tx.poslovnaGodina.findFirst({where:{id:context.godina.id,firma_id:context.firma.id,zakljucena:false}});
@@ -1377,7 +1388,20 @@ async function savePayrollEmployee(formData:FormData,editing:boolean) {
   if(editing)await tx.$queryRaw`SELECT id FROM plate_radnici WHERE id=${id}::uuid FOR UPDATE`;
   const previous=editing?await tx.plateRadnik.findFirst({where:{id,agencija_id:context.agencijaId,firma_id:context.firma.id,is_deleted:false}}):null;
   if(editing&&(!previous||text(formData.get("verzija"))!==previous.updated_at.toISOString()))throw new Error("EMPLOYEE_FIELDS");
-  const contractFields=await employeeContractFields(formData,context.agencijaId,tx,previous??undefined);
+  const codeId=text(formData.get("podrazumijevana_sifra_id"));
+  const typeId=text(formData.get("podrazumijevana_vrsta_id"));
+  const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  const candidate = !codeId || uuid.test(codeId)
+    ? await effectiveIncomeType(context.agencijaId,context.firma.id,codeId,payrollCategories.regularWork,tx) : null;
+  const income = codeId && candidate?.id !== codeId ? null : candidate;
+  const selected = typeId || income?.vrsta_obracuna_id;
+  const pay = selected && uuid.test(selected)
+    ? await tx.plateVrstaObracuna.findFirst({where:{id:selected,aktivan:true}}) : null;
+  const validated=await employeeContractFields(formData,context.agencijaId,tx,previous,income,pay);
+  if (!validated.data) return {
+    errors: validated.errors,
+    jobId: context.user.rola==="admin_agencije" ? validated.jobId : undefined
+  };
   const data={ime,prezime,
       ime_roditelja: text(formData.get("ime_roditelja")) || null,
       jmbg: text(formData.get("jmbg")) || null,
@@ -1391,16 +1415,20 @@ async function savePayrollEmployee(formData:FormData,editing:boolean) {
       minuli_rad_godina: numberValue(formData.get("minuli_rad_godina")),
       koeficijent_minuli_rad: decimalValue(formData.get("koeficijent_minuli_rad")),
       koeficijent_slozenosti: decimalValue(formData.get("koeficijent_slozenosti")) || null,
-      fiksni_dio_cent: fiksniDio,
-      neto_iznos_cent: neto,
-      bruto_iznos_cent: bruto,
       podrazumijevana_sifra_id: text(formData.get("podrazumijevana_sifra_id")) || null,
       podrazumijevana_vrsta_id: text(formData.get("podrazumijevana_vrsta_id")) || null,
-      ...contractFields,updated_by:context.user.id};
+      ...validated.data,updated_by:context.user.id};
   const employee=previous?await tx.plateRadnik.update({where:{id:previous.id},data:{...data,datum_prestanka:dateValue(formData.get("datum_prestanka")),aktivan:formData.get("aktivan")==="on",zaposlen:formData.get("zaposlen")==="on"}}):await tx.plateRadnik.create({data:{...data,agencija_id:context.agencijaId,firma_id:context.firma.id,created_by:context.user.id}});
   await auditLogInTransaction(tx,{korisnikId:context.user.id,agencijaId:context.agencijaId,firmaId:context.firma.id,modul:"plate",akcija:editing?"update_employee":"create_employee",tipEntiteta:"PlateRadnik",entitetId:employee.id,staraVrijednost:previous,novaVrijednost:employee});
+  return null;
  });
- }catch(e){if(e instanceof Error&&e.message==="EMPLOYEE_FIELDS")redirect("/agencija/plate?poruka=radnik_nevalidan");throw e;}
+ if(invalid) return invalid;
+ }catch(e){
+   if(e instanceof Error && e.message==="EMPLOYEE_FIELDS") return {
+     errors:{form:"Podaci zaposlenog, firme ili godine su promijenjeni. Osvježite stranicu prije čuvanja."}
+   };
+   throw e;
+ }
  revalidatePath("/agencija/plate");
  redirect(`/agencija/plate?poruka=${editing?"radnik_izmijenjen":"radnik_dodat"}`);
 }
@@ -2464,66 +2492,86 @@ export async function calculatePayrollCalculation(formData: FormData) {
     const current = await tx.plateObracun.findUniqueOrThrow({where: {id: calculation.id}});
     if (current.is_deleted || ["POSTED", "LOCKED"].includes(current.status)) throw new Error("obracun_zakljucan");
     const monthlyHistory = await postedMonthlyPayrollLines(tx, calculation);
-    const histories = new Map(lines.map(line => [line.radnik_id, payrollTaxHistory(monthlyHistory, line.radnik_id)]));
-    let lineCount = 0;
+    const municipality = await payrollMunicipality(tx, calculation);
+    const supplements = new Map<string, number>();
+    const processLines = async () => {
+      const histories = new Map(lines.map(line => [line.radnik_id, payrollTaxHistory(monthlyHistory, line.radnik_id, municipality)]));
+      let lineCount = 0;
 
-    for (const existingLine of lines) {
-      const incomeType = await effectiveIncomeType(
-        context.agencijaId,
-        context.firma.id,
-        existingLine.sifra_primanja_id,
-        calculation.kategorija
-      );
-      const calculationType = await effectiveCalculationType(existingLine.vrsta_obracuna_id);
-      const employee = employeesById.get(existingLine.radnik_id);
-      const calculationWorker = calculationWorkersByEmployeeId.get(existingLine.radnik_id);
+      for (const existingLine of lines) {
+        const incomeType = await effectiveIncomeType(
+          context.agencijaId,
+          context.firma.id,
+          existingLine.sifra_primanja_id,
+          calculation.kategorija
+        );
+        const calculationType = await effectiveCalculationType(existingLine.vrsta_obracuna_id);
+        const employee = employeesById.get(existingLine.radnik_id);
+        const calculationWorker = calculationWorkersByEmployeeId.get(existingLine.radnik_id);
 
-      if (!incomeType || !calculationType || !employee) {
-        continue;
+        if (!incomeType || !calculationType || !employee) {
+          continue;
+        }
+
+        const seniorityYears = effectiveSeniorityYears({
+          manualYears: calculationWorker?.minuli_rad_godina || employee.minuli_rad_godina,
+          startDate: employee.datum_pocetka,
+          referenceDate: calculation.datum_do
+        });
+        const line = await calculatePayrollLine({
+          monthlyTaxHistory: histories.get(existingLine.radnik_id),
+          calculationDate: calculation.datum_obracuna,
+          earningPeriod: { year: calculation.godina, month: calculation.mjesec },
+          incomeType,
+          calculationType,
+          netAmountCents: existingLine.input_neto_cent,
+          grossAmountCents: existingLine.input_bruto_cent,
+          fixedPartCents: existingLine.fiksni_dio_cent,
+          complexityCoefficient: Number(existingLine.koeficijent_slozenosti ?? 0),
+          usesSeniority: existingLine.koristi_minuli_rad,
+          seniorityCoefficient: Number(existingLine.koeficijent_minuli_rad),
+          seniorityYears,
+          seniorityMonths: calculationWorker?.minuli_rad_mjeseci ?? employee.minuli_rad_mjeseci,
+          seniorityDays: calculationWorker?.minuli_rad_dana ?? employee.minuli_rad_dana,
+          workingHours: existingLine.ukupno_sati,
+          workingHoursFund: existingLine.fond_sati,
+          minimumSupplementNetCents: supplements.get(existingLine.id),
+          municipality
+        }, tx);
+
+        appendPayrollTax(histories.get(existingLine.radnik_id)!, line);
+        line.details.monthlyHistoryKey = payrollHistoryKey(monthlyHistory, existingLine.radnik_id);
+        lineCount += 1;
+
+        await tx.plateObracunStavka.update({
+          where: {
+            id: existingLine.id
+          },
+          data: {
+            ...payrollLineResultData(line),
+            status: payrollStatuses.calculated,
+            updated_by: context.user.id
+          }
+        });
       }
 
-      const seniorityYears = effectiveSeniorityYears({
-        manualYears: calculationWorker?.minuli_rad_godina || employee.minuli_rad_godina,
-        startDate: employee.datum_pocetka,
-        referenceDate: calculation.datum_do
-      });
-      const line = await calculatePayrollLine({
-        monthlyTaxHistory: histories.get(existingLine.radnik_id),
-        calculationDate: calculation.datum_obracuna,
-        earningPeriod: { year: calculation.godina, month: calculation.mjesec },
-        incomeType,
-        calculationType,
-        netAmountCents: existingLine.input_neto_cent,
-        grossAmountCents: existingLine.input_bruto_cent,
-        fixedPartCents: existingLine.fiksni_dio_cent,
-        complexityCoefficient: Number(existingLine.koeficijent_slozenosti ?? 0),
-        usesSeniority: existingLine.koristi_minuli_rad,
-        seniorityCoefficient: Number(existingLine.koeficijent_minuli_rad),
-        seniorityYears,
-        seniorityMonths: calculationWorker?.minuli_rad_mjeseci ?? employee.minuli_rad_mjeseci,
-        seniorityDays: calculationWorker?.minuli_rad_dana ?? employee.minuli_rad_dana,
-        workingHours: existingLine.ukupno_sati,
-        workingHoursFund: existingLine.fond_sati,
-        municipality: employee.poreska_opstina ?? employee.opstina
-      });
-
-      appendPayrollTax(histories.get(existingLine.radnik_id)!, line);
-      line.details.monthlyHistoryKey = payrollHistoryKey(monthlyHistory, existingLine.radnik_id);
-      lineCount += 1;
-
-      await tx.plateObracunStavka.update({
-        where: {
-          id: existingLine.id
-        },
-        data: {
-          ...payrollLineResultData(line),
-          status: payrollStatuses.calculated,
-          updated_by: context.user.id
-        }
-      });
+      return lineCount;
+    };
+    const lineCount = await processLines();
+    let minimumControls = await payrollMinimumControls(calculation, tx, true);
+    if (formData.get("doplata") === "da") {
+      for (const control of minimumControls) {
+        const info = control.input as { kind?: string; relevantNetCents?: number } | null;
+        if (control.result.status !== "BELOW" || info?.kind === "NAKNADA" || info?.relevantNetCents != null) continue;
+        const basic = lines.filter(l => l.radnik_id === control.employeeId && l.sifra_primanja === "001").at(-1);
+        if (basic && control.result.shortfallCents) supplements.set(basic.id, control.result.shortfallCents);
+      }
+      // Recompute subsequent progressive rows in order. Contract and input amounts remain unchanged.
+      if (supplements.size) {
+        await processLines();
+        minimumControls = await payrollMinimumControls(calculation, tx, true);
+      }
     }
-
-    const minimumControls = await payrollMinimumControls(calculation, tx, true);
     minimumBlocked = minimumControls.some(control => control.result.issues.length > 0);
     for (const control of minimumControls) {
       await tx.plateObracunRadnik.update({ where: { id: control.workerId }, data: {
@@ -2553,13 +2601,19 @@ export async function calculatePayrollCalculation(formData: FormData) {
       tipEntiteta: "PlateObracun",
       entitetId: calculation.id,
       novaVrijednost: {
-        lines: lineCount, minimumControls
+        lines: lineCount, minimumControls, doplateNeto: Object.fromEntries(supplements)
       }
     });
     return lineCount;
-  }).catch((error: unknown) => {
+  }, { timeout: 60000 }).catch((error: unknown) => {
     if (error instanceof Error && ["godina_zakljucena", "obracun_zakljucan"].includes(error.message)) {
       redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=${error.message}`);
+    }
+    if (error instanceof Error && error.message === "prirez_nedostaje") {
+      redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=prirez_nedostaje`);
+    }
+    if (error instanceof Error && /^PAYROLL_(CONTRIBUTION|TAX_BRACKET)_CONFIGURATION/.test(error.message)) {
+      redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=stope_neispravne`);
     }
     if (error instanceof Error && error.message.startsWith("PAYROLL_UNSUPPORTED_BASIS")) {
       redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=osnovica_nepodrzana`);

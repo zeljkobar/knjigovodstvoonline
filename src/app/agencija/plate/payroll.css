@@ -1,0 +1,222 @@
+@media screen {
+  .payroll-office :is(.admin-panel, .admin-form-section, .embedded-panel, .table-wrapper, .settings-card, .payroll-posting-form, fieldset) { min-width: 0; }
+  .payroll-office :is(.header-actions, .button-row, .form-actions, .table-actions, .admin-actions, .panel-title-row) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .payroll-office .panel-title-row { justify-content: space-between; margin-bottom: 14px; }
+  .payroll-office :is(.panel-title-row, .panel-header, .admin-header) p,
+  .payroll-office :is(.muted-text, .empty-state, .compact-note, .admin-hint, .payroll-posting-note) {
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 450;
+    margin: 3px 0 0;
+  }
+  .payroll-office .admin-panel > .muted-text { margin-bottom: 12px; }
+  .payroll-office .admin-header .eyebrow { margin: 0 0 4px; font-size: 11px; font-weight: 650; letter-spacing: .08em; }
+  .payroll-office :is(.admin-message, .status-banner) { margin: 0; padding: 10px 12px; font-size: 13px; font-weight: 500; border-radius: 9px; }
+  .payroll-office .status-pill { min-height: 24px; padding: 4px 9px; font: 600 11.5px/1.35 "Inter Variable", sans-serif; }
+  .payroll-office .panel-header a { font-size: 13px; font-weight: 600; }
+  .payroll-office :is(.tabs-row, .payroll-posting-categories) { gap: 6px; margin: 0 0 14px; }
+  .payroll-office :is(.tab-link, .payroll-posting-categories a) {
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    min-height: 32px;
+  }
+  .payroll-office :is(.tab-link, .payroll-posting-categories a):is(.active, :hover) {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  }
+
+  /* Obrasci i grupe podešavanja */
+  .payroll-office :is(.payroll-forms-grid, .payroll-settings-menu) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+  .payroll-office :is(.payroll-form-card, .payroll-settings-option) {
+    min-height: 0;
+    min-width: 0;
+    padding: 17px var(--pad);
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 2px 4px rgb(16 37 72 / 3%);
+  }
+  .payroll-office :is(.payroll-form-card:hover, .payroll-settings-option:hover, .payroll-settings-option.active) { border-color: var(--accent); }
+  .payroll-office .payroll-form-card { grid-template-rows: auto 1fr auto; }
+  .payroll-office :is(.payroll-settings-option-icon, .payroll-form-card > span) {
+    width: fit-content;
+    min-width: 38px;
+    min-height: 32px;
+    height: auto;
+    padding: 7px 10px;
+    font: 700 12px/1.4 "Inter Variable", sans-serif;
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  }
+  .payroll-office .payroll-settings-option.active .payroll-settings-option-icon { background: var(--workspace-active); color: var(--on-strong); }
+  .payroll-office :is(.payroll-settings-option strong, h4) { margin: 0; font: 800 15px/1.35 var(--display); letter-spacing: -.02em; }
+  .payroll-office .payroll-settings-option small { font-size: 12px; line-height: 1.45; font-weight: 450; }
+  .payroll-office .payroll-form-card > strong { font-size: 13px; color: var(--accent); }
+  .payroll-office .settings-grid { gap: 8px; }
+  .payroll-office .settings-card { border-color: var(--line); padding: 12px 14px; border-radius: 10px; }
+  .payroll-office summary { font-size: 13px; font-weight: 600; cursor: pointer; }
+  .payroll-office summary + form { margin-top: 12px; }
+  .payroll-office .payroll-posting-group th { text-align: left; background: var(--surface-alt); font-size: 12px; }
+
+  /* Unos i tastatura */
+  .payroll-office .admin-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .payroll-office :is(.employee-editor, .new-payroll, .m4-payment-form, .compact-form) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .payroll-office .form-wide { grid-column: 1 / -1; }
+  .payroll-office .employee-editor > label:not(.single-checkbox) { align-self: start; }
+  .payroll-office .employee-editor label:has(:required) > span:first-child::after { content: " *"; color: var(--danger-text); }
+  .payroll-office .employee-editor [aria-invalid="true"] { border-color: var(--danger-text); scroll-margin-top: 120px; }
+  .payroll-office .employee-editor .employee-error { margin: 0; color: var(--danger-text); font-size: 12px; font-weight: 500; line-height: 1.4; }
+  .payroll-office .employee-editor .employee-error a { text-decoration: underline; }
+  .payroll-office .employee-editor[aria-busy="true"] button[type="submit"] { opacity: .6; cursor: progress; }
+  .payroll-office .employee-editor h4 { margin: 3px 0 0; }
+  .payroll-office .employee-editor h4:not(:first-of-type) { padding-top: 14px; border-top: 1px solid var(--line); }
+  .payroll-office .employee-editor .form-actions { padding-top: 12px; border-top: 1px solid var(--line); }
+  .payroll-office .m4-payment-heading { grid-column: 1 / -1; }
+  .payroll-office .m4-payment-form .secondary-button { color: var(--accent); background: var(--surface); border-color: var(--border); }
+  .payroll-office .new-payroll label:has(textarea) { grid-column: span 2; }
+  .payroll-office .new-payroll textarea { height: 36px; }
+  .payroll-office :is(select, input[type="date"], input[type="month"]) { height: 36px; }
+  .payroll-office :is(input, textarea, select) { scroll-margin-block: 72px; }
+  .payroll-office :is(input[readonly], input:disabled, select:disabled, textarea:disabled) { background: var(--surface-alt); color: var(--muted); }
+  .payroll-office form label:is(.single-checkbox, .checkbox-card) {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 0;
+    border: none;
+    background: transparent;
+    min-height: 36px;
+  }
+  .payroll-office input[type="checkbox"] { flex-shrink: 0; margin: 0; }
+  .payroll-office .admin-form button { margin-top: 0; }
+  .payroll-office .admin-form button:not([type]) {
+    justify-self: start;
+    padding: 7px 14px;
+    min-height: 36px;
+    border-radius: 8px;
+    font: 600 13px/1.4 "Inter Variable", sans-serif;
+  }
+  .payroll-office .payroll-keys { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .payroll-office .payroll-keys kbd + kbd { margin-left: 8px; }
+  .payroll-office kbd {
+    padding: 2px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    font: 600 11px/1.3 "Inter Variable", sans-serif;
+    color: var(--foreground);
+    background: var(--surface-alt);
+  }
+  .payroll-office button kbd { color: inherit; border-color: currentColor; background: transparent; }
+
+  /* Liste i obračun po radniku */
+  .payroll-office :is(.table-wrap, .table-wrapper) { overflow-x: auto; max-width: 100%; }
+  .payroll-office table { width: 100%; border-collapse: collapse; }
+  .payroll-office table :is(th, td) { padding: 9px 8px; vertical-align: middle; }
+  .payroll-office .employee-notice {
+    display: grid;
+    gap: 3px;
+    margin-top: 4px;
+    min-width: 155px;
+    max-width: 245px;
+    white-space: normal;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--warning-text, #92560b);
+  }
+  .payroll-office .employee-notice .employee-account { color: var(--muted); }
+  .payroll-office .employee-notice a {
+    color: inherit;
+    font-size: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .payroll-office .employee-notice a:hover { color: var(--primary); }
+  .payroll-office .employee-list td:not(:first-child, :last-child) { white-space: nowrap; }
+  .payroll-office .payroll-calculations :is(th,td):is(:nth-child(4), :nth-child(6), :nth-child(7)) { text-align: right; }
+  .payroll-office .employee-list :is(th,td):nth-child(6),
+  .payroll-office .employee-list :is(th,td):nth-child(7):not(:nth-last-child(2)),
+  .payroll-office .payroll-result-table :is(th,td) { text-align: right; }
+  .payroll-office .employee-list .table-actions { min-width: 190px; gap: 6px; }
+  .payroll-office .employee-termination summary { color: var(--danger-text); }
+  .payroll-office .employee-termination summary:focus-visible { outline: 2px solid var(--focus); }
+  .payroll-office .employee-termination[open] { flex-basis: 100%; }
+  .payroll-office .employee-termination .payroll-deactivate-form { margin-top: 8px; background: var(--surface-alt); }
+  .payroll-office .stat-card { padding: 14px; }
+  .payroll-office .stat-card strong { font-size: 18px; }
+  .payroll-office .embedded-panel {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    margin-top: 14px;
+    background: var(--surface);
+  }
+  .payroll-office .embedded-panel .panel-header { margin-bottom: 10px; }
+  .payroll-office .control-issues { font-size: 13px; gap: 5px; }
+  .payroll-office .payroll-workspace { grid-template-columns: minmax(215px, 24%) minmax(0, 1fr); margin-top: 16px; }
+  .payroll-office .payroll-add-worker-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .payroll-office .payroll-worker-list .payroll-add-worker-form button { padding-inline: 9px; }
+  .payroll-office .payroll-worker-list { max-width: none; border-color: var(--line); border-radius: 12px; background: var(--surface-alt); padding: 10px; }
+  .payroll-office .payroll-worker-link { padding-block: 9px; border-color: var(--line); }
+  .payroll-office .payroll-worker-link:is(.active, :hover) { border-color: var(--accent); background: var(--surface); }
+  .payroll-office .payroll-worker-link.active { box-shadow: inset 3px 0 var(--accent); }
+  .payroll-office .payroll-worker-link :is(span, small) { font-size: 12px; font-weight: 500; }
+  .payroll-office .payroll-worker-remove-form button.table-button { min-height: 26px; width: 26px; padding: 0; }
+  .payroll-office .payroll-worker-detail .embedded-panel { margin: 0; }
+  .payroll-office h4 + .payroll-line-form { margin-top: 12px; }
+  .payroll-office .payroll-worker-detail > .panel-header { margin: 0; }
+  .payroll-office .payroll-line-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .payroll-office .payroll-line-form > label:nth-of-type(-n+2) { grid-column: span 2; }
+  .payroll-office .payroll-hours-summary { padding: 8px 10px; background: var(--surface-alt); border-color: var(--line); }
+  .payroll-office .payroll-hours-summary :is(span, small) { font-size: 12px; font-weight: 500; }
+  .payroll-office .payroll-result-table { margin-top: 14px; }
+  .payroll-office .payroll-result-table :is(th, td) { padding-inline: 6px; white-space: nowrap; }
+  .payroll-office .payroll-payment-order-form { border-color: var(--line); background: var(--surface); }
+  .payroll-office .payroll-payment-orders-editor-note { margin-block: 12px; }
+  .payroll-office .payroll-payment-order-card > header > div { flex-wrap: wrap; }
+  .payroll-office .payroll-payment-order-form label > span { color: var(--muted); font-size: 12px; }
+  .payroll-office .payroll-payment-order-form :is(input, textarea) { font-size: 13px; }
+  .payroll-office .payroll-posting-header { grid-template-columns: 1fr 2fr; }
+
+  @container (min-width: 1040px) {
+    .payroll-office .stats-grid:has(> :nth-child(7)) { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+  }
+  @container (max-width: 990px) {
+    .payroll-office .payroll-line-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .payroll-office .payroll-line-form > label:nth-of-type(-n+2) { grid-column: auto; }
+    .payroll-office .payroll-settings-option { flex-direction: column; align-items: start; }
+  }
+  @container (max-width: 800px) {
+    .payroll-office :is(.admin-form, .compact-form, .stats-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .payroll-office :is(.payroll-workspace, .payroll-settings-menu, .payroll-forms-grid) { grid-template-columns: minmax(0, 1fr); }
+    .payroll-office .payroll-worker-list { max-height: 290px; overflow-y: auto; }
+    .payroll-office .payroll-settings-option { flex-direction: row; align-items: center; }
+    .payroll-office .payroll-payment-order-form { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "payer" "payer-account" "purpose" "debit" "amount" "recipient" "recipient-account" "credit" "date"; }
+  }
+  @container (max-width: 510px) {
+    .payroll-office :is(.admin-form, .compact-form, .payroll-period-fields) { grid-template-columns: minmax(0, 1fr); }
+    .payroll-office .form-span-2, .payroll-office .new-payroll label:has(textarea) { grid-column: auto; }
+    .payroll-office :is(.admin-header, .panel-header, .panel-title-row) { align-items: flex-start; }
+    .payroll-office .stats-grid > :nth-child(odd):last-child { grid-column: 1 / -1; }
+    .payroll-office .payroll-payment-order-form-date { width: 100%; }
+    .payroll-office .payroll-worker-list { max-height: 240px; }
+  }
+}

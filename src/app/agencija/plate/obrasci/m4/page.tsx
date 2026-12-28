@@ -188,8 +188,10 @@ export default async function PayrollM4Page({ searchParams }: PageProps) {
             <input name="potvrdjena" type="checkbox" defaultChecked={selectedPayment?.potvrdjena ?? false} />
             <span>Uplata je potvrđena</span>
           </label>
-          <button name="nacin" type="submit" value="u_cijelosti">Uplaćeno u cijelosti</button>
-          <button className="m4-manual-payment-button" name="nacin" type="submit" value="rucno">Sačuvaj ručni unos</button>
+          <div className="form-wide form-actions">
+            <button name="nacin" type="submit" value="u_cijelosti">Uplaćeno u cijelosti</button>
+            <button className="secondary-button" name="nacin" type="submit" value="rucno">Sačuvaj ručni unos</button>
+          </div>
         </form>
       </section>
 

@@ -27,7 +27,7 @@ export default async function ImapConnectionPage({ searchParams }: {
   const config = configs.find((item) => item.firmaId === firma.id);
   if (!config) return <div className="admin-stack"><h2>Mailovi — {firma.naziv}</h2><section className="admin-panel">
     <p>Podesite preuzimanje mailova za ovu firmu ili uključite njen pregled.</p>
-    <Link href="/agencija/izvodi/podesavanja">Otvori mail podešavanja</Link>
+    <Link className="secondary-button" href="/agencija/izvodi/podesavanja">Otvori mail podešavanja</Link>
   </section></div>;
   const context = await readWorkContext();
   const year = context.poslovnaGodinaId ? await prisma.poslovnaGodina.findFirst({ where: { id: context.poslovnaGodinaId, firma_id: firma.id } }) : null;
@@ -77,7 +77,7 @@ export default async function ImapConnectionPage({ searchParams }: {
         <div><h2>Mailovi — {firma.naziv}</h2><p>Pregled samo za čitanje. Otvaranje poruke ne mijenja oznaku pročitano.</p></div>
         <form action={path} method="get"><button className="secondary-button" type="submit">Osvježi spisak</button></form>
       </header>
-      <Link href="/agencija/izvodi/podesavanja">Podešavanja foldera i pravila firme</Link>
+      <Link className="secondary-button" href="/agencija/izvodi/podesavanja">Podešavanja foldera i pravila firme</Link>
       <details className="admin-panel"><summary>Provjera IMAP veze</summary><ConnectionTest accountId={config.mailAccountId} /></details>
       <MailImport key={`${firma.id}-${year?.id}`} firmaId={firma.id} yearId={year?.id || ""} disabled={!canImport} />
       {error && <p className="admin-message" role="alert">{error}</p>}
@@ -101,17 +101,17 @@ export default async function ImapConnectionPage({ searchParams }: {
       {inbox && <section className="admin-panel">
         <p>Ukupno {inbox.count.toLocaleString("sr-Latn-ME")} poruka · Stranica {inbox.page} od {inbox.pages} · Najnovije prvo</p>
         {inbox.messages.length === 0 ? <p className="empty-state">Nema poruka koje odgovaraju podešavanjima ove firme.</p> : <div className="table-wrap">
-          <table><thead><tr><th>Status</th><th>Pošiljalac / naslov</th><th>Datum</th><th>Veličina</th></tr></thead>
+          <table className="bank-table"><thead><tr><th scope="col">Status</th><th scope="col">Pošiljalac / naslov</th><th scope="col">Datum</th><th scope="col">Veličina</th></tr></thead>
             <tbody>{inbox.messages.map((mail) => <tr key={`${mail.folder}-${mail.validity}-${mail.uid}`}>
-              <td>{mail.seen ? "Pročitano" : <strong>Nepročitano</strong>}</td>
-              <td style={{ minWidth: 200, maxWidth: 650, overflowWrap: "anywhere" }}>
+              <td data-label="Status">{mail.seen ? "Pročitano" : <strong>Nepročitano</strong>}</td>
+              <td data-label="Pošiljalac / naslov" className="bank-mail-subject">
                 <div>{mail.from}</div><small>Folder: {mail.folder}</small>
                 <div>{importStatus(mailSourceKey(mail.folder, mail.validity, mail.uid, config.mailAccountId))}</div>
                 <Link prefetch={false} className="table-link" href={`${path}?page=${inbox.page}&firma=${firma.id}&mail=${config.mailAccountId}&folder=${encodeURIComponent(mail.folder)}&uid=${mail.uid}&validity=${mail.validity}`}>
                   {mail.seen ? mail.subject : <strong>{mail.subject}</strong>}
                 </Link>
               </td>
-              <td>{dateLabel(mail.date)}</td><td>{Math.ceil(mail.size / 1024)} KB</td>
+              <td data-label="Datum">{dateLabel(mail.date)}</td><td data-label="Veličina">{Math.ceil(mail.size / 1024)} KB</td>
             </tr>)}</tbody>
           </table>
         </div>}

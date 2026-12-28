@@ -1,0 +1,291 @@
+/* The company workspace shares the dashboard typography and theme colours. */
+@media screen {
+  .admin-main:has(> .firms) { background: var(--background); }
+  :root[data-palette="blue"][data-mode="light"] .admin-main:has(> .firms) {
+    background: #f5f7fb;
+    --firms-blue: #234edb;
+  }
+  .firms {
+    --accent: var(--firms-blue, var(--primary));
+    --line: color-mix(in srgb, var(--border) 55%, var(--surface));
+    --display: "Manrope Variable", "Inter Variable", Arial, sans-serif;
+    --pad: clamp(14px, 1.8vw, 22px);
+    --gap: clamp(14px, 1.4vw, 20px);
+    container-type: inline-size;
+    font: 450 13px/1.5 "Inter Variable", Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: anywhere;
+  }
+  .firms :is(.admin-stack, .metric-grid) { gap: var(--gap); }
+  .firms :is(.admin-header, .panel-header) {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .firms :is(h1, h2) {
+    margin: 0;
+    font: 800 17px/1.3 var(--display);
+    letter-spacing: -.03em;
+  }
+  .firms h1 { font-size: clamp(22px, 2.5cqw, 28px); letter-spacing: -.04em; }
+  .firms .admin-header > div { min-width: 0; }
+  .firms :is(.admin-panel, .admin-form-section, .metric) {
+    border-radius: 16px;
+    padding: 17px var(--pad);
+    min-width: 0;
+    box-shadow: 0 2px 4px rgb(16 37 72 / 3%);
+  }
+  .firms :is(.admin-panel, .admin-form-section, .metric):not(.danger-panel) { border-color: var(--line); }
+  .firms .danger-panel h2 { color: var(--danger-text); }
+  .firms .panel-header { margin: 0 0 14px; }
+  .firms .panel-header > span, .firms .metric span { font-size: 12px; font-weight: 550; }
+  .firms .firm-panel-title { display: flex; align-items: center; gap: 10px; }
+  .firms .firm-panel-title svg {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 7px;
+    color: var(--accent);
+    background: var(--surface-blue);
+    border-radius: 10px;
+  }
+  .firms .metric { gap: 5px; }
+  .firms .metric strong { font: 800 21px/1.3 var(--display); }
+  .firms .detail-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+  .firms .detail-list div { border: 0; padding: 0; }
+  .firms .detail-list dt { text-transform: none; font-weight: 500; }
+  .firms .detail-list dd { font-size: 13px; font-weight: 600; }
+  .firms p { font-size: 13px; line-height: 1.5; }
+  .firms .muted-text, .firms .empty-state { font-weight: 450; margin: 0; }
+  .firms .admin-message { font-weight: 550; }
+  .firms .admin-header p { margin: 3px 0 0; }
+  .firms .inline-link { color: var(--accent); font-weight: 650; }
+  .firms .inline-link:hover { text-decoration: underline; }
+
+  /* Forms */
+  .firms :is(.admin-form, .compact-form, .contract-grid, .contract-notes) {
+    display: grid;
+    align-items: end;
+    gap: 12px 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 0;
+  }
+  .firms .admin-form-section > .admin-form { margin-top: 14px; }
+  .firms .company-form {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .firms .ledger-form { grid-template-columns: 1fr 1.65fr 1fr 1fr 1fr; }
+  .firms .ledger-form textarea { height: 36px; }
+  .firms .contract-grid { grid-template-columns: 1fr .7fr 1.55fr 1fr; }
+  .firms .bank-form { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1.2fr) 140px; }
+  .firms .year-form { grid-template-columns: minmax(0, 440px) minmax(110px, 160px) auto; }
+  .firms .worker-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto; }
+  .firms .client-form, .firms .account-filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  .firms .business-year-form, .firms .firm-lookup { grid-template-columns: minmax(0, 1fr) auto; }
+  .firms .firm-lookup {
+    display: grid;
+    align-items: end;
+    gap: 10px;
+    grid-column: span 2;
+  }
+  .firms .company-form-actions { display: flex; justify-self: end; grid-column: -2 / -1; }
+  .firms .irms-status { grid-column: span 2; font-weight: 500; }
+  .firms .contract-picker { margin-bottom: 10px; }
+  .firms .contract-grid, .firms .contract-notes { grid-column: 1 / -1; }
+  .firms .contract-notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .firms .contract-form > .form-wide { grid-column: 1 / -1; }
+  .firms .contract-form > button { grid-column: 1 / -1; }
+  .firms .account-table-search-form {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    margin-bottom: 14px;
+  }
+  .firms .table-inline-form { grid-template-columns: minmax(120px, 1fr) auto; gap: 6px; }
+  .firms :is(form, label, .form-wide, .firm-lookup) { min-width: 0; }
+  .firms form label { gap: 5px; }
+  .firms form label > span { font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+  .firms form :is(input:not([type="checkbox"], [type="hidden"]), select, textarea) {
+    min-width: 0;
+    min-height: 36px;
+    width: 100%;
+    max-width: 100%;
+    font: 450 13px/1.45 "Inter Variable", Arial, sans-serif;
+    color: var(--foreground);
+    background: var(--field-surface);
+    padding: 7px 10px;
+    border-radius: 8px;
+  }
+  .firms form select { text-overflow: ellipsis; }
+  .firms form textarea { height: 60px; resize: vertical; }
+  .firms .bank-form textarea { height: 36px; }
+  .firms form :is(input, select, textarea):focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+  .firms form .single-checkbox {
+    display: flex;
+    background: transparent;
+    border: 0;
+    gap: 9px;
+    padding: 4px 0;
+    min-height: 36px;
+    cursor: pointer;
+  }
+  .firms .single-checkbox input[type="checkbox"] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--workspace-active);
+    cursor: pointer;
+  }
+  .firms :is(.primary-link, .table-link, .table-button, .secondary-button, button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: start;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 7px 14px;
+    gap: 6px;
+    border-radius: 8px;
+    text-decoration: none;
+    font: 600 13px/1.4 "Inter Variable", Arial, sans-serif;
+    white-space: normal;
+  }
+  .firms :is(.primary-link, .admin-form button[type="submit"], .compact-form button) {
+    background: var(--workspace-active);
+    color: var(--on-strong);
+    box-shadow: 0 2px 4px rgb(12 33 68 / 7%);
+  }
+  .firms :is(.primary-link, button) > span[aria-hidden] { font-weight: 450; font-size: 18px; line-height: 1; color: inherit; }
+  .firms :is(.primary-link, .admin-form button[type="submit"], .compact-form button):hover { filter: brightness(.93); }
+  .firms .admin-form > button { justify-self: end; }
+  .firms :is(.table-link, .table-button, .secondary-button, .firm-lookup button) {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--accent);
+    font-size: 12px;
+    padding: 6px 11px;
+    min-height: 31px;
+  }
+  .firms :is(.firm-lookup button, .account-search-clear, .admin-header .table-link) { min-height: 36px; font-size: 13px; }
+  .firms .firm-lookup button { background: var(--surface-blue); }
+  .firms :is(.table-link, .table-button, .secondary-button, .firm-lookup button):hover {
+    background: var(--surface-hover);
+    border-color: var(--border);
+  }
+  .firms :is(a, button):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .firms .table-actions { align-items: center; gap: 6px; }
+
+  /* Tables */
+  .firms .table-wrap { margin-inline: calc(-1 * var(--pad)); max-width: none; }
+  .firms .table-wrap:last-child { margin-bottom: -17px; border-radius: 0 0 16px 16px; }
+  .firms :is(th, td) { padding: 11px 10px; border-color: var(--line); }
+  .firms :is(th, td):first-child { padding-left: var(--pad); }
+  .firms :is(th, td):last-child { padding-right: var(--pad); }
+  .firms th {
+    font-size: 11px;
+    letter-spacing: .045em;
+    font-weight: 650;
+    background: color-mix(in srgb, var(--surface-alt) 68%, var(--surface));
+    border-top: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .firms td { font-size: 13px; overflow-wrap: anywhere; }
+  .firms td[data-label="Firma"] { min-width: 140px; }
+  .firms td strong { font-weight: 650; }
+  .firms td small { font-size: 12px; margin-top: 2px; }
+  .firms td.table-actions { display: table-cell; }
+  .firms td.table-actions form { display: inline-block; margin: 2px 4px 2px 0; }
+  .firms td[data-label="Akcija"] { white-space: nowrap; }
+  .firms td[data-label="Broj računa"] { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .firms td[colspan] { text-align: center; padding: 26px 14px; color: var(--muted); }
+  .firms tbody tr:last-child td { border-bottom: 0; }
+  .firms tbody tr:hover { background: color-mix(in srgb, var(--surface-blue) 60%, var(--surface)); }
+  .firms .firm-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 20px;
+    background: var(--surface-alt);
+    color: var(--muted);
+  }
+  .firms .firm-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .firms .firm-state[data-active="true"] { background: var(--success-soft); color: var(--success-text); }
+  .firms .firm-state[data-primary="true"] { background: var(--surface-blue); color: var(--accent); }
+  .firms :is(.pagination, .pagination-pages) { flex-wrap: wrap; }
+  .firms :is(.pagination-btn, .pagination-page) { font-size: 12px; padding: 5px 9px; }
+}
+
+@container (max-width: 900px) {
+  .firms :is(.company-form, .ledger-form, .contract-grid, .bank-form, .worker-form) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .firms .table-wrap { overflow-wrap: anywhere; }
+  .firms .ledger-form > label:has([name="normalni_saldo"]) { grid-column: 1 / -1; }
+  .firms .ledger-form > .form-wide { grid-column: 1 / -1; }
+  .firms .ledger-form > button { grid-column: -2 / -1; }
+}
+
+@container (max-width: 760px) {
+  .firms .contract-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .firms .year-form { grid-template-columns: minmax(0, 1fr) 110px auto; }
+  .firms .table-wrap, .firms .table-wrap:last-child { margin: 0; border-radius: 0; }
+  .firms table, .firms tbody { display: block; }
+  .firms thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .firms tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+  }
+  .firms tbody tr:last-child { padding-bottom: 0; }
+  .firms tbody tr td[data-label], .firms tbody tr td[colspan] {
+    display: block;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .firms tbody tr td[data-label]:empty { display: none; }
+  .firms td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 550;
+    margin-bottom: 2px;
+  }
+  .firms td:is(:first-child, [data-label="Izmjena naziva"], [data-label="Akcija"], [data-label="Kontakt"], [data-label="Period"]) { grid-column: 1 / -1; }
+  .firms td[data-label="Akcija"]::before { display: none; }
+  .firms td[data-label="Akcija"] :is(.table-button, .table-link) { min-height: 36px; }
+  .firms .table-inline-form { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@container (max-width: 570px) {
+  .firms :is(.admin-form, .compact-form, .contract-grid, .contract-notes, .metric-grid) { grid-template-columns: minmax(0, 1fr); }
+  .firms :is(.form-wide, .firm-lookup, .irms-status, .company-form-actions) { grid-column: 1 / -1; }
+  .firms .metric { padding-block: 12px; display: flex; align-items: center; justify-content: space-between; }
+  .firms .metric strong { font-size: 16px; }
+  .firms .metric-grid { gap: 7px; }
+  .firms h2 { font-size: 16px; }
+  .firms .panel-header { margin-bottom: 12px; }
+  .firms .admin-header .table-actions { flex-wrap: wrap; }
+  .firms .admin-form > button, .firms .company-form-actions { justify-self: stretch; width: 100%; }
+  .firms .company-form-actions button { width: 100%; }
+  .firms .account-table-search-form { grid-template-columns: 1fr auto; }
+  .firms .account-table-search-form label { grid-column: 1 / -1; }
+  .firms .pagination { justify-content: center; gap: 8px; }
+  .firms .pagination-pages { order: 1; width: 100%; justify-content: center; }
+}

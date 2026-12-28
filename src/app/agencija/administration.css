@@ -1,0 +1,145 @@
+@media screen {
+  .agency-admin :is(.admin-form, .compact-form) { margin-bottom: 0; }
+  .agency-admin .admin-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .agency-admin .admin-form select { height: 36px; }
+  .agency-admin .admin-form input[type="file"] { padding: 5px 8px; }
+  .agency-admin .admin-form label { display: grid; gap: 5px; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+  .agency-admin form label:has(> input[type="checkbox"]):not(.matrix-checkbox) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .agency-admin input[type="checkbox"] { flex: none; padding: 0; margin: 0; }
+  .agency-admin .admin-form .form-span-2 { grid-column: span 2; }
+  .agency-admin .user-invitation { grid-template-columns: 1fr 1.4fr auto; }
+  .agency-admin :is(.account-filter-form, .template-choice, .reply-settings) {
+    grid-template-columns: minmax(0, 480px) auto;
+    margin-block: 12px;
+  }
+  .agency-admin .template-choice .form-wide { grid-column: auto; }
+  .agency-admin .agency-bank-form { grid-template-columns: 1fr 1.25fr auto auto; }
+  .agency-admin .mail-settings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .agency-admin :is(.automation-form, .settings-groups) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .agency-admin .automation-form .single-checkbox { align-self: start; }
+  .agency-admin .journal-type-form .form-wide, .agency-admin .admin-form:has([name="procenat"]) .form-wide { grid-column: 1 / -2; }
+  .agency-admin .inventory-filter-form { grid-template-columns: 1.5fr 1fr auto; margin-bottom: 16px; }
+  .agency-admin .form-grid { grid-template-columns: 1fr 1fr auto; margin-block: 12px; }
+  .agency-admin .form-grid:has([name="cash_amount"], [name="magacin_id"]) { grid-template-columns: minmax(0, 440px) auto; }
+  .agency-admin .activity-filters { grid-template-columns: 1fr 1.4fr 154px 154px 1fr; }
+  .agency-admin .activity-filters .header-actions { grid-column: 1 / -1; }
+  .agency-admin .detail-list { margin: 0 0 16px; }
+  .agency-admin .detail-list :is(dt, dd) { font-size: 13px; overflow-wrap: anywhere; }
+  .agency-admin .admin-panel .admin-message { margin: 12px 0; }
+  .agency-admin .admin-panel a:not([class]) { color: var(--accent); font-weight: 600; }
+  .agency-admin .subscription-grid :is(dd, strong) { font: 800 18px/1.3 var(--display); }
+  .agency-admin .subscription-grid > div { background: var(--surface-alt); }
+  .agency-admin .subscription-grid small { margin-top: 4px; font-size: 12px; }
+  .agency-admin .subscription-heading + p { margin-top: 10px; }
+  .agency-admin .default-account-grid { gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .agency-admin .default-account-card {
+    padding: 12px;
+    background: var(--surface-alt);
+    border-color: var(--line);
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .agency-admin .default-account-card span { font-weight: 600; text-transform: none; }
+  .agency-admin .settings-groups { display: grid; gap: var(--gap); align-items: start; }
+  .agency-admin .settings-groups h2 { margin-bottom: 10px; }
+  .agency-admin .settings-groups a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 9px;
+    border-top: 1px solid var(--line);
+    color: var(--foreground);
+    font-weight: 550;
+    text-decoration: none;
+  }
+  .agency-admin .settings-groups a:hover, .agency-admin .settings-groups a span { color: var(--accent); }
+  .agency-admin .settings-groups a span { font-size: 20px; line-height: 1; }
+
+  /* Users and access rights */
+  .agency-admin .embedded-panel h4 { font: 750 15px/1.4 var(--display); margin: 0; }
+  .agency-admin :is(.embedded-panel, .permission-panel) .compact-form {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 12px;
+  }
+  .agency-admin .permission-panel .header-actions span { color: var(--muted); font-size: 12px; }
+  .agency-admin .permission-matrix-wrap { border-color: var(--line); max-height: 65vh; scroll-padding: 90px 0 0 150px; }
+  .agency-admin .permission-matrix :is(th, td) { padding: 5px 8px; }
+  .agency-admin .permission-matrix :is(thead th, td) { text-align: center; }
+  .agency-admin .permission-matrix .matrix-checkbox { position: relative; display: inline-flex; }
+  .agency-admin .permission-matrix thead th { min-width: 90px; z-index: 2; }
+  .agency-admin .permission-matrix thead th:first-child { left: 0; z-index: 3; }
+  .agency-admin .permission-matrix tbody th { font-size: 12px; }
+  .agency-admin :is(.access-status, .status-pill) {
+    display: inline-flex;
+    align-items: center;
+    background: var(--surface-alt);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 3px 9px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .agency-admin .access-status[data-active="true"] { color: var(--accent); background: var(--surface-blue); }
+
+  /* Keep each register compact, even when it has many editable rows. */
+  .agency-admin .table-wrap:has(tbody tr:nth-child(12)) { max-height: max(320px, 62vh); scroll-padding-top: 62px; }
+  .agency-admin table { border-collapse: separate; border-spacing: 0; }
+  .agency-admin thead th { position: sticky; top: 0; z-index: 1; white-space: normal; vertical-align: bottom; }
+  .agency-admin :is(th, td) { padding-inline: 8px; }
+  .agency-admin td small { font-weight: 450; }
+  .agency-admin .activity-table td { overflow-wrap: anywhere; min-width: 106px; }
+  .agency-admin .activity-table td:last-child { min-width: 165px; }
+  .agency-admin .table-actions { display: flex; }
+  .agency-admin .agency-quotas tbody th { font-size: 13px; text-transform: none; color: var(--foreground); }
+  .agency-admin .agency-quotas section:first-of-type :is(td, th):not(:first-child),
+  .agency-admin .vat-rates :is(td, th):nth-child(3) { text-align: right; }
+  .agency-admin .settings-register td:nth-child(2) { min-width: 170px; }
+  .agency-admin .settings-register td:nth-last-child(-n+2) { width: 1%; white-space: nowrap; }
+  .agency-admin .settings-editor {
+    width: min(560px, 94vw);
+    max-height: 90dvh;
+    margin: auto;
+    padding: var(--pad);
+    color: var(--foreground);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 16px 60px #07173329;
+    white-space: normal;
+    text-align: left;
+  }
+  .agency-admin .settings-editor::backdrop { background: rgb(6 20 44 / 45%); backdrop-filter: blur(3px); }
+  .agency-admin .global-account-edit-form { min-width: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .agency-admin .global-account-edit-form span { font-size: 12.5px; color: var(--foreground); text-transform: none; }
+  .agency-admin .global-account-edit-form label:first-of-type,
+  .agency-admin .global-account-edit-form button { grid-column: 1 / -1; }
+  .agency-admin .global-account-edit-form button { justify-self: end; }
+  .agency-admin .agency-security > div { max-width: none; gap: var(--gap); }
+  .agency-admin .agency-security section { padding: 17px var(--pad); border-radius: 16px; border-color: var(--line); }
+  .agency-admin .agency-security section h3 { font-size: 17px; }
+  .agency-admin .agency-security :is(label, small) { font-size: 12.5px; }
+  .agency-admin .agency-security button { font-size: 13px; min-height: 36px; padding: 7px 14px; }
+  .agency-admin .agency-security header h2 { font-size: clamp(22px, 2.5cqw, 28px); }
+  .agency-admin .agency-security input[autocomplete="one-time-code"] { font-size: 16px; }
+
+  @container (max-width: 900px) {
+    .agency-admin :is(.admin-form, .activity-filters, .mail-settings, .agency-bank-form) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .agency-admin :is(.default-account-grid, .user-company-grid) { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container (max-width: 540px) {
+    .agency-admin :is(.admin-form, .account-filter-form, .settings-groups, .global-account-edit-form),
+    .agency-admin .form-grid:has([name="cash_amount"], [name="magacin_id"]) { grid-template-columns: minmax(0, 1fr); }
+    .agency-admin .admin-form .form-span-2, .agency-admin .journal-type-form .form-wide,
+    .agency-admin .admin-form:has([name="procenat"]) .form-wide { grid-column: 1 / -1; }
+    .agency-admin .settings-register td:nth-last-child(-n+2) { white-space: normal; }
+    .agency-admin .default-account-card { grid-template-columns: minmax(0, 1fr); }
+    .agency-admin .permission-panel .header-actions span { line-height: 2; }
+  }
+}

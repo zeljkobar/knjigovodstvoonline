@@ -37,23 +37,22 @@ export default async function IzlazniPdvPage({ searchParams }: PageProps) {
           <h2>Izlazni PDV</h2>
           <p>KIF računi i pazari koji ulaze u obračun po datumu KIF knjige.</p>
         </div>
+        <PdvMonthForm action="/agencija/pdv/izlazni" month={month} />
       </header>
 
-      <PdvMonthForm action="/agencija/pdv/izlazni" month={month} />
-
-      <section className="admin-panel">
+      <section className="admin-panel table-wrap">
         <table className="admin-table">
           <thead>
             <tr>
-              <th>KIF</th>
-              <th>Datum KIF-a</th>
-              <th>Račun</th>
-              <th>Kupac</th>
-              <th>Tip prometa</th>
-              <th>Osnovica</th>
-              <th>Izlazni PDV</th>
-              <th>Ukupno</th>
-              <th>Detalj</th>
+              <th scope="col">KIF</th>
+              <th scope="col">Datum KIF-a</th>
+              <th scope="col">Račun</th>
+              <th scope="col">Kupac</th>
+              <th scope="col">Tip prometa</th>
+              <th scope="col" className="numeric">Osnovica</th>
+              <th scope="col" className="numeric">Izlazni PDV</th>
+              <th scope="col" className="numeric">Ukupno</th>
+              <th scope="col">Detalj</th>
             </tr>
           </thead>
           <tbody>
@@ -64,26 +63,26 @@ export default async function IzlazniPdvPage({ searchParams }: PageProps) {
             ) : (
               rows.map((row) => (
                 <tr key={row.id}>
-                  <td>{row.bookNumber}</td>
-                  <td>{row.bookDate.toLocaleDateString("sr-Latn-ME")}</td>
-                  <td>
+                  <td data-label="KIF">{row.bookNumber}</td>
+                  <td data-label="Datum KIF-a">{row.bookDate.toLocaleDateString("sr-Latn-ME")}</td>
+                  <td data-label="Račun">
                     {row.entry_kind === kifEntryKinds.pazar
                       ? `Pazar · ${row.customer_invoice_number}`
                       : row.customer_invoice_number}
                   </td>
-                  <td>
+                  <td data-label="Kupac">
                     {row.kupac.naziv}
                     <small>{row.kupac.pib ?? ""}</small>
                   </td>
-                  <td>
+                  <td data-label="Tip prometa">
                     {row.entry_kind === kifEntryKinds.pazar
                       ? "Pazar"
                       : vatTransactionLabel(row.vat_transaction_type)}
                   </td>
-                  <td className="numeric">{money(Number(row.total_base.toString()))}</td>
-                  <td className="numeric">{money(Number(row.total_output_vat.toString()))}</td>
-                  <td className="numeric">{money(Number(row.total_gross.toString()))}</td>
-                  <td>
+                  <td data-label="Osnovica" className="numeric">{money(Number(row.total_base.toString()))}</td>
+                  <td data-label="Izlazni PDV" className="numeric">{money(Number(row.total_output_vat.toString()))}</td>
+                  <td data-label="Ukupno" className="numeric">{money(Number(row.total_gross.toString()))}</td>
+                  <td data-label="Detalj">
                     <Link className="secondary-button" href={`/agencija/racuni/kif/${row.bookId}`}>
                       KIF
                     </Link>

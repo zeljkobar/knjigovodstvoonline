@@ -1,3 +1,4 @@
+import { provisionalPayroll } from "@/lib/payroll-legislation";
 import { payrollMinimumControls } from "@/lib/payroll-minimum-control";
 import { PayrollMinimumPanel } from "./PayrollMinimumPanel";
 import {
@@ -58,6 +59,9 @@ const messages: Record<string, string> = {
   obracun_zakljucan: "Zaključan ili proknjižen obračun nije moguće mijenjati.",
   obracun_obrisan: "Obračun je obrisan.",
   obracun_porez_promijenjen: "Potrebno je osvježiti mjesečni obračun poreza. Kliknite Obračunaj, pa ponovite knjiženje.",
+  stope_neispravne: "Provjerite važeće stope doprinosa i poreske razrede za mjesec zarade.",
+  prirez_nedostaje: "Provjerite opštinu firme ili grad poslovne jedinice i važeću stopu prireza, pa ponovite obračun.",
+  euro_nepotvrdjen: "Knjiženje čeka potvrdu propisa o doprinosima za Euro model. Dostupan je probni obračun.",
   osnovica_nepodrzana: "Izabrana osnova zahtijeva nepodržan način računanja. Obračun nije sačuvan; provjerite pravila osnove.",
   minimalac_provjera: "Minimalna zarada nije potvrđena ili relevantni neto ne dostiže minimum. Provjerite kontrolu minimalca.",
   minimalac_podaci: "Provjerite podatke i potvrdu osnova minimalne zarade.",
@@ -138,9 +142,6 @@ function employeePreparationIssues(employee: {
     issues.push({ level: "error", message: `${name}: nedostaje JMBG.` });
   }
 
-  if (!(employee.poreska_opstina ?? employee.opstina)?.trim()) {
-    issues.push({ level: "error", message: `${name}: nedostaje poreska opština/opština.` });
-  }
 
   if (!employee.tekuci_racun?.trim()) {
     issues.push({ level: "warning", message: `${name}: nedostaje tekući račun za isplatu.` });
@@ -214,9 +215,6 @@ function lineControlIssues({
     issues.push({ level: "error", message: `${name}: nedostaje JMBG.` });
   }
 
-  if (!(employee.poreska_opstina ?? employee.opstina)?.trim()) {
-    issues.push({ level: "error", message: `${name}: nedostaje poreska opština/opština.` });
-  }
 
   if (!employee.tekuci_racun?.trim()) {
     issues.push({ level: "warning", message: `${name}: nedostaje tekući račun za isplatu.` });
@@ -606,7 +604,10 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
 
       {showNewCalculationForm ? (
         <section className="admin-form-section">
-          <h3>Novi obračun</h3>
+          <div className="panel-header">
+            <h3>Novi obračun</h3>
+            <span className="payroll-keys"><kbd>Enter</kbd> Sljedeće polje <kbd>Shift + Enter</kbd> Novi red u napomeni</span>
+          </div>
           <PayrollCalculationForm
             action={createPayrollCalculation}
             defaultMonth={defaultMonth}
@@ -621,7 +622,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
           <h3>Obračuni</h3>
           <span>{calculations.length} ukupno</span>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap payroll-calculations">
           <table>
             <thead>
               <tr>
@@ -721,7 +722,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                   Otvori nalog
                 </a>
               ) : null}
-              {canPostPayroll && (!selected.nalog || selected.nalog.is_deleted || selected.nalog.status === "DRAFT") &&
+              {canPostPayroll && !provisionalPayroll(selected.godina, lines) && (!selected.nalog || selected.nalog.is_deleted || selected.nalog.status === "DRAFT") &&
               [payrollStatuses.calculated, payrollStatuses.reviewed].includes(
                 selected.status as never
               ) ? (
@@ -746,6 +747,10 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                   <button className="primary-button" type="submit" disabled={blockingControlCount > 0}>
                     Obradi
                   </button>
+                  {minimumControls.some(c => c.result.status === "BELOW") &&
+                    <button className="secondary-button" type="submit" name="doplata" value="da" disabled={blockingControlCount > 0}>
+                      Obradi uz doplatu do minimuma
+                    </button>}
                 </form>
               ) : null}
             </div>
@@ -782,6 +787,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
             </div>
           </div>
 
+          {provisionalPayroll(selected.godina, lines) && <p className="compact-note">{messages.euro_nepotvrdjen}</p>}
           <PayrollMinimumPanel controls={minimumControls} calculationId={selected.id} editable={editable && !context.godina.zakljucena && await hasPermission(context.user, { firmaId: context.firma.id, modul: "plate", akcija: "update" })}/>
 
           <section className="embedded-panel payroll-controls-panel">
@@ -1009,15 +1015,15 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                           <PayrollPeriodHoursFields {...payrollPeriodProps(selectedWorker, line)!} />
                         ) : null}
                         <label>
-                          <span>Neto input</span>
+                          <span>Neto iznos</span>
                           <input name="input_neto" defaultValue={moneyInput(line.input_neto_cent)} />
                         </label>
                         <label>
-                          <span>Bruto input</span>
+                          <span>Bruto iznos</span>
                           <input name="input_bruto" defaultValue={moneyInput(line.input_bruto_cent)} />
                         </label>
                         <label>
-                          <span>Fiksni dio</span>
+                          <span title="Za bruto po koeficijentu, 0 koristi 90 € za 2026. i 100 € od 2027.">Vrijednost koeficijenta (€)</span>
                           <input name="fiksni_dio" defaultValue={moneyInput(line.fiksni_dio_cent)} />
                         </label>
                         <label>
@@ -1043,7 +1049,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                           <input name="koristi_minuli_rad" type="checkbox" defaultChecked={line.koristi_minuli_rad} />
                           <span>Minuli rad</span>
                         </label>
-                        <button type="submit">Sačuvaj izmjenu</button>
+                        <button type="submit" aria-keyshortcuts="F8">Sačuvaj izmjenu <kbd>F8</kbd></button>
                       </form>
 
                       <div className="table-wrap payroll-result-table">
@@ -1051,7 +1057,9 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                           <thead>
                             <tr>
                               <th>Osnovica</th>
+                              <th>Posebni dio</th>
                               <th>Minuli</th>
+                              <th>Doplata bruto</th>
                               <th>Bruto</th>
                               <th>Porez</th>
                               <th>Prirez</th>
@@ -1064,7 +1072,9 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                           <tbody>
                             <tr>
                               <td>{money(line.osnovica_cent)}</td>
-                              <td>{money(Math.max(0, line.iznos_za_obracun_cent - line.osnovica_cent))}</td>
+                              <td>{money(Number((line.detalji as {specialPartCents?: number} | null)?.specialPartCents ?? 0))}</td>
+                              <td>{money(Number((line.detalji as {seniorityAmountCents?: number} | null)?.seniorityAmountCents ?? Math.max(0, line.iznos_za_obracun_cent - line.osnovica_cent)))}</td>
+                              <td>{money(Number((line.detalji as {supplementCents?: number} | null)?.supplementCents ?? 0))}</td>
                               <td>{money(line.bruto_cent)}</td>
                               <td>{money(line.porez_cent)}</td>
                               <td>{money(line.prirez_cent)}</td>
@@ -1114,15 +1124,15 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                         <PayrollPeriodHoursFields {...payrollPeriodProps(selectedWorker)!} />
                       ) : null}
                       <label>
-                        <span>Neto input</span>
+                        <span>Neto iznos</span>
                         <input name="input_neto" defaultValue="0.00" />
                       </label>
                       <label>
-                        <span>Bruto input</span>
+                        <span>Bruto iznos</span>
                         <input name="input_bruto" defaultValue="0.00" />
                       </label>
                       <label>
-                        <span>Fiksni dio</span>
+                        <span title="Za bruto po koeficijentu, 0 koristi 90 € za 2026. i 100 € od 2027.">Vrijednost koeficijenta (€)</span>
                         <input name="fiksni_dio" defaultValue="0.00" />
                       </label>
                       <label>

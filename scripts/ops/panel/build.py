@@ -4,6 +4,7 @@ from pathlib import Path
 base=Path(__file__).resolve().parent
 sys.path.insert(0,str(base))
 from rules import *
+from portal_approval import fetch_approval
 policy=json.loads((base/'policy.json').read_text())
 def require(b,code=20):
  if not b:raise SystemExit(code)
@@ -38,8 +39,16 @@ def validate(n,tree):
  for k,info in policy[n]['overrides'].items():
     require(k in tree)
     if info['mode']=='fixed':require(tree[k]==info['hash'])
-def materialize(n,repo,v,src):
+def materialize(n,repo,v,src,params=None,url=None):
  tree=get_tree(repo,v)
+ if n==K:
+    try:
+        data=fetch_approval(repo,v,url,tree,params['baseline'])
+    except Exception:
+        raise SystemExit(21)
+    # The privileged service independently verifies these exact bytes.
+    (src.parent/'portal.json').write_text(json.dumps(data))
+    policy[n]['locked']=data['files']
  validate(n,tree)
  keys=[k for k in tree if selected(n,k)]
  with tempfile.TemporaryFile() as archive:
@@ -84,6 +93,7 @@ def compile_site(n,src,out):
     if sys.argv[1:]!=['portal']:
         ci(src)
         execute(['./node_modules/.bin/prisma','generate'],src,250)
+        copy('node_modules/.prisma/client','prisma')
         return
     os.environ.update(NODE_ENV='production',NODE_OPTIONS='--max-old-space-size=5200',RAYON_NUM_THREADS='3',TOKIO_WORKER_THREADS='3')
     with (src.parent/'next.log').open('wb') as log:
@@ -131,6 +141,6 @@ def main():
  if v!=params['old']:
     execute(['git','fetch','--no-tags','--depth=150','--filter=blob:none',url,v],repo,420)
     execute(['git','merge-base','--is-ancestor',params['old'],v],repo)
- materialize(n,repo,v,src)
+ materialize(n,repo,v,src,params,url)
  compile_site(n,src,out)
 if __name__=='__main__':main()

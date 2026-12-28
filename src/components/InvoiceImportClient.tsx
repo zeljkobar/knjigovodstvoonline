@@ -777,7 +777,7 @@ export function InvoiceImportClient({
           ) : null}
         </div>
 
-        <div className="admin-form">
+        <div className="admin-form invoice-import-form">
           <label>
             <span>Tip knjige</span>
             <select
@@ -867,13 +867,6 @@ export function InvoiceImportClient({
               ))}
             </div>
           ) : null}
-          <button data-accounting-write=""
-            type="button"
-            disabled={status === "loading" || isReadingQrFiles}
-            onClick={() => void importLinks()}
-          >
-            {status === "loading" ? "Importujem..." : "Importuj račune"}
-          </button>
           <label className="form-wide">
             <span>Linkovi</span>
             <textarea
@@ -884,6 +877,15 @@ export function InvoiceImportClient({
               onChange={(event) => setLinksText(event.target.value)}
             />
           </label>
+          <button
+            className="primary-button"
+            data-accounting-write=""
+            type="button"
+            disabled={status === "loading" || isReadingQrFiles}
+            onClick={() => void importLinks()}
+          >
+            {status === "loading" ? "Importujem..." : "Importuj račune"}
+          </button>
         </div>
 
         <div className="kuf-tax-totals">
@@ -988,12 +990,12 @@ export function InvoiceImportClient({
 
                     return (
                       <tr key={`failed-${result.link}`}>
-                        <td>
+                        <td data-label="Izvor / fajl">
                           {sourceNames.length > 0
                             ? sourceNames.join(", ")
                             : "Nalijepljeni MAPR link"}
                         </td>
-                        <td>
+                        <td data-label="PIB / IIC">
                           <strong>{result.partnerTin || details.tin || "-"}</strong>
                           <small>{details.iic || "-"}</small>
                           {details.createdAt ? (
@@ -1003,15 +1005,15 @@ export function InvoiceImportClient({
                             <small>Iznos iz linka: {details.total}</small>
                           ) : null}
                         </td>
-                        <td>
+                        <td data-label="Dobavljač / račun">
                           <strong>{result.partner ?? "-"}</strong>
                           <small>
                             {normalizeFiscalInvoiceNumber(result.invoiceNumber) ||
                               "-"}
                           </small>
                         </td>
-                        <td>{result.message}</td>
-                        <td>
+                        <td data-label="Razlog">{result.message}</td>
+                        <td data-label="Link">
                           <a
                             className="secondary-button"
                             href={result.link}
@@ -1026,11 +1028,11 @@ export function InvoiceImportClient({
                   })}
                   {failedQrFiles.map((result, index) => (
                     <tr key={`failed-file-${result.fileName}-${index}`}>
-                      <td>{result.fileName}</td>
-                      <td>-</td>
-                      <td>-</td>
-                      <td>{result.message}</td>
-                      <td>Ponovo izaberite fajl</td>
+                      <td data-label="Izvor / fajl">{result.fileName}</td>
+                      <td data-label="PIB / IIC">-</td>
+                      <td data-label="Dobavljač / račun">-</td>
+                      <td data-label="Razlog">{result.message}</td>
+                      <td data-label="Link">Ponovo izaberite fajl</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1113,7 +1115,7 @@ export function InvoiceImportClient({
                 <th>Status</th>
                 <th>{documentType === "KIF" ? "Kupac" : "Dobavljač"}</th>
                 <th>Račun</th>
-                <th>Ukupno</th>
+                <th className="amount">Ukupno</th>
                 {documentType === "KUF" ? <th>Konto</th> : null}
                 <th>Poruka</th>
               </tr>
@@ -1128,14 +1130,14 @@ export function InvoiceImportClient({
               ) : (
                 results.map((result, index) => (
                   <tr key={`${result.link}-${index}`}>
-                    <td>
+                    <td data-label="Status">
                       <strong>{result.status}</strong>
                     </td>
-                    <td>{result.partner ?? "-"}</td>
-                    <td>{normalizeFiscalInvoiceNumber(result.invoiceNumber) || "-"}</td>
-                    <td>{money(result.total)}</td>
+                    <td data-label={documentType === "KIF" ? "Kupac" : "Dobavljač"}>{result.partner ?? "-"}</td>
+                    <td data-label="Račun">{normalizeFiscalInvoiceNumber(result.invoiceNumber) || "-"}</td>
+                    <td className="amount" data-label="Ukupno">{money(result.total)}</td>
                     {documentType === "KUF" ? (
-                      <td>
+                      <td data-label="Konto">
                         {accountLabel(
                           result.accountCode ||
                             (result.partnerTin
@@ -1145,7 +1147,7 @@ export function InvoiceImportClient({
                         )}
                       </td>
                     ) : null}
-                    <td>{result.message}</td>
+                    <td data-label="Poruka">{result.message}</td>
                   </tr>
                 ))
               )}

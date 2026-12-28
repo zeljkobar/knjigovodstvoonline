@@ -1,80 +1,53 @@
-import { ModulePlaceholder } from "@/components/ModulePlaceholder";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getSubNavigation } from "@/lib/navigation";
+import { getInventoryContext, InventoryAccessDenied, MissingInventoryContext } from "../_shared";
 
-type RobnoPlaceholderPageProps = {
-  params: Promise<{
-    sekcija: string[];
-  }>;
+const descriptions: Record<string, string> = {
+  kalkulacije: "Ulazni računi, zavisni troškovi i obračun nabavnih cijena.",
+  "povrat-dobavljacu": "Povrat robe i odobrenja dobavljača.",
+  "izlazne-fakture": "Izrada, pregled i štampa faktura za robu i usluge.",
+  "avansni-racuni": "Primljeni avansi i povezani konačni računi.",
+  lager: "Raspoložive količine po artiklima i magacinima.",
+  "kartica-artikla": "Ulazi, izlazi i stanje izabranog artikla.",
+  "vrijednost-zaliha": "Pregled vrijednosti po magacinima i artiklima."
 };
 
-const robnoPlaceholders: Record<
-  string,
-  {
-    eyebrow: string;
-    title: string;
-  }
-> = {
-  sifarnici: { eyebrow: "Robno / Šifarnici", title: "Šifarnici" },
-  artikli: { eyebrow: "Robno / Šifarnici", title: "Artikli" },
-  grupe: { eyebrow: "Robno / Šifarnici", title: "Grupe artikala" },
-  cijene: { eyebrow: "Robno / Šifarnici", title: "Cijene artikala" },
-  magacini: { eyebrow: "Robno / Šifarnici", title: "Magacini" },
-  nabavka: { eyebrow: "Robno / Nabavka", title: "Nabavka" },
-  kalkulacije: { eyebrow: "Robno / Nabavka", title: "Kalkulacije" },
-  "uvozne-kalkulacije": {
-    eyebrow: "Robno / Nabavka",
-    title: "Uvozne kalkulacije"
-  },
-  "povrat-dobavljacu": {
-    eyebrow: "Robno / Nabavka",
-    title: "Povrat dobavljaču"
-  },
-  prodaja: { eyebrow: "Robno / Prodaja", title: "Prodaja" },
-  "izlazne-fakture": {
-    eyebrow: "Robno / Prodaja",
-    title: "Izlazne fakture"
-  },
-  "nova-izlazna-faktura": {
-    eyebrow: "Robno / Prodaja",
-    title: "Nova izlazna faktura"
-  },
-  "razduzenja-lagera": {
-    eyebrow: "Robno / Prodaja",
-    title: "Razduženja lagera"
-  },
-  "povrat-kupca": { eyebrow: "Robno / Prodaja", title: "Povrat kupca" },
-  promet: { eyebrow: "Robno / Promet robe", title: "Promet robe" },
-  prenos: { eyebrow: "Robno / Promet robe", title: "Prenos robe" },
-  popis: { eyebrow: "Robno / Promet robe", title: "Popis robe" },
-  otpis: { eyebrow: "Robno / Promet robe", title: "Otpis robe" },
-  nivelacija: { eyebrow: "Robno / Promet robe", title: "Nivelacija cijena" },
-  zalihe: { eyebrow: "Robno / Zalihe", title: "Zalihe" },
-  lager: { eyebrow: "Robno / Zalihe", title: "Lager lista" },
-  "kartica-artikla": {
-    eyebrow: "Robno / Zalihe",
-    title: "Kartica artikla"
-  },
-  "vrijednost-zaliha": {
-    eyebrow: "Robno / Zalihe",
-    title: "Vrijednost zaliha"
-  },
-  kontrole: { eyebrow: "Robno / Zalihe", title: "Kontrole zaliha" }
-};
-
-export default async function RobnoPlaceholderPage({
-  params
-}: RobnoPlaceholderPageProps) {
+export default async function InventorySection({ params }: { params: Promise<{ sekcija: string[] }> }) {
   const { sekcija } = await params;
-  const placeholder = robnoPlaceholders[sekcija.join("/")];
-
-  if (!placeholder) {
-    notFound();
-  }
+  const href = "/agencija/robno/" + sekcija.join("/");
+  const context = await getInventoryContext("view");
+  const group = getSubNavigation("robno", context.user.rola).find(
+    item => item.children?.length && (item.href === href || item.children.some(child => child.href === href))
+  );
+  if (!group) notFound();
+  const child = group.children?.find(item => item.href === href);
+  const title = child?.label ?? group.label;
+  if (!context.firma) return <MissingInventoryContext title={title} />;
+  if (!context.allowed) return <InventoryAccessDenied title={title} />;
 
   return (
-    <ModulePlaceholder
-      eyebrow={placeholder.eyebrow}
-      title={placeholder.title}
-    />
+    <div className="admin-stack">
+      <header className="admin-header">
+        <div>
+          <p className="eyebrow">Robno{child ? " / " + group.label : ""}</p>
+          <h2>{title}</h2>
+          <p className="muted-text">Firma: {context.firma.naziv}</p>
+        </div>
+        {child && <Link className="secondary-button" href={group.href}>{group.label}</Link>}
+      </header>
+      {child ? (
+        <section className="admin-panel"><p className="empty-state">Ova stranica je u pripremi.</p></section>
+      ) : (
+        <nav aria-label={title} className="inventory-codebook-grid">
+          {group.children?.map(item => (
+            <Link key={item.href} href={item.href} className="inventory-codebook-card">
+              <strong>{item.label}</strong>
+              <small>{descriptions[item.href.split("/").pop()!] ?? "U pripremi"}</small>
+            </Link>
+          ))}
+        </nav>
+      )}
+    </div>
   );
 }

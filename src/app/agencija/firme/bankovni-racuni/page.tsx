@@ -1,3 +1,4 @@
+import { PanelTitle } from "../PanelTitle";
 import Link from "next/link";
 import {
   createCompanyBankAccount,
@@ -6,22 +7,23 @@ import {
 } from "../../actions";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readWorkContext } from "@/lib/work-context";
 
 type BankovniRacuniPageProps = {
   searchParams?: Promise<{
     poruka?: string;
-    firma?: string;
   }>;
 };
 
 const poruke: Record<string, string> = {
-  racun_kreiran: "Bankovni racun je dodat.",
-  racun_obavezno: "Naziv banke i broj racuna su obavezni.",
-  racun_postoji: "Ovaj broj racuna vec postoji za firmu.",
-  racun_greska: "Bankovni racun nije sacuvan. Provjerite podatke.",
-  racun_glavni: "Racun je oznacen kao glavni.",
-  racun_aktiviran: "Racun je aktiviran.",
-  racun_deaktiviran: "Racun je deaktiviran.",
+  racun_kreiran: "Bankovni račun je dodat.",
+  racun_obavezno: "Naziv banke i broj računa su obavezni.",
+  racun_postoji: "Ovaj broj računa već postoji za firmu.",
+  firma_promijenjena: "Aktivna firma se promijenila. Račun nije dodat. Provjerite izbor u gornjoj traci.",
+  racun_greska: "Bankovni račun nije sačuvan. Provjerite podatke.",
+  racun_glavni: "Račun je označen kao glavni.",
+  racun_aktiviran: "Račun je aktiviran.",
+  racun_deaktiviran: "Račun je deaktiviran.",
   valuta_nevalidna: "Valuta nije validna."
 };
 
@@ -33,7 +35,7 @@ export default async function BankovniRacuniPage({
   const user = await requireRole("admin_agencije");
   const params = await searchParams;
   const message = params?.poruka ? poruke[params.poruka] : null;
-  const selectedCompanyId = params?.firma ?? "";
+  const { firmaId } = await readWorkContext();
   const canManage = user.rola === "admin_agencije";
 
   if (!user.agencija_id) {
@@ -81,7 +83,7 @@ export default async function BankovniRacuniPage({
     }
   });
 
-  const selectedCompany = firme.find((firma) => firma.id === selectedCompanyId) ?? firme[0];
+  const selectedCompany = firme.find((firma) => firma.id === firmaId);
   const racuni = firme.flatMap((firma) =>
     firma.bankovni_racuni.map((racun) => ({
       ...racun,
@@ -93,7 +95,7 @@ export default async function BankovniRacuniPage({
     <div className="admin-stack">
       <header className="admin-header">
         <div>
-          <h2>Bankovni racuni</h2>
+          <h1>Bankovni računi</h1>
         </div>
         <Link className="table-link" href="/agencija/firme">
           Lista firmi
@@ -102,28 +104,25 @@ export default async function BankovniRacuniPage({
 
       {message ? <p className="admin-message">{message}</p> : null}
 
-      {canManage ? (
+      {canManage && selectedCompany ? (
         <section className="admin-form-section">
-          <h3>Dodaj bankovni racun</h3>
-          <form className="admin-form" action={createCompanyBankAccount}>
+          <PanelTitle icon="bank">Dodaj bankovni račun</PanelTitle>
+          <form className="admin-form bank-form" action={createCompanyBankAccount} key={selectedCompany.id}>
+            <input type="hidden" name="firma_id" value={selectedCompany.id} />
             <label>
               <span>Firma</span>
-              <select name="firma_id" required defaultValue={selectedCompany?.id ?? ""}>
-                <option value="">Izaberite firmu</option>
-                {firme.map((firma) => (
-                  <option key={firma.id} value={firma.id}>
-                    {firma.naziv}
-                    {firma.pib ? ` (${firma.pib})` : ""}
-                  </option>
-                ))}
-              </select>
+              <input
+                readOnly
+                title="Firmu možete promijeniti u gornjoj traci"
+                value={selectedCompany.naziv + (selectedCompany.pib ? ` (${selectedCompany.pib})` : "")}
+              />
             </label>
             <label>
               <span>Banka</span>
               <input name="naziv_banke" placeholder="npr. CKB" required />
             </label>
             <label>
-              <span>Broj racuna</span>
+              <span>Broj računa</span>
               <input name="broj_racuna" placeholder="510-..." required />
             </label>
             <label>
@@ -136,22 +135,24 @@ export default async function BankovniRacuniPage({
                 ))}
               </select>
             </label>
-            <label className="single-checkbox form-checkbox">
-              <input name="glavni" type="checkbox" />
-              <span>Glavni racun</span>
-            </label>
             <label className="form-wide">
               <span>Napomena</span>
-              <textarea name="napomena" />
+              <textarea name="napomena" rows={1} placeholder="Opciono" />
             </label>
-            <button type="submit">Dodaj racun</button>
+            <label className="single-checkbox form-checkbox">
+              <input name="glavni" type="checkbox" />
+              <span>Glavni račun</span>
+            </label>
+            <button type="submit"><span aria-hidden="true">+</span> Dodaj račun</button>
           </form>
         </section>
+      ) : canManage ? (
+        <p className="admin-panel">Za dodavanje računa izaberite firmu u gornjoj traci.</p>
       ) : null}
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Pregled bankovnih racuna</h3>
+          <PanelTitle icon="list">Pregled bankovnih računa</PanelTitle>
           <span>{racuni.length} ukupno</span>
         </div>
 
@@ -161,7 +162,7 @@ export default async function BankovniRacuniPage({
               <tr>
                 <th>Firma</th>
                 <th>Banka</th>
-                <th>Broj racuna</th>
+                <th>Broj računa</th>
                 <th>Valuta</th>
                 <th>Status</th>
                 {canManage ? <th>Akcija</th> : null}
@@ -170,28 +171,28 @@ export default async function BankovniRacuniPage({
             <tbody>
               {racuni.length === 0 ? (
                 <tr>
-                  <td colSpan={canManage ? 6 : 5}>Nema unesenih bankovnih racuna.</td>
+                  <td colSpan={canManage ? 6 : 5}>Nema unesenih bankovnih računa.</td>
                 </tr>
               ) : (
                 racuni.map((racun) => (
                   <tr key={racun.id}>
-                    <td>
+                    <td data-label="Firma">
                       <Link className="inline-link" href={`/agencija/firme/${racun.firma.id}`}>
                         {racun.firma.naziv}
                       </Link>
                       <small>{racun.firma.pib ?? "Bez PIB-a"}</small>
                     </td>
-                    <td>
+                    <td data-label="Banka">
                       <strong>{racun.naziv_banke}</strong>
                       {racun.napomena ? <small>{racun.napomena}</small> : null}
                     </td>
-                    <td>{racun.broj_racuna}</td>
-                    <td>{racun.valuta}</td>
-                    <td>
-                      {racun.glavni ? "Glavni" : racun.aktivan ? "Aktivan" : "Neaktivan"}
+                    <td data-label="Broj računa">{racun.broj_racuna}</td>
+                    <td data-label="Valuta">{racun.valuta}</td>
+                    <td data-label="Status">
+                      <span className="firm-state" data-active={racun.aktivan} data-primary={racun.glavni}>{racun.glavni ? "Glavni" : racun.aktivan ? "Aktivan" : "Neaktivan"}</span>
                     </td>
                     {canManage ? (
-                      <td className="table-actions">
+                      <td className="table-actions" data-label="Akcija">
                         {!racun.glavni && racun.aktivan ? (
                           <form action={setPrimaryCompanyBankAccount}>
                             <input name="racun_id" type="hidden" value={racun.id} />

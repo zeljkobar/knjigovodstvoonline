@@ -1,5 +1,7 @@
 import { countedFirms, countedUsers } from "@/lib/agency-capacity";
 import { podgoricaBusinessDate } from "@/lib/subscription-policy";
+import styles from "./dashboard.module.css";
+import { DashboardIcon, MetricArt } from "./DashboardGraphics";
 import { Suspense } from "react";
 import { IncomingCloudCard, StatementCloudCard } from "./CloudDashboard";
 import Link from "next/link";
@@ -22,38 +24,37 @@ function money(value: { toString(): string }) {
   });
 }
 
-function OperationCard({
-  allowed,
-  count,
-  eyebrow,
-  href,
-  label,
-  tone
-}: {
-  allowed: boolean;
-  count: number;
-  eyebrow: string;
-  href: string;
-  label: string;
-  tone: "journal" | "kif" | "kuf";
+function Metric({ label, count, kind, href }: {
+  label: string; count: number; kind: "companies" | "team" | "clients"; href?: string;
 }) {
-  const content = (
-    <>
-      <span>{eyebrow}</span>
-      <strong>{allowed ? count : "—"}</strong>
-      <small>{allowed ? label : "Nemate pravo pregleda ovog modula"}</small>
-    </>
-  );
+  const content = <>
+    <span>{label}</span>
+    <strong>{count}</strong>
+    <MetricArt kind={kind} />
+  </>;
+  const className = `${styles.metric} ${styles[kind]}`;
+  return href ? <Link className={className} href={href}>{content}</Link> : <div className={className}>{content}</div>;
+}
 
+function OperationCard({ allowed, count, title, href, label, tone }: {
+  allowed: boolean; count: number; title: string; href: string; label: string; tone: "journal" | "kif" | "kuf";
+}) {
+  const content = <>
+    <span className={styles.symbol}><DashboardIcon name={allowed ? tone : "locked"} /></span>
+    <span>{title}<small>{allowed ? label : "Bez prava pregleda"}</small></span>
+    <strong>{allowed ? count : "—"}</strong>
+    {allowed && <DashboardIcon name="next" />}
+  </>;
   return allowed ? (
-    <Link className={`dashboard-operation-card dashboard-operation-card--${tone}`} href={href}>
-      {content}
-    </Link>
-  ) : (
-    <div className={`dashboard-operation-card dashboard-operation-card--${tone}`}>
-      {content}
-    </div>
-  );
+    <Link className={`${styles.operation} ${styles[tone]}`} href={href}>{content}</Link>
+  ) : <div className={styles.operation}>{content}</div>;
+}
+
+function EmptyPanel({ allowed, message }: { allowed: boolean; message: string }) {
+  return <div className={styles.empty}>
+    <span className={allowed ? styles.done : undefined}><DashboardIcon name={allowed ? "done" : "locked"} /></span>
+    {allowed ? message : "Nemate pravo pregleda za ovu firmu."}
+  </div>;
 }
 
 export default async function AgencijaPage() {
@@ -277,183 +278,105 @@ export default async function AgencijaPage() {
     .sort((left, right) => right.date.getTime() - left.date.getTime())
     .slice(0, 8);
 
+  const isAdmin = user.rola === "admin_agencije";
+  const canViewPending = canViewCalculations || canViewKif;
   return (
-    <div className="admin-stack">
-      <header className="admin-header">
-        <div>
-          <h2>Pregled agencije</h2>
-        </div>
-        {user.rola === "admin_agencije" ? (
-          <Link className="primary-link" href="/agencija/korisnici">
-            Korisnici i prava
-          </Link>
-        ) : null}
+    <div className={styles.dashboard}>
+      <header className={styles.heading}>
+        <h1>Pregled agencije</h1>
+        {isAdmin && <Link className={styles.manage} href="/agencija/korisnici">
+          <DashboardIcon name="users" /> Korisnici i prava
+        </Link>}
       </header>
 
-      {agencyIncomplete ? <p className="admin-message">Dopunite podatke agencije za izradu ugovora. <Link className="inline-link" href="/agencija/podesavanja/agencija">Otvori podešavanja agencije</Link></p> : null}
+      {agencyIncomplete && <p className={styles.profile}>
+        Dopunite podatke agencije za izradu ugovora. <Link href="/agencija/podesavanja/agencija">Otvori podešavanja agencije</Link>
+      </p>}
 
-      <section className="metric-grid" aria-label="Statistika agencije">
-        <div className="metric">
-          <span>Aktivne firme</span>
-          <strong>{brojFirmi}</strong>
-        </div>
-        <div className="metric">
-          <span>Admini i radnici</span>
-          <strong>{brojRadnika}</strong>
-        </div>
-        <div className="metric">
-          <span>Klijenata</span>
-          <strong>{brojKlijenata}</strong>
-        </div>
+      <section className={styles.metrics} aria-label="Statistika agencije">
+        <Metric kind="companies" label="Aktivne firme" count={brojFirmi} href={isAdmin ? "/agencija/firme" : undefined} />
+        <Metric kind="team" label="Admini i radnici" count={brojRadnika} href={isAdmin ? "/agencija/korisnici" : undefined} />
+        <Metric kind="clients" label="Klijenti" count={brojKlijenata} href={isAdmin ? "/agencija/korisnici?tip=klijenti" : undefined} />
       </section>
 
+      <div className={styles.context}>
+        <h2>Za obradu</h2>
+        {activeCompany && activeYear && <span>
+          <DashboardIcon name="company" /> {activeCompany.naziv} · {activeYear.godina}
+        </span>}
+      </div>
       {!activeCompany || !activeYear ? (
-        <section className="admin-panel">
-          <div className="panel-header">
-            <h3>Za obradu</h3>
-            <span>Aktivna firma i godina</span>
-          </div>
-          <p className="empty-state">
-            Izaberite firmu i poslovnu godinu u gornjoj traci da vidite neproknjižene naloge i
-            dokumenta koja čekaju KIF/KUF.
-          </p>
-        </section>
+        <div className={styles.placeholder}>
+          <DashboardIcon name="company" />
+          <h3>Izaberite firmu i poslovnu godinu</h3>
+          <p>Nakon izbora u gornjoj traci ovdje ćete vidjeti naloge i dokumente koji čekaju obradu.</p>
+        </div>
       ) : (
         <>
-          <section aria-label="Stavke koje čekaju obradu" className="dashboard-operation-grid">
-            <OperationCard
-              allowed={canViewJournals}
-              count={draftJournalCount}
-              eyebrow="Nalozi"
-              href="/agencija/nalozi?status=DRAFT"
-              label="nacrta za knjiženje"
-              tone="journal"
-            />
-            <OperationCard
-              allowed={canViewCalculations}
-              count={pendingCalculationCount}
-              eyebrow="KUF"
-              href="/agencija/racuni/kuf"
-              label="kalkulacija za prenos"
-              tone="kuf"
-            />
-            <OperationCard
-              allowed={canViewKif}
-              count={pendingInvoiceCount}
-              eyebrow="KIF"
-              href="/agencija/racuni/kif"
-              label="računa za prenos"
-              tone="kif"
-            />
+          <section aria-label="Stavke koje čekaju obradu" className={styles.operations}>
+            <OperationCard allowed={canViewJournals} count={draftJournalCount} title="Nalozi"
+              href="/agencija/nalozi?status=DRAFT" label="Nacrti za knjiženje" tone="journal" />
+            <OperationCard allowed={canViewCalculations} count={pendingCalculationCount} title="KUF"
+              href="/agencija/racuni/kuf" label="Kalkulacije za prenos" tone="kuf" />
+            <OperationCard allowed={canViewKif} count={pendingInvoiceCount} title="KIF"
+              href="/agencija/racuni/kif" label="Računi za prenos" tone="kif" />
           </section>
 
-          {cloudScope && (canViewStatements || canViewDocuments) && <section className="dashboard-operational-panels" aria-label="OneDrive dokumenti za obradu">
+          <section className={styles.panels} aria-label="Nalozi i dokumenti">
+            <article>
+              <header>
+                <h3>Neproknjiženi nalozi{draftJournalCount > 0 && <span className={styles.total}>{draftJournalCount}</span>}</h3>
+                {canViewJournals && <Link href="/agencija/nalozi?status=DRAFT">Svi nacrti <DashboardIcon name="arrow" /></Link>}
+              </header>
+              {draftJournals.length === 0 ? (
+                <EmptyPanel allowed={canViewJournals} message="Nema neproknjiženih naloga." />
+              ) : draftJournals.map(journal => (
+                <Link className={styles.row} href={`/agencija/nalozi/${journal.id}`} key={journal.id}>
+                  <span>
+                    <strong>{journal.sifra || formatJournalCode(journal.vrsta_naloga.prefiks, activeYear.godina, journal.broj)}</strong>
+                    <small>{journal.opis || journal.vrsta_naloga.naziv}</small>
+                  </span>
+                  <time>{formatDate(journal.datum)}</time>
+                  <DashboardIcon name="next" />
+                </Link>
+              ))}
+            </article>
+
+            <article>
+              <header>
+                <h3>Dokumenti za KIF/KUF{pendingDocuments.length > 0 && <span className={styles.total}>{pendingCalculationCount + pendingInvoiceCount}</span>}</h3>
+                {canViewPending && <Link href="/agencija/racuni">Otvori knjige <DashboardIcon name="arrow" /></Link>}
+              </header>
+              {pendingDocuments.length === 0 ? (
+                <EmptyPanel allowed={canViewPending} message="Nema dokumenata za prenos u KIF ili KUF." />
+              ) : pendingDocuments.map(document => (
+                  <Link className={styles.row} key={`${document.type}-${document.id}`} href={document.href}>
+                    <span>
+                      <strong>{document.party}</strong>
+                      <small><b className={document.type === "Čeka KIF" ? styles.kif : styles.kuf}>{document.type}</b>{" "}
+                        {document.number} · {document.sourceNumber}
+                      </small>
+                    </span>
+                    <span className={styles.amount}>
+                      <strong>{money(document.amount)} €</strong>
+                      <time>{formatDate(document.date)}</time>
+                    </span>
+                    <DashboardIcon name="next" />
+                  </Link>
+              ))}
+            </article>
+          </section>
+
+          {cloudScope && (canViewStatements || canViewDocuments) && <section className={styles.cloud} aria-label="OneDrive dokumenti za obradu">
             {canViewStatements && <Suspense key={`izvodi:${activeCompany.id}:${activeYear.id}`}
-              fallback={<article className="admin-panel"><p role="status">Provjera OneDrive izvoda…</p></article>}>
+              fallback={<article role="status">Provjera OneDrive izvoda…</article>}>
               <StatementCloudCard scope={cloudScope} year={activeYear.godina} />
             </Suspense>}
             {canViewDocuments && <Suspense key={`primljeno:${activeCompany.id}:${activeYear.id}`}
-              fallback={<article className="admin-panel"><p role="status">Provjera foldera Primljeno…</p></article>}>
+              fallback={<article role="status">Provjera foldera Primljeno…</article>}>
               <IncomingCloudCard scope={cloudScope} year={activeYear.godina} />
             </Suspense>}
           </section>}
-
-          <section className="dashboard-operational-panels">
-            <article className="admin-panel">
-              <div className="panel-header">
-                <div>
-                  <h3>Neproknjiženi nalozi</h3>
-                  <p>{activeCompany.naziv} · {activeYear.godina}</p>
-                </div>
-                {canViewJournals ? (
-                  <Link className="table-link" href="/agencija/nalozi?status=DRAFT">
-                    Svi nacrti
-                  </Link>
-                ) : null}
-              </div>
-
-              {!canViewJournals ? (
-                <p className="empty-state">Nemate pravo pregleda naloga za ovu firmu.</p>
-              ) : draftJournals.length === 0 ? (
-                <p className="empty-state">Nema neproknjiženih naloga.</p>
-              ) : (
-                <div className="dashboard-item-list">
-                  {draftJournals.map((journal) => (
-                    <Link href={`/agencija/nalozi/${journal.id}`} key={journal.id}>
-                      <span>
-                        <strong>
-                          {journal.sifra ||
-                            formatJournalCode(
-                              journal.vrsta_naloga.prefiks,
-                              activeYear.godina,
-                              journal.broj
-                            )}
-                        </strong>
-                        <small>{journal.opis || journal.vrsta_naloga.naziv}</small>
-                      </span>
-                      <time>{formatDate(journal.datum)}</time>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </article>
-
-            <article className="admin-panel">
-              <div className="panel-header">
-                <div>
-                  <h3>Dokumenti čekaju KIF/KUF</h3>
-                  <p>{pendingCalculationCount + pendingInvoiceCount} ukupno za obradu</p>
-                </div>
-                <Link className="table-link" href="/agencija/racuni">
-                  KIF/KUF
-                </Link>
-              </div>
-
-              {!canViewCalculations && !canViewKif ? (
-                <p className="empty-state">Nemate pravo pregleda ovih dokumenata.</p>
-              ) : pendingDocuments.length === 0 ? (
-                <p className="empty-state">Nema dokumenata koji čekaju prenos u KIF ili KUF.</p>
-              ) : (
-                <div className="table-wrap">
-                  <table className="dashboard-pending-table">
-                    <thead>
-                      <tr>
-                        <th>Status</th>
-                        <th>Dokument</th>
-                        <th>Komitent</th>
-                        <th>Datum</th>
-                        <th>Iznos</th>
-                        <th></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pendingDocuments.map((document) => (
-                        <tr key={`${document.type}-${document.id}`}>
-                          <td>
-                            <span className={`status-pill ${document.type === "Čeka KIF" ? "status-pill--info" : "status-pill--warning"}`}>
-                              {document.type}
-                            </span>
-                          </td>
-                          <td>
-                            <strong>{document.number}</strong>
-                            <small>{document.sourceNumber}</small>
-                          </td>
-                          <td>{document.party}</td>
-                          <td>{formatDate(document.date)}</td>
-                          <td>{money(document.amount)} €</td>
-                          <td>
-                            <Link className="table-button" href={document.href}>
-                              Otvori
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </article>
-          </section>
         </>
       )}
     </div>

@@ -1,0 +1,232 @@
+@media screen {
+  .inventory-office .admin-header .eyebrow {
+    margin: 0 0 4px;
+    color: var(--muted);
+    font: 650 11px/1.4 "Inter Variable", sans-serif;
+    letter-spacing: .08em;
+  }
+  .inventory-office :is(.muted-text, .admin-hint, .inventory-keys, .empty-state) {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 450;
+  }
+  .inventory-office :is(.admin-hint, .inventory-keys) { margin-block: 10px; }
+  .inventory-office .admin-panel > .muted-text + form { margin-top: 14px; }
+  .inventory-office .admin-message { margin: 0; border-radius: 9px; padding: 10px 12px; font-weight: 500; }
+  .inventory-office :is(.status-pill, .status-badge) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 4px 9px;
+    border-radius: 20px;
+    font: 600 11.5px/1.35 "Inter Variable", sans-serif;
+  }
+  .inventory-office kbd {
+    display: inline-block;
+    padding: 2px 6px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: var(--surface-alt);
+    color: var(--foreground);
+    font: 600 11px/1.3 "Inter Variable", sans-serif;
+  }
+  .inventory-office .primary-button kbd { background: transparent; border-color: currentColor; color: inherit; }
+
+  /* Pregledi i grupe dokumenata */
+  .inventory-office .inventory-codebook-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+  .inventory-office .inventory-codebook-card {
+    position: relative;
+    padding: 18px calc(var(--pad) + 32px) 18px var(--pad);
+    gap: 5px;
+    align-content: start;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 2px 4px rgb(16 37 72 / 3%);
+  }
+  .inventory-office .inventory-codebook-card::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 4px);
+    right: var(--pad);
+    width: 7px;
+    height: 7px;
+    border: solid var(--accent);
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+  }
+  .inventory-office .inventory-codebook-card:hover { border-color: var(--accent); background: var(--surface-hover); }
+  .inventory-office .inventory-codebook-card span { font-size: 12px; font-weight: 600; text-transform: none; color: var(--accent); }
+  .inventory-office .inventory-codebook-card strong { font: 800 17px/1.3 var(--display); letter-spacing: -.03em; }
+  .inventory-office .inventory-codebook-card small { font: inherit; color: var(--muted); }
+
+  /* Komande */
+  .inventory-office :is(.header-actions, .form-actions, .button-row, .inventory-policy-form, .inventory-table-actions) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+  }
+  .inventory-office .panel-header a { font-size: 13px; font-weight: 600; }
+  .inventory-office .secondary-link, .inventory-office .panel-header .table-actions a {
+    display: inline-flex;
+    align-items: center;
+    color: var(--accent);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 13px;
+    min-height: 36px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .inventory-office .panel-header .table-actions a { padding: 5px 10px; min-height: 31px; font-size: 12px; }
+  .inventory-office .secondary-link:hover, .inventory-office .panel-header .table-actions a:hover { background: var(--surface-hover); }
+  .inventory-office button.danger-button { background: var(--danger-solid); border-color: var(--danger-border); }
+  .inventory-office .danger-zone {
+    padding: 17px var(--pad);
+    background: var(--surface);
+    border: 1px solid var(--danger-border);
+    border-radius: 16px;
+  }
+  .inventory-office .danger-zone form {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+    align-items: center;
+    gap: 12px;
+  }
+  .inventory-office .danger-zone label { display: flex; align-items: center; }
+  .inventory-office .danger-zone input[type="checkbox"] { flex-shrink: 0; }
+  .inventory-office td .secondary-link, .inventory-office button.table-action {
+    padding: 5px 10px;
+    min-height: 31px;
+    font-size: 12px;
+    color: var(--accent);
+    background: var(--surface);
+    border-color: var(--border);
+  }
+  .inventory-office button:is(.danger-link, .danger-action) {
+    color: var(--danger-text);
+    background: var(--surface);
+    border-color: var(--danger-border);
+  }
+  .inventory-office td form + form { margin-top: 5px; }
+
+  /* Zaglavlja i filteri */
+  .inventory-office :is(.inventory-item-form, .inventory-codebook-form, .calculation-header-form, .inventory-price-form) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .inventory-office .admin-form :is(.form-actions, .company-form-actions) { align-self: end; }
+  .inventory-office :is(.inventory-filter-form, .inventory-price-search) { margin-bottom: 14px; }
+  .inventory-office .inventory-price-search { grid-template-columns: minmax(0, 440px) auto; }
+  .inventory-office .inventory-price-search .form-span-2 { grid-column: auto; }
+  .inventory-office .admin-form label:is(.checkbox-card, .single-checkbox),
+  .inventory-office .inventory-policy-form label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 0;
+    min-height: 36px;
+    background: transparent;
+    border: 0;
+  }
+  .inventory-office :is(select, input[type="date"], .partner-search-input-row button) { height: 36px; min-height: 36px; }
+  .inventory-office .partner-search-input-row { grid-template-columns: minmax(0, 1fr) 36px; }
+  .inventory-office .partner-search-input-row button { width: 36px; padding: 0; }
+  .inventory-office :is(input, textarea, select) { scroll-margin-block: 72px; }
+  .inventory-office :disabled:is(input, select, textarea) { background: var(--surface-alt); }
+  .inventory-office :is(input[inputmode="decimal"], input[type="number"], .numeric-cell) { text-align: right; }
+  .inventory-office .admin-form .form-wide { grid-column: 1 / -1; }
+  .inventory-office .calculation-item-form {
+    grid-template-columns: minmax(0, 2fr) 0.7fr 1.15fr 0.65fr 1.15fr auto;
+    gap: 12px;
+  }
+  /* Prijedlozi za sljedeći artikal se otvaraju ispod polja. */
+  .inventory-office .calculation-item-form > .admin-message { grid-row: 1; }
+  .inventory-office .calculation-item-picker { min-width: 0; }
+  .inventory-office :is(.calculation-item-picker, .calculation-mapr-link) .secondary-button { min-height: 36px; }
+  .inventory-office .dependent-cost-form { grid-template-columns: 1fr 1fr 2fr auto; }
+  .inventory-office .admin-form + .table-wrap { margin-top: 14px; }
+  .inventory-office .admin-form label.form-wide:has([name="napomena"]) { grid-column: auto; }
+  .inventory-office .admin-form .form-actions > button { margin-top: 0; }
+  .inventory-office .mapr-unit-mapping label { grid-template-columns: auto minmax(0, 260px); }
+
+  /* Stavke i izvještaji */
+  .inventory-office .table-wrap { min-width: 0; }
+  .inventory-office .table-wrap table { width: 100%; border-collapse: collapse; }
+  .inventory-office .table-wrap :is(th, td) { padding: 9px 7px; vertical-align: middle; }
+  .inventory-office .table-wrap .numeric-cell { white-space: nowrap; }
+  .inventory-office .table-secondary { font-size: 12px; color: var(--muted); font-weight: 450; }
+  .inventory-office .table-actions :is(input.compact-input, input[inputmode="decimal"]) { width: 96px; }
+  .inventory-office .table-wrap input.calculation-table-input { width: 87px; padding-inline: 6px; min-height: 32px; }
+  .inventory-office .table-wrap input.calculation-table-input.compact { width: 64px; }
+  .inventory-office .outgoing-invoice-lines :is(td, th):nth-child(n + 4) { text-align: right; white-space: nowrap; }
+  .inventory-office .outgoing-invoice-lines select { min-width: 220px; max-width: 330px; }
+  .inventory-office .outgoing-invoice-lines input[data-invoice-cell] { min-width: 78px; max-width: 120px; }
+  .inventory-office .outgoing-invoice-lines tbody td { border-bottom: 1px solid var(--line); }
+  .inventory-office :is(.invoice-live-totals, .invoice-summary-grid) { gap: 10px 24px; flex-direction: row; }
+  .inventory-office :is(.invoice-live-totals, .invoice-summary-grid) span { font-size: 12px; gap: 2px; }
+  .inventory-office :is(.invoice-live-totals, .invoice-summary-grid) strong { font: 750 15px/1.4 var(--display); }
+  .inventory-office .invoice-live-totals span:last-child strong { color: var(--accent); }
+
+  .inventory-office .table-wrap .balance-total-row td {
+    background: var(--surface-alt);
+    color: var(--foreground);
+    border-top: 1px solid var(--border);
+    font-weight: 700;
+  }
+  .inventory-office .table-wrap .inventory-report-table th {
+    white-space: normal;
+    font-size: 11px;
+    vertical-align: bottom;
+  }
+  .inventory-office .table-wrap .inventory-report-table :is(th, td):nth-child(n+5),
+  .inventory-office .table-wrap .inventory-value-summary-table :is(th, td):nth-last-child(-n+4),
+  .inventory-office .table-wrap .balance-total-row td:not(:first-child) { text-align: right; }
+  .inventory-office .table-wrap .inventory-report-table td:not([colspan]):nth-child(n+5) { white-space: nowrap; }
+  .inventory-office .table-wrap .calculation-table { min-width: 1040px; }
+  .inventory-office .calculation-table th:nth-child(2) { width: 16%; }
+  .inventory-office .calculation-table th:nth-child(n+3):not(:last-child) { text-align: right; }
+
+  @container (min-width: 861px) {
+    .inventory-office form.admin-form:has(> .form-actions.form-wide):not(.calculation-header-form, .inventory-price-form) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .inventory-office form.admin-form:has([name="izvorni_magacin_id"], [name="originalni_kuf_id"]):has(> .form-actions.form-wide) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .inventory-office .admin-form:has([name="opis_razloga"]) label.form-wide:has([name="napomena"]) { grid-column: span 2; }
+    .inventory-office .inventory-report-filter:has(.form-span-2) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  }
+  @container (min-width: 900px) {
+    .inventory-office .inventory-codebook-grid:has(> :nth-child(odd):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .inventory-office .metric-grid:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  @container (max-width: 1040px) {
+    .inventory-office .calculation-item-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .inventory-office .calculation-item-picker { grid-column: 1 / -1; }
+  }
+  @container (max-width: 860px) {
+    .inventory-office :is(.admin-form, .dependent-cost-form, .calculation-item-form, .metric-grid, .stats-grid) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .inventory-office .inventory-value-page .inventory-report-table { min-width: 720px; }
+    .inventory-office .inventory-value-page .inventory-value-detail-table { min-width: 960px; }
+  }
+  @container (max-width: 510px) {
+    .inventory-office :is(.inventory-codebook-grid, .admin-form, .calculation-mapr-link, .calculation-item-picker, .quick-partner-form, .compact-list-row) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .inventory-office .admin-form .form-span-2 { grid-column: 1 / -1; }
+    .inventory-office .admin-header, .inventory-office .panel-header { align-items: flex-start; }
+    .inventory-office .metric-grid:has(> :nth-child(odd):last-child) > :last-child { grid-column: 1 / -1; }
+    .inventory-office .metric { padding: 12px; }
+    .inventory-office .metric strong { font-size: 17px; }
+    .inventory-office .outgoing-invoice-editor-footer { align-items: flex-start; }
+  }
+}

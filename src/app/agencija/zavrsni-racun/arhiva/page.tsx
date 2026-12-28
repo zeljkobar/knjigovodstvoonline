@@ -143,7 +143,7 @@ export default async function ZavrsniRacunArhivaPage({ searchParams }: PageProps
                     <td>{archive.status}</td>
                     <td>{formatDateTime(archive.created_at)}</td>
                     <td>
-                      <Link href={`/agencija/zavrsni-racun/arhiva/${archive.id}`}>Otvori</Link>
+                      <Link className="table-link" href={`/agencija/zavrsni-racun/arhiva/${archive.id}`}>Otvori</Link>
                     </td>
                   </tr>
                 ))}

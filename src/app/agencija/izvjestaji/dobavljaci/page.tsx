@@ -10,5 +10,5 @@ type PageProps = {
 };
 
 export default function SupplierReportPage({ searchParams }: PageProps) {
-  return <PartnerBalanceReportPage kind="suppliers" searchParams={searchParams} />;
+  return <div className="partner-balances"><PartnerBalanceReportPage kind="suppliers" searchParams={searchParams} /></div>;
 }

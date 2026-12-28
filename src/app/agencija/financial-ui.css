@@ -1,0 +1,64 @@
+@media screen {
+  .financial-ui :is(.admin-header, .header-actions, .journal-form, .table-wrap, section, .tabs-row) { min-width: 0; }
+  .financial-ui .secondary-button { margin-top: 0; }
+  .financial-ui .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .financial-ui .admin-header .eyebrow {
+    margin: 0 0 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+  }
+  .financial-ui :is(.admin-panel, .admin-card) p { color: var(--muted); margin: 6px 0 12px; font-size: 12.5px; }
+  .financial-ui :is(.admin-panel, .admin-card) p:last-child { margin-bottom: 0; }
+  .financial-ui :is(.admin-message, p[role="status"], p[role="alert"]) {
+    margin: 0;
+    padding: 9px 13px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--surface-blue);
+    color: var(--foreground);
+  }
+  .financial-ui p[role="alert"] { color: var(--danger-text); border-color: var(--danger-border); }
+  .financial-ui .tabs-row {
+    display: flex;
+    flex-wrap: wrap;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0;
+    padding: 4px;
+    gap: 3px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .financial-ui .tab-link { padding: 7px 13px; min-height: 34px; border: 0; border-radius: 8px; font: inherit; font-weight: 600; color: var(--muted); }
+  .financial-ui .tab-link:is(:hover, .active) { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+  .financial-ui .stat-card strong { font-size: 18px; }
+  .financial-ui kbd {
+    padding: 2px 6px;
+    color: var(--foreground);
+    background: var(--surface-alt);
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    font: 600 11px/1.4 "Inter Variable", Arial, sans-serif;
+  }
+  .financial-ui kbd + kbd { margin-left: 8px; }
+
+}
+
+@container (max-width: 760px) {
+  .financial-ui :is(.admin-header, .panel-header) { flex-direction: row; text-align: left; align-items: flex-start; }
+  .financial-ui .header-actions { justify-content: flex-start; }
+}
+@container (max-width: 480px) {
+  .financial-ui .tabs-row { width: 100%; }
+  .financial-ui .stats-grid .stat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .financial-ui .tab-link { flex: 1 1 125px; justify-content: center; padding-inline: 6px; }
+  .financial-ui .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .financial-ui .stat-card { padding: 10px; }
+  .financial-ui .stat-card strong { font-size: 15px; }
+}

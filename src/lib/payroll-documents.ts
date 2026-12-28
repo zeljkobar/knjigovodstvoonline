@@ -1,4 +1,4 @@
-import { findMunicipalitySurtax } from "./municipalities";
+import { findMunicipalitySurtax, savedMunicipality } from "./municipalities";
 import { payrollStatuses } from "./payroll";
 import { prisma } from "./prisma";
 
@@ -396,6 +396,7 @@ export async function buildPayrollPaymentOrders(data: PayrollDocumentData) {
 
   for (const worker of data.workers) {
     const municipality =
+      savedMunicipality(worker.lines[0]?.detalji) ??
       worker.employee.poreskaOpstina ??
       worker.employee.opstina ??
       data.firma.opstina ??
@@ -414,7 +415,7 @@ export async function buildPayrollPaymentOrders(data: PayrollDocumentData) {
     if (group.surtaxCent <= 0) continue;
     const setting = await findMunicipalitySurtax(
       group.municipality,
-      data.obracun.datum_isplate ?? data.obracun.datum_obracuna
+      new Date(Date.UTC(data.obracun.godina, data.obracun.mjesec - 1, 1))
     );
     const missingMunicipality = setting ? [] : ["Opština nije pronađena u šifarniku prireza."];
 

@@ -1,3 +1,6 @@
+import "./workspace-topbar.css";
+import "./entry-dialogs.css";
+import { contractDirectorSelect } from "@/lib/agency-profile";
 import { accessibleCompanies } from "@/lib/company-access";
 import { accountingSnapshot } from "@/lib/subscription-notices";
 import { AccountingNotice } from "@/components/AccountingNotice";
@@ -46,7 +49,19 @@ export default async function AgencijaLayout({
             id: true,
             naziv: true,
             skraceni_naziv: true,
-            pib: true
+            pib: true,
+            ...(user.rola === "admin_agencije" ? {
+              pdv_broj: true,
+              status_firme: true,
+              adresa: true,
+              grad: true,
+              opstina: true,
+              drzava: true,
+              odgovorna_lica: {
+                ...contractDirectorSelect,
+                where: { ...contractDirectorSelect.where, agencija_id: user.agencija_id }
+              }
+            } : {})
           }
         })
       ])
@@ -105,6 +120,7 @@ export default async function AgencijaLayout({
       <DokumentaKufWorkspace key={user.id}>
         <AgencyTopBar
           key={`${activeFirm?.id ?? ""}:${activeYear?.id ?? ""}`}
+          preferenceKey={`knjige:firms:${user.agencija_id}:${user.id}`}
           agencyName={agencija?.naziv ?? "Agencija"}
           activeFirmId={activeFirm?.id ?? ""}
           activeYearId={activeYear?.id ?? ""}

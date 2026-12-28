@@ -1,20 +1,30 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { capacityUsage } from "@/lib/agency-capacity";
 import { accountingChecksEnabled } from "@/lib/accounting-restriction";
 import { prisma } from "@/lib/prisma";
 
-export async function AgencyCapacity({ agency, resource }: {
-  agency: string | null; resource: "firms" | "users";
+export function CapacityWarning({ children, closeHref }: { children: ReactNode; closeHref: string }) {
+  return <aside className="accounting-notice capacity-warning" role="alert">
+    <span>{children}</span>
+    <Link href="/agencija/podesavanja/pretplata">Moja pretplata</Link>
+    <Link href={closeHref} replace scroll={false} aria-label="Zatvori upozorenje">Zatvori</Link>
+  </aside>;
+}
+
+export async function AgencyCapacity({ agency, resource, closeHref }: {
+  agency: string | null; resource: "firms" | "users"; closeHref: string;
 }) {
   if (!agency || !accountingChecksEnabled()) return null;
   const { count, limit } = await capacityUsage(prisma, agency, resource);
-  if (limit === undefined) return null;
   const firms = resource === "firms";
-  const full = limit !== null && count >= limit;
-  return <p className={full ? "admin-message" : "muted-text"} role="status">
-    <strong>{firms ? "Aktivne firme" : "Administratori i radnici"} · {count} / {limit ?? "bez limita"}</strong>
-    {!firms && " · Klijenti i fiskalni operateri ne zauzimaju mjesta."}
-    {full && <> {count > limit ? "Limit je prekoračen." : "Dostignut je limit."} Za novo mjesto
-      {firms ? " arhivirajte firmu koju više ne vodite" : " deaktivirajte nalog koji se više ne koristi"} ili
-      zatražite povećanje limita od administratora platforme. Nema automatske doplate.</>}
-  </p>;
+  return <CapacityWarning closeHref={closeHref}>
+    {limit != null && count >= limit ? <>
+      <strong>{firms ? "Nema slobodnog mjesta za dodatnu aktivnu firmu." : "Nema slobodnog mjesta za dodatnog radnika."}</strong>{" "}
+      {firms ? "Aktivne firme" : "Administratori i radnici"} · {count} / {limit}.{" "}
+      {firms
+        ? "Arhivirajte firmu koju više ne vodite ili zatražite dodatno mjesto."
+        : "Deaktivirajte nalog koji više ne koristite ili zatražite dodatno mjesto za radnika."}
+    </> : "Promjena nije sačuvana. Provjerite raspoloživa mjesta prije ponovnog pokušaja."}
+  </CapacityWarning>;
 }

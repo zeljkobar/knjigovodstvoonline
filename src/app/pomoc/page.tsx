@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { searchUserGuides, userGuides } from "@/lib/user-guides";
+import "@/app/agencija/accounting-ui.css";
 import styles from "./pomoc.module.css";
 
 export const metadata = { title: "Pomoć i uputstva | Summa Summarum" };
@@ -10,7 +11,7 @@ export default async function HelpPage({ searchParams }: { searchParams?: Promis
   const selected = typeof query?.cjelina === "string" ? query.cjelina : "";
   const sections = [...new Set(userGuides.map(guide => guide.section))];
   const guides = searchUserGuides(q, selected);
-  return <main className={styles.page}>
+  return <main className={`${styles.page} ${styles.help} accounting-ui`}>
     <nav className={styles.nav} aria-label="Navigacija pomoći"><Link href="/">Summa Summarum</Link><Link href="/pomoc/povratak" prefetch={false}>Povratak u program / prijava →</Link></nav>
     <header className={styles.hero}><p className="eyebrow">Korisnička podrška</p><h1>Pomoć i uputstva</h1><p>Pronađite postupak, pratite korake i provjerite rezultat.</p><span>Dostupna uputstva: {userGuides.length} · čitanje i PDF preuzimanje</span></header>
     <form className={styles.search} action="/pomoc" role="search">

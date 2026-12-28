@@ -9,7 +9,7 @@ const form=o=>{const f=new FormData();for(const[k,v]of Object.entries(o))f.set(k
 const call=async(fn,o)=>{try{await fn(form(o));throw Error('Missing redirect');}catch(e){if(e.message.startsWith('REDIRECT:'))return e.message;throw e;}};
 (async()=>{try{await db.$transaction(async tx=>{
  const agency=await tx.agencija.create({data:{naziv:'Minimum isolated QA'}});
- const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Minimum QA',pib:'12345678'}});
+ const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Minimum QA',opstina:'BAR',pib:'12345678'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:2027,datum_od:date('2027-01-01'),datum_do:date('2027-12-31')}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,rola:'admin_agencije',korisnicko_ime:randomUUID(),lozinka_hash:'disabled'}});
  const foreign=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Other firm'}});
@@ -46,7 +46,14 @@ const call=async(fn,o)=>{try{await fn(form(o));throw Error('Missing redirect');}
  assert.match(await call(jobActions.saveJobPosition,{id:job.id,verzija:job.updated_at.toISOString(),naziv:job.naziv,opis_poslova:job.opis_poslova,aktivno:'on',nivo_kvalifikacije:5,kvalifikacija_od:'2027-01-01'}),/sacuvano/);
  assert.match(await call(actions.calculatePayrollCalculation,args),/minimalac_provjera/);
  worker=await tx.plateObracunRadnik.findUniqueOrThrow({where:{id:worker.id}});
- assert.equal(worker.minimalac_kontrola.status,'BELOW');assert.equal(worker.minimalac_kontrola.minimumCents,140000);assert.equal(worker.minimalac_kontrola.shortfallCents,25085);
+ assert.equal(worker.minimalac_kontrola.status,'BELOW');assert.equal(worker.minimalac_kontrola.minimumCents,140000);assert.equal(worker.minimalac_kontrola.shortfallCents,24500);
+ for (let i=0;i<2;i++){
+   assert.match(await call(actions.calculatePayrollCalculation,{...args,doplata:"da"}),/obracun_obradjen/);
+   const topped=await tx.plateObracunStavka.findFirstOrThrow({where:{obracun_id:calculation.id}});
+   assert.equal(topped.neto_cent,140000);assert.equal(topped.input_bruto_cent,120000);
+   assert.equal(topped.detalji.supplementCents,26923);
+ }
+ assert.match(await call(actions.calculatePayrollCalculation,args),/minimalac_provjera/);
  // Correct through the existing line-edit flow; contracted employee salary stays unchanged.
  const line=await tx.plateObracunStavka.findFirstOrThrow({where:{obracun_id:calculation.id}});
  assert.match(await call(actions.updatePayrollCalculationLine,{...args,stavka_id:line.id,sifra_primanja_id:income.id,vrsta_obracuna_id:kind.id,input_bruto:'1600.00',input_neto:'0',fiksni_dio:'0',datum_od:'2027-01-01',datum_do:'2027-01-31',ukupno_sati:176}),/stavka_sacuvana/);
@@ -57,7 +64,10 @@ const call=async(fn,o)=>{try{await fn(form(o));throw Error('Missing redirect');}
  await tx.plateObracunRadnik.update({where:{id:worker.id},data:{minimalac_podaci:{}}});
  assert.match(await call(actions.postPayrollCalculation,args),/minimalac_provjera/);assert.equal(await tx.nalog.count({where:{firma_id:firm.id}}),0);
  await tx.plateObracunRadnik.update({where:{id:worker.id},data:{minimalac_podaci:worker.minimalac_podaci}});
- assert.match(await call(actions.postPayrollCalculation,args),/obracun_proknjizen/);
+ assert.match(await call(actions.postPayrollCalculation,args),/euro_nepotvrdjen/);
+ assert.equal(await tx.nalog.count({where:{firma_id:firm.id}}),0);
+ const approved=sourceLoader({...mocks,'@/lib/payroll-legislation':{provisionalPayroll:()=>false}})('src/app/agencija/plate/actions.ts');
+ assert.match(await call(approved.postPayrollCalculation,args),/obracun_proknjizen/);
  const posted=await tx.plateObracun.findUniqueOrThrow({where:{id:calculation.id}});assert.equal(posted.status,'POSTED');
  const rows=await tx.stavkaNaloga.findMany({where:{nalog_id:posted.nalog_id}});assert.equal(rows.reduce((sum,r)=>sum+Math.round(Number(r.duguje)*100)-Math.round(Number(r.potrazuje)*100),0),0);
  const i=load('src/lib/payroll-ioppd.ts'),monthly=await i.getIoppdCalculationsForMonth({agencijaId:agency.id,firmaId:firm.id,poslovnaGodinaId:year.id,godina:2027,mjesec:1}),report=i.buildIoppdMonthData(2027,1,monthly);

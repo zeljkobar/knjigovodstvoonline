@@ -1,4 +1,5 @@
 import { journalTypeScope } from "@/lib/journal-type-scope";
+import { JournalShortcuts } from "../../nalozi/JournalShortcuts";
 import Link from "next/link";
 import { JournalEntryForm } from "@/components/JournalEntryForm";
 import {
@@ -150,7 +151,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
 
   if (!user.agencija_id || !workContext.firmaId || !workContext.poslovnaGodinaId) {
     return (
-      <div className="admin-stack">
+      <div className="admin-stack journals">
         <header className="admin-header">
           <div>
             <h2>Zaključna knjiženja</h2>
@@ -169,7 +170,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
 
   if (!allowed) {
     return (
-      <div className="admin-stack">
+      <div className="admin-stack journals">
         <section className="admin-card">
           <p className="empty-state">Nemate pravo za zaključna knjiženja.</p>
         </section>
@@ -382,7 +383,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
   const defaultDate = dateInputValue(godina.datum_do);
 
   return (
-    <div className="admin-stack">
+    <div className="admin-stack journals">
       <header className="admin-header">
         <div>
           <h2>Zaključna knjiženja</h2>
@@ -495,7 +496,10 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
           ) : null}
 
           <section className="admin-form-section">
-            <h3>Zaglavlje</h3>
+            <div className="panel-header">
+              <h3>Zaglavlje</h3>
+              <JournalShortcuts canPost={false} />
+            </div>
             <div className="admin-form journal-header-form">
               <input name="vrsta_naloga_id" type="hidden" value={finalJournalType.id} />
               <label>
@@ -511,7 +515,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
                 <span>Datum naloga</span>
                 <input defaultValue={defaultDate} name="datum" required type="date" />
               </label>
-              <label className="form-wide">
+              <label>
                 <span>Opis naloga</span>
                 <input
                   defaultValue={closingDescription(godina.godina)}
@@ -527,7 +531,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
               <div>
                 <h3>Predlog stavki</h3>
                 <span>
-                  Saldo svake petice i šestice knjiži se kontra; 5990 i 6990 zatvaraju zbir.
+                  Saldo svakog konta klasa 5 i 6 knjiži se na suprotnoj strani. Konta 5990 i 6990 zatvaraju zbir.
                 </span>
               </div>
             </div>

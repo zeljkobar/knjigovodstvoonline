@@ -19,7 +19,12 @@ function fixture(bankAllowed = true) {
       firma: { findMany: scoped('firms', [firm]) },
       sepAutomatikaPodesavanje: { findMany: scoped('configs', [{ firma_id: 'firm' }]) },
       sepAutomatikaObrada: { findMany: scoped('sep', [{ id: 'sep', firma_id: 'firm', firma: firm, dan: new Date('2026-10-15'), pocetak: new Date('2026-10-15T02:00Z'), created_at: new Date('2026-10-15'), status: 'REVIEW', pokusaji: 2, rezultat: { preuzeto: 6, uvezeno: 2, duplikati: 4, proknjizeno: 2, greske: ['Zaključan period'], periodi: ['2026-10-01 — 2026-10-14'] } }]) },
-      auditLog: { findMany: scoped('bank', [{ id: 'bank', firma_id: 'firm', firma: firm, created_at: new Date('2026-10-16T08:00Z'), nova_vrijednost: { day: '2026-10-16', imported: 3, posted: 3, review: 0, errors: [], status: 'DONE' } }]) }
+      auditLog: { findMany: query => {
+        if (query.where.akcija === 'AUTO_BANK_RUN') return scoped('bank', [{ id: 'bank', firma_id: 'firm', firma: firm, created_at: new Date('2026-10-16T08:00Z'), nova_vrijednost: { day: '2026-10-16', imported: 3, posted: 3, review: 0, errors: [], status: 'DONE' } }])(query);
+        assert.equal(query.where.modul, 'sep');
+        assert.deepEqual(query.where.akcija.in, ['AUTO_SEP_RUN', 'SEP_INTERRUPTED']);
+        return scoped('sep-history', [])(query);
+      } }
     } }
   });
   return { queries, render: async query => renderToStaticMarkup(await load('src/app/agencija/automatski-obradjena-dokumenta/page.tsx').default({ searchParams: Promise.resolve(query || {}) })) };
@@ -29,7 +34,10 @@ test('dashboard combines sources in date order, keeps counters, scope and safe c
   const html = await render();
   assert.match(html, /Automatski obrađena dokumenta/);
   assert.match(html, /2 obrada · 1 za provjeru · 5 proknjiženih dokumenata/);
-  assert.ok(html.indexOf('Email / izvodi</td>') < html.indexOf('SEP računi</td>'));
+  const cards = html.match(/<article\b[^>]*>.*?<\/article>/gs) ?? [];
+  assert.equal(cards.length, 2);
+  assert.match(cards[0], /Email \/ izvodi/);
+  assert.match(cards[1], /SEP računi/);
   assert.match(html, /Zaključan period/);
   assert.match(html, /Ponovi obradu/);
   assert.match(html, /poslovna_godina_id=year/);
@@ -43,7 +51,7 @@ test('foreign firm filter cannot leave agency; bank data is never loaded without
   const html = await render({ firma: 'foreign-firm' });
   assert.equal(queries.some(item => item.kind === 'bank'), false);
   assert.equal(queries.find(item => item.kind === 'sep').query.where.firma_id, 'firm');
-  assert.doesNotMatch(html, /Email \/ izvodi<\/td>/);
+  assert.doesNotMatch(html, /Email \/ izvodi/);
 });
 test('review-only filter removes successful runs and reversed dates do not fetch histories', async () => {
   const { render, queries } = fixture();

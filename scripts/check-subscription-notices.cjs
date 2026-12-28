@@ -60,7 +60,7 @@ async function scenarios(tx) {
     period: "MJESECNI", redovna_cijena: "69", ugovorena_cijena: "59", napomena: "TAJNO",
     pocinje_at: date(-20), istice_at: date(7) };
   const sub = await tx.agencijaPretplata.create({ data: { ...terms, paket: pkg.naziv, paket_id: pkg.id,
-    max_firmi: 2, max_korisnika: 3 } });
+    max_firmi: 2, max_korisnika: 2 } });
   const update = data => tx.agencijaPretplata.update({ where: { id: sub.id }, data: { ...data, updated_by: admin.id } });
   const item = (usluga, data) => tx.agencijaPretplataStavka.create({ data: {
     ...terms, pretplata_id: sub.id, usluga, ...data
@@ -100,8 +100,9 @@ async function scenarios(tx) {
   assert.equal(summary.details.name, "PRO");
   assert.deepEqual(summary.details.usage.map(u => u.used), [2, 2]);
   assert.deepEqual(summary.details.quotas.map(q => q.used), [1, 0, 0, 0]);
-  assert.match(JSON.stringify(summary.notices), /Dostignut je limit/);
-  assert.match(JSON.stringify(summary.notices), /Sva zajednička mjesta/);
+  assert.deepEqual(summary.details.usage.map(u => u.limit), [2, 2]);
+  assert.equal(summary.details.quotas[0].free, 0);
+  assert.doesNotMatch(JSON.stringify(summary.notices), /Dostignut je limit|Sva zajednička mjesta|Administratori i radnici|Aktivne firme/);
   assert.match(JSON.stringify(summary.notices), /Druga firma/);
   const operational = await view(worker);
   assert.match(JSON.stringify(operational.notices), /Robno poslovanje/);

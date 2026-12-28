@@ -1,5 +1,5 @@
 import type { Virman } from "@prisma/client";
-import { saveManualPaymentOrder } from "@/app/agencija/virmani/actions";
+import { ManualPaymentOrderForm } from "./ManualPaymentOrderForm";
 import {
   manualPaymentOrderAmountInput,
   manualPaymentOrderStatuses
@@ -43,9 +43,9 @@ export function ManualPaymentOrderEditor({
   const isNew = !initialOrder.id;
   const isTemplate = initialOrder.status === manualPaymentOrderStatuses.template;
   const canEditCurrent = isNew ? canCreate : canUpdate;
-  const canSaveDraft = isTemplate ? canCreate : canEditCurrent;
+  const canSaveDraft = !locked && (isTemplate ? canCreate : canEditCurrent);
   const canSaveTemplate = isTemplate ? canUpdate : canCreate;
-  const canPreparePrint = canExport && (isTemplate ? canCreate : canEditCurrent);
+  const canPreparePrint = canExport && canSaveDraft;
   const disabled = !(canEditCurrent || canCreate || (isTemplate && canUpdate));
 
   return (
@@ -57,18 +57,35 @@ export function ManualPaymentOrderEditor({
         </div>
       </div>
 
-      <form action={saveManualPaymentOrder}>
+      <ManualPaymentOrderForm>
         {initialOrder.id ? <input name="id" type="hidden" value={initialOrder.id} /> : null}
 
-        <label className="manual-payment-order-template-name">
-          <span>Naziv šablona</span>
-          <input
-            defaultValue={initialOrder.naziv_sablona ?? ""}
-            disabled={!canSaveTemplate}
-            name="naziv_sablona"
-            placeholder="npr. Mjesečna članarina"
-          />
-        </label>
+        <div className="manual-payment-order-tools">
+          <label className="manual-payment-order-template-name">
+            <span>Naziv šablona</span>
+            <input
+              defaultValue={initialOrder.naziv_sablona ?? ""}
+              disabled={!canSaveTemplate}
+              name="naziv_sablona"
+              placeholder="npr. Mjesečna članarina"
+            />
+          </label>
+          {!disabled && (
+            <small className="manual-payment-order-shortcuts">
+              <span>
+                <span><kbd>Enter</kbd> sljedeće polje</span>
+                <span><kbd>Shift + Enter</kbd> novi red u svrsi plaćanja</span>
+              </span>
+              {(canSaveDraft || canSaveTemplate) && (
+                <span>
+                  {canSaveDraft && <span><kbd>F8</kbd> {isTemplate ? "napravi nacrt" : "sačuvaj nacrt"}</span>}
+                  {canPreparePrint && <span><kbd>F9</kbd> sačuvaj i pripremi štampu</span>}
+                  {canSaveTemplate && <span><kbd>F10</kbd> {isTemplate ? "sačuvaj izmjene šablona" : "sačuvaj šablon"}</span>}
+                </span>
+              )}
+            </small>
+          )}
+        </div>
 
         <div className="payroll-payment-order-form">
           <div className="payroll-payment-order-form-title">KREDITNI NALOG</div>
@@ -90,7 +107,8 @@ export function ManualPaymentOrderEditor({
           </label>
 
           <label className="payroll-payment-order-form-purpose">
-            <textarea defaultValue={initialOrder.svrha_placanja} disabled={disabled} name="svrha_placanja" rows={3} />
+            <textarea defaultValue={initialOrder.svrha_placanja} disabled={disabled} name="svrha_placanja" rows={3}
+              title="Enter za sljedeće polje · Shift + Enter za novi red" />
             <span>Svrha plaćanja</span>
           </label>
 
@@ -153,24 +171,24 @@ export function ManualPaymentOrderEditor({
           <p className="admin-message">Poslovna godina je zaključana. Virman se može samo pregledati.</p>
         ) : null}
 
-        <div className="form-actions manual-payment-order-actions">
-          {canSaveDraft && !locked ? (
-            <button className="secondary-button" name="intent" type="submit" value="draft">
+        <div className="accounting-ui button-row manual-payment-order-actions">
+          {canSaveDraft ? (
+            <button className="secondary-button" name="intent" type="submit" value="draft" aria-keyshortcuts="F8">
               {isTemplate ? "Napravi nacrt iz šablona" : "Sačuvaj nacrt"}
             </button>
           ) : null}
           {canSaveTemplate ? (
-            <button className="secondary-button" name="intent" type="submit" value="template">
+            <button className="secondary-button" name="intent" type="submit" value="template" aria-keyshortcuts="F10">
               {isTemplate ? "Sačuvaj izmjene šablona" : "Sačuvaj kao šablon"}
             </button>
           ) : null}
-          {canPreparePrint && !locked ? (
-            <button className="primary-button" name="intent" type="submit" value="print">
+          {canPreparePrint ? (
+            <button className="primary-button" name="intent" type="submit" value="print" aria-keyshortcuts="F9">
               Sačuvaj i pripremi štampu
             </button>
           ) : null}
         </div>
-      </form>
+      </ManualPaymentOrderForm>
     </section>
   );
 }

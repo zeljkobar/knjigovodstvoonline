@@ -1,3 +1,4 @@
+import { PanelTitle } from "../PanelTitle";
 import { AgencyCapacity } from "@/components/AgencyCapacity";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,6 +11,7 @@ import {
 import { DeleteCompanyForm } from "@/components/DeleteCompanyForm";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readWorkContext } from "@/lib/work-context";
 
 type FirmaDetaljPageProps = {
   params: Promise<{
@@ -21,35 +23,34 @@ type FirmaDetaljPageProps = {
 };
 
 const poruke: Record<string, string> = {
-  limit_firmi: "Promjena nije sačuvana. Nema slobodnog mjesta za dodatnu aktivnu firmu.",
   firma_kreirana: "Firma je kreirana i poslovna godina je otvorena.",
-  firma_sacuvana: "Podaci firme su sacuvani.",
+  firma_sacuvana: "Podaci firme su sačuvani.",
   firma_obavezno: "Naziv firme je obavezan.",
-  firma_greska: "Firma nije sacuvana. Provjerite podatke.",
-  pib_postoji: "Firma sa ovim PIB-om vec postoji u agenciji.",
+  firma_greska: "Firma nije sačuvana. Provjerite podatke.",
+  pib_postoji: "Firma sa ovim PIB-om već postoji u agenciji.",
   tip_nevalidan: "Tip subjekta nije validan.",
   status_nevalidan: "Status firme nije validan.",
   direktor_nevalidan: "JMBG izvršnog direktora mora imati 13 cifara i mora biti vezan za ime direktora.",
   firma_brisanje_naziv: "Naziv firme nije unesen potpuno isto. Firma nije obrisana.",
   firma_brisanje_greska: "Firma nije obrisana. Provjerite povezane podatke i pokušajte ponovo.",
   godina_kreirana: "Poslovna godina je otvorena.",
-  godina_postoji: "Ova poslovna godina vec postoji.",
-  godina_greska: "Poslovna godina nije sacuvana.",
-      godina_zakljucena: "Poslovna godina je zakljucena.",
+  godina_postoji: "Ova poslovna godina već postoji.",
+  godina_greska: "Poslovna godina nije sačuvana.",
+  godina_zakljucena: "Poslovna godina je zaključena.",
   godina_otvorena: "Poslovna godina je ponovo otvorena.",
-  racun_kreiran: "Bankovni racun je dodat.",
-  racun_glavni: "Racun je oznacen kao glavni.",
-  racun_aktiviran: "Racun je aktiviran.",
-  racun_deaktiviran: "Racun je deaktiviran.",
-  ugovor_sacuvan: "Ugovor i cijena su sacuvani."
+  racun_kreiran: "Bankovni račun je dodat.",
+  racun_glavni: "Račun je označen kao glavni.",
+  racun_aktiviran: "Račun je aktiviran.",
+  racun_deaktiviran: "Račun je deaktiviran.",
+  ugovor_sacuvan: "Ugovor i cijena su sačuvani."
 };
 
 const subjectTypes = [
   ["DOO", "DOO"],
   ["PREDUZETNIK", "Preduzetnik"],
   ["NVO", "NVO"],
-  ["PAUSALAC", "Pausalac"],
-  ["FIZICKO_LICE", "Fizicko lice"],
+  ["PAUSALAC", "Paušalac"],
+  ["FIZICKO_LICE", "Fizičko lice"],
   ["DRUGO", "Drugo"]
 ];
 
@@ -183,6 +184,7 @@ export default async function FirmaDetaljPage({
         select: {
           mjesecna_cijena: true,
           valuta: true,
+          dan_placanja: true,
           rok_placanja_dana: true,
           dan_fakturisanja: true,
           paket: true,
@@ -197,6 +199,8 @@ export default async function FirmaDetaljPage({
     notFound();
   }
 
+  const { firmaId } = await readWorkContext();
+  const bankPath = "/agencija/firme/bankovni-racuni";
   const canManage = user.rola === "admin_agencije";
   const izvrsniDirektor = firma.odgovorna_lica[0] ?? null;
 
@@ -204,7 +208,7 @@ export default async function FirmaDetaljPage({
     <div className="admin-stack">
       <header className="admin-header">
         <div>
-          <h2>{firma.naziv}</h2>
+          <h1>{firma.naziv}</h1>
         </div>
         <div className="table-actions">
           <Link className="table-link" href="/agencija/firme">
@@ -217,7 +221,9 @@ export default async function FirmaDetaljPage({
           ) : null}
         </div>
       </header>
-      <AgencyCapacity agency={user.agencija_id} resource="firms"/>
+      {resolvedSearchParams?.poruka === "limit_firmi" && (
+        <AgencyCapacity agency={user.agencija_id} resource="firms" closeHref={`/agencija/firme/${firma.id}`} />
+      )}
 
       {message ? <p className="admin-message">{message}</p> : null}
 
@@ -238,21 +244,25 @@ export default async function FirmaDetaljPage({
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Bankovni racuni</h3>
-          <Link className="table-link" href={`/agencija/firme/bankovni-racuni?firma=${firma.id}`}>
-            Uredi racune
-          </Link>
+          <PanelTitle icon="bank">Bankovni računi</PanelTitle>
+          {firma.aktivan && (firmaId === firma.id ? (
+            <Link className="table-link" href={bankPath}>Uredi račune</Link>
+          ) : (
+            <a className="table-link" href={`/agencija/kontekst?${new URLSearchParams({ firma_id: firma.id, returnTo: bankPath })}`}>
+              Izaberi firmu i uredi račune
+            </a>
+          ))}
         </div>
 
         {firma.bankovni_racuni.length === 0 ? (
-          <p className="empty-state">Firma jos nema unesene bankovne racune.</p>
+          <p className="empty-state">Firma još nema unesene bankovne račune.</p>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
                   <th>Banka</th>
-                  <th>Broj racuna</th>
+                  <th>Broj računa</th>
                   <th>Valuta</th>
                   <th>Status</th>
                 </tr>
@@ -260,12 +270,12 @@ export default async function FirmaDetaljPage({
               <tbody>
                 {firma.bankovni_racuni.map((racun) => (
                   <tr key={racun.id}>
-                    <td>
+                    <td data-label="Banka">
                       <strong>{racun.naziv_banke}</strong>
                     </td>
-                    <td>{racun.broj_racuna}</td>
-                    <td>{racun.valuta}</td>
-                    <td>{racun.glavni ? "Glavni" : racun.aktivan ? "Aktivan" : "Neaktivan"}</td>
+                    <td data-label="Broj računa">{racun.broj_racuna}</td>
+                    <td data-label="Valuta">{racun.valuta}</td>
+                    <td data-label="Status"><span className="firm-state" data-active={racun.aktivan} data-primary={racun.glavni}>{racun.glavni ? "Glavni" : racun.aktivan ? "Aktivan" : "Neaktivan"}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -276,7 +286,7 @@ export default async function FirmaDetaljPage({
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Ugovor i cijena</h3>
+          <PanelTitle icon="contract">Ugovor i cijena</PanelTitle>
           <Link className="table-link" href={`/agencija/firme/ugovori?firma=${firma.id}`}>
             Uredi ugovor
           </Link>
@@ -285,15 +295,15 @@ export default async function FirmaDetaljPage({
         {firma.ugovor ? (
           <dl className="detail-list">
             <div>
-              <dt>Mjesecna cijena</dt>
+              <dt>Mjesečna cijena</dt>
               <dd>{moneyLabel(firma.ugovor.mjesecna_cijena, firma.ugovor.valuta)}</dd>
             </div>
             <div>
-              <dt>Rok placanja</dt>
+              <dt>Rok plaćanja</dt>
               <dd>
-                {firma.ugovor.rok_placanja_dana
-                  ? `${firma.ugovor.rok_placanja_dana} dana`
-                  : "-"}
+                {firma.ugovor.dan_placanja != null
+                  ? `Do ${firma.ugovor.dan_placanja}. u mjesecu`
+                  : firma.ugovor.rok_placanja_dana != null ? `${firma.ugovor.rok_placanja_dana} dana` : "-"}
               </dd>
             </div>
             <div>
@@ -306,7 +316,7 @@ export default async function FirmaDetaljPage({
             </div>
             <div>
               <dt>Automatsko fakturisanje</dt>
-              <dd>{firma.ugovor.automatsko_fakturisanje ? "Ukljuceno" : "Iskljuceno"}</dd>
+              <dd>{firma.ugovor.automatsko_fakturisanje ? "Uključeno" : "Isključeno"}</dd>
             </div>
             <div>
               <dt>Status duga</dt>
@@ -314,13 +324,13 @@ export default async function FirmaDetaljPage({
             </div>
           </dl>
         ) : (
-          <p className="empty-state">Ugovor i cijena jos nisu uneseni.</p>
+          <p className="empty-state">Ugovor i cijena još nisu uneseni.</p>
         )}
       </section>
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Osnovni podaci</h3>
+          <PanelTitle icon="company">Osnovni podaci</PanelTitle>
           <span>{firma.pdv_obveznik ? "PDV obveznik" : "Nije PDV obveznik"}</span>
         </div>
 
@@ -332,7 +342,7 @@ export default async function FirmaDetaljPage({
               <input name="naziv" required defaultValue={firma.naziv} />
             </label>
             <label>
-              <span>Skraceni naziv</span>
+              <span>Skraćeni naziv</span>
               <input name="skraceni_naziv" defaultValue={firma.skraceni_naziv ?? ""} />
             </label>
             <label>
@@ -364,8 +374,12 @@ export default async function FirmaDetaljPage({
               <input name="pdv_broj" defaultValue={firma.pdv_broj ?? ""} />
             </label>
             <label>
-              <span>Maticni broj</span>
+              <span>Matični broj</span>
               <input name="maticni_broj" defaultValue={firma.maticni_broj ?? ""} />
+            </label>
+            <label>
+              <span>Pravna forma</span>
+              <input name="pravna_forma" defaultValue={firma.pravna_forma ?? ""} />
             </label>
             <label>
               <span>Izvršni direktor</span>
@@ -382,11 +396,7 @@ export default async function FirmaDetaljPage({
               />
             </label>
             <label>
-              <span>Pravna forma</span>
-              <input name="pravna_forma" defaultValue={firma.pravna_forma ?? ""} />
-            </label>
-            <label>
-              <span>Sifra djelatnosti</span>
+              <span>Šifra djelatnosti</span>
               <input
                 name="sifra_djelatnosti"
                 defaultValue={firma.sifra_djelatnosti ?? ""}
@@ -400,26 +410,19 @@ export default async function FirmaDetaljPage({
               />
             </label>
             <label>
-              <span>Status registracije</span>
-              <input
-                name="status_registracije"
-                defaultValue={firma.status_registracije ?? ""}
-              />
-            </label>
-            <label>
               <span>Adresa</span>
               <input name="adresa" defaultValue={firma.adresa ?? ""} />
             </label>
             <label>
-              <span>Opstina</span>
-              <input name="opstina" defaultValue={firma.opstina ?? ""} />
+              <span>Opština</span>
+              <input id="opstina-firme" name="opstina" defaultValue={firma.opstina ?? ""} />
             </label>
             <label>
               <span>Grad</span>
               <input name="grad" defaultValue={firma.grad ?? ""} />
             </label>
             <label>
-              <span>Drzava</span>
+              <span>Država</span>
               <input name="drzava" defaultValue={firma.drzava ?? "Crna Gora"} />
             </label>
             <label>
@@ -434,6 +437,13 @@ export default async function FirmaDetaljPage({
               <span>Web sajt</span>
               <input name="web_sajt" defaultValue={firma.web_sajt ?? ""} />
             </label>
+            <label>
+              <span>Status registracije</span>
+              <input
+                name="status_registracije"
+                defaultValue={firma.status_registracije ?? ""}
+              />
+            </label>
             <label className="single-checkbox form-checkbox">
               <input
                 name="pdv_obveznik"
@@ -446,7 +456,7 @@ export default async function FirmaDetaljPage({
               <span>Napomena</span>
               <textarea name="napomena" defaultValue={firma.napomena ?? ""} />
             </label>
-            <button type="submit">Sacuvaj podatke</button>
+            <button type="submit">Sačuvaj podatke</button>
           </form>
         ) : (
           <dl className="detail-list">
@@ -480,7 +490,7 @@ export default async function FirmaDetaljPage({
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Poslovne godine</h3>
+          <PanelTitle icon="calendar">Poslovne godine</PanelTitle>
           <span>{firma.poslovne_godine.length} ukupno</span>
         </div>
 
@@ -520,15 +530,15 @@ export default async function FirmaDetaljPage({
               ) : (
                 firma.poslovne_godine.map((godina) => (
                   <tr key={godina.id}>
-                    <td>
+                    <td data-label="Godina">
                       <strong>{godina.godina}</strong>
                     </td>
-                    <td>
+                    <td data-label="Period">
                       {formatDate(godina.datum_od)} - {formatDate(godina.datum_do)}
                     </td>
-                    <td>{godina.zakljucena ? "Zakljucena" : "Otvorena"}</td>
+                    <td data-label="Status"><span className="firm-state" data-active={!godina.zakljucena}>{godina.zakljucena ? "Zaključena" : "Otvorena"}</span></td>
                     {canManage ? (
-                      <td>
+                      <td data-label="Akcija">
                         <form action={toggleBusinessYear}>
                           <input name="firma_id" type="hidden" value={firma.id} />
                           <input name="godina_id" type="hidden" value={godina.id} />
@@ -538,7 +548,7 @@ export default async function FirmaDetaljPage({
                             value={String(!godina.zakljucena)}
                           />
                           <button className="table-button" type="submit">
-                            {godina.zakljucena ? "Otkljucaj" : "Zakljucaj"}
+                            {godina.zakljucena ? "Otključaj" : "Zaključaj"}
                           </button>
                         </form>
                       </td>
@@ -553,12 +563,12 @@ export default async function FirmaDetaljPage({
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Korisnici na firmi</h3>
+          <PanelTitle icon="person">Korisnici na firmi</PanelTitle>
           <span>{firma.korisnici.length} ukupno</span>
         </div>
 
         {firma.korisnici.length === 0 ? (
-          <p className="empty-state">Firma jos nema dodijeljene radnike ili klijente.</p>
+          <p className="empty-state">Firma još nema dodijeljene radnike ili klijente.</p>
         ) : (
           <div className="table-wrap">
             <table>
@@ -572,9 +582,9 @@ export default async function FirmaDetaljPage({
               <tbody>
                 {firma.korisnici.map((dodjela) => (
                   <tr key={dodjela.id}>
-                    <td>{dodjela.korisnik.korisnicko_ime}</td>
-                    <td>{dodjela.korisnik.rola}</td>
-                    <td>{dodjela.glavni_radnik ? "Glavni radnik" : "Pristup"}</td>
+                    <td data-label="Korisnik">{dodjela.korisnik.korisnicko_ime}</td>
+                    <td data-label="Tip">{dodjela.korisnik.rola}</td>
+                    <td data-label="Uloga na firmi">{dodjela.glavni_radnik ? "Glavni radnik" : "Pristup"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -586,7 +596,7 @@ export default async function FirmaDetaljPage({
       {canManage ? (
         <section className="admin-panel danger-panel">
           <div className="panel-header">
-            <h3>Trajno brisanje firme</h3>
+            <h2>Trajno brisanje firme</h2>
             <span>Nepovratna radnja</span>
           </div>
           <DeleteCompanyForm

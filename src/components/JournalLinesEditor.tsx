@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { EntryDialog } from "./EntryDialog";
 import { flushSync } from "react-dom";
 import { JournalPartnerCell } from "@/components/JournalPartnerCell";
 import { parseScaledInteger } from "@/lib/inventory-calculation";
@@ -112,6 +113,7 @@ export function JournalLinesEditor({
     }
   }
 
+  // Listen to input events so F10 and manual edits both update the displayed totals.
   function recalculateTotals() {
     const wrapper = wrapperRef.current;
 
@@ -193,7 +195,7 @@ export function JournalLinesEditor({
       return;
     }
 
-    setOpenItemsModal({
+    const loading: OpenItemsModalState = {
       accountCode,
       closeSide,
       error: null,
@@ -201,7 +203,8 @@ export function JournalLinesEditor({
       loading: true,
       partnerLabel,
       rowIndex: index
-    });
+    };
+    setOpenItemsModal(loading);
 
     try {
       const params = new URLSearchParams({
@@ -219,7 +222,7 @@ export function JournalLinesEditor({
         throw new Error(data.message || "Otvorene stavke nisu dostupne.");
       }
 
-      setOpenItemsModal({
+      setOpenItemsModal(current => current === loading ? {
         accountCode,
         closeSide: data.closeSide ?? closeSide,
         error: null,
@@ -227,9 +230,9 @@ export function JournalLinesEditor({
         loading: false,
         partnerLabel,
         rowIndex: index
-      });
+      } : current);
     } catch (error) {
-      setOpenItemsModal({
+      setOpenItemsModal(current => current === loading ? {
         accountCode,
         closeSide,
         error:
@@ -240,7 +243,7 @@ export function JournalLinesEditor({
         loading: false,
         partnerLabel,
         rowIndex: index
-      });
+      } : current);
     }
   }
 
@@ -350,8 +353,8 @@ export function JournalLinesEditor({
 
               return (
                 <tr data-journal-row={index} key={index}>
-                  <td>{visibleIndex + 1}</td>
-                  <td>
+                  <td data-label="Stavka">{visibleIndex + 1}</td>
+                  <td data-label="Konto">
                     <input
                       autoComplete="off"
                       defaultValue={initialLine?.accountCode ?? ""}
@@ -359,10 +362,10 @@ export function JournalLinesEditor({
                       name="konto_sifra"
                       onChange={() => touchRow(index)}
                       onFocus={() => touchRow(index, false)}
-                      placeholder="npr. 2020"
+                      placeholder="Šifra"
                     />
                   </td>
-                  <td className="journal-partner-td">
+                  <td className="journal-partner-td" data-label="Partner">
                     <JournalPartnerCell
                       initialId={initialLine?.partnerId ?? ""}
                       initialNaziv={initialLine?.partnerNaziv ?? ""}
@@ -370,7 +373,7 @@ export function JournalLinesEditor({
                       onActivity={(changed) => touchRow(index, changed)}
                     />
                   </td>
-                  <td>
+                  <td data-label="Opis">
                     <input
                       data-row-index={index}
                       defaultValue={initialLine?.description ?? ""}
@@ -380,7 +383,7 @@ export function JournalLinesEditor({
                       placeholder="Opis stavke"
                     />
                   </td>
-                  <td>
+                  <td data-label="Broj dokumenta">
                     <input
                       defaultValue={initialLine?.documentNumber ?? ""}
                       name="broj_dokumenta"
@@ -391,7 +394,7 @@ export function JournalLinesEditor({
                       title="Dupli klik za otvorene stavke partnera"
                     />
                   </td>
-                  <td>
+                  <td data-label="Datum dokumenta">
                     <input
                       defaultValue={initialLine?.documentDate ?? ""}
                       name="datum_dokumenta"
@@ -400,7 +403,7 @@ export function JournalLinesEditor({
                       type="date"
                     />
                   </td>
-                  <td>
+                  <td data-label="Valuta">
                     <input
                       defaultValue={initialLine?.documentDueDate ?? ""}
                       name="datum_valute"
@@ -409,12 +412,12 @@ export function JournalLinesEditor({
                       type="date"
                     />
                   </td>
-                  <td>
+                  <td data-label="Duguje">
                     <input
                       defaultValue={initialLine?.debit ?? ""}
                       min="0"
                       name="duguje"
-                      onChange={() => {
+                      onInput={() => {
                         touchRow(index);
                         recalculateTotals();
                       }}
@@ -423,12 +426,12 @@ export function JournalLinesEditor({
                       type="number"
                     />
                   </td>
-                  <td>
+                  <td data-label="Potražuje">
                     <input
                       defaultValue={initialLine?.credit ?? ""}
                       min="0"
                       name="potrazuje"
-                      onChange={() => {
+                      onInput={() => {
                         touchRow(index);
                         recalculateTotals();
                       }}
@@ -437,7 +440,21 @@ export function JournalLinesEditor({
                       type="number"
                     />
                   </td>
-                  {allowRemoveRows ? <td><button type="button" className="table-button table-button-danger" onClick={() => removeRow(index)}>Obriši stavku</button></td> : null}
+                  {allowRemoveRows ? (
+                    <td data-label="Akcija">
+                      <button
+                        type="button"
+                        className="table-button table-button-danger"
+                        aria-label={`Obriši stavku ${visibleIndex + 1}`}
+                        title={`Obriši stavku ${visibleIndex + 1}`}
+                        onClick={() => removeRow(index)}
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6" />
+                        </svg>
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               );
             })}
@@ -460,19 +477,7 @@ export function JournalLinesEditor({
         </div>
       </div>
       {openItemsModal ? (
-        <div
-          className="journal-open-items-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setOpenItemsModal(null);
-            }
-          }}
-        >
-          <section
-            aria-modal="true"
-            className="journal-open-items-modal"
-            role="dialog"
-          >
+        <EntryDialog className="journal-open-items-modal" title="Otvorene stavke" onClose={() => setOpenItemsModal(null)}>
             <div className="panel-header">
               <div>
                 <h3>Otvorene stavke</h3>
@@ -553,8 +558,7 @@ export function JournalLinesEditor({
                 <p className="muted-text">Prvi račun popunjava aktivni red, a ostali se dodaju kao posebne stavke na kraj naloga. Iznose možete korigovati prije čuvanja.</p>
               </div>
             )}
-          </section>
-        </div>
+        </EntryDialog>
       ) : null}
     </>
   );

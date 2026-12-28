@@ -1,6 +1,8 @@
+import { roundedRateAmount } from "./payroll-math";
 import type { Prisma } from "@prisma/client";
 import { payrollCategories } from "./payroll";
 import { ioppdStatusesForPrint } from "./payroll-ioppd";
+import { findMunicipalitySurtax, savedMunicipality } from "./municipalities";
 import { prisma } from "./prisma";
 
 type OppndCalculation = Prisma.PlateObracunGetPayload<{
@@ -79,7 +81,7 @@ export function buildOppndMonthData(
       prirezCent:
         stopaPrireza === null
           ? 0
-          : Math.round(porezCent * stopaPrireza),
+          : roundedRateAmount(porezCent, stopaPrireza),
       obracunatiPrirezCent
     };
   });
@@ -96,6 +98,26 @@ export function buildOppndMonthData(
       0
     )
   };
+}
+
+// Never recompute the municipality of a new snapshot from the current company address.
+export async function oppndByMunicipality(calculations: OppndCalculation[], fallback: string | null) {
+  const groups = new Map<string, OppndCalculation[]>();
+  for (const row of calculations) {
+    const place = savedMunicipality(row.stavke[0]?.detalji) ?? fallback ?? "";
+    const key = place.trim().toUpperCase();
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return Promise.all(Array.from(groups, async ([place, rows]) => {
+    const { godina, mjesec } = rows[0];
+    const municipality = await findMunicipalitySurtax(place, new Date(Date.UTC(godina, mjesec - 1, 1)));
+    const saved = new Set(rows.flatMap(row => row.stavke)
+      .filter(line => line.porez_cent && savedMunicipality(line.detalji))
+      .map(line => Number(line.stopa_prireza)));
+    const rate = saved.size > 1 ? null : [...saved][0] ?? (municipality ? Number(municipality.stopa) : null);
+    const report = buildOppndMonthData(godina, mjesec, rows, rate);
+    return { place, report, municipality };
+  }));
 }
 
 export async function getOppndCalculationsForMonth({

@@ -1,3 +1,7 @@
+import { calculateFromGross, calculateSeniorityCoefficient, coefficientParts, coefficientValue,
+  contributionCodes, grossFromNet, grossFromNetWithCalculator, rateNumber, roundedRateAmount,
+  type IncomeFlags, type PayrollTaxHistory } from "./payroll-math";
+export { calculateSeniorityCoefficient, type PayrollTaxHistory } from "./payroll-math";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { findMunicipalitySurtax } from "./municipalities";
@@ -67,29 +71,6 @@ export const payrollCalculationTypes = {
   gross2OtherIncome: "GROSS2_OTHER_INCOME"
 } as const;
 
-const contributionCodes = {
-  employeePio: "EMPLOYEE_PIO",
-  employeeHealth: "EMPLOYEE_HEALTH",
-  employeeUnemployment: "EMPLOYEE_UNEMPLOYMENT",
-  employerPio: "EMPLOYER_PIO",
-  employerHealth: "EMPLOYER_HEALTH",
-  employerUnemployment: "EMPLOYER_UNEMPLOYMENT",
-  laborFund: "LABOR_FUND",
-  union: "UNION",
-  chamber: "CHAMBER"
-} as const;
-
-type RateLike = {
-  sifra: string;
-  stopa: { toString(): string } | string | number;
-};
-
-type TaxBracketLike = {
-  bruto_od: number;
-  bruto_do: number | null;
-  stopa: { toString(): string } | string | number;
-};
-
 type BasisRateLike = {
   tip: string;
   teret: string;
@@ -112,24 +93,6 @@ type BasisRuleLike = {
   stope: BasisRateLike[];
 };
 
-type IncomeFlags = {
-  sifra?: string;
-  osnova_obracuna_id?: string | null;
-  osnovica_porez_proc_override?: { toString(): string } | string | number | null;
-  obracunski_koeficijent?: { toString(): string } | string | number | null;
-  koeficijent_tip?: string | null;
-  koristi_porez: boolean;
-  koristi_zaposleni_pio: boolean;
-  koristi_zaposleni_zdravstvo: boolean;
-  koristi_zaposleni_nezaposleni: boolean;
-  koristi_poslodavac_pio: boolean;
-  koristi_poslodavac_zdravstvo: boolean;
-  koristi_poslodavac_nezaposleni: boolean;
-  koristi_fond_rada: boolean;
-  koristi_sindikat: boolean;
-  koristi_privredna_komora: boolean;
-};
-
 type CalculationType = {
   sifra: string;
   input_type: string;
@@ -139,10 +102,9 @@ type CalculationType = {
   algoritam: string;
 };
 
-export type PayrollTaxHistory = { baseCents: number; taxCents: number; surtaxCents: number };
-
 export type PayrollLineInput = {
   monthlyTaxHistory?: PayrollTaxHistory;
+  minimumSupplementNetCents?: number;
   calculationDate: Date;
   earningPeriod?: { year: number; month: number };
   incomeType: IncomeFlags;
@@ -223,16 +185,6 @@ export function dateInputValue(date: Date | string | null | undefined) {
   return new Date(date).toISOString().slice(0, 10);
 }
 
-function rateNumber(rate: { stopa: { toString(): string } | string | number } | null | undefined) {
-  if (!rate) {
-    return 0;
-  }
-
-  const parsed = Number(rate.stopa.toString());
-
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
 function activeOn(date: Date) {
   return {
     valid_from: {
@@ -252,14 +204,6 @@ function activeOn(date: Date) {
   };
 }
 
-function rateByCode(rates: RateLike[], code: string) {
-  return rateNumber(rates.find((rate) => rate.sifra === code));
-}
-
-function roundedRateAmount(cents: number, rate: number) {
-  return Math.round(cents * rate);
-}
-
 function percentNumber(value: { toString(): string } | string | number | null | undefined, fallback = 100) {
   if (value === null || value === undefined) {
     return fallback;
@@ -276,15 +220,6 @@ function prorateAmount(cents: number, workingHours: number, workingHoursFund: nu
   }
 
   return Math.round((cents * workingHours) / workingHoursFund);
-}
-
-export function calculateSeniorityCoefficient(completedYears: number) {
-  const years = Math.max(0, Math.floor(completedYears));
-  const firstIntervalYears = Math.min(years, 10);
-  const secondIntervalYears = Math.min(Math.max(years - 10, 0), 10);
-  const thirdIntervalYears = Math.max(years - 20, 0);
-
-  return firstIntervalYears * 0.005 + secondIntervalYears * 0.0075 + thirdIntervalYears * 0.01;
 }
 
 export function calculateCompletedYears(
@@ -328,97 +263,6 @@ export function effectiveSeniorityYears({
   const manual = Math.max(0, Math.floor(manualYears ?? 0));
 
   return manual > 0 ? manual : calculateCompletedYears(startDate, referenceDate);
-}
-
-function calculateTax(grossCents: number, brackets: TaxBracketLike[]) {
-  return brackets.reduce((sum, bracket) => {
-    const from = bracket.bruto_od;
-    const to = bracket.bruto_do ?? grossCents;
-    const taxable = Math.max(0, Math.min(grossCents, to) - from);
-
-    if (taxable <= 0) {
-      return sum;
-    }
-
-    return sum + roundedRateAmount(taxable, rateNumber(bracket));
-  }, 0);
-}
-
-function calculateFromGross({
-  grossCents,
-  rates,
-  taxBrackets,
-  incomeType,
-  surtaxRate,
-  monthlyTaxHistory
-}: {
-  grossCents: number;
-  rates: RateLike[];
-  taxBrackets: TaxBracketLike[];
-  incomeType: IncomeFlags;
-  surtaxRate: number;
-  monthlyTaxHistory?: PayrollTaxHistory;
-}) {
-  const employeePioCents = incomeType.koristi_zaposleni_pio
-    ? roundedRateAmount(grossCents, rateByCode(rates, contributionCodes.employeePio))
-    : 0;
-  const employeeHealthCents = incomeType.koristi_zaposleni_zdravstvo
-    ? roundedRateAmount(grossCents, rateByCode(rates, contributionCodes.employeeHealth))
-    : 0;
-  const employeeUnemploymentCents = incomeType.koristi_zaposleni_nezaposleni
-    ? roundedRateAmount(grossCents, rateByCode(rates, contributionCodes.employeeUnemployment))
-    : 0;
-  const personalIncomeTaxCents = incomeType.koristi_porez
-    ? Math.max(0, calculateTax(grossCents + (monthlyTaxHistory?.baseCents ?? 0), taxBrackets) - (monthlyTaxHistory?.taxCents ?? 0))
-    : 0;
-  const surtaxCents = incomeType.koristi_porez
-    ? Math.max(0, roundedRateAmount(personalIncomeTaxCents + (monthlyTaxHistory?.taxCents ?? 0), surtaxRate) - (monthlyTaxHistory?.surtaxCents ?? 0))
-    : 0;
-  const employerPioCents = incomeType.koristi_poslodavac_pio
-    ? roundedRateAmount(grossCents, rateByCode(rates, contributionCodes.employerPio))
-    : 0;
-  const employerHealthCents = incomeType.koristi_poslodavac_zdravstvo
-    ? roundedRateAmount(grossCents, rateByCode(rates, contributionCodes.employerHealth))
-    : 0;
-  const employerUnemploymentCents = incomeType.koristi_poslodavac_nezaposleni
-    ? roundedRateAmount(grossCents, rateByCode(rates, contributionCodes.employerUnemployment))
-    : 0;
-  const laborFundCents = incomeType.koristi_fond_rada
-    ? roundedRateAmount(grossCents, rateByCode(rates, contributionCodes.laborFund))
-    : 0;
-  const unionCents = incomeType.koristi_sindikat
-    ? roundedRateAmount(grossCents, rateByCode(rates, contributionCodes.union))
-    : 0;
-  const chamberCents = incomeType.koristi_privredna_komora
-    ? roundedRateAmount(grossCents, rateByCode(rates, contributionCodes.chamber))
-    : 0;
-  const totalEmployeeContributionsCents =
-    employeePioCents + employeeHealthCents + employeeUnemploymentCents;
-  const totalEmployerContributionsCents =
-    employerPioCents + employerHealthCents + employerUnemploymentCents + laborFundCents + unionCents + chamberCents;
-  const netAmountCents =
-    grossCents - totalEmployeeContributionsCents - personalIncomeTaxCents - surtaxCents;
-
-  return {
-    netAmountCents,
-    grossAmountCents: grossCents,
-    taxableGrossCents: grossCents,
-    personalIncomeTaxCents,
-    surtaxCents,
-    employeePioCents,
-    employeeHealthCents,
-    employeeUnemploymentCents,
-    employerPioCents,
-    employerHealthCents,
-    employerUnemploymentCents,
-    laborFundCents,
-    unionCents,
-    chamberCents,
-    totalEmployeeContributionsCents,
-    totalEmployerContributionsCents,
-    totalCostCents: grossCents + totalEmployerContributionsCents,
-    netForPaymentCents: netAmountCents
-  };
 }
 
 function basisAmount({
@@ -585,58 +429,6 @@ function calculateFromBasisRule({
   };
 }
 
-function grossFromNetWithCalculator(
-  targetNetCents: number,
-  calculateNet: (grossCents: number) => number
-) {
-  let low = targetNetCents;
-  let high = Math.max(targetNetCents * 2, 100000);
-
-  while (calculateNet(high) < targetNetCents) {
-    high *= 2;
-  }
-
-  while (low < high) {
-    const mid = Math.floor((low + high) / 2);
-    const calculatedNet = calculateNet(mid);
-
-    if (calculatedNet >= targetNetCents) {
-      high = mid;
-    } else {
-      low = mid + 1;
-    }
-  }
-
-  return low;
-}
-
-function grossFromNet({
-  targetNetCents,
-  rates,
-  taxBrackets,
-  incomeType,
-  surtaxRate,
-  monthlyTaxHistory
-}: {
-  targetNetCents: number;
-  rates: RateLike[];
-  taxBrackets: TaxBracketLike[];
-  incomeType: IncomeFlags;
-  surtaxRate: number;
-  monthlyTaxHistory?: PayrollTaxHistory;
-}) {
-  return grossFromNetWithCalculator(targetNetCents, (grossCents) =>
-    calculateFromGross({
-      grossCents,
-      rates,
-      taxBrackets,
-      incomeType,
-      surtaxRate,
-      monthlyTaxHistory
-    }).netAmountCents
-  );
-}
-
 async function activeBasisRuleForIncomeType(incomeType: IncomeFlags, calculationDate: Date, db: Prisma.TransactionClient) {
   if (incomeType.sifra?.split(".")[0] === "001" || (!incomeType.osnova_obracuna_id && !incomeType.sifra)) {
     return null;
@@ -756,6 +548,10 @@ export async function calculatePayrollLine(input: PayrollLineInput, db: Prisma.T
     activeBasisRuleForIncomeType(input.incomeType, ruleDate, db)
   ]);
   const surtaxRate = rateNumber(surtax);
+  if ((input.incomeType.koristi_porez || basisRule?.stope.some(r => r.tip === "POREZ" && rateNumber(r) > 0))
+      && (!surtax || !Number.isFinite(Number(surtax.stopa)) || surtaxRate < 0 || surtaxRate > 0.15)) {
+    throw new Error("prirez_nedostaje");
+  }
   const ruleBasedCalculation =
     input.incomeType.sifra?.split(".")[0] !== "001" && basisRule && basisRule.stope.length > 0
       ? basisRule
@@ -807,10 +603,14 @@ export async function calculatePayrollLine(input: PayrollLineInput, db: Prisma.T
   const appliesIncomeCoefficient =
     input.incomeType.koeficijent_tip === "IZNOS" && incomeCoefficient !== 1;
 
+  let specialPartCents = 0;
+  const coefficientGross = input.calculationType.algoritam === "COEFFICIENT_TO_GROSS" &&
+    input.incomeType.sifra === "001";
+  const valueCents = input.fixedPartCents || coefficientValue(ruleDate.getUTCFullYear());
   if (input.calculationType.koristi_koeficijent) {
-    baseAmountCents = Math.round(
-      input.fixedPartCents * (input.complexityCoefficient || 0)
-    );
+    const parts = coefficientParts(coefficientGross ? valueCents : input.fixedPartCents, input.complexityCoefficient);
+    baseAmountCents = parts.base;
+    if (coefficientGross) specialPartCents = prorateAmount(parts.special, workingHours, workingHoursFund);
   } else if (input.calculationType.input_type === "GROSS") {
     baseAmountCents = input.grossAmountCents;
   } else {
@@ -818,7 +618,7 @@ export async function calculatePayrollLine(input: PayrollLineInput, db: Prisma.T
   }
 
   if (appliesIncomeCoefficient) {
-    baseAmountCents = Math.round(baseAmountCents * incomeCoefficient);
+    baseAmountCents = roundedRateAmount(baseAmountCents, incomeCoefficient);
   }
 
   baseAmountCents = prorateAmount(baseAmountCents, workingHours, workingHoursFund);
@@ -864,6 +664,18 @@ export async function calculatePayrollLine(input: PayrollLineInput, db: Prisma.T
     }
   }
 
+  grossCents += specialPartCents;
+  amountForCalculationCents += specialPartCents;
+  let supplementCents = 0;
+  const extra = input.minimumSupplementNetCents ?? 0;
+  if (extra > 0 && input.incomeType.sifra === "001" && !ruleBasedCalculation) {
+    const parameters = { rates, taxBrackets, incomeType: input.incomeType, surtaxRate, monthlyTaxHistory: input.monthlyTaxHistory };
+    const before = calculateFromGross({ ...parameters, grossCents });
+    const target = grossFromNet({ ...parameters, targetNetCents: before.netAmountCents + extra });
+    supplementCents = target - grossCents;
+    grossCents = target;
+    amountForCalculationCents += supplementCents;
+  }
   const result = ruleBasedCalculation
     ? calculateFromBasisRule({
         grossCents,
@@ -889,6 +701,12 @@ export async function calculatePayrollLine(input: PayrollLineInput, db: Prisma.T
     seniorityCoefficient,
     seniorityAmountCents,
     details: {
+      payrollVersion: 2,
+      surtaxMunicipality: surtax?.opstina ?? null,
+      employerSurtax: !ruleBasedCalculation,
+      specialPartCents,
+      supplementCents,
+      coefficientValueCents: coefficientGross ? valueCents : null,
       ruleSelection: {
         basis: input.earningPeriod ? "EARNING_PERIOD" : "CALCULATION_DATE",
         earningPeriod: input.earningPeriod ?? null,

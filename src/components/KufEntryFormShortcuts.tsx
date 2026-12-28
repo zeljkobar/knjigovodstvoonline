@@ -1,5 +1,7 @@
 "use client";
 
+import { shortcutBlocked } from "@/lib/entry-shortcuts";
+
 import { useEffect } from "react";
 
 function focusNextField(form: HTMLFormElement, current: HTMLElement) {
@@ -15,7 +17,8 @@ function focusNextField(form: HTMLFormElement, current: HTMLElement) {
       ? field.disabled
       : false;
 
-    return !disabled && field.tabIndex !== -1;
+    return !disabled && field.tabIndex !== -1 && field.getClientRects().length > 0 &&
+      !field.matches(".partner-search-input-row button");
   });
 
   const currentIndex = fields.indexOf(current);
@@ -48,11 +51,13 @@ export function KufEntryFormShortcuts({ formId, focusAfterSave = false }: {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
 
-      if (!target || !form?.contains(target)) {
+      if (!target || !form?.contains(target) || (event.key !== "F9" && event.key !== "Enter")) return;
+      if (shortcutBlocked(event)) {
+        if (event.repeat && event.key === "Enter" && !event.isComposing) event.preventDefault();
         return;
       }
 
-      if (event.key === "F9" && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+      if (event.key === "F9") {
         event.preventDefault();
         form.requestSubmit();
         return;
@@ -62,7 +67,8 @@ export function KufEntryFormShortcuts({ formId, focusAfterSave = false }: {
         return;
       }
 
-      if (event.key !== "Enter" || event.shiftKey) {
+      if (target.closest(".partner-search-results") || target.matches('button, a, textarea') ||
+          target.matches('[data-partner-options="open"]')) {
         return;
       }
 

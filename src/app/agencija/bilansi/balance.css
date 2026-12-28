@@ -1,0 +1,26 @@
+@media screen {
+  .agency-balance.admin-stack { gap: var(--gap); }
+  .agency-balance .print-button {
+    min-height: 36px;
+    padding: 7px 14px;
+    background: var(--workspace-active);
+    border-color: transparent;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .agency-balance .table-wrap:has(tbody tr:nth-child(12)) { max-height: max(320px, 66vh); }
+  .agency-balance .table-wrap:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .agency-balance thead th { position: sticky; top: 0; z-index: 1; }
+  .agency-balance .bilans-table { border-collapse: separate; border-spacing: 0; }
+  .agency-balance .bilans-table :is(td, th) { padding-inline: 8px; }
+  .agency-balance .bilans-table tbody td:nth-child(2) { min-width: 165px; overflow-wrap: anywhere; }
+  .agency-balance .totals-row td { background: var(--surface-blue); border-top: 2px solid var(--line); }
+  @container (max-width: 840px) {
+    .agency-balance .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .agency-balance .metric { padding: 12px; }
+    .agency-balance .metric strong { font-size: 16px; }
+    .agency-balance .bilans-table :is(thead, tbody) tr > :first-child { position: sticky; left: 0; }
+    .agency-balance .bilans-table th:first-child { z-index: 2; }
+    .agency-balance .bilans-table td:first-child:not([colspan]) { background: var(--surface); }
+  }
+}

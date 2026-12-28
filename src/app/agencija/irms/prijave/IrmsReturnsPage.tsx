@@ -13,15 +13,19 @@ export async function renderIrmsReturnsPage(category: IrmsCategory) {
     ? await prisma.firma.findFirst({ where: { id: work.firmaId, agencija_id: user.agencija_id, aktivan: true, is_deleted: false }, select: { id: true, naziv: true, pib: true } }) : null;
   const allowed = firm && await hasPermission(user, { firmaId: firm.id, modul: "izvjestaji", akcija: "view" });
   const snapshot = firm && allowed && /^\d{8}$/.test(firm.pib ?? "") ? await readSavedIrms({ agencyId: user.agencija_id!, firm: { id: firm.id, pib: firm.pib! } }) : null;
-  return <div className="admin-stack">
-    <header className="admin-header"><div><p className="eyebrow">IRMS · Poreske prijave</p><h1>{category === "sve" ? "Poreske prijave" : irmsCategories.find(c => c.key === category)!.label}</h1><p className="muted-text">Sačuvane poreske prijave aktivne firme iz svih godina.</p></div></header>
-    <section className="admin-panel">
-      <p>Preuzimanje koristi vaš sačuvani SEP sertifikat, bez otvaranja IRMS portala. Prijave se čuvaju po firmi; ponovnim preuzimanjem ažuriraju se postojeće i dodaju nove.</p>
-      <p>Ovaj pregled ne mijenja knjigovodstvene evidencije i ne podnosi prijave.</p>
-      {firm && snapshot ? <>
-        <h2>{firm.naziv} · PIB {firm.pib}</h2>
+  const title = category === "sve" ? "Poreske prijave" : irmsCategories.find(c => c.key === category)!.label;
+  return (
+    <div className="admin-stack">
+      <header className="admin-header">
+        <div>
+          <p className="eyebrow">{category === "sve" ? "IRMS" : "IRMS · Poreske prijave"}</p>
+          <h1>{title}</h1>
+          {firm && snapshot && <p>{firm.naziv} · PIB {firm.pib} · Sve godine i svi statusi</p>}
+        </div>
+      </header>
+      {firm && snapshot ? (
         <ReturnsPreview key={`${user.id}:${firm.id}:${firm.pib}:${category}`} firmaId={firm.id} initial={snapshot} category={category} />
-      </> : <p className="admin-message">Izaberite dostupnu aktivnu firmu sa osmicifrenim PIB-om i pravom pregleda izvještaja.</p>}
-    </section>
-  </div>;
+      ) : <p className="admin-message">Izaberite dostupnu aktivnu firmu sa osmocifrenim PIB-om i pravom pregleda izvještaja.</p>}
+    </div>
+  );
 }

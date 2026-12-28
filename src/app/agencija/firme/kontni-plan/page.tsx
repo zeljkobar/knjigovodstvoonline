@@ -1,3 +1,4 @@
+import { PanelTitle } from "../PanelTitle";
 import Link from "next/link";
 import {
   createCompanyCustomAccount,
@@ -8,6 +9,7 @@ import {
 import { mergeCompanyAccountPlan } from "@/lib/account-plan";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readWorkContext } from "@/lib/work-context";
 
 type KontniPlanPageProps = {
   searchParams?: Promise<{
@@ -18,25 +20,25 @@ type KontniPlanPageProps = {
 };
 
 const poruke: Record<string, string> = {
-  konto_kreiran: "Specificno konto je dodato za firmu.",
-  konto_sacuvan: "Izmjena konta je sacuvana.",
+  konto_kreiran: "Specifično konto je dodato za firmu.",
+  konto_sacuvan: "Izmjena konta je sačuvana.",
   konto_deaktiviran: "Konto je deaktivirano za firmu.",
   konto_vracen: "Konto je vraceno u upotrebu.",
-  konto_obavezno: "Sifra i naziv konta su obavezni.",
-  konto_postoji: "Konto sa ovom sifrom vec postoji. Za osnovno konto koristite izmjenu naziva.",
+  konto_obavezno: "Šifra i naziv konta su obavezni.",
+  konto_postoji: "Konto sa ovom sifrom već postoji. Za osnovno konto koristite izmjenu naziva.",
   konto_tip_nevalidan: "Tip konta nije validan.",
-  konto_greska: "Kontni plan nije sacuvan. Provjerite podatke."
+  konto_greska: "Kontni plan nije sačuvan. Provjerite podatke."
 };
 
 function accountTypeLabel(tip: string) {
-  return tip === "sinteticko" ? "Sinteticko" : "Analiticko";
+  return tip === "sinteticko" ? "Sintetičko" : "Analitičko";
 }
 
 export default async function KontniPlanPage({ searchParams }: KontniPlanPageProps) {
   const user = await requireRole("admin_agencije");
   const params = await searchParams;
   const message = params?.poruka ? poruke[params.poruka] : null;
-  const selectedCompanyId = params?.firma ?? "";
+  const selectedCompanyId = params?.firma || (await readWorkContext()).firmaId || "";
   const query = (params?.q ?? "").trim().toLowerCase();
   const canManage = user.rola === "admin_agencije";
 
@@ -69,7 +71,7 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
       pib: true
     }
   });
-  const selectedCompany = firme.find((firma) => firma.id === selectedCompanyId) ?? firme[0];
+  const selectedCompany = firme.find((firma) => firma.id === selectedCompanyId);
 
   const [baseAccounts, companyOverrides] = selectedCompany
     ? await Promise.all([
@@ -128,10 +130,10 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
     : combinedAccounts;
 
   return (
-    <div className="admin-stack">
+    <div className="admin-stack" key={selectedCompany?.id}>
       <header className="admin-header">
         <div>
-          <h2>Kontni plan</h2>
+          <h1>Kontni plan</h1>
         </div>
         <Link className="table-link" href="/agencija/firme">
           Lista firmi
@@ -142,13 +144,14 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Izbor firme i pretraga</h3>
+          <PanelTitle icon="search">Izbor firme i pretraga</PanelTitle>
           <span>{filteredAccounts.length} konta</span>
         </div>
         <form className="compact-form account-filter-form" action="/agencija/firme/kontni-plan">
           <label>
             <span>Firma</span>
-            <select name="firma" defaultValue={selectedCompany?.id ?? ""}>
+            <select name="firma" required defaultValue={selectedCompany?.id ?? ""}>
+              <option value="">Izaberite firmu</option>
               {firme.map((firma) => (
                 <option key={firma.id} value={firma.id}>
                   {firma.naziv}
@@ -159,19 +162,19 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
           </label>
           <label>
             <span>Pretraga</span>
-            <input name="q" placeholder="Sifra ili naziv konta" defaultValue={params?.q ?? ""} />
+            <input name="q" placeholder="Šifra ili naziv konta" defaultValue={params?.q ?? ""} />
           </label>
-          <button type="submit">Prikazi</button>
+          <button type="submit">Prikaži</button>
         </form>
       </section>
 
       {selectedCompany && canManage ? (
         <section className="admin-form-section">
-          <h3>Dodaj specificno konto za firmu</h3>
-          <form className="admin-form" action={createCompanyCustomAccount}>
+          <PanelTitle icon="book">Dodaj specifično konto za firmu</PanelTitle>
+          <form className="admin-form ledger-form" action={createCompanyCustomAccount}>
             <input name="firma_id" type="hidden" value={selectedCompany.id} />
             <label>
-              <span>Sifra konta</span>
+              <span>Šifra konta</span>
               <input name="sifra" placeholder="npr. 2021" required />
             </label>
             <label>
@@ -181,12 +184,12 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
             <label>
               <span>Tip konta</span>
               <select name="tip_konta" defaultValue="analiticko" required>
-                <option value="analiticko">Analiticko</option>
-                <option value="sinteticko">Sinteticko</option>
+                <option value="analiticko">Analitičko</option>
+                <option value="sinteticko">Sintetičko</option>
               </select>
             </label>
             <label>
-              <span>Sinteticko konto</span>
+              <span>Sintetičko konto</span>
               <input name="sinteticki_konto" placeholder="opciono" />
             </label>
             <label>
@@ -194,7 +197,7 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
               <select name="normalni_saldo" defaultValue="">
                 <option value="">Nije definisano</option>
                 <option value="D">Duguje</option>
-                <option value="P">Potrazuje</option>
+                <option value="P">Potražuje</option>
               </select>
             </label>
             <label className="single-checkbox form-checkbox">
@@ -216,7 +219,7 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Kombinovani kontni plan firme</h3>
+          <PanelTitle icon="list">Kombinovani kontni plan firme</PanelTitle>
           <span>
             {filteredAccounts.length} / {combinedAccounts.length} konta · Osnovni plan + izmjene firme
             {selectedCompany ? `: ${selectedCompany.naziv}` : ""}
@@ -249,7 +252,7 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
           <table>
             <thead>
               <tr>
-                <th>Sifra</th>
+                <th>Šifra</th>
                 <th>Naziv</th>
                 <th>Tip</th>
                 <th>Saldo</th>
@@ -267,24 +270,24 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
               ) : (
                 filteredAccounts.map((account) => (
                   <tr key={`${account.source}-${account.id}`}>
-                    <td>
+                    <td data-label="Šifra">
                       <strong>{account.sifra}</strong>
                       <small>Klasa {account.klasa ?? account.sifra.slice(0, 1)}</small>
                     </td>
-                    <td>
+                    <td data-label="Naziv">
                       {account.naziv}
                       {account.napomena ? <small>{account.napomena}</small> : null}
                     </td>
-                    <td>
+                    <td data-label="Tip">
                       {accountTypeLabel(account.tip_konta)}
                       {account.analitika_obavezna ? <small>Analitika obavezna</small> : null}
                       {account.koristi_radnu_jedinicu ? <small>Radna jedinica</small> : null}
                     </td>
-                    <td>{account.normalni_saldo ?? "-"}</td>
-                    <td>{account.sourceLabel}</td>
-                    <td>{account.aktivan ? "Aktivno" : "Neaktivno"}</td>
+                    <td data-label="Saldo">{account.normalni_saldo ?? "-"}</td>
+                    <td data-label="Izvor">{account.sourceLabel}</td>
+                    <td data-label="Status"><span className="firm-state" data-active={account.aktivan}>{account.aktivan ? "Aktivno" : "Neaktivno"}</span></td>
                     {canManage ? (
-                      <td>
+                      <td data-label="Izmjena naziva">
                         <form className="table-inline-form" action={saveCompanyAccountOverride}>
                           <input name="firma_id" type="hidden" value={selectedCompany.id} />
                           {account.baseAccountId ? (
@@ -297,15 +300,15 @@ export default async function KontniPlanPage({ searchParams }: KontniPlanPagePro
                               value={account.companyAccountId}
                             />
                           ) : null}
-                          <input name="naziv" defaultValue={account.naziv} required />
+                          <input aria-label={`Naziv konta ${account.sifra}`} name="naziv" defaultValue={account.naziv} required />
                           <button className="table-button" type="submit">
-                            Sacuvaj
+                            Sačuvaj
                           </button>
                         </form>
                       </td>
                     ) : null}
                     {canManage ? (
-                      <td className="table-actions">
+                      <td className="table-actions" data-label="Akcija">
                         {account.companyAccountId && account.source !== "base" ? (
                           <form action={restoreCompanyAccount}>
                             <input name="firma_id" type="hidden" value={selectedCompany.id} />

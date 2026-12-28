@@ -55,7 +55,7 @@ export default async function PodesavanjaFirmePage() {
   ].filter(Boolean);
 
   return <div className="admin-stack">
-    <header className="admin-header"><div><p className="eyebrow">Firme</p><h1>Podešavanja firme</h1>
+    <header className="admin-header"><div><h1>Podešavanja firme</h1>
       <p className="muted-text">{firma.naziv}{firma.pib ? ` · PIB ${firma.pib}` : ""}</p></div>
       <EditLink href={`/agencija/firme/${firma.id}`}>Kartica firme</EditLink></header>
     <p className="muted-text">Pregled sačuvanih postavki izabrane firme. Dugmad vode na mjesto gdje ih uređujete.
@@ -109,7 +109,7 @@ export default async function PodesavanjaFirmePage() {
           <Setting label="Negativan lager">{firma.dozvoli_negativan_lager ? "Dozvoljen" : "Blokiran"}</Setting>
         </dl><p>Podaci firme i bankovni računi uređuju se na kartici firme. Rok plaćanja i napomenu provjerite na konkretnom računu prije izdavanja.</p>
         <div className={styles.actions}><EditLink href={`/agencija/firme/${firma.id}`}>Izmijeni podatke firme</EditLink>
-          <EditLink href={`/agencija/firme/bankovni-racuni?firma=${firma.id}`}>Izmijeni bankovne račune</EditLink>
+          <EditLink href="/agencija/firme/bankovni-racuni">Izmijeni bankovne račune</EditLink>
           <EditLink href="/agencija/robno/izlazne-fakture">Izlazne fakture</EditLink></div>
       </section>
       <section className={`admin-panel ${styles.card}`}><h2>Email i obavještenja</h2>

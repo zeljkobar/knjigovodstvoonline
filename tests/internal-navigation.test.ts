@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getPublicAppUrl } from "../src/lib/app-url";
 import { internalRedirect } from "../src/lib/internal-redirect";
-import { getAgencyNavigation, getSubNavigation } from "../src/lib/navigation";
+import { agencyMenuPath, getSectionFromPath, getActiveSubNavigation, getAgencyNavigation, getSubNavigation } from "../src/lib/navigation";
 
 test("interni redirect ostavlja relativan Location iza reverse proxy-ja", () => {
   const response = internalRedirect("/agencija/robno?status=DRAFT");
@@ -185,4 +185,47 @@ test("statistika aktivnosti radnika je samo u admin podmeniju", () => {
 
   assert.equal(workerItems.some((item) => item.href === "/agencija/aktivnosti"), false);
   assert.equal(adminItems.some((item) => item.href === "/agencija/aktivnosti"), true);
+});
+
+test("Gornji meni označava grupu i konkretnu stavku na oba nivoa", () => {
+  const select = (section: string, path: string, query = "") => {
+    const items = getSubNavigation(section, "admin_agencije");
+    const { active, nested } = getActiveSubNavigation(items, path, new URLSearchParams(query));
+    return [active?.label, nested?.label];
+  };
+  assert.deepEqual(select("nalozi", "/agencija/nalozi", "status=DRAFT"), ["Nacrti", undefined]);
+  assert.deepEqual(select("nalozi", "/agencija/nalozi", "status=POSTED"), ["Pregled naloga", undefined]);
+  assert.deepEqual(select("pos", "/agencija/pos/promet"), ["Izvještaji", undefined]);
+  assert.deepEqual(select("pos", "/agencija/pos/promet/operateri"), ["Izvještaji", undefined]);
+  assert.deepEqual(select("pos", "/agencija/pos/obrada"), ["Fiskalni računi", undefined]);
+  assert.deepEqual(select("dashboard", "/agencija/rokovi"), ["Rokovi", undefined]);
+  assert.deepEqual(select("robno", "/agencija/robno/nova-izlazna-faktura"), ["Prodaja", "Izlazne fakture"]);
+  assert.deepEqual(select("robno", "/agencija/robno/nova-izlazna-faktura", "tip=avans"), ["Prodaja", "Avansni računi"]);
+  assert.deepEqual(select("robno", "/agencija/robno/kalkulacije/123"), ["Nabavka", "Kalkulacije"]);
+  assert.deepEqual(select("irms", "/agencija/irms/prijave"), ["Poreske prijave", "Sve"]);
+  assert.deepEqual(select("irms", "/agencija/irms/prijave/pdv"), ["Poreske prijave", "PDV"]);
+  assert.deepEqual(select("korisnici", "/agencija/korisnici", "tip=klijenti"), ["Klijenti", undefined]);
+  assert.deepEqual(select("korisnici", "/agencija/korisnici"), ["Radnici", undefined]);
+  assert.deepEqual(select("blagajna", "/agencija/blagajna/putni-nalozi", "novi=1"), ["Putni nalozi", "Novi nalog"]);
+});
+
+test("pomoćne stranice zadržavaju aktivan modul i karticu iz koje su otvorene", () => {
+  for (const [route, tab] of [
+    ["bilansi", "nalozi/bruto-bilans"],
+    ["racuni/fiskalni-portali", "racuni/podesavanja"],
+    ["fiskalna-dostava?iz=robno&racun=1", "robno/izlazne-fakture"],
+    ["fiskalna-dostava?racun=1", "pos/racuni"],
+    ["fiskalna-dostava?iz=racuni", "pos/racuni"],
+    ["fiskalna-dostava", "pos/izvjestaji"]
+  ]) {
+    const [path, query] = route.split("?");
+    const params = new URLSearchParams(query);
+    const menu = agencyMenuPath("/agencija/" + path, params);
+    const items = getSubNavigation(getSectionFromPath(menu), "admin_agencije");
+    const { active, nested } = getActiveSubNavigation(items, menu, params);
+    assert.equal((nested ?? active)?.href, "/agencija/" + tab, route);
+  }
+  const page = "/agencija/samo-pregled";
+  assert.equal(agencyMenuPath(page, new URLSearchParams("moduli=ROBNO")), "/agencija/robno");
+  assert.equal(getSectionFromPath(agencyMenuPath(page, new URLSearchParams())), "");
 });

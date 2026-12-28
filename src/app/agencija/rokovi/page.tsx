@@ -30,16 +30,16 @@ export default async function DeadlinesPage({searchParams}:{searchParams?:Promis
  const returnFields = Object.entries({tab:kind,period:selection.period,firma:p.firma,radnik:p.radnik,status:p.status,ranije:p.ranije}).map(([key,val])=>val?<input key={key} type="hidden" name={`povrat_${key}`} value={val}/>:null);
  return <div className={`admin-stack ${styles.page}`}>
   <header className="admin-header"><div><p className="eyebrow">Obaveze po firmama</p><h1>Rokovi</h1><p className="muted-text">Pregled pripreme i predaje obaveza vaših firmi.</p></div></header>
-  <nav className={styles.tabs} aria-label="Vrsta obaveze">{Object.entries(deadlineNames).map(([key,name])=><Link key={key} href={href({tab:key,period:undefined,ranije:undefined,status:undefined})} aria-current={key===kind?"page":undefined}>{name}</Link>)}</nav>
+  <nav className="tabs-row" aria-label="Vrsta obaveze">{Object.entries(deadlineNames).map(([key,name])=><Link className={key===kind?"tab-link active":"tab-link"} key={key} href={href({tab:key,period:undefined,ranije:undefined,status:undefined})} aria-current={key===kind?"page":undefined}>{name}</Link>)}</nav>
   {p.poruka&&messages[p.poruka]?<p role="status" className="admin-message">{messages[p.poruka]}</p>:null}
   {earlier.length>0?<aside className={styles.warning}><strong>{earlier.length} nezavršenih obaveza iz ranijih perioda</strong><span>Zaostaci ostaju vidljivi i kada počne novi mjesec ili godina.</span><Link href={href({ranije:previous?undefined:"1",status:"svi"})}>{previous?"Vrati se na izabrani period":"Prikaži ranije obaveze"} →</Link></aside>:null}
-  <form method="get" className="admin-panel admin-form">
+  <form method="get" data-admin-filter="" className="admin-panel admin-form deadline-filter">
    <input type="hidden" name="tab" value={kind}/>
    <label><span>{kind==="ZAVRSNI"?"Godina izvještaja":"Period obaveze"}</span>{kind==="ZAVRSNI"?<input name="period" type="number" min="2000" max="2099" defaultValue={selection.period}/>:<input name="period" type="month" min="2000-01" max="2099-12" defaultValue={selection.period}/>}</label>
    <label><span>Firma</span><select name="firma" defaultValue={p.firma??""}><option value="">Sve dostupne firme</option>{companies.map(c=><option key={c.id} value={c.id}>{c.naziv}</option>)}</select></label>
    <label><span>Radnik na firmi</span><select name="radnik" defaultValue={p.radnik??""}><option value="">Svi radnici</option>{workers.map(w=><option key={w.id} value={w.id}>{w.korisnicko_ime}</option>)}</select></label>
    <label><span>Status</span><select name="status" defaultValue={p.status??"svi"}><option value="svi">Svi statusi</option><option value="otvoreni">Nije predato</option><option value="predato">Predato</option><option value="Kasni">Kasni</option></select></label>
-   <button>Prikaži period</button>
+   <button type="submit">Prikaži period</button>
   </form>
   <section className={`admin-panel ${styles.overview}`}>
    <div><h2>{previous?`${deadlineNames[kind]} — ranije obaveze`:`${deadlineNames[kind]} za ${periodLabel}`}</h2><p className="muted-text">{previous?"Sve ranije dospjele obaveze koje nisu potvrđene kao predate.":`Rok ${selection.due.toLocaleDateString("sr-Latn",{timeZone:"UTC"})}`}</p></div>
@@ -66,6 +66,6 @@ export default async function DeadlinesPage({searchParams}:{searchParams?:Promis
   {user.rola==="admin_agencije"?<section className="admin-panel"><details><summary>Podešavanje obaveza po firmama</summary><p className="muted-text">Izaberite obaveze i mjesec od kojeg pratite njihove rokove. Već evidentirani zadaci ostaju sačuvani i kada isključite obavezu. Radnici potvrđuju završetak svojih firmi; samo administrator mijenja ovaj plan.</p>{companies.map(c=><form key={c.id} action={updateDeadline} className={`admin-form ${styles.plan}`}>
    {returnFields}<h3 className="form-wide">{c.naziv}</h3><input type="hidden" name="firma" value={c.id}/><input type="hidden" name="verzija" value={c.rok_plan?.updated_at.toISOString()??""}/><input type="hidden" name="godina" value={selection.year}/>
    <label className="single-checkbox form-checkbox"><input type="checkbox" name="pdv" defaultChecked={c.rok_plan?.pdv??c.pdv_obveznik}/><span>PDV</span></label><label className="single-checkbox form-checkbox"><input type="checkbox" name="plate" defaultChecked={c.rok_plan?.plate??c.defaultPayroll}/><span>Plate</span></label><label className="single-checkbox form-checkbox"><input type="checkbox" name="zavrsni" defaultChecked={c.rok_plan?.zavrsni??true}/><span>Završni račun</span></label>
-   <label><span>Prati rokove od mjeseca</span><input type="month" name="od_mjeseca" required defaultValue={(c.rok_plan?.od_mjeseca??c.created_at).toISOString().slice(0,7)}/></label><button name="akcija" value="plan">Sačuvaj plan</button>
+   <label><span>Prati rokove od mjeseca</span><input type="month" name="od_mjeseca" required defaultValue={(c.rok_plan?.od_mjeseca??c.created_at).toISOString().slice(0,7)}/></label><button type="submit" name="akcija" value="plan">Sačuvaj plan</button>
   </form>)}</details></section>:null} </div>;
 }

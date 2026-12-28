@@ -247,12 +247,12 @@ export function KufTaxLinesForm({
             {calculatedLines.map((rate) => {
               return (
                 <tr key={rate.id}>
-                  <td>
+                  <td data-label="PDV stopa">
                     <strong>{money(Number(rate.procenat))}%</strong>
                     <small>{rate.naziv}</small>
                     <input name="vat_rate_id" type="hidden" value={rate.id} />
                   </td>
-                  <td>
+                  <td data-label="Osnovica">
                     <input
                       name="tax_base"
                       inputMode="decimal"
@@ -278,7 +278,7 @@ export function KufTaxLinesForm({
                       }}
                     />
                   </td>
-                  <td>
+                  <td data-label="Ulazni PDV">
                     <input
                       name="input_vat_amount"
                       inputMode="decimal"
@@ -287,7 +287,7 @@ export function KufTaxLinesForm({
                       value={inputMoney(rate.vat)}
                     />
                   </td>
-                  <td>
+                  <td data-label="Neodbitni PDV">
                     <input
                       name="non_deductible_vat_amount"
                       inputMode="decimal"

@@ -30,11 +30,11 @@ export default async function MailAccountsPage({searchParams}:{searchParams?:Pro
     <header className="admin-header"><div><h2>Mail nalozi agencije</h2><p>Više sandučića za agenciju. Firma bira jedan nalog i svoja pravila za izvode.</p></div><Link className="secondary-button" href="/agencija/izvodi/podesavanja">Podešavanja firme</Link></header>
     {query?.poruka && messages[query.poruka] ? <p role="status" className="admin-message">{messages[query.poruka]}</p> : null}
     {!mailKeyConfigured() ? <p className="admin-message">Nedostaje serverski ključ MAIL_ENCRYPTION_KEY.</p> : null}
-    <section className="admin-panel"><h3>Novi mail nalog</h3><form className="admin-form" action={saveMailAccount}>{fields()}</form></section>
+    <section className="admin-panel"><h3>Novi mail nalog</h3><form className="admin-form mail-settings" action={saveMailAccount}>{fields()}</form></section>
     {accounts.map(account => <section className="admin-panel" key={account.id}>
       <div className="panel-header"><h3>{account.naziv}</h3><span>{account.aktivan ? "Aktivan" : "Neaktivan"}</span></div>
       <p>Za drugu adresu ili server dodajte novi nalog, radi odvojene evidencije poruka. Gmail/Yahoo mogu zahtijevati posebnu lozinku za aplikaciju.</p>
-      <form className="admin-form" action={saveMailAccount}>{fields(account)}</form>
+      <form className="admin-form mail-settings" action={saveMailAccount}>{fields(account)}</form>
       {account.aktivan ? <ConnectionTest accountId={account.id}/> : null}
     </section>)}
   </div>;

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { JournalEntryForm } from "./JournalEntryForm";
+import { JournalShortcuts } from "@/app/agencija/nalozi/JournalShortcuts";
 import { JournalLinesEditor, type JournalLineInitialValue } from "./JournalLinesEditor";
 
 type Props = {
@@ -54,6 +55,7 @@ export function ManualBankJournalForm(props: Props) {
             {props.units.map(unit => <option key={unit.id} value={unit.id}>{unit.sifra} · {unit.naziv}</option>)}
           </select></label>
         </div>
+        <JournalShortcuts canPost={props.canPost} />
         <JournalLinesEditor accounts={props.accounts} datalistId="manual-bank-accounts" initialLines={props.initialLines}
           allowRemoveRows onActivity={() => setDirty(true)} />
         {props.allocations.length ? <div className="status-banner">
@@ -61,7 +63,7 @@ export function ManualBankJournalForm(props: Props) {
           <ul>{props.allocations.map(a => <li key={a.id}>{a.label}</li>)}</ul>
           <label><input type="checkbox" name="clear_allocations" value="1" /> Ukloni postojeća povezivanja sa fakturama</label>
         </div> : null}
-        <p className="admin-hint">F8 čuva nacrt. Poslije čuvanja F9 knjiži sačuvani nalog. F10 popunjava razliku u aktivnoj stavci. Nacrt može biti neizbalansiran; knjiženje provjerava ravnotežu.</p>
+        <p className="admin-hint">Nacrt može biti neizbalansiran. Prije knjiženja sačuvajte izmjene i provjerite ravnotežu.</p>
         {error ? <p className="status-banner error" role="alert">{error}</p> : null}
         <button type="submit" className="primary-button">{saving ? "Čuvam..." : "Sačuvaj nalog (F8)"}</button>
       </fieldset>

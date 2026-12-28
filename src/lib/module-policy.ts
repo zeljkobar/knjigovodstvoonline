@@ -52,9 +52,15 @@ const sections: Record<string, ModuleCode> = {
   plate: "PLATE", "osnovna-sredstva": "OSNOVNA_SREDSTVA", "zavrsni-racun": "ZAVRSNI_RACUN",
   izvjestaji: "IZVJESTAJI", dokumentacija: "DOKUMENTACIJA", virmani: "VIRMANI", irms: "IRMS", sep: "SEP"
 };
+// Ordinary invoices use the inventory menu, but drafting belongs to accounting.
+export function isAgencyInvoicePath(path: string) {
+  return /^\/agencija\/robno\/(nova-izlazna-faktura|izlazne-fakture(?:\/[^/]+)?)\/?$/.test(path);
+}
+
 export function pathModule(path: string): ModuleCode | undefined {
   const [, area, section, child] = path.split("/");
   if (area === "klijent" && !section) return "PORTAL";
+  if (isAgencyInvoicePath(path)) return;
   if (section === "plate" && child === "kopiranje") return;
   if (section === "plate" && child === "irms-poredjenje") return "IRMS";
   if (section === "podesavanja" && child === "pdv-stope") return "PDV";

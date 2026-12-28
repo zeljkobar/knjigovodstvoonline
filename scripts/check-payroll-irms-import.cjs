@@ -23,6 +23,18 @@ const db=new PrismaClient({log:[]}),rollback=Error('ROLLBACK_PAYROLL_IRMS');
  await tx.plateRadnik.create({data:{agencija_id:agency.id,firma_id:other.id,jmbg:jmb,ime:'Drugi',prezime:'Radnik'}});
  assert.deepEqual(await save(jmb),{created:1,skipped:0});
  const snapshot=await tx.plateRadnik.findMany({where:{firma_id:firm.id}});assert.equal(snapshot.length,1);assert.equal(snapshot[0].neto_iznos_cent,0);assert.equal(snapshot[0].mjesecni_sati,null);assert.equal(String(snapshot[0].procenat_radnog_vremena),'50');
+ const page=sourceLoader({
+  './employees.module.css':{__esModule:true,default:{page:'page'}},'./actions':{},
+  '@/lib/prisma':{prisma:tx},'./prisma':{prisma:tx},
+  './_shared':{getPlateContext:async()=>({user,firma:firm,godina:year,allowed:true})}
+ })('src/app/agencija/plate/page.tsx').default;
+ const render=async params=>require('react-dom/server').renderToStaticMarkup(await page({searchParams:Promise.resolve(params)}));
+ const html=await render({});
+ assert.ok(html.includes('edit='+snapshot[0].id+'&amp;dopuni=podaci'));
+ assert.doesNotMatch(html,/Drugi/);
+ const edit=await render({edit:snapshot[0].id,dopuni:'podaci'});
+ for(const field of ['adresa','opstina','mjesto_rada','radno_mjesto_id','tip_ugovora','neto_iznos']) assert.ok(edit.includes('id="error-'+field+'"'),field);
+ assert.doesNotMatch(edit,/id="error-(jmbg|vrsta_radnog_vremena|datum_pocetka|tekuci_racun)"/);
  assert.deepEqual(await save(jmb),{created:0,skipped:1});assert.deepEqual(await tx.plateRadnik.findMany({where:{firma_id:firm.id}}),snapshot);
  failAudit=true;await assert.rejects(save(second),/AUDIT_FAILED/);failAudit=false;assert.equal(await tx.plateRadnik.count({where:{firma_id:firm.id}}),1);
  await tx.plateRadnik.update({where:{id:snapshot[0].id},data:{jmbg:'0101990-123456',is_deleted:true,aktivan:false}});

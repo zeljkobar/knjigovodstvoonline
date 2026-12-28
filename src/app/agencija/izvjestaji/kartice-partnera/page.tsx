@@ -17,8 +17,10 @@ export default async function ReportsPartnerCardsPage({ searchParams }: PageProp
   const params = await searchParams;
 
   return (
-    <AnalitickeKarticePage
-      searchParams={Promise.resolve({ ...params, prikaz: "partner" })}
-    />
+    <div className="journals">
+      <AnalitickeKarticePage
+        searchParams={Promise.resolve({ ...params, prikaz: "partner" })}
+      />
+    </div>
   );
 }

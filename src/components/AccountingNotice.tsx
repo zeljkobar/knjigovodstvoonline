@@ -1,6 +1,6 @@
 "use client";
 
-import { moduleNames, pathRestriction } from "@/lib/module-policy";
+import { isAgencyInvoicePath, moduleNames, pathRestriction } from "@/lib/module-policy";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -89,20 +89,28 @@ export function AccountingNotice({ initial, portal = false }: { initial: NoticeS
     };
   }, [reason, pathname]);
 
-  if (!reason && !state.notices.length) return null;
+  // Keep the write guard above active even when Robno has no permanent banner.
+  const inventoryOnly = disabled === "ROBNO" && !state.reason && pathname.startsWith("/agencija/robno");
+  const showReview = Boolean(reason) && !inventoryOnly;
+  if (!showReview && !state.notices.length) return null;
   const contact = <a href={"mailto:" + state.contact}>{state.contact}</a>;
   const details = state.details && pathname !== "/agencija/podesavanja/pretplata" &&
     <Link href="/agencija/podesavanja/pretplata">Moja pretplata</Link>;
   const priority = (notice: NoticeState["notices"][number]) => notice.stopsSale ? 2 : notice.urgent ? 1 : 0;
-  const messages = [...state.notices].sort((a, b) => priority(b) - priority(a)).map((notice, i) =>
+  // The invoice form already shows a short fiscal status next to the document.
+  const messages = state.notices.filter(notice =>
+    !(notice.channel === "OFFICE" && notice.stopsSale && isAgencyInvoicePath(pathname))
+  ).sort((a, b) => priority(b) - priority(a)).map((notice, i) =>
     <div key={i} className={notice.urgent ? "subscription-urgent" : undefined}>
       <strong>{notice.title}</strong> {notice.text}
     </div>);
   return <>
-    {reason && <aside className="accounting-notice subscription-review" role="status">
+    {showReview && <aside className="accounting-notice subscription-review" role="status">
       <strong>Samo pregled</strong>
       <span>{reason} Podaci su sačuvani. Možete ih pregledati, štampati i izvoziti.
-        {sales && " Prodaja uz važeću OFFICE ili POS licencu ostaje dostupna."}
+        {disabled === "ROBNO" && !state.reason
+          ? <> <Link href="/agencija/robno/izlazne-fakture">Izlazne fakture</Link> su dostupne kroz računovodstvo.</>
+          : sales && " Prodaja uz važeću OFFICE ili POS licencu ostaje dostupna."}
         {" "}Za nastavak unosa i knjiženja pišite na {contact}.</span>
       {details}
     </aside>}
@@ -112,7 +120,7 @@ export function AccountingNotice({ initial, portal = false }: { initial: NoticeS
         <summary>Ostala obavještenja ({messages.length - 2})</summary>
         {messages.slice(2)}
       </details>}
-      {!reason && <div className="subscription-links">{details} <span>Kontakt za produženje · {contact}</span></div>}
+      {!showReview && <div className="subscription-links">{details} <span>Kontakt za produženje · {contact}</span></div>}
     </aside>}
   </>;
 }

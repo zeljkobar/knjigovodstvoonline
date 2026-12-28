@@ -227,9 +227,8 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
           <h2>PDV kontrole</h2>
           <p>Provjere prije XML izvoza, knjiženja i zaključavanja prijave.</p>
         </div>
+        <PdvMonthForm action="/agencija/pdv/kontrole" month={month} />
       </header>
-
-      <PdvMonthForm action="/agencija/pdv/kontrole" month={month} />
 
       <section className="admin-panel">
         <div className="panel-header">
@@ -250,9 +249,9 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
               <tbody>{comparisons.map(row => (
                 <tr key={row.id}>
                   <th scope="row">{row.label}</th>
-                  <td>{money(row.evidence / 100)} €</td>
-                  <td>{money(row.ledger / 100)} €</td>
-                  <td><span className={`pdv-reconciliation-status ${row.difference === 0 ? "pdv-reconciliation-ok" : "pdv-reconciliation-error"}`}>
+                  <td data-label="PDV evidencija (KIF/KUF)">{money(row.evidence / 100)} €</td>
+                  <td data-label="Glavna knjiga">{money(row.ledger / 100)} €</td>
+                  <td data-label="Razlika"><span className={`pdv-reconciliation-status ${row.difference === 0 ? "pdv-reconciliation-ok" : "pdv-reconciliation-error"}`}>
                     {row.difference === 0 ? "✓ Slaže se" : `${row.difference > 0 ? "+" : ""}${money(row.difference / 100)} €`}
                   </span></td>
                 </tr>

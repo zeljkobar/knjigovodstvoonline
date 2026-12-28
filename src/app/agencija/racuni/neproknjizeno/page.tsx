@@ -676,7 +676,7 @@ export default async function NeproknjizenoPage({ searchParams }: NeproknjizenoP
           <span>{rows.length} redova</span>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="unposted-books">
             <thead>
               <tr>
                 <th>Tip</th>
@@ -686,7 +686,7 @@ export default async function NeproknjizenoPage({ searchParams }: NeproknjizenoP
                 <th>Datum</th>
                 <th>Računa</th>
                 <th>Neproknjiženo</th>
-                <th>Ukupno</th>
+                <th className="amount">Ukupno</th>
                 <th>Status</th>
                 <th>Kontrola</th>
                 <th>Nalog</th>
@@ -701,22 +701,22 @@ export default async function NeproknjizenoPage({ searchParams }: NeproknjizenoP
               ) : (
                 rows.map((row) => (
                   <tr key={`${row.documentType}-${row.id}`}>
-                    <td>{row.documentType}</td>
-                    <td>
+                    <td data-label="Tip">{row.documentType}</td>
+                    <td data-label="Broj">
                       <strong>{row.number}</strong>
                     </td>
-                    <td>{row.typeName}</td>
-                    <td>{mjeseci[row.month - 1] ?? row.month}</td>
-                    <td>{displayDate(row.date)}</td>
-                    <td>{row.totalEntries}</td>
-                    <td>{row.unpostedEntries}</td>
-                    <td>{decimalText(row.totalGross)}</td>
-                    <td>
+                    <td data-label="Vrsta">{row.typeName}</td>
+                    <td data-label="Mjesec">{mjeseci[row.month - 1] ?? row.month}</td>
+                    <td data-label="Datum">{displayDate(row.date)}</td>
+                    <td data-label="Računa">{row.totalEntries}</td>
+                    <td data-label="Neproknjiženo">{row.unpostedEntries}</td>
+                    <td className="amount" data-label="Ukupno">{decimalText(row.totalGross)}</td>
+                    <td data-label="Status">
                       <span className={classNameForStatus(row.statusLabel)}>
                         {row.statusLabel}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Kontrola">
                       {row.controlIssues.length === 0 ? (
                         <span className="status-pill status-pill--success">Spremno</span>
                       ) : (
@@ -730,7 +730,7 @@ export default async function NeproknjizenoPage({ searchParams }: NeproknjizenoP
                         </div>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Nalog">
                       {row.journalId ? (
                         <Link className="table-action" href={`/agencija/nalozi/${row.journalId}`}>
                           {row.journalCode ?? "Vidi nalog"}
@@ -740,7 +740,7 @@ export default async function NeproknjizenoPage({ searchParams }: NeproknjizenoP
                         "-"
                       )}
                     </td>
-                    <td>
+                    <td data-label="Akcija">
                       <form action={postInvoiceBook}>
                         <input type="hidden" name="dokument_tip" value={row.documentType} />
                         <input type="hidden" name="book_id" value={row.id} />

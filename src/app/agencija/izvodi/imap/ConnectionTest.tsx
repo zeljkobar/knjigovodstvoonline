@@ -8,7 +8,7 @@ export default function ConnectionTest({ accountId }: { accountId: string }) {
   const [message, setMessage] = useState("");
   return (
     <div>
-      <button type="button" disabled={pending} onClick={() => {
+      <button type="button" className="secondary-button" disabled={pending} onClick={() => {
         setMessage("");
         startTransition(async () => {
           try {

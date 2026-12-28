@@ -1,0 +1,112 @@
+@media screen {
+  .admin-main:has(> .reports-office) .workspace-topbar .section-tabs {
+    gap: clamp(11px, calc(9cqw - 94px), 26px);
+    justify-content: space-between;
+  }
+
+  .reports-office .admin-card .muted-text { margin-top: 10px; }
+  .reports-office .admin-form { margin-bottom: 0; }
+  .reports-office .admin-form select { height: 36px; }
+  .reports-office .admin-form .form-span-2 { grid-column: auto; }
+  .reports-office .admin-actions { display: flex; margin: 0; justify-content: flex-start; }
+  .reports-office .unit-filters { grid-template-columns: 1fr 1fr auto; }
+  .reports-office .ios-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .reports-office .ios-filters .ios-zero {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    font-weight: 500;
+  }
+  .reports-office .ios-filters input[type="checkbox"], .reports-office .ios-table input { flex: none; margin: 0; vertical-align: middle; }
+  .reports-office .ios-table tr:has(td input:checked) { background: var(--surface-blue); }
+  .reports-office .ios-table :is(th, td):first-child:not([colspan]) { width: 40px; text-align: center; }
+  .reports-office .account-card-header-actions { flex-wrap: wrap; flex-direction: row; align-items: center; }
+  .reports-office .account-card-header-actions span { text-align: left; }
+  .reports-office .account-card-sidebar-header h2 { font-size: 17px; }
+  .reports-office .account-card-list-toggle { color: var(--accent); font-weight: 600; }
+  .reports-office .account-card-account-list strong { font-size: 13px; }
+  .reports-office .account-card-search-form span { font-size: 12px; letter-spacing: normal; text-transform: none; }
+
+  /* Keep large ledgers scrollable without losing the column labels. */
+  .reports-office .table-wrap:has(tbody tr:nth-child(12)):not(.pdv .table-wrap) {
+    max-height: max(320px, 66vh);
+    scroll-padding-top: 66px;
+  }
+  .reports-office .table-wrap:not(.pdv .table-wrap) thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    vertical-align: bottom;
+    white-space: normal;
+  }
+  .reports-office .table-wrap .admin-table :is(td, th) { padding-inline: 8px; }
+  .reports-office .table-wrap .admin-table td small { display: block; font-weight: 450; }
+  .reports-office .balance-total-row td {
+    background: var(--surface-blue);
+    border-top: 2px solid var(--line);
+    font-weight: 650;
+  }
+  .reports-office .unit-results :is(th, td):not(:first-child),
+  .reports-office .inventory-report-table :is(th, td):nth-child(n+5),
+  .reports-office .inventory-report-table tfoot td:not(:first-child),
+  .reports-office .ios-table :is(th, td):nth-child(n+3):not(:last-child),
+  .reports-office .account-card-table-panel :is(th, td):nth-last-child(-n+4):not(:last-child),
+  .reports-office .partner-balances :is(th, td):nth-last-child(-n+5):not(:last-child) {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .reports-office .table-wrap .inventory-report-table td:nth-child(-n+4) { white-space: normal; }
+  .reports-office .inventory-report-table td:nth-child(2) { min-width: 122px; }
+  .reports-office .account-card-table-panel td:nth-last-child(5) { min-width: 128px; }
+  .reports-office .account-card-table-panel td:first-child:not([colspan]) { white-space: nowrap; }
+  .reports-office .admin-table td .table-link { color: var(--accent); font-weight: 600; }
+
+  .reports-office .report-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+  .reports-office .report-links a {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    color: var(--foreground);
+    text-decoration: none;
+  }
+  .reports-office .report-links a:hover { border-color: var(--accent); }
+  .reports-office .report-links span:first-child {
+    text-align: center;
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+    color: var(--accent);
+    border-radius: 8px;
+    padding-block: 8px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .reports-office .report-links span:last-child { color: var(--accent); font-size: 24px; }
+
+  @container (min-width: 1050px) {
+    .reports-office .account-card-filter-form:has([name="jedinica"]) {
+      grid-template-columns: 1.3fr 150px 150px 1fr;
+    }
+  }
+  @container (min-width: 930px) {
+    .reports-office .balance-filter-form:has([name="jedinica"]) { grid-template-columns: 1fr 1.55fr 155px 1.2fr 155px; }
+    .reports-office .inventory-report-filter:has([name="artikal"]) { grid-template-columns: 1.6fr 1fr 165px 165px; }
+  }
+  @container (max-width: 930px) {
+    .reports-office .stats-grid:has(> :nth-child(4)), .reports-office .inventory-report-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container (max-width: 760px) {
+    .reports-office .report-links { grid-template-columns: minmax(0, 1fr); }
+    .reports-office .ios-filters, .reports-office .unit-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .reports-office .unit-filters .admin-actions { grid-column: 1 / -1; }
+    .reports-office .card-header { flex-direction: row; align-items: center; text-align: left; }
+  }
+  @container (max-width: 510px) {
+    .reports-office .admin-form { grid-template-columns: minmax(0, 1fr); }
+    .reports-office .partner-balances .tab-link { flex: 1 1 auto; }
+    .reports-office .report-links a { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+    .reports-office .report-links span:first-child { justify-self: start; padding: 4px 8px; }
+    .reports-office .report-links div { grid-column: 1; }
+    .reports-office .report-links span:last-child { grid-column: 2; grid-row: 1 / 3; }
+  }
+}

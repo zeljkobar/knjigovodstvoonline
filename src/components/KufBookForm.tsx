@@ -49,7 +49,7 @@ export function KufBookForm({ disabled = false, lockedMonths = [], invoiceTypes,
   const kufDate = useMemo(() => inputDate(lastDayOfMonth(year, month)), [month, year]);
 
   return (
-    <form className="admin-form" action={createKufBook}>
+    <form className="admin-form new-book-form" action={createKufBook}>
       <label>
         <span>Vrsta KUF-a</span>
         <select name="racun_vrsta_id" disabled={disabled} required>

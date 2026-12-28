@@ -119,15 +119,15 @@ export default async function ResultByBusinessUnitPage({ searchParams }: PagePro
 
   return (
     <div className="admin-stack">
-      <div className="admin-page-heading">
+      <header className="admin-header">
         <div>
-          <p className="admin-eyebrow">Izvještaji / Finansije</p>
+          <p className="eyebrow">Izvještaji / Finansije</p>
           <h1>Rezultat po poslovnim jedinicama</h1>
           <p>{firma.naziv} · {year.godina}</p>
         </div>
-      </div>
+      </header>
 
-      <form className="admin-card admin-form" method="get">
+      <form className="admin-card admin-form unit-filters" method="get">
         <label><span>Datum od</span><input type="date" name="od" defaultValue={query?.od ?? ""} /></label>
         <label><span>Datum do</span><input type="date" name="do" defaultValue={query?.do ?? ""} /></label>
         <div className="admin-actions">
@@ -137,7 +137,7 @@ export default async function ResultByBusinessUnitPage({ searchParams }: PagePro
       </form>
 
       <div className="admin-panel table-wrap">
-        <table>
+        <table className="admin-table unit-results">
           <thead><tr><th>Jedinica</th><th>Prihodi (klasa 6)</th><th>Troškovi (klasa 5)</th><th>Rezultat</th></tr></thead>
           <tbody>
             {rows.map((row) => (
@@ -147,8 +147,10 @@ export default async function ResultByBusinessUnitPage({ searchParams }: PagePro
                 <td><strong>{money(row.revenues - row.expenses)}</strong></td>
               </tr>
             ))}
-            <tr><td><strong>UKUPNO</strong></td><td><strong>{money(grand.revenues)}</strong></td><td><strong>{money(grand.expenses)}</strong></td><td><strong>{money(grand.revenues - grand.expenses)}</strong></td></tr>
           </tbody>
+          <tfoot>
+            <tr className="balance-total-row"><td>Ukupno</td><td><strong>{money(grand.revenues)}</strong></td><td><strong>{money(grand.expenses)}</strong></td><td><strong>{money(grand.revenues - grand.expenses)}</strong></td></tr>
+          </tfoot>
         </table>
       </div>
     </div>

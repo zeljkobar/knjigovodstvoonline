@@ -1,3 +1,4 @@
+import { JournalShortcuts } from "../JournalShortcuts";
 import { DokumentaOriginal } from "@/components/DokumentaOriginal";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -33,12 +34,12 @@ const poruke: Record<string, string> = {
   izvod_uredjivanje: "Nalog izvoda se ispravlja i ponovo knjiži kroz modul Izvodi.",
   izvod_nalog_veze: "Nalog ima druge veze ili nije pravilno povezan sa izvodom.",
   izvod_greska: "Izvod nije dostupan za rasknjižavanje.",
-  nalog_kreiran: "Nalog je sacuvan kao nacrt.",
-  nalog_proknjizen: "Nalog je proknjizen.",
-  nalog_nacrt: "Nalog je vracen u nacrt.",
-  stavke_sacuvane: "Stavke naloga su sacuvane.",
-  nalog_nije_balansiran: "Nalog nije izbalansiran i ne moze biti proknjizen.",
-  godina_zakljucena: "Poslovna godina je zakljucena.",
+  nalog_kreiran: "Nalog je sačuvan kao nacrt.",
+  nalog_proknjizen: "Nalog je proknjižen.",
+  nalog_nacrt: "Nalog je vraćen u nacrt.",
+  stavke_sacuvane: "Stavke naloga su sačuvane.",
+  nalog_nije_balansiran: "Nalog nije izbalansiran i ne može biti proknjižen.",
+  godina_zakljucena: "Poslovna godina je zaključena.",
   pdv_period_zakljucan: "PDV period je zaključan.",
   nalog_datum: "Datum naloga je van poslovne godine.",
   poslovna_jedinica_obavezna: "Provjerite poslovnu jedinicu na stavkama naloga.",
@@ -46,9 +47,9 @@ const poruke: Record<string, string> = {
   nalog_kalkulacija: "Nalog kalkulacije se ne briše odvojeno od robnog dokumenta.",
   stavke_obavezne: "Nalog mora imati bar jednu stavku.",
   stavke_nevalidne: "Provjerite konta i iznose na stavkama.",
-  stavka_iznos: "Jedna stavka mora imati samo duguje ili samo potrazuje.",
+  stavka_iznos: "Unesite iznos u samo jedno polje po stavci, „Duguje“ ili „Potražuje“.",
   konto_nevalidno: "Konto ne postoji ili je deaktivirano za firmu.",
-  partner_obavezan: "Za analiticko konto morate izabrati partnera.",
+  partner_obavezan: "Za analitičko konto morate izabrati partnera.",
   plate_zavisni_obracun: "Drugi proknjiženi obračun istog mjeseca koristi ovaj obračun. Prvo vratite zavisni obračun u nacrt.",
   obracun_porez_promijenjen: "Mjesečna poreska istorija se promijenila. Provjerite ostale obračune istog mjeseca prije ponovnog knjiženja.",
   obracun_vec_proknjizen: "Obračun je već proknjižen ili zaključan.",
@@ -438,7 +439,7 @@ export default async function NalogDetailPage({
         <section className="admin-panel">
           <div className="panel-header">
             <h3>Izmijeni stavke</h3>
-            <span>Dodajte redove i sačuvajte nacrt</span>
+            <JournalShortcuts canPost={canPost} editing />
           </div>
           <JournalEntryForm
             action={updateDraftJournalLines}
@@ -450,12 +451,8 @@ export default async function NalogDetailPage({
               datalistId="konto-options"
               initialLines={initialLines}
             />
-            <p className="admin-hint">
-              F8 prvo čuva stavke, F9 zatim knjiži sačuvani nacrt. F10 u aktivnom redu
-              automatski unosi iznos potreban za balans naloga.
-            </p>
             <div className="journal-actions">
-              <button type="submit">Sačuvaj stavke (F8)</button>
+              <button type="submit">Sačuvaj stavke</button>
             </div>
           </JournalEntryForm>
         </section>

@@ -128,24 +128,24 @@ export default async function KontroleIzvodaPage() {
           <p className="empty-state">Nema otvorenih kontrolnih upozorenja za izvode.</p>
         ) : (
           <div className="responsive-table">
-            <table>
+            <table className="bank-table">
               <thead>
                 <tr>
-                  <th>Tip</th>
-                  <th>Izvod</th>
-                  <th>Status</th>
-                  <th>Opis</th>
-                  <th>Akcija</th>
+                  <th scope="col">Tip</th>
+                  <th scope="col">Izvod</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Opis</th>
+                  <th scope="col">Akcija</th>
                 </tr>
               </thead>
               <tbody>
                 {issues.map((issue, index) => (
                   <tr key={`${issue.statementNumber}-${index}`}>
-                    <td>{issue.severity}</td>
-                    <td>{issue.statementNumber}</td>
-                    <td>{statementStatusLabels[issue.status] ?? issue.status}</td>
-                    <td>{issue.description}</td>
-                    <td>
+                    <td data-label="Tip">{issue.severity}</td>
+                    <td data-label="Izvod">{issue.statementNumber}</td>
+                    <td data-label="Status">{statementStatusLabels[issue.status] ?? issue.status}</td>
+                    <td data-label="Opis">{issue.description}</td>
+                    <td data-label="Akcija">
                       <Link className="secondary-button compact-button" href={issue.actionHref}>
                         Otvori
                       </Link>

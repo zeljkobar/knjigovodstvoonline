@@ -13,7 +13,7 @@ export function PayrollMinimumPanel({ controls, calculationId, editable }: {cont
       dodaci po drugim šiframa se ne uključuju automatski. Ako treba izdvojiti dio osnovne zarade
       (npr. prema potvrđenom sastavu primanja), unesite manji relevantni neto i navedite osnov.
       Potvrdite sastav i primjenjivi osnov.
-      Za korekciju koristite postojeće ulaze obračuna, zatim ponovite obračun.</p>
+      Obrada uz doplatu dodaje razliku na posljednju stavku 001 svim radnicima s potvrđenim manjkom. Naknade i ručno izdvojeni neto traže ručnu korekciju. Obična obrada računa iznova bez doplate.</p>
     <p><a href="/agencija/plate/ugovori/radna-mjesta">Dopuni zahtijevani nivo radnog mjesta</a></p>
     <div className="table-wrapper"><table className="data-table"><thead><tr>
       <th>Radnik</th><th>Nivo / zaštićeni nivo</th><th>Relevantni neto</th><th>Minimum</th><th>Razlika</th><th>Za isplatu poslije obustava</th><th>Kontrola</th>

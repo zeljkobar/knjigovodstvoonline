@@ -24,7 +24,7 @@ export async function assignAutomation(form: FormData) {
     await prisma.$transaction(tx => setAutomation(tx, agency, firmaId, user.id, code, enabled === "da"));
   } catch (error) {
     if (!(error instanceof AutomationDenied)) throw error;
-    redirect(path + "?poruka=kvota");
+    redirect(path + "?poruka=kvota&usluga=" + code);
   }
   revalidatePath(path);
   redirect(path + "?poruka=sacuvano");

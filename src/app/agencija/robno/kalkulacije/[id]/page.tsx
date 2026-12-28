@@ -297,8 +297,9 @@ export default async function CalculationDetailPage({ params, searchParams }: Pa
 
       {editable ? (
         <section id="brzi-unos-stavke" className="admin-form-section calculation-line-entry" style={{ scrollMarginTop: 18 }}>
-          <div className="panel-header"><div><h3>Brzi unos stavke</h3><p className="muted-text">Prodajna cijena sa PDV-om je obavezna; marža i RUC se računaju automatski.</p></div><span>{items.length} artikala</span></div>
+          <div className="panel-header"><div><h3>Brzi unos stavke</h3><p className="muted-text">Prodajna cijena sa PDV-om je obavezna. Marža i RUC se računaju automatski.</p></div><span>{items.length} artikala</span></div>
           {poruka?.startsWith("stavka_") ? <p role="status" className="admin-message">{messages[poruka] ?? poruka}</p> : null}
+          <p className="inventory-keys"><kbd>Enter</kbd> Sljedeće polje · Na kraju reda dodaje stavku i vraća fokus na artikal.</p>
           <CalculationLineEntryForm
             companyId={firmaId}
             calculationId={id}

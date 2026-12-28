@@ -43,6 +43,25 @@ test("Samo administrator agencije vidi Moju pretplatu", () => {
   }
 });
 
+test("Robno nema stalnu traku zbog isključenog dodatka, a ostala upozorenja ostaju", () => {
+  const { createElement } = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  let path = "/agencija/robno";
+  const { AccountingNotice } = sourceLoader({
+    "next/navigation": { usePathname: () => path, useRouter: () => ({}) }
+  })("src/components/AccountingNotice.tsx");
+  const render = (extra = {}) => renderToStaticMarkup(createElement(AccountingNotice, {
+    initial: { blocked: ["ROBNO"], reason: null, notices: [], contact: "admin@example.test", ...extra }
+  }));
+  assert.equal(render(), "");
+  path = "/agencija/robno/artikli";
+  assert.equal(render(), "");
+  assert.match(render({ notices: [{ title: "Ističe pretplata", text: "Još 3 dana" }] }), /Ističe pretplata/);
+  assert.match(render({ reason: "Istekla pretplata" }), /Istekla pretplata/);
+  path = "/agencija/izvodi";
+  assert.match(render({ blocked: ["IZVODI"] }), /Samo pregled/);
+});
+
 test("Obnova otvorene stranice uklanja upozorenje na sljedećoj provjeri bez ponovnog osvježavanja", async t => {
   const initial = { blocked: [], reason: "Istekla", notices: [], contact: "admin@example.test" };
   const next = { ...initial, reason: null };

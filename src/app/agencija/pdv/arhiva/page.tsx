@@ -38,17 +38,17 @@ export default async function PdvArhivaPage() {
         </div>
       </header>
 
-      <section className="admin-panel">
+      <section className="admin-panel table-wrap">
         <table className="admin-table">
           <thead>
             <tr>
-              <th>Mjesec</th>
-              <th>Status</th>
-              <th>Obaveza</th>
-              <th>Kredit</th>
-              <th>XML</th>
-              <th>Nalog</th>
-              <th>Detalj</th>
+              <th scope="col">Mjesec</th>
+              <th scope="col">Status</th>
+              <th scope="col" className="numeric">Obaveza</th>
+              <th scope="col" className="numeric">Kredit</th>
+              <th scope="col">XML</th>
+              <th scope="col">Nalog</th>
+              <th scope="col">Detalj</th>
             </tr>
           </thead>
           <tbody>
@@ -63,25 +63,25 @@ export default async function PdvArhivaPage() {
 
                 return (
                   <tr key={prijava.id}>
-                    <td>{pdvMonths[prijava.pdv_period.mjesec - 1]}</td>
-                    <td>
+                    <td data-label="Mjesec">{pdvMonths[prijava.pdv_period.mjesec - 1]}</td>
+                    <td data-label="Status">
                       <PdvStatusPill status={status} />
                     </td>
-                    <td className="numeric">{money(Number(prijava.payable_vat.toString()))}</td>
-                    <td className="numeric">{money(Number(prijava.credit_vat.toString()))}</td>
-                    <td>
+                    <td data-label="Obaveza" className="numeric">{money(Number(prijava.payable_vat.toString()))}</td>
+                    <td data-label="Kredit" className="numeric">{money(Number(prijava.credit_vat.toString()))}</td>
+                    <td data-label="XML">
                       <Link className="secondary-button" href={`/api/pdv/xml?mjesec=${prijava.pdv_period.mjesec}`}>
                         XML
                       </Link>
                     </td>
-                    <td>
+                    <td data-label="Nalog">
                       {activeJournal ? (
                         <Link href={`/agencija/nalozi/${activeJournal.id}`}>{activeJournal.sifra}</Link>
                       ) : (
                         "-"
                       )}
                     </td>
-                    <td>
+                    <td data-label="Detalj">
                       <Link className="secondary-button" href={`/agencija/pdv/prijava?mjesec=${prijava.pdv_period.mjesec}`}>
                         Otvori
                       </Link>

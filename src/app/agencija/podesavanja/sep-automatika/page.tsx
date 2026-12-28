@@ -34,12 +34,12 @@ export default async function SepAutomationPage({ searchParams }: { searchParams
       {config?.aktivna && recipient && !recipient.email?.trim() && <p className="admin-message" role="status">
         Administrator <strong>{recipient.korisnicko_ime}</strong> nema upisanu email adresu. Dodajte adresu na njegov nalog da biste dobijali upozorenja o neuspjelom preuzimanju.
       </p>}
-      {firm ? <form key={`${firm.id}:${config?.revizija ?? 0}`} action={saveSepAutomation} className="admin-form">
+      {firm ? <form key={`${firm.id}:${config?.revizija ?? 0}`} action={saveSepAutomation} className="admin-form automation-form">
         <input type="hidden" name="firma_id" value={firm.id}/><input type="hidden" name="revizija" value={config?.revizija ?? 0}/>
         <label><span>SEP sertifikat</span><select name="sertifikat_id" defaultValue={config?.sertifikat_id ?? ""}><option value="">Izaberite sertifikat</option>{certificates.map(c => <option key={c.id} value={c.id}>{c.naziv} · {c.korisnik.korisnicko_ime}{!c.korisnik.email ? " (nema email adresu)" : ""}</option>)}</select></label>
         <label><span>Vrsta KIF knjige</span><select name="racun_vrsta_id" defaultValue={config?.racun_vrsta_id ?? ""}><option value="">Izaberite vrstu</option>{types.map(t => <option key={t.id} value={t.id}>{t.naziv}</option>)}</select></label>
-        <label className="single-checkbox form-checkbox" style={{ display: "flex" }}><input type="checkbox" name="aktivna" style={{ minHeight: 16 }} defaultChecked={config?.aktivna ?? false}/><span>Uključi noćni uvoz i knjiženje za ovu firmu</span></label>
-        <label className="single-checkbox form-checkbox" style={{ display: "flex" }}><input type="checkbox" name="office_bez_naloga" style={{ minHeight: 16 }} defaultChecked={config?.office_bez_naloga ?? false}/><span>Kroz SEP preuzmi i proknjiži fiskalizovane OFFICE račune bez naloga</span></label>
+        <label className="single-checkbox form-checkbox"><input type="checkbox" name="aktivna" defaultChecked={config?.aktivna ?? false}/><span>Uključi noćni uvoz i knjiženje za ovu firmu</span></label>
+        <label className="single-checkbox form-checkbox"><input type="checkbox" name="office_bez_naloga" defaultChecked={config?.office_bez_naloga ?? false}/><span>Kroz SEP preuzmi i proknjiži fiskalizovane OFFICE račune bez naloga</span></label>
         <p className="muted-text form-wide">Uključite samo ako ove račune knjižite kroz KIF. Prenose se obični računi bez ranijeg knjiženja ili veze sa KIF-om, nakon provjere podataka sa SEP-a.</p>
         <div className="form-actions form-wide"><button type="submit">Sačuvaj postavke</button></div>
       </form> : null}

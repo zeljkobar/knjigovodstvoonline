@@ -27,3 +27,20 @@ test('full shared editor includes all accounting fields and explicit add/delete 
  assert.match(html,/Obriši stavku/);assert.match(html,/Dodaj stavku/);assert.match(html,/class="balanced"/);
  assert.doesNotMatch(renderToStaticMarkup(React.createElement(JournalLinesEditor,props)),/Obriši stavku/);
 });
+
+test("Ručni nalog izvoda zadržava redosljed unosa i prikazuje prečice prema pravima", () => {
+  const render = sourceLoader({ "next/navigation": { useRouter: () => ({}) } });
+  const { ManualBankJournalForm } = render("src/components/ManualBankJournalForm.tsx");
+  for (const canPost of [true, false]) {
+    const html = renderToStaticMarkup(React.createElement(ManualBankJournalForm, {
+      accounts: [], units: [], allocations: [], initialLines: [], date: "2026-12-01",
+      statementId: "demo", journalId: "draft", manualSaved: true, canPost,
+      saveAction: async () => ({}), postAction: async () => {}
+    }));
+    const header = html.split('class="manual-bank-fields"')[1].split("<ul")[0];
+    assert.deepEqual([...header.matchAll(/name="([^"]+)"/g)].map(m => m[1]), ["datum", "opis", "poslovna_jedinica_id"]);
+    const keys = [...html.matchAll(/<kbd>([^<]+)<\/kbd>/g)].map(m => m[1]);
+    assert.deepEqual(keys, canPost ? ["Enter", "F8", "F9", "F10"] : ["Enter", "F8", "F10"]);
+    assert.equal(html.includes('data-journal-post-form="true"'), canPost);
+  }
+});

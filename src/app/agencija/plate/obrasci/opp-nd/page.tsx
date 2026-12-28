@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { getPlateContext, MissingPlateContext } from "../../_shared";
-import { findMunicipalitySurtax } from "@/lib/municipalities";
 import { money } from "@/lib/payroll";
 import { ioppdStatusesForPrint } from "@/lib/payroll-ioppd";
-import { buildOppndMonthData } from "@/lib/payroll-oppnd";
+import { oppndByMunicipality } from "@/lib/payroll-oppnd";
 import { prisma } from "@/lib/prisma";
 
 function monthLabel(godina: number, mjesec: number) {
@@ -120,25 +119,9 @@ export default async function PayrollOppndPage() {
     groups.set(key, [...(groups.get(key) ?? []), calculation]);
   }
 
-  const months = await Promise.all(
-    Array.from(groups.values()).map(async (group) => {
-      const municipality = await findMunicipalitySurtax(
-        firma.opstina ?? firma.grad,
-        new Date(Date.UTC(group[0].godina, group[0].mjesec, 0))
-      );
-      const rate = municipality ? Number(municipality.stopa) : null;
-
-      return {
-        report: buildOppndMonthData(
-          group[0].godina,
-          group[0].mjesec,
-          group,
-          rate
-        ),
-        municipality
-      };
-    })
-  );
+  const months = (await Promise.all(Array.from(groups.values(), group =>
+    oppndByMunicipality(group, firma.opstina || firma.grad)
+  ))).flat();
   const blockers = [
     !firma.pib ? "Firma nema PIB." : null,
     !firma.sifra_djelatnosti ? "Firma nema šifru djelatnosti." : null,
@@ -171,7 +154,7 @@ export default async function PayrollOppndPage() {
             <h3>Kontrole prije štampe</h3>
             <p>
               Obrazac se puni iz podataka firme, izvršnog direktora, obrađenih
-              obračuna i stope prireza opštine firme.
+              obračuna i stope prireza po opštini obračuna.
             </p>
           </div>
           <span
@@ -221,10 +204,10 @@ export default async function PayrollOppndPage() {
               </tr>
             </thead>
             <tbody>
-              {months.map(({ report, municipality }) => (
-                <tr key={`${report.godina}-${report.mjesec}`}>
+              {months.map(({ report, municipality, place }) => (
+                <tr key={`${report.godina}-${report.mjesec}-${place}`}>
                   <td>
-                    <strong>{monthLabel(report.godina, report.mjesec)}</strong>
+                    <strong>{monthLabel(report.godina, report.mjesec)}</strong><small>{place}</small>
                   </td>
                   <td>{report.calculations.length}</td>
                   <td>{money(report.rows[0].porezCent)}</td>
@@ -232,18 +215,21 @@ export default async function PayrollOppndPage() {
                   <td>{money(report.rows[2].porezCent)}</td>
                   <td>{money(report.ukupnoPorezCent)}</td>
                   <td>{rateLabel(report.rows[0].stopaPrireza)}</td>
-                  <td>{money(report.ukupnoPrirezCent)}</td>
+                  <td>{money(report.ukupnoPrirezCent)}
+                    {report.ukupnoPrirezCent !== report.ukupnoObracunatiPrirezCent &&
+                      <small>Po obračunima {money(report.ukupnoObracunatiPrirezCent)}</small>}
+                  </td>
                   <td>
-                    {municipality ? (
+                    {municipality && report.rows[0].stopaPrireza !== null ? (
                       <Link
                         className="table-button"
-                        href={`/stampa/plate/opp-nd?godina=${report.godina}&mjesec=${report.mjesec}`}
+                        href={`/stampa/plate/opp-nd?godina=${report.godina}&mjesec=${report.mjesec}&opstina=${encodeURIComponent(place)}`}
                         target="_blank"
                       >
                         Pregled
                       </Link>
                     ) : (
-                      <span className="table-button disabled">Nema stope</span>
+                      <span className="table-button disabled">Provjerite stopu</span>
                     )}
                   </td>
                 </tr>

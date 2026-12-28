@@ -5,7 +5,7 @@ import { currentRestriction, requireAccountingWrite } from "@/lib/accounting-wri
 import { recoveryBlock, deferredAccounting } from "@/lib/fiscal-sale-subscription";
 import { finishAdvanceAccounting } from "@/lib/advance-invoice-accounting";
 import { AdvanceWorkflowError } from "@/lib/advance-invoice";
-import { requirePermissionForUser } from "@/lib/permissions";
+import { hasPermission, requirePermissionForUser } from "@/lib/permissions";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 
 
@@ -22,6 +22,8 @@ import {
   standardJournalTypes
 } from "@/lib/journals";
 import {
+  isAccountingInvoice,
+  isOrdinaryInvoice,
   outgoingInvoiceFiscalModes,
   buildOutgoingInvoicePostingLines,
   outgoingInvoicePostingScope,
@@ -35,7 +37,7 @@ import {
   updateOutgoingInvoiceDraftHeader
 } from "@/lib/outgoing-invoice-service";
 import { deleteOutgoingInvoiceDraftDocument } from "@/lib/outgoing-invoice-delete";
-import { prisma } from "@/lib/prisma";
+import { fiscalPrisma, prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 import { getInventoryContext } from "../_shared";
 
@@ -61,9 +63,9 @@ async function context(action: "create" | "update" | "post" | "delete", firmaId:
   ) {
     redirect("/agencija/robno/izlazne-fakture?poruka=prava");
   }
-  if ((action === "create" || action === "update") && await currentRestriction("ROBNO")) {
-    await requirePermissionForUser(ctx.user, { firmaId, modul: "fiskalizacija", akcija: "create" });
-  }
+  const ordinaryDraftOnly = (action === "create" || action === "update") &&
+    !!await currentRestriction("ROBNO") &&
+    !await hasPermission(ctx.user, { firmaId, modul: "fiskalizacija", akcija: "create" });
   const year = await prisma.poslovnaGodina.findFirst({
     where: { id: work.poslovnaGodinaId, firma_id: firmaId },
     select: { id: true, godina: true, zakljucena: true }
@@ -71,7 +73,7 @@ async function context(action: "create" | "update" | "post" | "delete", firmaId:
   if (!year || year.zakljucena) {
     redirect("/agencija/robno/izlazne-fakture?poruka=zakljucana");
   }
-  return { ...ctx, firma: ctx.firma, year };
+  return { ...ctx, firma: ctx.firma, year, ordinaryDraftOnly };
 }
 
 function serviceContext(ctx: Awaited<ReturnType<typeof context>>) {
@@ -97,7 +99,7 @@ export async function createOutgoingInvoice(formData: FormData) {
     const result = await createOutgoingInvoiceDraft({
       context: serviceContext(ctx),
       formData,
-      options: { accountingMode: "CONFIGURED", partnerAccess: "AGENCY" }
+      options: { accountingMode: "CONFIGURED", partnerAccess: "AGENCY", ordinaryDraftOnly: ctx.ordinaryDraftOnly }
     });
     redirect(
       `/agencija/robno/izlazne-fakture/${result.invoiceId}?poruka=kreirana`
@@ -119,7 +121,7 @@ export async function saveOutgoingInvoiceDraft(formData: FormData) {
     await saveOutgoingInvoiceDraftService({
       context: serviceContext(ctx),
       formData,
-      options: { accountingMode: "CONFIGURED", partnerAccess: "AGENCY" }
+      options: { accountingMode: "CONFIGURED", partnerAccess: "AGENCY", ordinaryDraftOnly: ctx.ordinaryDraftOnly }
     });
   } catch (error) {
     const code = serviceErrorCode(error);
@@ -138,7 +140,7 @@ export async function updateOutgoingInvoiceHeader(formData: FormData) {
     await updateOutgoingInvoiceDraftHeader({
       context: serviceContext(ctx),
       formData,
-      options: { accountingMode: "CONFIGURED", partnerAccess: "AGENCY" }
+      options: { accountingMode: "CONFIGURED", partnerAccess: "AGENCY", ordinaryDraftOnly: ctx.ordinaryDraftOnly }
     });
   } catch (error) {
     const code = serviceErrorCode(error);
@@ -223,7 +225,8 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
     if(code) redirect(`/agencija/robno/izlazne-fakture/${id}?avans_poruka=${encodeURIComponent(code)}`);
     detail(id,"avans_knjizen");
   }
-  const result = await prisma.$transaction(async (tx) => {
+  // The sale owns the stock movement. Journal and KIF writes still require accounting access.
+  const result = await fiscalPrisma.$transaction(async (tx) => {
     await tx.$executeRaw(
       Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`outgoing-invoice:${id}`}))`
     );
@@ -241,11 +244,17 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
         ],
         is_deleted: false
       },
-      include: { stavke: true, magacin: true, pos_kif_membership: true }
+      include: { stavke: true, magacin: true, pos_kif_membership: true,
+        firma: { select: { fiscalCompanyLink: { select: { fiscal_api_company_id: true } } } }
+      }
     });
     if (!invoice) return { ok: false as const, reason: "nije_nacrt" };
-    if (invoice.fiskalizacija_rezim !== outgoingInvoiceFiscalModes.summa) await requireAccountingWrite("ROBNO");
-    if (invoice?.vrsta_racuna === "ADVANCE") return { ok: false as const, reason: "Avans se završava fiskalizacijom, bez robnog knjiženja." };
+    if (invoice.fiskalizacija_rezim !== outgoingInvoiceFiscalModes.summa) {
+      if (!isOrdinaryInvoice(invoice)) await requireAccountingWrite("ROBNO");
+      else if (!isAccountingInvoice(invoice)) return { ok: false as const, reason: "fiskalizacija_obavezna" };
+      await requirePermissionForUser(ctx.user, { firmaId, modul: "nalozi", akcija: "create" });
+    }
+    if (invoice.vrsta_racuna === "ADVANCE") return { ok: false as const, reason: "Avans se završava fiskalizacijom, bez robnog knjiženja." };
     if (
       invoice.fiskalizacija_rezim === outgoingInvoiceFiscalModes.summa &&
       invoice.fiscal_status !== "Fiscalized"
@@ -254,28 +263,18 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
     }
     if (invoice.fiskalizacija_rezim === outgoingInvoiceFiscalModes.summa) {
       if (invoice.kif_status === "NOT_REQUIRED" || invoice.pos_kif_membership) return { ok: false as const, reason: "povezan" };
-      const blocked = await recoveryBlock(tx, serviceContext(ctx), invoice);
-      if (blocked) return { ok: false as const, reason: blocked };
     }
+    const blocked = await recoveryBlock(tx, serviceContext(ctx), invoice);
+    if (blocked) return { ok: false as const, reason: blocked };
     if (!invoice.stavke.length) {
       return { ok: false as const, reason: "stavke" };
     }
     const goods = invoice.stavke.filter((line) => !line.usluga);
-    if (goods.length && !invoice.magacin_id) {
+    if (goods.length && invoice.status !== "FINALIZED" &&
+        (!invoice.magacin || invoice.magacin.agencija_id !== ctx.user.agencija_id ||
+         invoice.magacin.firma_id !== firmaId || invoice.magacin.is_deleted || !invoice.magacin.aktivan)) {
       return { ok: false as const, reason: "magacin_obavezan" };
     }
-    const period = await tx.pdvPeriod.findFirst({
-      where: {
-        firma_id: firmaId,
-        poslovna_godina_id: ctx.year.id,
-        mjesec: invoice.datum_racuna.getUTCMonth() + 1
-      },
-      select: { status: true }
-    });
-    if (period?.status === "LOCKED") {
-      return { ok: false as const, reason: "pdv_period" };
-    }
-
     const [settings, journalType] = await Promise.all([
       effectiveDefaultAccounts(tx, {
         where: {

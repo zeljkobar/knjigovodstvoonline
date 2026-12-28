@@ -106,12 +106,10 @@ export default async function OsnovnaSredstvaPage({ searchParams }: RegisterPage
 
       <section className="admin-panel">
         <div className="panel-header">
-          <div>
-            <h3>Filteri</h3>
-            <p className="muted-text">Pretražite registar aktivne firme.</p>
-          </div>
+          <h3>Pregled sredstava</h3>
+          <span>Prikazano {count ? pagination.skip + 1 : 0}–{pagination.skip + assets.length} od {count}</span>
         </div>
-        <form className="admin-form inline-filter-form inventory-filter-form" method="get">
+        <form className="admin-form asset-filters" method="get">
           <label>
             <span>Pretraga</span>
             <input
@@ -143,18 +141,19 @@ export default async function OsnovnaSredstvaPage({ searchParams }: RegisterPage
           </label>
           <button type="submit">Primijeni</button>
         </form>
-      </section>
-
-      <p className="muted-text">Ukupne vrijednosti obuhvataju sva sredstva za izabrane filtere. Prikazano {count ? pagination.skip + 1 : 0}–{pagination.skip + assets.length} od {count}.</p>
-      <nav aria-label="Stranice registra" className="inline-filter-form">
-        {pagination.page > 1 ? <Link href={pageHref(pagination.page - 1)}>Prethodna</Link> : null}
-        <span>Strana {pagination.page} od {pagination.pages}</span>
-        {pagination.page < pagination.pages ? <Link href={pageHref(pagination.page + 1)}>Sljedeća</Link> : null}
-      </nav>
-      <section className="admin-panel"><div className="table-wrap"><table><thead><tr><th>Inventarski broj</th><th>Naziv</th><th>Kategorija</th><th>Vrsta</th><th>Nabavna</th><th>Ispravka</th><th>Neto</th><th>Status</th></tr></thead><tbody>
+        <p className="muted-text">Ukupne vrijednosti obuhvataju sva sredstva za izabrane filtere.</p>
+        <div className="table-wrap"><table className="asset-register"><thead><tr><th>Inventarski broj</th><th>Naziv</th><th>Kategorija</th><th>Vrsta</th><th>Nabavna</th><th>Ispravka</th><th>Neto</th><th>Status</th></tr></thead><tbody>
         {values.map(({ asset, gross, accumulated }) => <tr key={asset.id}><td><Link href={`/agencija/osnovna-sredstva/${asset.id}`}>{asset.inventarski_broj}</Link></td><td>{asset.naziv}</td><td>{asset.kategorija?.naziv ?? "-"}</td><td>{fixedAssetTypeLabels[asset.vrsta_imovine as keyof typeof fixedAssetTypeLabels] ?? asset.vrsta_imovine}</td><td>{fixedAssetCentsMoney(gross)}</td><td>{fixedAssetCentsMoney(accumulated)}</td><td>{fixedAssetCentsMoney(gross - accumulated)}</td><td>{fixedAssetStatusLabels[asset.status] ?? asset.status}</td></tr>)}
         {assets.length === 0 ? <tr><td colSpan={8}>Nema sredstava za izabrane filtere.</td></tr> : null}
-      </tbody></table></div></section>
+      </tbody></table></div>
+        {pagination.pages > 1 && (
+          <nav aria-label="Stranice registra" className="asset-actions">
+            {pagination.page > 1 ? <Link href={pageHref(pagination.page - 1)}>Prethodna</Link> : null}
+            <span>Strana {pagination.page} od {pagination.pages}</span>
+            {pagination.page < pagination.pages ? <Link href={pageHref(pagination.page + 1)}>Sljedeća</Link> : null}
+          </nav>
+        )}
+      </section>
     </div>
   );
 }

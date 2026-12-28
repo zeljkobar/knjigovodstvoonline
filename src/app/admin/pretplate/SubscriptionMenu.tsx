@@ -1,5 +1,6 @@
 "use client";
 
+import { SidebarIcon } from "@/components/WorkspaceSidebar";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "./catalog.module.css";
@@ -7,7 +8,7 @@ import styles from "./catalog.module.css";
 export function SubscriptionMenu() {
   const active = usePathname().startsWith("/admin/pretplate");
   return <details className={styles.menu} open={active}>
-    <summary><span aria-hidden="true">€</span>Pretplate</summary>
+    <summary data-active={active}><SidebarIcon section="pretplate" />Pretplate</summary>
     <Link href="/admin/pretplate">Pregled i isteci</Link>
     <Link href="/admin/pretplate?tab=paketi">Paketi i cjenovnik</Link>
     <Link href="/admin/agencije">Pretplate agencija</Link>

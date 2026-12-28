@@ -25,7 +25,7 @@ export function ReportDetail({ invoice, closeHref }: { invoice: NonNullable<Awai
       <p>IKOF: {invoice.iic ?? "—"}<br/>JIKR: {invoice.jikr ?? "—"}</p>
       {invoice.original_invoice_id ? <p>Korekcija ranije izdatog računa<br/>{invoice.correction_reason}</p> : null}
     </div>
-    <h4>Stavke izdatog računa</h4><div className="table-wrap"><table><thead><tr><th>Stavka</th><th>Količina</th><th>PDV stopa</th><th>Ukupno</th></tr></thead><tbody>{invoice.stavke.map(line => <tr key={line.id}><td>{line.sifra_artikla} · {line.naziv_artikla}</td><td>{line.kolicina.toString()} {line.jedinica_mjere}</td><td>{line.pdv_stopa_procenat.toString()}%</td><td>{money(line.ukupno_sa_pdv)} €</td></tr>)}</tbody></table></div>
+    <h4>Stavke izdatog računa</h4><div className="table-wrap pos-amounts"><table><thead><tr><th>Stavka</th><th>Količina</th><th>PDV stopa</th><th>Ukupno</th></tr></thead><tbody>{invoice.stavke.map(line => <tr key={line.id}><td>{line.sifra_artikla} · {line.naziv_artikla}</td><td>{line.kolicina.toString()} {line.jedinica_mjere}</td><td>{line.pdv_stopa_procenat.toString()}%</td><td>{money(line.ukupno_sa_pdv)} €</td></tr>)}</tbody></table></div>
     <p>Osnovica: <strong>{money(invoice.ukupno_osnovica)} €</strong><br/>PDV: <strong>{money(invoice.ukupno_izlazni_pdv)} €</strong><br/>Ukupno: <strong>{money(invoice.ukupno_sa_pdv)} €</strong></p>
     <h4>Načini plaćanja na računu</h4>{invoice.placanja.length ? invoice.placanja.map(payment => <p key={payment.id}>{directPortalReportPaymentLabels[payment.payment_method] ?? payment.payment_method}: {money(payment.amount)} €</p>) : <p>Nema zasebnih redova plaćanja.</p>}
     <p className="muted-text">Pregled koristi sačuvane podatke dokumenta. Ne pokreće fiskalizaciju. Oznaka plaćanja ne potvrđuje uplatu.</p>

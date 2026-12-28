@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { navigatePartnerResults } from "./partner-search-keys";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   QuickPartnerCreateModal,
   type QuickPartnerResult
@@ -52,6 +53,7 @@ export function PartnerSearchInput({
   const [results, setResults] = useState<PartnerResult[]>([]);
   const [status, setStatus] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [detectedPib, setDetectedPib] = useState("");
   const latestQueryRef = useRef("");
@@ -121,6 +123,27 @@ export function PartnerSearchInput({
     };
   }, [disabled, query, searchEndpoint, selected, selectedLabel]);
 
+  const selectPartner = useCallback((partner: PartnerResult) => {
+    onPartnerChange?.(partner);
+    setSelected(partner);
+    setDetectedPib("");
+    setQuery(partner.label);
+    setResults([]);
+    setStatus("");
+    document.dispatchEvent(
+      new CustomEvent("partner-selected", {
+        detail: {
+          partnerId: partner.id,
+          isForeign: partner.isForeign ?? false,
+          countryCode: partner.countryCode ?? null,
+          countryName: partner.countryName ?? null,
+          defaultKufAccountCode: partner.defaultKufAccountCode ?? null,
+          defaultKufVatRateCode: partner.defaultKufVatRateCode ?? null
+        }
+      })
+    );
+  }, [onPartnerChange]);
+
   useEffect(() => {
     async function handleFiscalSupplier(event: Event) {
       const { tin, name } = (event as CustomEvent<{ tin?: string; name?: string }>).detail ?? {};
@@ -131,6 +154,7 @@ export function PartnerSearchInput({
       }
 
       setIsSearching(true);
+      setDismissed(false);
       setDetectedPib(pib);
       setStatus(`Tražim dobavljača po PIB-u ${pib}...`);
 
@@ -159,34 +183,14 @@ export function PartnerSearchInput({
 
     document.addEventListener("fiscal-supplier-detected", handleFiscalSupplier);
     return () => document.removeEventListener("fiscal-supplier-detected", handleFiscalSupplier);
-  }, [disabled, searchEndpoint]);
-
-  function selectPartner(partner: PartnerResult) {
-    onPartnerChange?.(partner);
-    setSelected(partner);
-    setDetectedPib("");
-    setQuery(partner.label);
-    setResults([]);
-    setStatus("");
-    document.dispatchEvent(
-      new CustomEvent("partner-selected", {
-        detail: {
-          partnerId: partner.id,
-          isForeign: partner.isForeign ?? false,
-          countryCode: partner.countryCode ?? null,
-          countryName: partner.countryName ?? null,
-          defaultKufAccountCode: partner.defaultKufAccountCode ?? null,
-          defaultKufVatRateCode: partner.defaultKufVatRateCode ?? null
-        }
-      })
-    );
-  }
+  }, [disabled, searchEndpoint, selectPartner]);
 
   function openCreateModal() {
     if (disabled) {
       return;
     }
 
+    setDismissed(true);
     setIsCreateOpen(true);
     setResults([]);
     setStatus("");
@@ -197,24 +201,32 @@ export function PartnerSearchInput({
     setIsCreateOpen(false);
   }
 
+  const showResults = !dismissed && !isCreateOpen && !disabled && !selected && query.trim().length >= 2;
   return (
-    <div className="partner-search-field">
+    <div className="partner-search-field"
+      onKeyDown={event => navigatePartnerResults(event, () => setDismissed(true))}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setDismissed(true);
+      }}>
       <label>
         <span>{label}</span>
         <div className="partner-search-input-row">
           <input
             autoComplete="off"
+            data-partner-options={showResults ? "open" : undefined}
             disabled={disabled}
             placeholder="Kucajte naziv ili PIB..."
             required={required && !selected?.id}
             value={query}
             onChange={(event) => {
+              setDismissed(false);
               setQuery(event.target.value);
               setSelected(null);
               onPartnerChange?.(null);
               setDetectedPib("");
             }}
             onFocus={() => {
+              setDismissed(false);
               if (query.trim().length >= 2 && !selected) {
                 setStatus("");
               }
@@ -234,7 +246,7 @@ export function PartnerSearchInput({
       <input name={name} type="hidden" value={selected?.id ?? ""} />
       {isSearching ? <p className="partner-search-status">Pretraga...</p> : null}
       {status && !isSearching ? <p className="partner-search-status">{status}</p> : null}
-      {results.length > 0 || (query.trim().length >= 2 && !selected) ? (
+      {showResults ? (
         <div className="partner-search-results">
           {results.map((partner) => (
             <button

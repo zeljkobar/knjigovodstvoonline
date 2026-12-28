@@ -1,0 +1,192 @@
+@media screen {
+  .bank-statements :is(.section-title-row, .table-action-row, .table-actions) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .bank-statements .section-title-row { margin-bottom: 14px; }
+  .bank-statements .section-title-row > * { min-width: 0; }
+  .bank-statements .section-title-row p { margin: 3px 0 0; color: var(--muted); }
+  .bank-statements :is(.empty-state, .admin-hint, .muted-note, .metric small) {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 450;
+  }
+  .bank-statements :is(.admin-message, .status-banner) {
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 9px;
+    padding: 10px 12px;
+    overflow-wrap: anywhere;
+  }
+  .bank-statements .admin-panel > :first-child { margin-top: 0; }
+  .bank-statements .admin-panel > :last-child { margin-bottom: 0; }
+  .bank-statements .status-pill {
+    font-size: 11.5px;
+    font-weight: 600;
+    min-height: 24px;
+    padding: 4px 9px;
+    line-height: 1.35;
+    overflow-wrap: normal;
+  }
+  .bank-statements :is(.secondary-button, .compact-action, .journal-balance-summary) { margin-top: 0; }
+  .bank-statements :is(.statement-preview-table, .bank-filter, .bank-totals, .tabs-row) { margin-bottom: 14px; }
+  .bank-statements .bank-filter:only-child { margin-bottom: 0; }
+  .bank-statements .tab-link {
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 8px;
+    min-height: 36px;
+    padding: 7px 12px;
+  }
+  .bank-statements .tab-link.active { background: var(--workspace-active); }
+  .bank-statements summary { font-weight: 600; cursor: pointer; }
+  .bank-statements details[open] summary { margin-bottom: 12px; }
+  .bank-statements :is(.bank-filter, .bank-rule, .bank-import) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bank-statements .bank-filter { grid-template-columns: minmax(0, 420px) auto; justify-content: start; }
+  .bank-statements .bank-import:has([name="poslovna_jedinica_id"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @container (min-width: 931px) {
+    .bank-statements .bank-import:has([name="poslovna_jedinica_id"]) label:first-of-type { grid-column: span 2; }
+  }
+  .bank-statements select, .bank-statements input[type="date"] { height: 36px; }
+  .bank-statements input[type="checkbox"] { vertical-align: middle; margin: 0; }
+  .bank-statements .bank-import .file-picker-field { grid-column: 1 / 2; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .bank-statements .bank-import:has([name="poslovna_jedinica_id"]) .file-picker-field { grid-column: span 2; }
+  .bank-statements .bank-import label:has(textarea) { grid-column: span 2; }
+  .bank-statements .file-picker-control {
+    min-width: 0;
+    gap: 9px;
+    min-height: 60px;
+    padding: 8px 10px;
+    background: var(--field-surface);
+    border-radius: 8px;
+  }
+  .bank-statements .bank-import input.file-picker-input { width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; }
+  .bank-statements .file-picker-field > span { font-size: 12.5px; font-weight: 600; }
+  .bank-statements .file-picker-field .file-picker-summary { font-size: 12px; color: var(--muted); font-weight: 450; }
+  .bank-statements .bank-import label.file-picker-button {
+    display: inline-flex;
+    min-height: 36px;
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--accent);
+    border-color: var(--border);
+    font-size: 13px;
+    padding: 7px 12px;
+  }
+  .bank-statements .bank-import label.file-picker-button:hover { background: var(--surface-hover); }
+  .bank-statements .bank-import button[type="submit"] { grid-column: 1 / -1; }
+
+  /* Promet, predlog naloga i iznosi */
+  .bank-statements .bank-table :is(td, th) { padding: 9px 7px; }
+  .bank-statements .bank-table td { overflow-wrap: anywhere; }
+  .bank-statements .bank-table :is(.bank-amount, .statement-col-amount) { text-align: right; }
+  .bank-statements .bank-table td.bank-amount { white-space: nowrap; }
+  .bank-statements .bank-table td[data-label="Priliv"] { color: var(--success-text); font-weight: 600; }
+  .bank-statements .bank-table td[data-label="Odliv"] { font-weight: 600; }
+  .bank-statements .bank-table td[data-label="Akcija"] { overflow-wrap: normal; }
+  .bank-statements .bank-table td .table-link { color: var(--accent); font-size: 12.5px; padding: 5px 8px; }
+  .bank-statements .bank-table tfoot { background: var(--surface-alt); font-weight: 650; }
+  .bank-statements .bank-mail-subject { max-width: 650px; }
+  .bank-statements .statement-preview-table { overflow: visible; }
+  .bank-statements .statement-preview-table .statement-col-description { width: auto; }
+  .bank-statements .statement-col-description strong { max-height: none; }
+  .bank-statements .statement-col-partner { width: 20%; }
+  .bank-statements .statement-col-account { width: 16%; }
+  .bank-statements .statement-col-ignore { width: 72px; }
+  .bank-statements .statement-col-number { width: 36px; }
+  .bank-statements .statement-col-amount { width: 96px; }
+  .bank-statements .statement-preview-table .control-issues { min-width: 0; }
+  .bank-statements .statement-preview-table .partner-search-input-row button {
+    min-width: 34px;
+    min-height: 36px;
+    flex-basis: 34px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-blue);
+    color: var(--accent);
+  }
+  .bank-statements .statement-preview-table .partner-search-results { min-width: min(250px, 78cqw); }
+  .bank-statements .bank-table .statement-row-blocked:hover { background: var(--danger-soft); }
+  .bank-statements .bank-table .statement-bank-row:hover { background: var(--surface-blue); }
+
+  /* Ručni nalog koristi isti editor i redosljed polja kao Nalozi. */
+  .bank-statements .manual-bank-fields { gap: 14px; }
+  .bank-statements .manual-bank-fields .admin-form { grid-template-columns: 165px 1.5fr 1fr; }
+  .bank-statements .manual-bank-fields .admin-hint { margin: 0; }
+  .bank-statements [data-journal-post-form] { margin-top: 10px; }
+  .bank-statements .manual-bank-fields .journal-lines-table { min-width: 0; }
+  .bank-statements .manual-bank-fields .journal-lines-table th:last-child { text-align: center; }
+  .bank-statements .manual-bank-fields td button.table-button-danger { width: 32px; padding: 0; border-color: var(--line); }
+  .bank-statements .manual-bank-fields td button.table-button-danger:hover { background: var(--danger-soft); border-color: var(--danger-border); }
+  @container (min-width: 931px) {
+    .bank-statements .manual-bank-fields .journal-lines-table th:nth-child(4) { width: auto; }
+    .bank-statements .manual-bank-fields .journal-lines-table th:last-child { width: 54px; }
+    .bank-statements .manual-bank-fields .journal-lines-table td:last-child { text-align: center; }
+  }
+
+  @container (max-width: 930px) {
+    .bank-statements .bank-rule, .bank-statements .bank-import,
+    .bank-statements .bank-import:has([name="poslovna_jedinica_id"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bank-statements .bank-import .file-picker-field { grid-column: 1 / -1; }
+    .bank-statements .statement-top-actions { justify-content: start; }
+    .bank-statements .bank-table, .bank-statements .bank-table :is(tbody, tfoot) { display: block; }
+    .bank-statements .bank-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .bank-statements .bank-table tr {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding: 14px 6px;
+      border-top: 1px solid var(--line);
+    }
+    .bank-statements .bank-table tr td {
+      min-width: 0;
+      width: auto;
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      text-align: left;
+    }
+    .bank-statements .bank-table td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .bank-statements .bank-table tfoot td[colspan] { grid-column: span 2; }
+    .bank-statements .bank-table tfoot td:empty { display: none; }
+    .bank-statements .statement-bank-row :is(.statement-col-partner, [data-label="Zatvara račun"], .statement-col-ignore) { display: none; }
+    .bank-statements .statement-bank-row .statement-col-description { grid-column: span 2; }
+    .bank-statements .statement-preview-table .partner-search-results { left: auto; right: 0; }
+    .bank-statements .manual-bank-fields .journal-lines-table td:last-child { grid-column: 1 / -1; }
+    .bank-statements .manual-bank-fields .journal-lines-table td:last-child::before { display: none; }
+  }
+  @container (max-width: 700px) {
+    .bank-statements :is(.admin-header, .panel-header) { flex-direction: row; text-align: left; }
+    .bank-statements .bank-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bank-statements .statement-bank-row .statement-col-description { grid-column: auto; }
+    .bank-statements .bank-table .statement-col-partner, .bank-statements .bank-table .statement-col-account { grid-column: 1 / -1; }
+    .bank-statements .manual-bank-fields .admin-form { grid-template-columns: minmax(0, 1fr); }
+    .bank-statements .statement-preview-table .partner-search-results { left: 0; right: auto; }
+  }
+  @container (max-width: 510px) {
+    .bank-statements .file-picker-control { flex-wrap: wrap; }
+    .bank-statements .file-picker-field .file-picker-summary { white-space: normal; overflow-wrap: anywhere; }
+    .bank-statements .bank-rule, .bank-statements .bank-import,
+    .bank-statements .bank-filter, .bank-statements .bank-import:has([name="poslovna_jedinica_id"]) { grid-template-columns: minmax(0, 1fr); }
+    .bank-statements .bank-import label:has(textarea),
+    .bank-statements .bank-import:has([name="poslovna_jedinica_id"]) .file-picker-field { grid-column: 1 / -1; }
+    .bank-statements .bank-totals .metric { padding-block: 10px; }
+    .bank-statements .tab-link { padding-inline: 8px; font-size: 12px; }
+    .bank-statements .journal-shortcuts { grid-template-columns: 1fr; }
+  }
+}

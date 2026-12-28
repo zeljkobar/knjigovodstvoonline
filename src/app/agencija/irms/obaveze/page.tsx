@@ -30,22 +30,47 @@ export default async function IrmsDebtsPage({ searchParams }: { searchParams: Pr
   }
   return <div className="admin-stack">
     <header className="admin-header"><div><p className="eyebrow">IRMS</p><h1>Obaveze u stvarnom vremenu</h1><p className="muted-text">{context.firm.naziv} · PIB {context.firm.pib}</p></div></header>
-    <section className="admin-panel admin-stack">
-      <form action="/agencija/irms/obaveze" method="get" className="admin-form" key={`${context.firm.id}:${date}`}>
+    <section className="admin-card">
+      <form action="/agencija/irms/obaveze" method="get" className="admin-form irms-debt-filter"
+        data-irms-filters="" key={`${context.firm.id}:${date}`}>
         <input type="hidden" name="firma_id" value={context.firm.id} />
-        <label><span>Obaveze do</span><input type="date" name="do" defaultValue={date} required /></label>
-        <div className="form-wide"><button className="primary-button" type="submit">Preračunaj</button></div>
+        <label>Obaveze do<input type="date" name="do" defaultValue={date} required /></label>
+        <button className="primary-button" type="submit">Preračunaj <kbd>Enter</kbd></button>
       </form>
-      {error ? <p className="admin-message" role="alert">{error}</p> : null}
-      {result ? <>
-        <p className="muted-text">Preuzeto iz IRMS-a: {new Intl.DateTimeFormat("sr-Latn-ME", { timeZone: "Europe/Podgorica", dateStyle: "short", timeStyle: "medium" }).format(new Date(result.fetchedAt))} · {result.rows.length} šifara prihoda</p>
-        <div className="table-wrap"><table className="admin-table">
-          <thead><tr><th>Šifra prihoda</th><th>Glavno zaduženje</th><th>Knjižene kamate</th><th>Neknjižene kamate</th><th>Ukupno po šifri prihoda</th></tr></thead>
-          <tbody>{result.rows.map(row => <tr key={row.revenueCode}><td>{row.revenueCode}</td><td>{formatIrmsDebt(row.mainDebit)}</td><td>{formatIrmsDebt(row.bookedInterest)}</td><td>{formatIrmsDebt(row.notBookedInterest)}</td><td>{formatIrmsDebt(row.totalPerRevenueCode)}</td></tr>)}</tbody>
-        </table></div>
-        {!result.rows.length ? <p>IRMS nije vratio obaveze za izabrani datum.</p> : null}
-      </> : null}
-      <p className="muted-text">Prikaz je informativan i svaki put se preuzima iz IRMS-a vašim sačuvanim sertifikatom. Ne pokreće plaćanje i ne mijenja knjigovodstvene evidencije.</p>
+      {error && <p className="admin-message" role="alert">{error}</p>}
+      <p className="irms-note">Svaki pregled preuzima stanje iz IRMS-a vašim sertifikatom. Ne pokreće plaćanje i ne mijenja knjigovodstvene evidencije.</p>
     </section>
+    {result && (
+      <section className="admin-card">
+        <div className="card-header">
+          <h2>Obaveze po šifri prihoda <span>{result.rows.length}</span></h2>
+          <span>Preuzeto iz IRMS-a · {new Intl.DateTimeFormat("sr-Latn-ME", {
+            timeZone: "Europe/Podgorica", dateStyle: "short", timeStyle: "medium"
+          }).format(new Date(result.fetchedAt))}</span>
+        </div>
+        <div className="table-wrap" tabIndex={0} role="region" aria-label="Obaveze po šifri prihoda">
+          <table className="admin-table irms-debts">
+            <thead>
+              <tr>
+                <th>Šifra prihoda</th><th>Glavno zaduženje</th><th>Knjižene kamate</th>
+                <th>Neknjižene kamate</th><th>Ukupno po šifri prihoda</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.rows.map(row => (
+                <tr key={row.revenueCode}>
+                  <td>{row.revenueCode}</td>
+                  <td>{formatIrmsDebt(row.mainDebit)}</td>
+                  <td>{formatIrmsDebt(row.bookedInterest)}</td>
+                  <td>{formatIrmsDebt(row.notBookedInterest)}</td>
+                  <td><strong>{formatIrmsDebt(row.totalPerRevenueCode)}</strong></td>
+                </tr>
+              ))}
+              {!result.rows.length && <tr><td colSpan={5}>IRMS nije vratio obaveze za izabrani datum.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
   </div>;
 }

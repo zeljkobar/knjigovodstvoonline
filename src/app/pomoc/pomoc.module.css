@@ -1,1 +1,52 @@
 .page{max-width:1160px;margin:auto;padding:28px 28px 64px}.nav{display:flex;justify-content:space-between;align-items:center;gap:20px;padding-bottom:24px;border-bottom:1px solid var(--border)}.nav a{font-size:14px;color:var(--primary);text-decoration:none;font-weight:700}.hero{padding:48px 0 30px}.hero h1,.readerHeader h1{font-size:clamp(30px,4vw,44px);line-height:1.15}.hero p{margin:12px 0}.hero>span{font-size:14px;color:var(--muted)}.search{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;padding:22px;background:var(--surface);border:1px solid var(--border);border-radius:12px}.search label{display:grid;gap:8px;font-size:14px;font-weight:700;flex:1}.search label:first-child{flex:2;min-width:230px}.search input,.search select{width:100%;height:46px;border:1px solid var(--border);border-radius:6px;background:var(--surface-blue);color:var(--foreground);padding:10px;font:inherit}.search button{min-height:46px}.search>a{padding-bottom:14px;font-size:14px}.results{font-size:14px;margin:20px 0 30px}.section{margin:32px 0}.section h2{font-size:22px;display:flex;align-items:center;gap:10px}.section h2 span{font-size:13px;border-radius:20px;background:var(--primary-soft);color:var(--primary-strong);padding:4px 8px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.card{padding:24px;background:var(--surface);border:1px solid var(--border);border-radius:10px;display:flex;flex-direction:column}.code{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.05em}.card h3{font-size:19px;margin:12px 0 8px}.card h3 a{color:var(--foreground);text-decoration:none}.card h3 a:hover{text-decoration:underline}.card p{font-size:15px;margin:0 0 24px}.actions{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:auto}.actions a{font-size:14px;color:var(--primary)}.actions .read{font-weight:700}.actions a:global(.primary-button){color:var(--on-strong,#fff)}.footer{border-top:1px solid var(--border);padding-top:24px;color:var(--muted);font-size:14px;line-height:1.6}.empty{background:var(--surface);padding:30px;border-radius:12px}.readerHeader{padding:30px 0}.readerHeader p{font-size:16px}.reader{width:100%;height:78vh;min-height:520px;border:1px solid var(--border);border-radius:10px;background:#fff}.page a:focus-visible,.page button:focus-visible,.page input:focus-visible,.page select:focus-visible{outline:3px solid var(--primary);outline-offset:4px}@media(max-width:640px){.page{padding:20px 16px 40px}.nav{align-items:flex-start}.nav a{font-size:12px}.hero{padding-top:30px}.grid{grid-template-columns:1fr}.search{padding:16px}.search label{flex-basis:100%}.card{padding:20px}.reader{min-height:420px}.actions{gap:16px}}
+
+/* Administratorska uputstva u prostoru agencije */
+.agencyGuides .hero { padding: 24px 0 18px; }
+.agencyGuides :is(.hero, .readerHeader) h1 { font-size: clamp(22px, 2.5cqw, 28px); }
+.agencyGuides .card { padding: 17px var(--pad); border-radius: 16px; gap: 7px; border-color: var(--line); color: var(--foreground); text-decoration: none; }
+.agencyGuides .card:hover { border-color: var(--accent); }
+.agencyGuides .card strong { color: var(--accent); font-size: 12px; }
+.agencyGuides .card p { font-size: 13px; color: var(--muted); margin: 0; }
+.agencyGuides .nav a, .agencyGuides .actions a { font-size: 13px; }
+
+/* Zajednička pretraga i čitač korisničkih uputstava */
+@media screen {
+  .help .nav { padding-bottom: 16px; }
+  .help .nav a, .help .actions a { font-size: 13px; font-weight: 600; color: var(--accent); }
+  .help .hero, .help .readerHeader { padding: 24px 0 18px; }
+  .help :is(.readerHeader, .hero) h1 { font-size: clamp(22px, 2.5cqw, 28px); }
+  .help :is(.hero, .readerHeader) p { margin: 6px 0; }
+  .help :is(.hero, .readerHeader) p:global(.eyebrow) {
+    margin-top: 0;
+    font-size: 11px;
+    letter-spacing: .09em;
+    color: var(--muted);
+  }
+  .help .hero > span, .help .results, .help .footer { color: var(--muted); font-size: 12px; }
+  .help :is(.search, .card, .empty) {
+    padding: 17px var(--pad);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 2px 4px rgb(16 37 72 / 3%);
+  }
+  .help .search label { min-width: 0; gap: 5px; }
+  .help .search :is(input, select) { height: 36px; }
+  .help .search button { min-height: 36px; margin: 0; }
+  .help .search > a { padding-block: 8px; font-weight: 600; color: var(--accent); font-size: 13px; }
+  .help .results { margin: 12px 0; }
+  .help .section { margin: 22px 0; }
+  .help .section h2, .help .empty h2 { font-size: 17px; margin-bottom: 12px; }
+  .help .section h2 span { font: 600 12px/1.3 "Inter Variable", sans-serif; color: var(--accent); }
+  .help .card h3 { margin: 6px 0; font-size: 16px; }
+  .help .card p { margin-bottom: 16px; color: var(--muted); font-size: 13px; }
+  .help .card:focus-within, .help .card:hover { border-color: var(--accent); }
+  .help .actions { gap: 8px 16px; }
+  .help .readerHeader .actions { margin-top: 14px; }
+  .help .actions a:global(.primary-button) { color: var(--on-strong); margin-top: 0; }
+  .help .reader { display: block; border-radius: 12px; }
+  @container (max-width: 700px) {
+    .help .search label { flex-basis: 100%; }
+    .help .grid { grid-template-columns: minmax(0, 1fr); }
+    .help .nav a { font-size: 12px; }
+  }
+}

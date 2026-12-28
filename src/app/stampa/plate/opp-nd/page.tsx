@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { PrintButton } from "@/components/PrintButton";
 import { requireAnyRole } from "@/lib/auth";
-import { findMunicipalitySurtax } from "@/lib/municipalities";
 import { hasAllPermissions } from "@/lib/permissions";
 import {
-  buildOppndMonthData,
+  oppndByMunicipality,
   getOppndCalculationsForMonth
 } from "@/lib/payroll-oppnd";
 import { prisma } from "@/lib/prisma";
@@ -14,6 +13,7 @@ type PageProps = {
   searchParams?: Promise<{
     godina?: string;
     mjesec?: string;
+    opstina?: string;
   }>;
 };
 
@@ -159,16 +159,11 @@ export default async function OppndPrintPage({ searchParams }: PageProps) {
     return null;
   }
 
-  const municipality = await findMunicipalitySurtax(
-    firma.opstina ?? firma.grad,
-    new Date(Date.UTC(godina, mjesec, 0))
-  );
-  const report = buildOppndMonthData(
-    godina,
-    mjesec,
-    calculations,
-    municipality ? Number(municipality.stopa) : null
-  );
+  const groups = await oppndByMunicipality(calculations, firma.opstina || firma.grad);
+  const selected = params?.opstina ? groups.find(g => g.place === params.opstina) :
+    groups.length === 1 ? groups[0] : null;
+  if (!selected?.municipality || selected.report.rows[0].stopaPrireza === null) return <p>Izaberite opštinu u pregledu OPP-ND.</p>;
+  const { report } = selected;
   const director = firma.odgovorna_lica[0] ?? null;
   const city = cityName(firma.grad ?? firma.opstina);
   const phone = director?.telefon ?? firma.telefon ?? "";
@@ -187,7 +182,7 @@ export default async function OppndPrintPage({ searchParams }: PageProps) {
       </div>
 
       <section className="oppnd-document">
-        <div className="oppnd-form-code">Obrazac OPP-ND</div>
+        <div className="oppnd-form-code">{selected.place} · Obrazac OPP-ND</div>
 
         <h1>
           MJESEČNA PRIJAVA ZA OBRAČUN PRIREZA POREZU NA DOHODAK FIZIČKIH LICA
@@ -279,7 +274,7 @@ export default async function OppndPrintPage({ searchParams }: PageProps) {
               <th>
                 Stopa prireza
                 <br />
-                {city}
+                {selected.place}
               </th>
               <th>IZNOS PRIREZA</th>
             </tr>

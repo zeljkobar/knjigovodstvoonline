@@ -614,11 +614,6 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
         </section>
       ) : null}
 
-      {!activeSection ? (
-        <section className="admin-panel payroll-settings-placeholder">
-          <p className="empty-state">Izaberite jednu grupu podešavanja iznad.</p>
-        </section>
-      ) : null}
     </div>
   );
 }

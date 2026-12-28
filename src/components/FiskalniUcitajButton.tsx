@@ -1,5 +1,7 @@
 "use client";
 
+import { shortcutBlocked } from "@/lib/entry-shortcuts";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 
 type Status = "idle" | "loading" | "ok" | "error";
@@ -99,7 +101,7 @@ export function FiskalniUcitajButton({ formId }: { formId: string }) {
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "F8" && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+      if (e.key === "F8" && !shortcutBlocked(e)) {
         e.preventDefault();
         ucitajRef.current();
       }

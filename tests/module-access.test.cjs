@@ -39,3 +39,12 @@ test("Nalozi su uslov knjiženja, PDV zavisi od oba smjera knjiga", () => {
   assert.equal(pathRestriction("/klijent/dokumentacija", ["PORTAL"]), "PORTAL");
   assert.equal(pathRestriction("/agencija/plate/kopiranje", ["PLATE"]), undefined);
 });
+
+test("Agencijske fakture ostaju dostupne bez modula Robno", () => {
+  for (const path of ["nova-izlazna-faktura", "izlazne-fakture", "izlazne-fakture/id"]) {
+    assert.equal(pathRestriction("/agencija/robno/" + path, ["ROBNO"]), undefined);
+  }
+  for (const path of ["magacini", "zalihe", "izlazne-fakture/id/storno"]) {
+    assert.equal(pathRestriction("/agencija/robno/" + path, ["ROBNO"]), "ROBNO");
+  }
+});

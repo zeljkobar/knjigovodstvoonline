@@ -3,6 +3,8 @@ import { serviceNames } from "./subscription-catalog";
 import { periodState } from "./subscription-policy";
 
 export const automations = ["SEP_NOCNI", "AUTO_IZVODI", "AUTO_DOKUMENTACIJA", "ONEDRIVE"] as const;
+export const quotaFull = "Popunjena je kvota automatizacije.";
+export const quotaMissing = "Nema važećih mjesta za ovu automatizaciju.";
 export type Automation = typeof automations[number];
 export const extraService = (code: Automation) => "DODATNO_" + code;
 export const extraNames: Record<string, string> = Object.fromEntries(automations.map(code =>
@@ -39,8 +41,8 @@ export function automationQuota(code: Automation, items: readonly Grant[], seats
   function reason(id: string) {
     if (used.has(id) || specific.get(id)) return null;
     if (specific.has(id)) return "Usluga je isključena za firmu.";
-    if (limit === 0) return "Nema važećih mjesta za ovu automatizaciju.";
-    return limit !== null && shared.length >= limit ? "Popunjena je kvota automatizacije." : null;
+    if (limit === 0) return quotaMissing;
+    return limit !== null && shared.length >= limit ? quotaFull : null;
   }
   return { included, extra, limit, dedicated, total: add(limit, dedicated.length),
     sharedUsed, sharedSelected: shared.length, selected, used, reason };

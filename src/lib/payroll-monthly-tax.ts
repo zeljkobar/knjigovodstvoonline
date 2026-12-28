@@ -1,3 +1,4 @@
+import { normalizeMunicipality, savedMunicipality } from './municipalities';
 import type { Prisma } from "@prisma/client";
 import type { PayrollLineResult, PayrollTaxHistory } from "./payroll";
 
@@ -17,19 +18,31 @@ export function progressivePayrollLine(line: HistoryLine) {
 export function payrollHistoryKey(lines: HistoryLine[], workerId: string) {
   return JSON.stringify(lines.filter(line => line.radnik_id === workerId)
     .sort((a, b) => a.id.localeCompare(b.id))
-    .map(line => [line.id, line.oporezivi_bruto_cent, line.porez_cent, line.prirez_cent, progressivePayrollLine(line)]));
+    .map(line => [line.id, line.oporezivi_bruto_cent, line.porez_cent, line.prirez_cent, savedMunicipality(line.detalji), progressivePayrollLine(line)]));
 }
 
-export function payrollTaxHistory(lines: HistoryLine[], workerId: string): PayrollTaxHistory {
-  return lines.filter(line => line.radnik_id === workerId && progressivePayrollLine(line))
-    .reduce((sum, line) => ({baseCents: sum.baseCents + line.oporezivi_bruto_cent,
-      taxCents: sum.taxCents + line.porez_cent, surtaxCents: sum.surtaxCents + line.prirez_cent}),
-    {baseCents: 0, taxCents: 0, surtaxCents: 0});
+export function payrollTaxHistory(lines: HistoryLine[], workerId: string, municipality?: string | null): PayrollTaxHistory {
+  const relevant = lines.filter(line => line.radnik_id === workerId && progressivePayrollLine(line));
+  const history: PayrollTaxHistory = relevant.reduce((sum,line) => ({
+    baseCents: sum.baseCents + line.oporezivi_bruto_cent,
+    taxCents: sum.taxCents + line.porez_cent,
+    surtaxCents: sum.surtaxCents + line.prirez_cent
+  }), {baseCents: 0, taxCents: 0, surtaxCents: 0});
+  if (municipality) {
+    const local = relevant.filter(line => {
+      const place = savedMunicipality(line.detalji);
+      return !place || normalizeMunicipality(place) === normalizeMunicipality(municipality);
+    });
+    history.localTaxCents = local.reduce((sum, line) => sum + line.porez_cent, 0);
+    history.surtaxCents = local.reduce((sum, line) => sum + line.prirez_cent, 0);
+  }
+  return history;
 }
 
 export function appendPayrollTax(history: PayrollTaxHistory, line: PayrollLineResult) {
   if (line.details.monthlyProgressiveTax) {
     history.baseCents += line.taxableGrossCents;
+    if (history.localTaxCents !== undefined) history.localTaxCents += line.personalIncomeTaxCents;
     history.taxCents += line.personalIncomeTaxCents;
     history.surtaxCents += line.surtaxCents;
   }

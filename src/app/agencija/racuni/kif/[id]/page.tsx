@@ -558,90 +558,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
 
       {message ? <p className="admin-message">{message}</p> : null}
 
-      <section className="admin-panel">
-        <div className="panel-header">
-          <div>
-            <h3>Knjiženje KIF-a</h3>
-            <span>
-              {journalId
-                ? `${unpostedCount} računa čeka dodavanje na postojeći nalog`
-                : `${unpostedCount} računa čeka knjiženje`}
-            </span>
-          </div>
-          <div className="button-row">
-            <span className={postingStatusClass(postingLabel)}>{postingLabel}</span>
-            {journalId ? (
-              <Link className="secondary-button" href={`/agencija/nalozi/${journalId}`}>
-                Vidi nalog
-              </Link>
-            ) : null}
-            {unpostedCount > 0 && !isPdvLocked ? (
-              <form action={postInvoiceBook}>
-                <input type="hidden" name="dokument_tip" value="KIF" />
-                <input type="hidden" name="book_id" value={kifBook.id} />
-                <input type="hidden" name="return_to" value={`/agencija/racuni/kif/${kifBook.id}`} />
-                <button className="primary-button" type="submit">
-                  {journalId ? "Dodaj na nalog" : "Proknjiži KIF"}
-                </button>
-              </form>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      <section className="admin-panel">
-        <div className="panel-header">
-          <div>
-            <h3>Preuzmi fiskalizovane račune</h3>
-            <span>{pendingFiscalInvoices.length
-              ? `${pendingFiscalInvoices.length} fiskalizovanih računa čeka prenos u ovu KIF knjigu`
-              : "Nema fiskalizovanih računa koji čekaju KIF za ovaj mjesec"}</span>
-          </div>
-        </div>
-        {pendingFiscalInvoices.length ? (
-          <form action={importFiscalInvoicesToKif}>
-            <input type="hidden" name="kif_book_id" value={kifBook.id} />
-            <div className="table-wrap"><table>
-              <thead><tr><th>Preuzmi</th><th>Račun / datum</th><th>Kupac</th><th>Osnovica</th><th>PDV</th><th>Ukupno</th><th>Fiskalizacija</th></tr></thead>
-              <tbody>{pendingFiscalInvoices.map((invoice) => (
-                <tr key={invoice.id}>
-                  <td><input aria-label={`Preuzmi ${invoice.broj_racuna}`} defaultChecked disabled={isLocked}
-                    name="fiscal_invoice_id" type="checkbox" value={invoice.id} /></td>
-                  <td><strong>{invoice.broj_racuna}</strong><small>{displayDate(invoice.datum_racuna)}</small></td>
-                  <td>{invoice.kupac.naziv}<small>{invoice.kupac.pib ?? ""}</small></td>
-                  <td>{decimalText(invoice.ukupno_osnovica)}</td>
-                  <td>{decimalText(invoice.ukupno_izlazni_pdv)}</td>
-                  <td>{decimalText(invoice.ukupno_sa_pdv)}</td>
-                  <td><span className="status-pill status-pill--success">Fiskalizovan</span><small>{invoice.jikr ? `JIKR: ${invoice.jikr}` : "JIKR sačuvan u izvoru"}</small></td>
-                </tr>
-              ))}</tbody>
-            </table></div>
-            <div className="form-actions"><button className="primary-button" disabled={isLocked} type="submit">Preuzmi označene u KIF</button></div>
-          </form>
-        ) : (
-          <p className="empty-state">Ovdje će se automatski pojaviti izlazni računi čim ih vlasnik firme ili njegova agencija uspješno fiskalizuju.</p>
-        )}
-      </section>
-
       {isPdvLocked ? <p className="admin-message">PDV period je zaključan. Za dodavanje računa prvo ga otključajte.</p> : null}
-
-      <section className="metric-grid">
-        <div className="metric">
-          <span>Zapisa</span>
-          <strong>{kifBook.entries.length}</strong>
-          <small>{postingLabel}</small>
-        </div>
-        <div className="metric">
-          <span>Osnovica</span>
-          <strong>{decimalText(totals.base)}</strong>
-          <small>zbir poreskih osnovica</small>
-        </div>
-        <div className="metric">
-          <span>PDV / Ukupno</span>
-          <strong>{decimalText(totals.vat)} / {decimalText(totals.gross)}</strong>
-          <small>izlazni PDV i bruto iznos</small>
-        </div>
-      </section>
 
       <section className="admin-form-section">
         <div className="panel-header">
@@ -903,6 +820,89 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
         )}
       </section>
 
+      <section className="metric-grid">
+        <div className="metric">
+          <span>Zapisa</span>
+          <strong>{kifBook.entries.length}</strong>
+          <small>{postingLabel}</small>
+        </div>
+        <div className="metric">
+          <span>Osnovica</span>
+          <strong>{decimalText(totals.base)}</strong>
+          <small>zbir poreskih osnovica</small>
+        </div>
+        <div className="metric">
+          <span>PDV / Ukupno</span>
+          <strong>{decimalText(totals.vat)} / {decimalText(totals.gross)}</strong>
+          <small>izlazni PDV i bruto iznos</small>
+        </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="panel-header">
+          <div>
+            <h3>Knjiženje KIF-a</h3>
+            <span>
+              {journalId
+                ? `${unpostedCount} računa čeka dodavanje na postojeći nalog`
+                : `${unpostedCount} računa čeka knjiženje`}
+            </span>
+          </div>
+          <div className="button-row">
+            <span className={postingStatusClass(postingLabel)}>{postingLabel}</span>
+            {journalId ? (
+              <Link className="secondary-button" href={`/agencija/nalozi/${journalId}`}>
+                Vidi nalog
+              </Link>
+            ) : null}
+            {unpostedCount > 0 && !isPdvLocked ? (
+              <form action={postInvoiceBook}>
+                <input type="hidden" name="dokument_tip" value="KIF" />
+                <input type="hidden" name="book_id" value={kifBook.id} />
+                <input type="hidden" name="return_to" value={`/agencija/racuni/kif/${kifBook.id}`} />
+                <button className="primary-button" type="submit">
+                  {journalId ? "Dodaj na nalog" : "Proknjiži KIF"}
+                </button>
+              </form>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="panel-header">
+          <div>
+            <h3>Preuzmi fiskalizovane račune</h3>
+            <span>{pendingFiscalInvoices.length
+              ? `${pendingFiscalInvoices.length} fiskalizovanih računa čeka prenos u ovu KIF knjigu`
+              : "Nema fiskalizovanih računa koji čekaju KIF za ovaj mjesec"}</span>
+          </div>
+        </div>
+        {pendingFiscalInvoices.length ? (
+          <form action={importFiscalInvoicesToKif}>
+            <input type="hidden" name="kif_book_id" value={kifBook.id} />
+            <div className="table-wrap"><table>
+              <thead><tr><th>Preuzmi</th><th>Račun / datum</th><th>Kupac</th><th className="amount">Osnovica</th><th className="amount">PDV</th><th className="amount">Ukupno</th><th>Fiskalizacija</th></tr></thead>
+              <tbody>{pendingFiscalInvoices.map((invoice) => (
+                <tr key={invoice.id}>
+                  <td data-label="Preuzmi"><input aria-label={`Preuzmi ${invoice.broj_racuna}`} defaultChecked disabled={isLocked}
+                    name="fiscal_invoice_id" type="checkbox" value={invoice.id} /></td>
+                  <td data-label="Račun / datum"><strong>{invoice.broj_racuna}</strong><small>{displayDate(invoice.datum_racuna)}</small></td>
+                  <td data-label="Kupac">{invoice.kupac.naziv}<small>{invoice.kupac.pib ?? ""}</small></td>
+                  <td className="amount" data-label="Osnovica">{decimalText(invoice.ukupno_osnovica)}</td>
+                  <td className="amount" data-label="PDV">{decimalText(invoice.ukupno_izlazni_pdv)}</td>
+                  <td className="amount" data-label="Ukupno">{decimalText(invoice.ukupno_sa_pdv)}</td>
+                  <td data-label="Fiskalizacija"><span className="status-pill status-pill--success">Fiskalizovan</span><small>{invoice.jikr ? `JIKR: ${invoice.jikr}` : "JIKR sačuvan u izvoru"}</small></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+            <div className="form-actions"><button className="primary-button" disabled={isLocked} type="submit">Preuzmi označene u KIF</button></div>
+          </form>
+        ) : (
+          <p className="empty-state">Ovdje će se automatski pojaviti izlazni računi čim ih vlasnik firme ili njegova agencija uspješno fiskalizuju.</p>
+        )}
+      </section>
+
       <section className="admin-panel">
         <div className="panel-header">
           <h3>Zapisi u KIF knjizi</h3>
@@ -918,9 +918,9 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
                 <th>Tip prometa</th>
                 <th>Konto prihoda</th>
                 <th>Datum</th>
-                <th>Osnovica</th>
-                <th>PDV</th>
-                <th>Ukupno</th>
+                <th className="amount">Osnovica</th>
+                <th className="amount">PDV</th>
+                <th className="amount">Ukupno</th>
                 <th>Razrada</th>
                 <th>Status</th>
                 <th>Akcija</th>
@@ -934,10 +934,10 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
               ) : (
                 kifBook.entries.map((entry) => (
                   <tr key={entry.id}>
-                    <td>
+                    <td data-label="KIF broj">
                       <strong>{entry.internal_kif_number}</strong>
                     </td>
-                    <td>
+                    <td data-label="Kupac">
                       {entry.entry_kind === kifEntryKinds.pazar
                         ? "Krajnji potrošači – pazar"
                         : entry.kupac.naziv}
@@ -947,7 +947,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
                           : entry.kupac.pib ?? "-"}
                       </small>
                     </td>
-                    <td>
+                    <td data-label="Račun">
                       {entry.entry_kind === kifEntryKinds.pazar
                         ? entry.pazar_report_number ?? entry.customer_invoice_number
                         : normalizeFiscalInvoiceNumber(entry.customer_invoice_number)}
@@ -966,23 +966,23 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
                         </small>
                       ) : null}
                     </td>
-                    <td>
+                    <td data-label="Tip prometa">
                       {entry.entry_kind === kifEntryKinds.pazar
                         ? "Pazar"
                         : vatTransactionLabels[
                             entry.vat_transaction_type as keyof typeof vatTransactionLabels
                           ] ?? entry.vat_transaction_type}
                     </td>
-                    <td>
+                    <td data-label="Konto prihoda">
                       {entry.revenue_account
                         ? `${entry.revenue_account.sifra} - ${entry.revenue_account.naziv}`
                         : "Iz šeme"}
                     </td>
-                    <td>{displayDate(entry.invoice_date)}</td>
-                    <td>{decimalText(entry.total_base)}</td>
-                    <td>{decimalText(entry.total_output_vat)}</td>
-                    <td>{decimalText(entry.total_gross)}</td>
-                    <td>
+                    <td data-label="Datum">{displayDate(entry.invoice_date)}</td>
+                    <td className="amount" data-label="Osnovica">{decimalText(entry.total_base)}</td>
+                    <td className="amount" data-label="PDV">{decimalText(entry.total_output_vat)}</td>
+                    <td className="amount" data-label="Ukupno">{decimalText(entry.total_gross)}</td>
+                    <td data-label="Razrada">
                       {entry.tax_lines.map((line) => (
                         <small key={line.id}>
                           {decimalText(line.vat_rate_percent)}%: {decimalText(line.tax_base)} +{" "}
@@ -998,7 +998,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
                           ))
                         : null}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span
                         className={
                           invoiceEntryPostingLabel(entry, journalStatusesById) === "Knjiženo"
@@ -1009,7 +1009,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
                         {invoiceEntryPostingLabel(entry, journalStatusesById)}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Akcija">
                       {entry.posting_status === "UNPOSTED" &&
                       !isLocked &&
                       !entry.fiskalni_izlazni_racun &&

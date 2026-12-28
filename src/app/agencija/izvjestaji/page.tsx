@@ -14,11 +14,13 @@ type IzvjestajiPageProps = {
 
 export default function IzvjestajiPage({ searchParams }: IzvjestajiPageProps) {
   return (
-    <BrutoBilansView
-      accountCardPath="/agencija/izvjestaji/kartice-konta"
-      basePath="/agencija/izvjestaji"
-      permissionModules={["izvjestaji", "nalozi"]}
-      searchParams={searchParams}
-    />
+    <div className="journals">
+      <BrutoBilansView
+        accountCardPath="/agencija/izvjestaji/kartice-konta"
+        basePath="/agencija/izvjestaji"
+        permissionModules={["izvjestaji", "nalozi"]}
+        searchParams={searchParams}
+      />
+    </div>
   );
 }

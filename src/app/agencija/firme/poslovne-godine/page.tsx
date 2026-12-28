@@ -1,7 +1,9 @@
+import { PanelTitle } from "../PanelTitle";
 import Link from "next/link";
 import { createBusinessYear, toggleBusinessYear } from "../../actions";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readWorkContext } from "@/lib/work-context";
 
 type PoslovneGodinePageProps = {
   searchParams?: Promise<{
@@ -11,9 +13,9 @@ type PoslovneGodinePageProps = {
 
 const poruke: Record<string, string> = {
   godina_kreirana: "Poslovna godina je otvorena.",
-  godina_postoji: "Ova poslovna godina vec postoji.",
-  godina_greska: "Poslovna godina nije sacuvana.",
-  godina_zakljucena: "Poslovna godina je zakljucena.",
+  godina_postoji: "Ova poslovna godina već postoji.",
+  godina_greska: "Poslovna godina nije sačuvana.",
+  godina_zakljucena: "Poslovna godina je zaključena.",
   godina_otvorena: "Poslovna godina je ponovo otvorena."
 };
 
@@ -26,6 +28,7 @@ export default async function PoslovneGodinePage({
 }: PoslovneGodinePageProps) {
   const user = await requireRole("admin_agencije");
   const params = await searchParams;
+  const { firmaId } = await readWorkContext();
   const message = params?.poruka ? poruke[params.poruka] : null;
   const currentYear = new Date().getFullYear();
   const canManage = user.rola === "admin_agencije";
@@ -83,7 +86,7 @@ export default async function PoslovneGodinePage({
     <div className="admin-stack">
       <header className="admin-header">
         <div>
-          <h2>Poslovne godine</h2>
+          <h1>Poslovne godine</h1>
         </div>
       </header>
 
@@ -91,8 +94,8 @@ export default async function PoslovneGodinePage({
 
       {canManage ? (
         <section className="admin-form-section">
-          <h3>Otvori poslovnu godinu</h3>
-          <form className="admin-form" action={createBusinessYear}>
+          <PanelTitle icon="calendar">Otvori poslovnu godinu</PanelTitle>
+          <form className="admin-form year-form" action={createBusinessYear} key={firmaId}>
             <input
               name="return_to"
               type="hidden"
@@ -100,7 +103,7 @@ export default async function PoslovneGodinePage({
             />
             <label>
               <span>Firma</span>
-              <select name="firma_id" required>
+              <select name="firma_id" required defaultValue={firmaId ?? ""}>
                 <option value="">Izaberite firmu</option>
                 {firme.map((firma) => (
                   <option key={firma.id} value={firma.id}>
@@ -128,7 +131,7 @@ export default async function PoslovneGodinePage({
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Pregled poslovnih godina</h3>
+          <PanelTitle icon="list">Pregled poslovnih godina</PanelTitle>
           <span>{godine.length} ukupno</span>
         </div>
 
@@ -151,21 +154,21 @@ export default async function PoslovneGodinePage({
               ) : (
                 godine.map((godina) => (
                   <tr key={godina.id}>
-                    <td>
+                    <td data-label="Firma">
                       <Link className="inline-link" href={`/agencija/firme/${godina.firma.id}`}>
                         {godina.firma.naziv}
                       </Link>
                       <small>{godina.firma.pib ?? "Bez PIB-a"}</small>
                     </td>
-                    <td>
+                    <td data-label="Godina">
                       <strong>{godina.godina}</strong>
                     </td>
-                    <td>
+                    <td data-label="Period">
                       {formatDate(godina.datum_od)} - {formatDate(godina.datum_do)}
                     </td>
-                    <td>{godina.zakljucena ? "Zakljucena" : "Otvorena"}</td>
+                    <td data-label="Status"><span className="firm-state" data-active={!godina.zakljucena}>{godina.zakljucena ? "Zaključena" : "Otvorena"}</span></td>
                     {canManage ? (
-                      <td>
+                      <td data-label="Akcija">
                         <form action={toggleBusinessYear}>
                           <input name="return_to" type="hidden" value="/agencija/firme/poslovne-godine" />
                           <input name="firma_id" type="hidden" value={godina.firma.id} />
@@ -176,7 +179,7 @@ export default async function PoslovneGodinePage({
                             value={String(!godina.zakljucena)}
                           />
                           <button className="table-button" type="submit">
-                            {godina.zakljucena ? "Otkljucaj" : "Zakljucaj"}
+                            {godina.zakljucena ? "Otključaj" : "Zaključaj"}
                           </button>
                         </form>
                       </td>

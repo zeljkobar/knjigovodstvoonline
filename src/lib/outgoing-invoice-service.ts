@@ -20,6 +20,7 @@ import {
   scaledToDecimal
 } from "@/lib/inventory-calculation";
 import {
+  isOrdinaryInvoice,
   calculateOutgoingInvoiceLine,
   outgoingInvoiceFiscalModes
 } from "@/lib/outgoing-invoice";
@@ -40,6 +41,7 @@ export type OutgoingInvoicePartnerAccess = "AGENCY" | "DIRECT";
 export type OutgoingInvoiceServiceOptions = {
   accountingMode: OutgoingInvoiceAccountingMode;
   partnerAccess: OutgoingInvoicePartnerAccess;
+  ordinaryDraftOnly?: boolean;
 };
 
 export type OutgoingInvoiceMutationResult = {
@@ -70,6 +72,7 @@ export type OutgoingInvoiceServiceErrorCode =
   | "pretplata"
   | "office_licenca"
   | "avans"
+  | "prava"
   | "artikal"
   | "datum"
   | "fiskalizacija_nije_podesena"
@@ -174,6 +177,26 @@ function editableInvoiceScope(context: OutgoingInvoiceServiceContext) {
     status: "DRAFT",
     fiscal_status: { in: ["DRAFT", "NOT_REQUIRED"] }
   };
+}
+
+async function requireDraftAccess(
+  tx: Prisma.TransactionClient,
+  context: OutgoingInvoiceServiceContext,
+  options: OutgoingInvoiceServiceOptions,
+  invoice: { vrsta_racuna: string; avansni_racun_id: string | null; fiskalizacija_rezim: string }
+) {
+  const mode = invoice.fiskalizacija_rezim;
+  if (options.partnerAccess === "AGENCY" && options.accountingMode === "CONFIGURED" &&
+      isOrdinaryInvoice(invoice) && !await accountingPaused(tx, context.agencijaId)) return;
+  if (options.ordinaryDraftOnly) throw new OutgoingInvoiceServiceError("prava");
+  if (mode === outgoingInvoiceFiscalModes.summa) {
+    if (!await canStartSale(tx, context, { modul: "fiskalizacija" })) {
+      throw new OutgoingInvoiceServiceError("office_licenca");
+    }
+  } else if (options.partnerAccess !== "AGENCY" || await accountingPaused(tx, context.agencijaId) ||
+             !await draftAllowed(tx, context, mode)) {
+    throw new OutgoingInvoiceServiceError("pretplata");
+  }
 }
 
 function partnerScope(
@@ -455,8 +478,7 @@ export async function createOutgoingInvoiceDraft(input: {
   const idempotencyKey = `website:invoice:${context.firmaId}:${submissionId}`;
   const mode = options.accountingMode === "FISCAL_ONLY"
     ? outgoingInvoiceFiscalModes.summa
-    : firma.fiscalCompanyLink?.fiscal_api_company_id &&
-        !firma.fiscalCompanyLink.is_suspended
+    : firma.fiscalCompanyLink?.fiscal_api_company_id
       ? outgoingInvoiceFiscalModes.summa
       : outgoingInvoiceFiscalModes.externalOrNone;
 
@@ -472,12 +494,9 @@ export async function createOutgoingInvoiceDraft(input: {
       select: { id: true }
     });
     if (duplicate) return { invoice: duplicate, existing: true as const };
-    if (mode !== outgoingInvoiceFiscalModes.summa && (!await draftAllowed(tx, context, mode) || await accountingPaused(tx, context.agencijaId))) {
-      throw new OutgoingInvoiceServiceError("pretplata");
-    }
-    if (mode === outgoingInvoiceFiscalModes.summa && !await canStartSale(tx, context, { modul: "fiskalizacija" })) {
-      throw new OutgoingInvoiceServiceError("office_licenca");
-    }
+    await requireDraftAccess(tx, context, options, {
+      vrsta_racuna: isAdvance ? "ADVANCE" : "NORMAL", avansni_racun_id: advanceId, fiskalizacija_rezim: mode
+    });
 
     await tx.$executeRaw(
       Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`${context.firmaId}:${year.id}:sales`}))`
@@ -577,10 +596,10 @@ export async function saveOutgoingInvoiceDraft(input: {
   const { firma } = await loadFirmAndYear(context);
   const invoice = await prisma.fiskalniIzlazniRacun.findFirst({
     where: { id: invoiceId, ...editableInvoiceScope(context) },
-    select: { id: true, datum_racuna: true }
+    select: { id: true, datum_racuna: true, datum_prometa: true }
   });
   if (!invoice) throw new OutgoingInvoiceServiceError("nije_nacrt");
-  await ensurePdvPeriodOpen(context, [invoice.datum_racuna]);
+  await ensurePdvPeriodOpen(context, [invoice.datum_racuna, invoice.datum_prometa]);
 
   const requestedIds = [...new Set(clean.map((line) => line.itemId!))];
   const items = await prisma.artikal.findMany({
@@ -652,12 +671,10 @@ export async function saveOutgoingInvoiceDraft(input: {
     await lockInvoice(tx, invoiceId);
     const current = await tx.fiskalniIzlazniRacun.findFirst({
       where: { id: invoiceId, ...editableInvoiceScope(context) },
-      select: { id: true, fiskalizacija_rezim: true }
+      select: { vrsta_racuna: true, avansni_racun_id: true, fiskalizacija_rezim: true }
     });
     if (!current) throw new OutgoingInvoiceServiceError("nije_nacrt");
-    if (!await draftAllowed(tx, context, current.fiskalizacija_rezim)) {
-      throw new OutgoingInvoiceServiceError(current.fiskalizacija_rezim === "SUMMA" ? "office_licenca" : "pretplata");
-    }
+    await requireDraftAccess(tx, context, input.options, current);
     await tx.stavkaIzlazneFakture.deleteMany({
       where: { izlazna_faktura_id: invoiceId }
     });
@@ -728,7 +745,7 @@ export async function updateOutgoingInvoiceDraftHeader(input: {
   ) {
     throw new OutgoingInvoiceServiceError("datum");
   }
-  await ensurePdvPeriodOpen(context, [current.datum_racuna, invoiceDate]);
+  await ensurePdvPeriodOpen(context, [current.datum_racuna, current.datum_prometa, invoiceDate, supplyDate]);
 
   const warehouseId = formData.has("magacin_id")
     ? text(formData, "magacin_id") || null
@@ -771,12 +788,10 @@ export async function updateOutgoingInvoiceDraftHeader(input: {
     await lockInvoice(tx, invoiceId);
     const editable = await tx.fiskalniIzlazniRacun.findFirst({
       where: { id: invoiceId, ...editableInvoiceScope(context) },
-      select: { id: true, fiskalizacija_rezim: true }
+      select: { vrsta_racuna: true, avansni_racun_id: true, fiskalizacija_rezim: true }
     });
     if (!editable) throw new OutgoingInvoiceServiceError("nije_nacrt");
-    if (!await draftAllowed(tx, context, editable.fiskalizacija_rezim)) {
-      throw new OutgoingInvoiceServiceError(editable.fiskalizacija_rezim === "SUMMA" ? "office_licenca" : "pretplata");
-    }
+    await requireDraftAccess(tx, context, input.options, editable);
     await tx.fiskalniIzlazniRacun.update({
       where: { id: invoiceId },
       data: {
@@ -875,7 +890,7 @@ async function preflightOutgoingInvoice(input: {
   ) {
     throw new OutgoingInvoiceServiceError("placanje");
   }
-  await ensurePdvPeriodOpen(context, [invoice.datum_racuna]);
+  await ensurePdvPeriodOpen(context, [invoice.datum_racuna, invoice.datum_prometa]);
 
   if (invoice.vrsta_racuna === "ADVANCE") {
     if (!(invoice.kupac.pib || invoice.kupac.pdv_broj || invoice.kupac.foreign_tax_number) || invoice.nacin_placanja !== "BANK_TRANSFER") throw new OutgoingInvoiceServiceError("avans");

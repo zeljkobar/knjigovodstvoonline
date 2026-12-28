@@ -37,7 +37,7 @@ export default async function ReportsPayrollPage() {
   const context = await getPlateContext("view");
 
   if (!context.firma || !context.godina) {
-    return <MissingPlateContext title="Plate izvještaji" />;
+    return <MissingPlateContext title="Izvještaji o platama" />;
   }
 
   if (!context.allowed) {
@@ -67,22 +67,22 @@ export default async function ReportsPayrollPage() {
       <header className="admin-header">
         <div>
           <p className="eyebrow">Izvještaji / Plate</p>
-          <h2>Plate izvještaji</h2>
+          <h2>Izvještaji o platama</h2>
           <p>
-            {context.firma.naziv} / {context.godina.godina}
+            {context.firma.naziv} · {context.godina.godina}
           </p>
         </div>
       </header>
 
-      <section className="payroll-forms-grid">
+      <section className="report-links">
         {payrollReports.map((report) => (
-          <Link className="payroll-form-card" href={report.href} key={report.href}>
+          <Link className="admin-card" href={report.href} key={report.href}>
             <span>{report.code}</span>
             <div>
               <h3>{report.title}</h3>
               <p>{report.description}</p>
             </div>
-            <strong>Otvori izvještaj →</strong>
+            <span aria-hidden="true">›</span>
           </Link>
         ))}
       </section>

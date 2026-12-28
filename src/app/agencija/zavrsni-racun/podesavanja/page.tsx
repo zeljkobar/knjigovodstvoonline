@@ -45,7 +45,7 @@ export default async function ZavrsniRacunPodesavanjaPage({ searchParams }: Page
       </header>
 
       <div className="tabs-row">
-        <Link className="tab-link active" href="/agencija/zavrsni-racun/podesavanja">
+        <Link className="tab-link active" aria-current="page" href="/agencija/zavrsni-racun/podesavanja">
           Bilans uspjeha
         </Link>
         <Link className="tab-link" href="/agencija/zavrsni-racun/podesavanja/bilans-stanja">
@@ -73,7 +73,8 @@ export default async function ZavrsniRacunPodesavanjaPage({ searchParams }: Page
             </span>
           </div>
         </div>
-        <form action={saveIncomeStatementSettings}>
+        <form data-final-editor="" action={saveIncomeStatementSettings}>
+          <p className="final-keys"><kbd>Enter</kbd> Sljedeće polje</p>
           <div className="table-wrap">
             <table className="admin-table income-settings-table">
               <thead>
@@ -105,19 +106,19 @@ export default async function ZavrsniRacunPodesavanjaPage({ searchParams }: Page
                     <td>{row.aop}</td>
                     <td>{row.pozicija}</td>
                     <td>
-                      <input name="uslov" defaultValue={row.uslov ?? ""} />
+                      <input name="uslov" aria-label={`Opis konta · red ${row.rbr}`} defaultValue={row.uslov ?? ""} />
                     </td>
                     <td>
-                      <input name="konto" defaultValue={row.konto ?? ""} />
+                      <input name="konto" aria-label={`Konta · red ${row.rbr}`} defaultValue={row.konto ?? ""} />
                     </td>
                     <td>
-                      <input name="preskoci_konta" defaultValue={row.preskoci_konta ?? ""} />
+                      <input name="preskoci_konta" aria-label={`Preskoči · red ${row.rbr}`} defaultValue={row.preskoci_konta ?? ""} />
                     </td>
                     <td>
-                      <input name="formula" defaultValue={row.formula ?? ""} />
+                      <input name="formula" aria-label={`Formula · red ${row.rbr}`} defaultValue={row.formula ?? ""} />
                     </td>
                     <td>
-                      <select name="znak" defaultValue={String(row.znak)}>
+                      <select name="znak" aria-label={`Znak · red ${row.rbr}`} defaultValue={String(row.znak)}>
                         <option value="1">Duguje (+)</option>
                         <option value="-1">Potražuje (+)</option>
                       </select>

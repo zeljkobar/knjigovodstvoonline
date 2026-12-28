@@ -208,7 +208,7 @@ export const subNavigation: Record<string, SubNavigationItem[]> = {
     { href: "/agencija/nalozi", label: "Pregled naloga" },
     { href: "/agencija/nalozi/dnevnik-knjizenja", label: "Dnevnik knjiženja" },
     { href: "/agencija/nalozi/novi", label: "Novi nalog" },
-    { href: "/agencija/nalozi/nacrti", label: "Nacrti" },
+    { href: "/agencija/nalozi?status=DRAFT", label: "Nacrti" },
     { href: "/agencija/nalozi/zamjena-konta", label: "Zamjena konta", permissions: [{ modul: "nalozi", akcija: "view" }, { modul: "nalozi", akcija: "update" }, { modul: "nalozi", akcija: "post" }] },
     { href: "/agencija/nalozi/vrste", label: "Vrste naloga", roles: adminOnly },
     { href: "/agencija/nalozi/pocetno-stanje", label: "Početno stanje" },
@@ -310,6 +310,7 @@ export const subNavigation: Record<string, SubNavigationItem[]> = {
     { href: "/agencija/plate", label: "Zaposleni" },
     { href: "/agencija/plate/ugovori", label: "Ugovori o radu" },
     { href: "/agencija/plate/obracun", label: "Obračun plata" },
+    { href: "/agencija/plate/kalkulator", label: "Kalkulator zarada" },
     {
       href: "/agencija/plate/obrasci",
       label: "Obrasci",
@@ -426,7 +427,23 @@ export function getAgencyNavigation(
     ? { ...item, label: item.label + " · pregled" } : item);
 }
 
+// Resolve auxiliary routes to a visible parent before highlighting either menu.
+export function agencyMenuPath(pathname: string, params: Pick<URLSearchParams, "get">) {
+  if (pathname === "/agencija/bilansi") return "/agencija/nalozi/bruto-bilans";
+  if (pathname === "/agencija/racuni/fiskalni-portali") return "/agencija/racuni/podesavanja";
+  if (pathname === "/agencija/fiskalna-dostava") {
+    if (params.get("iz") === "robno") return "/agencija/robno/izlazne-fakture";
+    return params.get("racun") || params.get("iz") === "racuni" ? "/agencija/pos/racuni" : "/agencija/pos/izvjestaji";
+  }
+  if (pathname === "/agencija/samo-pregled") {
+    const code = params.get("moduli")?.split(",")[0];
+    return agencyNavigation.find(item => item.permissions?.some(p => p.modul.toUpperCase() === code))?.href ?? "";
+  }
+  return pathname;
+}
+
 export function getSectionFromPath(pathname: string) {
+  if (!pathname) return "";
   const match = agencyNavigation
     .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0];
@@ -480,4 +497,38 @@ export function getSubNavigation(
     items.unshift({ href: "/agencija/podesavanja/bezbjednost", label: "Bezbjednost naloga", roles: adminOnly });
   }
   return items;
+}
+
+// A detail route belongs to the most specific visible tab. Some tabs share a path
+// and only differ by a query parameter (e.g. Radnici / Klijenti).
+export function getActiveSubNavigation(
+  items: SubNavigationItem[],
+  pathname: string,
+  params: Pick<URLSearchParams, "get">
+) {
+  if (pathname === "/agencija/pos/promet" || pathname.startsWith("/agencija/pos/promet/")) {
+    pathname = "/agencija/pos/izvjestaji";
+  } else if (pathname === "/agencija/pos/obrada") {
+    pathname = "/agencija/pos/racuni";
+  }
+  if (pathname === "/agencija/robno/nova-izlazna-faktura") {
+    pathname = params.get("tip") === "avans" ? "/agencija/robno/avansni-racuni" : "/agencija/robno/izlazne-fakture";
+  }
+  let active: SubNavigationItem | undefined;
+  let nested: SubNavigationItem | undefined;
+  let bestLength = -1;
+  for (const parent of items) {
+    for (const item of [parent, ...(parent.children ?? [])]) {
+      const [path, query] = item.href.split("?");
+      if (pathname !== path && !pathname.startsWith(path + "/")) continue;
+      if (query && (pathname !== path || Array.from(new URLSearchParams(query)).some(
+        ([key, value]) => params.get(key) !== value
+      ))) continue;
+      if (item.href.length < bestLength) continue;
+      bestLength = item.href.length;
+      active = parent;
+      nested = item === parent ? undefined : item;
+    }
+  }
+  return { active, nested };
 }

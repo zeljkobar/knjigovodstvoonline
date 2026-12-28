@@ -3,7 +3,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { IrmsSnapshot } from "@/lib/irms-types";
-import { irmsCategories, irmsCategoryForType, type IrmsCategory } from "@/lib/irms-categories";
+import { Pagination } from "../Pagination";
+import { irmsCategoryForType, type IrmsCategory } from "@/lib/irms-categories";
 
 function date(value: string) {
   const d = new Date(value);
@@ -14,7 +15,8 @@ function date(value: string) {
 function amount(value: string) {
   // Preserve the portal's decimal without floating-point money calculations.
   if (!/^-?\d+(\.\d{1,2})?$/.test(value)) return value || "—";
-  const [whole, fraction = ""] = value.split("."); return `${whole},${fraction.padEnd(2, "0")}`;
+  const [whole, fraction = ""] = value.split(".");
+  return `${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${fraction.padEnd(2, "0")}`;
 }
 export function ReturnsPreview({ firmaId, initial, category }: { firmaId: string; initial: IrmsSnapshot; category: IrmsCategory }) {
   const router = useRouter();
@@ -33,26 +35,50 @@ export function ReturnsPreview({ firmaId, initial, category }: { firmaId: string
     finally { setBusy(false); }
   }
   const rows = category === "sve" ? initial.rows : initial.rows.filter(row => irmsCategoryForType(row.type) === category);
-  const label = irmsCategories.find(c => c.key === category)!.label;
   const totalPages = Math.max(1, Math.ceil(rows.length / 50));
   const currentPage = Math.min(page, totalPages);
-  return <div className="admin-stack">
-    <div className="admin-actions"><button data-accounting-write="" type="button" className="primary-button" disabled={busy || refreshing} onClick={() => { void load(); }}>{busy ? "Preuzimanje…" : "Preuzmi prijave iz IRMS-a"}</button></div>
-    {message ? <p className="admin-message" role="status" aria-live="polite">{message}</p> : null}
-    <p>PIB {initial.pib} · {category === "sve" ? `Sačuvano ${rows.length} prijava` : `${label}: ${rows.length} od ${initial.rows.length} sačuvanih prijava`} · Sve godine i svi statusi</p>
-    <p className="muted-text">{initial.syncedAt ? `Posljednje uspješno preuzimanje: ${date(initial.syncedAt)} (${initial.lastTotal} prijava na IRMS-u).` : "Prijave još nijesu preuzete za ovu firmu."}</p>
-    {rows.length ? <>
-      <div className="table-wrap"><table className="admin-table">
-        <thead><tr><th>Vrsta</th><th>Broj dokumenta</th><th>Period</th><th>Tip</th><th>Kreirana</th><th>Podnesena</th><th>Obaveza</th><th>Podnosilac</th><th>Status</th></tr></thead>
-        <tbody>{rows.slice((currentPage - 1) * 50, currentPage * 50).map(row => <tr key={row.id}>
-          <td>{row.type}</td><td><Link href={`/agencija/irms/prijave/detalji/${row.id}?firma_id=${firmaId}`}>{row.number}</Link></td><td>{row.period}</td><td>{row.model}</td><td>{date(row.created)}</td><td>{date(row.submitted)}</td><td>{amount(row.amount)}</td><td>{row.actor}</td><td>{row.status}</td>
-        </tr>)}</tbody>
-      </table></div>
-      <div className="admin-actions">
-        <button type="button" className="table-button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Prethodna</button>
-        <span>Stranica {currentPage} od {totalPages}</span>
-        <button type="button" className="table-button" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Sljedeća</button>
+  return (
+    <section className="admin-card">
+      <div className="card-header">
+        <div>
+          <h2>Sačuvane prijave <span>{category === "sve" ? rows.length : `${rows.length} od ${initial.rows.length}`}</span></h2>
+          {initial.syncedAt && <span>Posljednje preuzimanje · {date(initial.syncedAt)} · {initial.lastTotal} prijava na IRMS-u</span>}
+        </div>
+        <button data-accounting-write="" type="button" className="primary-button" disabled={busy || refreshing} onClick={() => void load()}>
+          {busy ? "Preuzimanje…" : "Preuzmi prijave iz IRMS-a"}
+        </button>
       </div>
-    </> : initial.syncedAt ? <p className="muted-text">Nema sačuvanih prijava u ovom pregledu.</p> : null}
-  </div>;
+      {message && <p className="admin-message" role="status">{message}</p>}
+      {rows.length ? (
+        <>
+          <div className="table-wrap" key={currentPage} tabIndex={0} role="region" aria-label="Sačuvane poreske prijave">
+            <table className="admin-table irms-returns">
+              <thead>
+                <tr>
+                  <th>Vrsta</th><th>Broj dokumenta</th><th>Period</th><th>Tip</th>
+                  <th>Kreirana</th><th>Podnesena</th><th>Obaveza</th><th>Podnosilac</th><th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice((currentPage - 1) * 50, currentPage * 50).map(row => (
+                  <tr key={row.id}>
+                    <td><strong>{row.type}</strong></td>
+                    <td><Link className="table-link" href={`/agencija/irms/prijave/detalji/${row.id}?firma_id=${firmaId}`}>{row.number}</Link></td>
+                    <td>{row.period}</td><td>{row.model}</td>
+                    <td>{date(row.created)}</td><td>{date(row.submitted)}</td>
+                    <td>{amount(row.amount)}</td><td>{row.actor}</td>
+                    <td><span className="irms-badge">{row.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination page={currentPage} pages={totalPages} onChange={setPage} />
+        </>
+      ) : (
+        <p className="irms-empty">{initial.syncedAt ? "Nema sačuvanih prijava u ovom pregledu." : "Prijave još nijesu preuzete za ovu firmu."}</p>
+      )}
+      <p className="irms-note">Preuzimanje koristi vaš SEP sertifikat i ažurira sve prijave ove firme. Ne podnosi prijave i ne mijenja knjigovodstvene evidencije.</p>
+    </section>
+  );
 }

@@ -10,6 +10,7 @@ import { bankStatementAmountBlockers } from "@/lib/bank-statement-rules";
 import { requireAnyRole } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { saveManualBankJournalAction, postManualBankJournalAction } from "./actions";
+import "../../../nalozi/journals.css";
 
 type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ poruka?: string }> };
 
@@ -51,7 +52,7 @@ export default async function ManualBankJournalPage({ params, searchParams }: Pr
   return <div className="admin-stack">
     <header className="admin-header"><div><h2>Edituj nalog izvoda {statement.statement_number}</h2><p>{statement.firma.naziv} · {statement.poslovna_godina.godina}{statement.journal ? ` · ${statement.journal.sifra}` : " · Novi nacrt"}</p></div>
       <Link className="secondary-button" href={back}>Nazad na izvod</Link></header>
-    <section className="admin-panel">
+    <section className="admin-panel journals">
       <p className="status-banner">Ovdje uređujete konačni nalog. Možete mijenjati sve stavke, uključujući konto banke, dodavati i brisati redove. Poslije čuvanja parser više ne prepisuje nalog.</p>
       {proposals.length ? <div className="status-banner"><strong>Predloženo zatvaranje pri knjiženju:</strong>{proposals.map(p=><p key={p.lineId}>Račun {p.document} · {decimal(BigInt(p.cents))} EUR · {p.reason} · datum zatvaranja {p.effectiveDate}</p>)}</div> : null}
       {warnings.length ? <div className="status-banner"><strong>Napomene izvornog parsiranja — ne blokiraju ispravan ručni nalog:</strong><ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></div> : null}

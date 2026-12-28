@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { effectiveAssetCategories } from "@/lib/posting-template";
 import { NewAssetForm } from "@/components/fixed-assets/NewAssetForm";
 import { requireAnyRole } from "@/lib/auth";
@@ -48,7 +49,7 @@ export default async function NewFixedAssetPage({ searchParams }: NewAssetPagePr
   const cutoff = year ? new Date(year.datum_od.getTime() - 86_400_000).toISOString().slice(0, 10) : "";
   return (
     <div className="admin-stack">
-      <header className="admin-header"><div><p className="eyebrow">Osnovna sredstva</p><h2>Novo sredstvo</h2><p className="muted-text">{company.naziv} · {year?.godina}</p></div></header>
+      <header className="admin-header"><div><p className="eyebrow">Osnovna sredstva</p><h2>Novo sredstvo</h2><p className="muted-text">{company.naziv} · {year?.godina}</p></div><Link className="secondary-button" href="/agencija/osnovna-sredstva">Registar</Link></header>
       {params?.poruka && messages[params.poruka] ? <p className="admin-note">{messages[params.poruka]}</p> : null}
       {year?.zakljucena ? <p className="admin-note">Poslovna godina je zaključana; unos nije dozvoljen.</p> : null}
       {year ? <NewAssetForm companyId={company.id} yearId={context.poslovnaGodinaId} cutoff={cutoff} yearStart={year.datum_od.toISOString().slice(0,10)} yearEnd={year.datum_do.toISOString().slice(0,10)} locked={year.zakljucena} canOpening={canConfirmOpening} categories={categories.map(c=>({id:c.id,sifra:c.sifra,naziv:c.naziv}))} units={units}/> : null}

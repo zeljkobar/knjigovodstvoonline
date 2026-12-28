@@ -49,7 +49,7 @@ export function KifBookForm({ disabled = false, lockedMonths = [], invoiceTypes,
   const kifDate = useMemo(() => inputDate(lastDayOfMonth(year, month)), [month, year]);
 
   return (
-    <form className="admin-form" action={createKifBook}>
+    <form className="admin-form new-book-form" action={createKifBook}>
       <label>
         <span>Vrsta KIF-a</span>
         <select name="racun_vrsta_id" disabled={disabled} required>

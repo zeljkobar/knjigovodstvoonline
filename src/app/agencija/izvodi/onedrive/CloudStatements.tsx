@@ -44,14 +44,14 @@ export function CloudStatements({ rows, firmaId, yearId, bankId, canImport }: {
     </div>}
     <p role="status">{progress ? `Obrađeno ${progress.done} od ${progress.total}` :
       Object.keys(results).length > 0 ? `Uvezeno ${Object.values(results).filter(result => result.status === "IMPORTED").length} u ovom pregledu` : ""}</p>
-    {rows.length ? <div className="table-wrap"><table>
-      <thead><tr>{canImport && <th>Izbor</th>}<th>Fajl</th><th>Broj izvoda</th><th>Status</th></tr></thead>
+    {rows.length ? <div className="table-wrap"><table className="bank-table">
+      <thead><tr>{canImport && <th scope="col">Izbor</th>}<th scope="col">Fajl</th><th scope="col">Broj izvoda</th><th scope="col">Status</th></tr></thead>
       <tbody>{rows.map(row => <tr key={row.id}>
-        {canImport && <td>{row.status === "NEW" && <input type="checkbox" aria-label={`Izaberi ${row.name}`}
+        {canImport && <td data-label="Izbor">{row.status === "NEW" && <input type="checkbox" aria-label={`Izaberi ${row.name}`}
           disabled={!!progress || (!!results[row.id] && results[row.id].status !== "ERROR")} checked={selected.includes(row.id)}
           onChange={event => setSelected(current => event.target.checked ? [...current, row.id] : current.filter(id => id !== row.id))} />}</td>}
-        <td>{row.name}</td><td>{row.number || "—"}</td>
-        <td>{labels[row.status]}{row.reason && ` · ${row.reason}`}
+        <td data-label="Fajl">{row.name}</td><td data-label="Broj izvoda">{row.number || "—"}</td>
+        <td data-label="Status">{labels[row.status]}{row.reason && ` · ${row.reason}`}
           {results[row.id] && <small>{results[row.id].message}</small>}</td>
       </tr>)}</tbody>
     </table></div> : <p>Nema podržanih izvoda u folderu.</p>}

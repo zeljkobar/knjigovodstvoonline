@@ -28,12 +28,31 @@ async function call(fn,data){try{await fn(form(data));throw Error('NO_REDIRECT')
  assert.match(await call(saveJob,{id:foreignJob.id,naziv:'Bad',opis_poslova:'Bad'}),/prava/);
  const payroll=load('src/app/agencija/plate/actions.ts');
  const data={firma_id:firm.id,godina_id:year.id,ime:'Test',prezime:'Employee',jmbg:'0000000000000',adresa:'Address',opstina:'Bar',mjesto_rada:'Bar office',radno_mjesto_id:global.id,tip_ugovora:'ODREDJENO',datum_pocetka:'2026-10-01',ugovoreni_istek:'2026-12-31',vrsta_radnog_vremena:'SKRACENO_1',neto_iznos:'100,00',bruto_iznos:'120,00',fiksni_dio:'0',aktivan:'on',zaposlen:'on'};
- assert.match(await call(payroll.createPayrollEmployee,{...data,radno_mjesto_id:foreignJob.id}),/radnik_nevalidan/);
+ const reject=async (values,field)=>assert.ok((await payroll.createPayrollEmployee(form({...data,...values}))).errors[field],field);
+ const empty=await payroll.createPayrollEmployee(form({firma_id:firm.id,godina_id:year.id,ime:'  '}));
+ for(const field of ['ime','prezime','jmbg','adresa','opstina','datum_pocetka','tip_ugovora','vrsta_radnog_vremena','radno_mjesto_id','mjesto_rada']) assert.ok(empty.errors[field],field);
+ await reject({radno_mjesto_id:foreignJob.id},'radno_mjesto_id');
+ const missingLevel=await payroll.createPayrollEmployee(form(data));
+ assert.match(missingLevel.errors.radno_mjesto_id,/nivo kvalifikacije/);
+ assert.equal(missingLevel.jobId,global.id);
+ const job=(await jobs(a.id)).find(j=>j.id===global.id);
+ assert.match(await call(saveJob,{id:job.id,naziv:job.naziv,opis_poslova:job.opis_poslova,aktivno:'on',verzija:job.version,nivo_kvalifikacije:'3',kvalifikacija_od:'2026-01-01'}),/sacuvano/);
+ await reject({jmbg:'1234'},'jmbg');
+ await reject({ugovoreni_istek:''},'ugovoreni_istek');
+ await reject({podrazumijevana_sifra_id:randomUUID()},'podrazumijevana_sifra_id');
+ await reject({mjesecni_sati:'-1'},'mjesecni_sati');
+ const types=await tx.plateVrstaObracuna.findMany({where:{aktivan:true}});
+ assert.ok(types.length);
+ for(const type of types) {
+   const field=type.koristi_koeficijent?'koeficijent_slozenosti':type.input_type==='GROSS'?'bruto_iznos':'neto_iznos';
+   await reject({podrazumijevana_vrsta_id:type.id,[field]:''},field);
+ }
+ assert.equal(await tx.plateRadnik.count({where:{firma_id:firm.id}}),0);
  assert.match(await call(payroll.createPayrollEmployee,data),/radnik_dodat/);
  let employee=await tx.plateRadnik.findFirstOrThrow({where:{firma_id:firm.id}});
  assert.equal(Number(employee.procenat_radnog_vremena),12.5);assert.equal(employee.mjesecni_sati,null);assert.equal(employee.radno_mjesto,'Agency version');
- assert.match(await call(payroll.updatePayrollEmployee,{...data,radnik_id:employee.id,verzija:employee.updated_at.toISOString(),vrsta_radnog_vremena:'HACK',procenat_radnog_vremena:'100'}),/radnik_nevalidan/);
- assert.match(await call(payroll.updatePayrollEmployee,{...data,radnik_id:employee.id,verzija:employee.updated_at.toISOString(),ugovoreni_istek:'2026-01-01'}),/radnik_nevalidan/);
+ assert.ok((await payroll.updatePayrollEmployee(form({...data,radnik_id:employee.id,verzija:employee.updated_at.toISOString(),vrsta_radnog_vremena:'HACK',procenat_radnog_vremena:'100'}))).errors.vrsta_radnog_vremena);
+ assert.ok((await payroll.updatePayrollEmployee(form({...data,radnik_id:employee.id,verzija:employee.updated_at.toISOString(),ugovoreni_istek:'2026-01-01'}))).errors.ugovoreni_istek);
  const save=load('src/app/agencija/plate/ugovori/actions.ts').saveEmploymentContract;
  const create={firma_id:firm.id,godina_id:year.id,radnik_id:employee.id,broj:'UR-1',datum:'2026-09-25',akcija:'novi'};
  assert.match(await call(save,create),/sacuvano/);

@@ -37,7 +37,7 @@ export default async function OneDriveStatementsPage({ searchParams }: { searchP
     </header>
     <section className="admin-panel">
       {selected ? <>
-        <form method="get" className="table-actions">
+        <form method="get" className="admin-form bank-filter">
           <label>Bankovni račun <select name="banka" defaultValue={selected.bankovni_racun_id}>
             {folders.map(folder => <option key={folder.bankovni_racun_id} value={folder.bankovni_racun_id}>
               {folder.bankovni_racun.naziv_banke} · {folder.bankovni_racun.broj_racuna}

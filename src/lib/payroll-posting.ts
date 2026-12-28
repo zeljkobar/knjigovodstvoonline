@@ -322,7 +322,8 @@ export function payrollPostingAmountCents(
 
 export function hasPayrollPostingAggregateConflict(
   activeComponentCodes: Set<string>,
-  amountByComponent: Map<string, number>
+  amountByComponent: Map<string, number>,
+  employerSurtax = false
 ) {
   const activeWithAmount = (code: string) =>
     activeComponentCodes.has(code) && (amountByComponent.get(code) ?? 0) > 0;
@@ -342,10 +343,11 @@ export function hasPayrollPostingAggregateConflict(
   const grossDetails = [
     "NETO_ZA_ISPLATU",
     "POREZ",
-    "PRIREZ",
+    ...(employerSurtax ? [] : ["PRIREZ"]),
+    "DOPRINOSI_ZAPOSLENI_UKUPNO",
     ...employeeDetails
   ];
-  const allDetails = [...grossDetails, ...employerDetails];
+  const allDetails = ["BRUTO_ZARADA", "PRIREZ", "DOPRINOSI_POSLODAVAC_UKUPNO", ...grossDetails, ...employerDetails];
 
   return (
     (activeWithAmount("BRUTO_ZARADA") && grossDetails.some(activeWithAmount)) ||

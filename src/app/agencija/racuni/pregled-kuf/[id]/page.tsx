@@ -316,9 +316,9 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
                 <th>Račun</th>
                 <th>Konto troška</th>
                 <th>Datumi</th>
-                <th>Osnovica</th>
-                <th>PDV</th>
-                <th>Ukupno</th>
+                <th className="amount">Osnovica</th>
+                <th className="amount">PDV</th>
+                <th className="amount">Ukupno</th>
                 <th>Razrada</th>
                 <th>Status</th>
               </tr>
@@ -334,34 +334,34 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
 
                   return (
                   <tr key={entry.id}>
-                    <td>
+                    <td data-label="KUF broj">
                       <strong>{entry.internal_kuf_number}</strong>
                       <DokumentaOriginal entryId={entry.id} documents={entry.primljeniDokumenti} />
                       {entry.note ? <small>{entry.note}</small> : null}
                     </td>
-                    <td>
+                    <td data-label="Dobavljač">
                       {entry.dobavljac.naziv}
                       <small>{entry.dobavljac.pib ?? ""}</small>
                     </td>
-                    <td>{normalizeFiscalInvoiceNumber(entry.supplier_invoice_number)}</td>
-                    <td>
+                    <td data-label="Račun">{normalizeFiscalInvoiceNumber(entry.supplier_invoice_number)}</td>
+                    <td data-label="Konto troška">
                       {entry.expense_account
                         ? `${entry.expense_account.sifra} - ${entry.expense_account.naziv}`
                         : "-"}
                     </td>
-                    <td>
+                    <td data-label="Datumi">
                       {displayDate(entry.invoice_date)}
                       <small>prijem {displayDate(entry.receipt_date)}</small>
                     </td>
-                    <td>{decimalText(entry.total_base)}</td>
-                    <td>
+                    <td className="amount" data-label="Osnovica">{decimalText(entry.total_base)}</td>
+                    <td className="amount" data-label="PDV">
                       {decimalText(entry.total_input_vat)}
                       {Number(entry.non_deductible_vat.toString()) > 0 ? (
                         <small>neodbitni {decimalText(entry.non_deductible_vat)}</small>
                       ) : null}
                     </td>
-                    <td>{decimalText(entry.total_gross)}</td>
-                    <td>
+                    <td className="amount" data-label="Ukupno">{decimalText(entry.total_gross)}</td>
+                    <td data-label="Razrada">
                       {entry.tax_lines.map((line) => (
                         <small key={line.id}>
                           {decimalText(line.vat_rate_percent)}%: {decimalText(line.tax_base)} +{" "}
@@ -369,7 +369,7 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
                         </small>
                       ))}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className={statusClass(entryStatus)}>{entryStatus}</span>
                     </td>
                   </tr>

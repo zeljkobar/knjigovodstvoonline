@@ -290,7 +290,7 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
 
           <section className="admin-panel">
             <div className="panel-header">
-              <h3>Pregled naloga</h3>
+              <h3>{statusFilter === journalStatuses.draft ? "Nacrti" : "Pregled naloga"}</h3>
               <AutoSubmitFilterForm
                 action="/agencija/nalozi"
                 className="compact-form journal-filter-form"
@@ -338,7 +338,7 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
             </div>
 
             <div className="table-wrap">
-              <table>
+              <table className="journal-overview">
                 <thead>
                   <tr>
                     <th>Broj</th>
@@ -382,7 +382,7 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
                           <td>{formatDate(nalog.datum)}</td>
                           <td>{nalog.vrsta_naloga.naziv}</td>
                           <td>{nalog.opis ?? "-"}</td>
-                          <td>{journalStatusLabel(nalog.status)}</td>
+                          <td><span className="journal-state" data-status={nalog.status}>{journalStatusLabel(nalog.status)}</span></td>
                           <td>{money(duguje)}</td>
                           <td>{money(potrazuje)}</td>
                           <td>

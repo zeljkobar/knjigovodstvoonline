@@ -27,7 +27,7 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  const kind=await tx.plateVrstaObracuna.create({data:{sifra:randomUUID(),naziv:'Gross fixture',input_type:'GROSS',algoritam:'GROSS_TO_NET',valid_from:date('2026-01-01')}});
  const ioppd=await tx.plateIoppdSifra.create({data:{sifra:randomUUID(),naziv:'Fixture',valid_from:date('2026-01-01')}});
  const income=await tx.plateSifraPrimanja.create({data:{agencija_id:agency.id,firma_id:firm.id,sifra:'001',naziv:'Salary',ioppd_sifra_id:ioppd.id,vrsta_obracuna_id:kind.id,valid_from:date('2026-01-01')}});
- const emp=await tx.plateRadnik.create({data:{agencija_id:agency.id,firma_id:firm.id,ime:'Fixture',prezime:'Worker',jmbg:'0000000000000',opstina:'FixtureTown',datum_pocetka:date('2026-01-01'),podrazumijevana_sifra_id:income.id,podrazumijevana_vrsta_id:kind.id,bruto_iznos_cent:100000}});
+ const emp=await tx.plateRadnik.create({data:{agencija_id:agency.id,firma_id:firm.id,ime:'Fixture',prezime:'Worker',jmbg:'0000000000000',opstina:'PODGORICA',datum_pocetka:date('2026-01-01'),podrazumijevana_sifra_id:income.id,podrazumijevana_vrsta_id:kind.id,bruto_iznos_cent:100000}});
  const jt=await tx.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Payroll fixture',prefiks:'PL',agencija_id:agency.id}});
  const d=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:'5200',naziv:'Expense',tip_konta:'analiticko'}}),p=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:'4500',naziv:'Liability',tip_konta:'analiticko'}});
  const components=load('src/lib/payroll-posting.ts').payrollPostingComponents.filter(x=>!x.aggregate);
@@ -43,9 +43,9 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  assert.equal(await tx.plateObracunStavka.count({where:{obracun_id:calc.id}}),1);
  assert.match(await call(actions.calculatePayrollCalculation,args),/obracun_obradjen/);
  const line=await tx.plateObracunStavka.findFirstOrThrow({where:{obracun_id:calc.id}});
- assert.equal(line.bruto_cent,100000);assert.equal(line.neto_cent,86449);assert.equal(line.porez_cent,2700);assert.equal(line.prirez_cent,351);
+ assert.equal(line.bruto_cent,100000);assert.equal(line.neto_cent,86800);assert.equal(line.porez_cent,2700);assert.equal(line.prirez_cent,351);
  const document=load('src/lib/payroll-documents.ts'),docArgs={agencijaId:agency.id,firmaId:firm.id,poslovnaGodinaId:year.id,obracunId:calc.id};
- let doc=await document.getPayrollDocumentData(docArgs);assert.equal(doc.totals.netoCent,86449);assert.equal(doc.isPreview,true);
+ let doc=await document.getPayrollDocumentData(docArgs);assert.equal(doc.totals.netoCent,86800);assert.equal(doc.isPreview,true);
  const i=load('src/lib/payroll-ioppd.ts'),query={agencijaId:agency.id,firmaId:firm.id,poslovnaGodinaId:year.id,godina:2026,mjesec:6};
  const monthly=await i.getIoppdCalculationsForMonth(query),report=i.buildIoppdMonthData(2026,6,monthly);
  assert.equal(report.totals.porezCent,2700);assert.equal(report.employeeCount,1);
@@ -69,12 +69,17 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  const posted=await tx.plateObracun.findUniqueOrThrow({where:{id:calc.id},include:{nalog:{include:{stavke:true}}}});
  assert.equal(posted.status,'POSTED');assert.equal(posted.nalog.source_type,'PAYROLL');
  const sum=key=>posted.nalog.stavke.reduce((s,l)=>s+Math.round(Number(l[key])*100),0);
- assert.equal(sum('duguje'),101170);assert.equal(sum('potrazuje'),101170);
+ assert.equal(sum('duguje'),101521);assert.equal(sum('potrazuje'),101521);
  assert.match(await call(actions.postPayrollCalculation,args),/obracun_vec_proknjizen/);assert.equal(await tx.nalog.count({where:{izvorni_dokument_id:calc.id}}),1);
  assert.match(await call(actions.calculatePayrollCalculation,args),/obracun_zakljucan/);
  doc=await document.getPayrollDocumentData(docArgs);assert.equal(doc.isPreview,false);assert.equal(doc.totals.brutoCent,100000);
  const payments=await document.buildPayrollPaymentOrders(doc);
- const netOrder=payments.orders.find(x=>x.type==='NET_SALARY');assert.equal(netOrder.amountCent,86449);
+ const order=payments.orders.find(x=>x.type==='SURTAX');
+ assert.equal(order.amountCent,351);assert.match(order.recipientName,/FixtureTown/);
+ const groups=await load('src/lib/payroll-oppnd.ts').oppndByMunicipality(monthly,'PODGORICA');
+ assert.equal(groups.length,1);assert.equal(groups[0].place,'FIXTURETOWN');
+ assert.equal(groups[0].report.ukupnoPrirezCent,order.amountCent);
+ const netOrder=payments.orders.find(x=>x.type==='NET_SALARY');assert.equal(netOrder.amountCent,86800);
  assert.ok(payments.invalidOrders.length>0,'missing bank accounts must not become ready orders');
  const cashDoc={...doc,workers:doc.workers.map(w=>({...w,employee:{...w.employee,isplataGotovina:true}}))};
  const cash=await document.buildPayrollPaymentOrders(cashDoc);assert.equal(cash.cashWorkers.length,1);assert.ok(!cash.orders.some(x=>x.type==='NET_SALARY'));
@@ -130,8 +135,8 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  user=worker;assert.match(await call(explicitJournal.postJournal,journalArgs),/prava/);user=admin;
  assert.match(await call(explicitJournal.postJournal,journalArgs),/nalog_proknjizen/);await remainsPosted();
  reopened=await snapshot();assert.equal(reopened.nalog.id,posted.nalog.id);assert.equal(reopened.nalog.broj,posted.nalog.broj);assert.equal(await tx.nalog.count({where:{izvorni_dokument_id:calc.id}}),1);
- assert.equal(reopened.nalog.stavke.reduce((s,l)=>s+Math.round(Number(l.duguje)*100),0),101170);
- assert.equal(reopened.nalog.stavke.reduce((s,l)=>s+Math.round(Number(l.potrazuje)*100),0),101170);
+ assert.equal(reopened.nalog.stavke.reduce((s,l)=>s+Math.round(Number(l.duguje)*100),0),101521);
+ assert.equal(reopened.nalog.stavke.reduce((s,l)=>s+Math.round(Number(l.potrazuje)*100),0),101521);
  // The payroll list also reposts into the same journal.
  await call(journalActions.reopenJournal,journalArgs);assert.match(await call(actions.postPayrollCalculation,args),/obracun_proknjizen/);await remainsPosted();
  assert.equal((await snapshot()).nalog_id,posted.nalog.id);
@@ -176,6 +181,23 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  assert.match(await call(actions.postPayrollCalculation,{obracun_id:extra.id}),/obracun_proknjizen/);
  assert.match(await call(actions.postPayrollCalculation,{obracun_id:stale.id}),/obracun_proknjizen/);
  assert.equal(await tx.nalog.count({where:{...scope,source_module:'PLATE'}}),3);
+ // A branch in Budva has its own surtax even though employee and employer are elsewhere.
+ const unit=await tx.poslovnaJedinica.create({data:{agencija_id:agency.id,firma_id:firm.id,sifra:'PJ',naziv:'Test poslovnica',grad:'Budva'}});
+ assert.match(await call(actions.createPayrollCalculation,{...request,poslovna_jedinica_id:unit.id}),/obracun_dodat/);
+ const branch=await tx.plateObracun.findFirstOrThrow({where:{...scope,poslovna_jedinica_id:unit.id}});
+ const branchArgs={obracun_id:branch.id};
+ await call(actions.preparePayrollCalculation,branchArgs);
+ assert.match(await call(actions.calculatePayrollCalculation,branchArgs),/obracun_obradjen/);
+ const branchLine=await tx.plateObracunStavka.findFirstOrThrow({where:{obracun_id:branch.id}});
+ assert.equal(branchLine.porez_cent,15000);assert.equal(branchLine.prirez_cent,1500);
+ const byPlace=await load('src/lib/payroll-oppnd.ts').oppndByMunicipality([...monthly,{...branch,stavke:[branchLine]}],firm.opstina);
+ assert.equal(byPlace.length,2);
+ assert.equal(byPlace.find(g=>g.place==='BUDVA').report.ukupnoPrirezCent,1500);
+ const branchDoc=await document.getPayrollDocumentData({...docArgs,obracunId:branch.id});
+ const branchOrder=(await document.buildPayrollPaymentOrders(branchDoc)).orders.find(o=>o.type==='SURTAX');
+ assert.equal(branchOrder.amountCent,1500);assert.equal(branchOrder.creditReference,firm.pib+'-817');
+ await tx.poslovnaJedinica.update({where:{id:unit.id},data:{grad:'Bar'}});
+ assert.match(await call(actions.postPayrollCalculation,branchArgs),/prirez_nedostaje/);
  console.log('PASS payroll lifecycle: prepare/calculate/post, cents, reports/XML, scopes, permissions, locks, replay, atomic reopen/repost, unchanged journal number, dependency guards, audit rollback, immutable source lines');
  throw rollback;
  },{timeout:60000});}catch(e){if(e!==rollback)throw e;}finally{await db.$disconnect();}})().catch(e=>{console.error(e);process.exitCode=1;});

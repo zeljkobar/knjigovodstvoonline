@@ -1,3 +1,4 @@
+import "../../pdv/pdv.css";
 import PdvPage from "../../pdv/page";
 import { requireAnyRole } from "@/lib/auth";
 import { requirePermissionForUser } from "@/lib/permissions";
@@ -23,5 +24,5 @@ export default async function ReportsPdvPage({ searchParams }: PageProps) {
     });
   }
 
-  return <PdvPage searchParams={searchParams} />;
+  return <div className="pdv"><PdvPage searchParams={searchParams} /></div>;
 }

@@ -1,0 +1,176 @@
+@media screen {
+  .pdv .secondary-button { margin-top: 0; }
+  .pdv .account-filter-form {
+    grid-template-columns: minmax(0, 190px) auto;
+    gap: 8px;
+    max-width: 100%;
+  }
+  .pdv .pdv-toolbar { justify-content: flex-start; align-items: end; }
+  .pdv select { height: 36px; }
+  .pdv .admin-message { font-weight: 550; }
+  .pdv :is(.metric small, .empty-state, .muted-text, .pdv-period p, .panel-header p) {
+    color: var(--muted);
+    font-weight: 450;
+  }
+  .pdv .metric small { font-size: 12px; }
+  .pdv .panel-header p { margin: 4px 0 0; }
+  .pdv :is(.status-pill, .pdv-reconciliation-status) {
+    min-height: 24px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: normal;
+  }
+  .pdv .panel-header .pdv-reconciliation-ok { color: var(--success-text); }
+  .pdv .panel-header .pdv-reconciliation-error { color: var(--danger-text); }
+  .pdv .admin-list, .pdv .pdv-period ul {
+    margin: 10px 0 0;
+    padding-left: 18px;
+    display: grid;
+    gap: 6px;
+    overflow-wrap: anywhere;
+  }
+  .pdv .admin-list li::marker { color: var(--warning-text); }
+  .pdv .admin-table :is(th, td) { padding: 9px 8px; }
+  .pdv .admin-table td:first-child { font-weight: 600; }
+  .pdv .numeric { text-align: right; }
+  .pdv td.numeric { white-space: nowrap; }
+  .pdv td:not(.numeric) { overflow-wrap: anywhere; }
+  .pdv td .status-pill { overflow-wrap: normal; }
+  @container (min-width: 1050px) {
+    .pdv td:is([data-label="KIF"], [data-label="KUF"]) { min-width: 132px; }
+    .pdv td[data-label="Račun"] { min-width: 112px; }
+    .pdv td:is([data-label="Datum KIF-a"], [data-label="Datum KUF-a"]) { min-width: 108px; }
+  }
+  .pdv .pdv-reconciliation-table tbody th {
+    color: var(--foreground);
+    text-transform: none;
+    overflow-wrap: anywhere;
+  }
+  .pdv .pdv-settings-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .pdv .pdv-settings-form > label { max-width: 540px; }
+  .pdv .pdv-settings-form h3 { margin: 10px 0 12px; }
+  .pdv .pdv-settings-form th:nth-child(2) { width: 155px; }
+  .pdv .pdv-settings-form th:last-child { width: 48%; }
+
+  /* Prijava i kontrola perioda */
+  .pdv .pdv-period h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pdv .pdv-period p { margin: 7px 0 0; }
+  .pdv .pdv-period h4 { margin: 14px 0 0; }
+  .pdv .pdv-period form {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .pdv .pdv-period label:has(textarea) { grid-column: 1 / -1; }
+  .pdv .pdv-period label:has(input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 500;
+  }
+  .pdv input[type="checkbox"] { flex: none; margin: 0; }
+  .pdv button.danger-button {
+    color: var(--danger-text);
+    border-color: var(--danger-border);
+    background: var(--danger-soft);
+  }
+  .pdv button.danger-button:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger-text); }
+  .pdv .pdv-reason { display: grid; margin-bottom: 14px; }
+  .pdv .pdv-return-section { border-color: var(--line); border-radius: 10px; }
+  .pdv :is(.pdv-return-row, .pdv-return-section-header) {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(155px, 21%));
+    gap: 12px;
+    padding: 7px 12px;
+    border-color: var(--line);
+  }
+  .pdv .pdv-return-section-header {
+    padding-block: 11px;
+    background: var(--surface-alt);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: .045em;
+    text-align: right;
+  }
+  .pdv .pdv-return-section-header strong {
+    font-size: 13px;
+    text-align: left;
+    color: var(--foreground);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .pdv .pdv-return-row label span {
+    font-weight: 500;
+    color: var(--foreground);
+    text-transform: none;
+  }
+  .pdv .pdv-return-row small { display: none; }
+  .pdv :is(.pdv-empty-cell, .pdv-return-check) { min-height: 0; }
+  .pdv .pdv-return-check { min-height: 32px; }
+  .pdv input.pdv-return-input[readonly] {
+    background: var(--surface-alt);
+    border-color: var(--line);
+    font-weight: 650;
+  }
+  .pdv .admin-panel.admin-stack { gap: 10px; }
+  .pdv .admin-panel.admin-stack > p { margin: 0; }
+  .pdv [role="status"] button { margin: 6px 8px 0 0; }
+
+  @container (max-width: 930px) {
+    .pdv table, .pdv tbody, .pdv tr:has(td[colspan]), .pdv td[colspan] {
+      display: block;
+      min-width: 0;
+    }
+    .pdv thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+      overflow: hidden;
+    }
+    .pdv tr:has(td[data-label]) {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      border-top: 1px solid var(--line);
+      padding: 14px 0;
+    }
+    .pdv .admin-table tbody :is(td[data-label], th[scope="row"]) {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    .pdv td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .pdv .pdv-settings-form tr:has(td) { grid-template-columns: 1fr 140px 1.5fr; align-items: end; }
+    .pdv .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container (max-width: 680px) {
+    .pdv :is(.admin-header, .panel-header) { flex-direction: row; text-align: left; }
+    .pdv .button-row { justify-content: flex-start; }
+    .pdv tr:has(td[data-label]), .pdv .pdv-settings-form tr:has(td) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pdv .pdv-settings-form td:last-child, .pdv td[data-label="Razlog korekcije"] { grid-column: 1 / -1; }
+    .pdv .pdv-period form, .pdv .pdv-settings-form { grid-template-columns: minmax(0, 1fr); }
+    .pdv :is(.pdv-return-section-header, .pdv-return-row) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .pdv .pdv-return-section-header span, .pdv .pdv-empty-cell { display: none; }
+    .pdv .pdv-return-row small { display: block; margin-top: 4px; color: var(--muted); font-size: 11.5px; }
+    .pdv .pdv-return-row:has(.pdv-return-check) { grid-template-columns: minmax(0, 1fr) auto; }
+  }
+  @container (max-width: 420px) {
+    .pdv .metric-grid, .pdv .pdv-settings-form tr:has(td) { grid-template-columns: minmax(0, 1fr); }
+    .pdv .metric { padding-block: 11px; }
+    .pdv .pdv-return-section-header, .pdv .pdv-return-row { padding-inline: 9px; }
+  }
+}

@@ -44,11 +44,12 @@ export default function ExportForm({ firmaId, godinaId, defaults }: Props) {
       setMessage(error instanceof Error ? error.message : "Izvoz nije uspio.");
     } finally { setBusy(false); }
   }
-  return <form onSubmit={submit} className="final-xml-form">
+  return <form data-final-editor="" onSubmit={submit} className="final-xml-form">
     <input type="hidden" name="firmaId" value={firmaId} />
     <input type="hidden" name="godinaId" value={godinaId} />
     <fieldset disabled={busy} className="final-xml-fields">
       <legend>Zaglavlje XML-a</legend>
+      <p className="final-keys"><kbd>Enter</kbd> Sljedeće polje</p>
       <div className="final-xml-grid">
         {fields.map(([name, label, type, required]) => <label key={name}>
           <span>{label}</span>

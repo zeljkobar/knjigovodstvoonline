@@ -45,10 +45,17 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
     mjesec: month,
     userId: context.user.id
   });
-  if (!period) return <section className="admin-panel"><h2>PDV prijava</h2>
-    <p>Za izabrani mjesec nije otvoren PDV period.</p>
-    <form method="get"><label>Mjesec <input type="number" name="mjesec" min={1} max={12} defaultValue={month}/></label>
-      <button type="submit">Prikaži</button></form></section>;
+  if (!period) {
+    return (
+      <header className="admin-header">
+        <div>
+          <h2>PDV prijava</h2>
+          <p>Za izabrani mjesec nije otvoren PDV period.</p>
+        </div>
+        <PdvMonthForm action="/agencija/pdv/prijava" month={month} />
+      </header>
+    );
+  }
   const prijava = await prisma.pdvPrijava.findUnique({
     where: {
       pdv_period_id: period.id
@@ -91,7 +98,7 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
       ) : null}
 
       <section className="admin-panel">
-        <div className="button-row">
+        <div className="button-row pdv-toolbar">
           <PdvMonthForm action="/agencija/pdv/prijava" month={month} />
           <form action={refreshPdvReturn}>
             <input name="mjesec" type="hidden" value={month} />
@@ -102,8 +109,8 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
         </div>
       </section>
 
-      <section className="admin-panel">
-        <h3>PDV period — <PdvStatusPill status={period.status} /></h3>
+      <section className="admin-panel pdv-period">
+        <h3>PDV period <PdvStatusPill status={period.status} /></h3>
         <p>Zaključavanje štiti PDV evidenciju. Predaju prijave evidentirajte u <a href="/agencija/rokovi">Rokovima</a>.</p>
         {period.reopen_reason ? <p>Posljednje otključavanje: {period.reopen_reason}</p> : null}
         {!context.poslovnaGodina.zakljucena && prijava ? (period.status === "LOCKED" || activeJournal) ? context.user.rola === "admin_agencije" ?
@@ -111,17 +118,17 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
             <input type="hidden" name="mjesec" value={month} /><input type="hidden" name="prijava_id" value={prijava.id} />
             <label>Razlog otključavanja<textarea name="razlog" required minLength={5} maxLength={1000} /></label>
             <label><input type="checkbox" name="potvrda" value="DA" required /> Potvrđujem otključavanje i uklanjanje starog PDV naloga iz aktivnih knjiženja. Prethodna verzija ostaje sačuvana.</label>
-            <button className="danger-button">{period.status === "LOCKED" ? "Otključaj PDV period" : "Vrati prijavu u pripremu"}</button>
+            <button type="submit" className="danger-button">{period.status === "LOCKED" ? "Otključaj PDV period" : "Vrati prijavu u pripremu"}</button>
           </form> : <p>Period može otključati samo administrator agencije.</p> :
           <form action={lockPdvPeriod} className="admin-form">
             <input type="hidden" name="mjesec" value={month} /><input type="hidden" name="prijava_id" value={prijava.id} />
             <label><input type="checkbox" name="potvrda" value="DA" required /> Potvrđujem završetak kontrole PDV perioda.</label>
-            <button>Zaključaj PDV period</button>
+            <button type="submit">Zaključaj PDV period</button>
           </form> : null}
         {!frozen && activeJournal && prijava ? <form action={lockPdvPeriod} className="admin-form">
           <input type="hidden" name="mjesec" value={month} /><input type="hidden" name="prijava_id" value={prijava.id} />
           <label><input type="checkbox" name="potvrda" value="DA" required /> Potvrđujem završetak kontrole PDV perioda.</label>
-          <button>Zaključaj PDV period</button>
+          <button type="submit">Zaključaj PDV period</button>
         </form> : null}
         {versions.length ? <><h4>Sačuvane verzije</h4><ul>{versions.map(v=><li key={v.id}><a href={`/agencija/pdv/arhiva/${v.id}`}>Verzija {v.broj}</a> · {v.created_at.toLocaleString("sr-Latn")} · {v.korisnik_ime}</li>)}</ul></> : null}
       </section>
@@ -162,7 +169,7 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
             </p>
           ) : null}
 
-          <form id="pdv-post-form" action={postPdvReturn}>
+          <form hidden id="pdv-post-form" action={postPdvReturn}>
             <input name="mjesec" type="hidden" value={month} />
             <input name="prijava_id" type="hidden" value={prijava.id} />
           </form>
@@ -171,7 +178,7 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
             <input name="mjesec" type="hidden" value={month} />
             <input name="prijava_id" type="hidden" value={prijava.id} />
             <section className="admin-panel">
-              <div className="admin-header">
+              <div className="panel-header">
                 <div>
                   <h3>Obrazac PDV prijave</h3>
                   <p>Polja se mogu dopuniti ručno; zbirna polja i PDV po stopama se preračunavaju automatski.</p>
@@ -179,7 +186,7 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
                 <PdvReturnActions month={month} prijavaId={prijava.id} canPost={canPost} canSave={!frozen && !activeJournal} />
               </div>
 
-              {!frozen && !activeJournal ? <label>Razlog ručne korekcije<input name="razlog" minLength={5} maxLength={1000} placeholder="Obavezno ako mijenjate obračunate iznose" /></label> : null}
+              {!frozen && !activeJournal ? <label className="pdv-reason">Razlog ručne korekcije<input name="razlog" minLength={5} maxLength={1000} placeholder="Obavezno ako mijenjate obračunate iznose" /></label> : null}
               <PdvReturnForm
                 locked={frozen || Boolean(activeJournal)}
                 month={month}

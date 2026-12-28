@@ -12,8 +12,8 @@ const subjectTypes = [
   ["DOO", "DOO"],
   ["PREDUZETNIK", "Preduzetnik"],
   ["NVO", "NVO"],
-  ["PAUSALAC", "Pausalac"],
-  ["FIZICKO_LICE", "Fizicko lice"],
+  ["PAUSALAC", "Paušalac"],
+  ["FIZICKO_LICE", "Fizičko lice"],
   ["DRUGO", "Drugo"]
 ];
 
@@ -111,7 +111,7 @@ export function CompanyForm({ action, currentYear }: CompanyFormProps) {
     if (!/^\d{8}$/.test(pib)) {
       setIrmsStatus({
         type: "error",
-        message: "PIB mora imati tacno 8 cifara."
+        message: "PIB mora imati tačno 8 cifara."
       });
       return;
     }
@@ -119,7 +119,7 @@ export function CompanyForm({ action, currentYear }: CompanyFormProps) {
     setIsSearching(true);
     setIrmsStatus({
       type: "loading",
-      message: "Pretrazujem IRMS registar..."
+      message: "Pretražujem IRMS registar..."
     });
 
     try {
@@ -145,7 +145,7 @@ export function CompanyForm({ action, currentYear }: CompanyFormProps) {
 
       setIrmsStatus({
         type: "success",
-        message: "Podaci su povuceni iz IRMS registra. Pregledajte ih prije snimanja."
+        message: "Podaci su povučeni iz IRMS registra. Pregledajte ih prije snimanja."
       });
     } catch (error) {
       setIrmsStatus({
@@ -159,12 +159,36 @@ export function CompanyForm({ action, currentYear }: CompanyFormProps) {
 
   return (
     <form className="admin-form company-form" action={action}>
+      <div className="firm-lookup">
+        <label>
+          <span>PIB</span>
+          <input name="pib" inputMode="numeric" />
+        </label>
+        <button
+          disabled={isSearching}
+          onClick={(event) => {
+            const form = event.currentTarget.form;
+            if (form) {
+              void lookupIrmsCompany(form);
+            }
+          }}
+          type="button"
+        >
+          {isSearching ? "Pretražujem..." : "Pretraga IRMS"}
+        </button>
+      </div>
+      {irmsStatus.message ? (
+        <p role="status" className={`irms-status irms-status-${irmsStatus.type}`}>
+          {irmsStatus.message}
+        </p>
+      ) : null}
+
       <label>
         <span>Naziv firme</span>
         <input name="naziv" required />
       </label>
       <label>
-        <span>Skraceni naziv</span>
+        <span>Skraćeni naziv</span>
         <input name="skraceni_naziv" />
       </label>
       <label>
@@ -178,32 +202,12 @@ export function CompanyForm({ action, currentYear }: CompanyFormProps) {
         </select>
       </label>
       <label>
-        <span>PIB</span>
-        <input name="pib" inputMode="numeric" />
-      </label>
-      <label>
         <span>PDV broj</span>
         <input name="pdv_broj" />
       </label>
       <label>
-        <span>Maticni broj</span>
+        <span>Matični broj</span>
         <input name="maticni_broj" />
-      </label>
-      <label>
-        <span>Izvršni direktor</span>
-        <input name="izvrsni_direktor" />
-      </label>
-      <label>
-        <span>JMBG izvršnog direktora</span>
-        <input inputMode="numeric" maxLength={13} name="izvrsni_direktor_jmbg" pattern="[0-9]{13}" />
-      </label>
-      <label>
-        <span>Sifra djelatnosti</span>
-        <input name="sifra_djelatnosti" />
-      </label>
-      <label>
-        <span>Opis djelatnosti</span>
-        <input name="opis_djelatnosti" />
       </label>
       <label>
         <span>Poslovna godina</span>
@@ -217,16 +221,36 @@ export function CompanyForm({ action, currentYear }: CompanyFormProps) {
         />
       </label>
       <label>
+        <span>Izvršni direktor</span>
+        <input name="izvrsni_direktor" />
+      </label>
+      <label>
+        <span>JMBG izvršnog direktora</span>
+        <input inputMode="numeric" maxLength={13} name="izvrsni_direktor_jmbg" pattern="[0-9]{13}" />
+      </label>
+      <label>
+        <span>Šifra djelatnosti</span>
+        <input name="sifra_djelatnosti" />
+      </label>
+      <label>
+        <span>Opis djelatnosti</span>
+        <input name="opis_djelatnosti" />
+      </label>
+      <label>
         <span>Adresa</span>
         <input name="adresa" />
       </label>
       <label>
-        <span>Opstina</span>
+        <span>Opština</span>
         <input name="opstina" />
       </label>
       <label>
         <span>Grad</span>
         <input name="grad" />
+      </label>
+      <label>
+        <span>Država</span>
+        <input defaultValue="Crna Gora" name="drzava" />
       </label>
       <label>
         <span>Telefon</span>
@@ -240,34 +264,12 @@ export function CompanyForm({ action, currentYear }: CompanyFormProps) {
         <span>Web sajt</span>
         <input name="web_sajt" />
       </label>
-      <label>
-        <span>Drzava</span>
-        <input defaultValue="Crna Gora" name="drzava" />
-      </label>
       <label className="single-checkbox form-checkbox">
         <input name="pdv_obveznik" type="checkbox" />
         <span>PDV obveznik</span>
       </label>
 
-      {irmsStatus.message ? (
-        <p className={`irms-status irms-status-${irmsStatus.type}`}>
-          {irmsStatus.message}
-        </p>
-      ) : null}
-
       <div className="company-form-actions">
-        <button
-          disabled={isSearching}
-          onClick={(event) => {
-            const form = event.currentTarget.form;
-            if (form) {
-              void lookupIrmsCompany(form);
-            }
-          }}
-          type="button"
-        >
-          {isSearching ? "Pretrazujem..." : "Pretraga IRMS"}
-        </button>
         <button type="submit">Dodaj firmu</button>
       </div>
     </form>

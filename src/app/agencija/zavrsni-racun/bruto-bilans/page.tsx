@@ -13,10 +13,12 @@ type BrutoBilansPageProps = {
 
 export default function ZavrsniRacunBrutoBilansPage({ searchParams }: BrutoBilansPageProps) {
   return (
-    <BrutoBilansView
-      basePath="/agencija/zavrsni-racun/bruto-bilans"
-      permissionModules={["zavrsni_racun"]}
-      searchParams={searchParams}
-    />
+    <div className="journals">
+      <BrutoBilansView
+        basePath="/agencija/zavrsni-racun/bruto-bilans"
+        permissionModules={["zavrsni_racun"]}
+        searchParams={searchParams}
+      />
+    </div>
   );
 }

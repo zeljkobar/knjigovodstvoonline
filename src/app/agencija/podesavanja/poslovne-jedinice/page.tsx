@@ -101,7 +101,7 @@ export default async function BusinessUnitsPage({ searchParams }: PageProps) {
       ) : null}
 
       <section className="admin-panel">
-        <form className="admin-form inline-filter-form inventory-filter-form" method="get">
+        <form className="admin-form inline-filter-form inventory-filter-form" data-admin-filter="" method="get">
           <label><span>Pretraga</span><input name="q" defaultValue={q} placeholder="Šifra ili naziv" /></label>
           <label><span>Status</span><select name="status" defaultValue={status}><option value="aktivne">Aktivne</option><option value="neaktivne">Neaktivne</option><option value="sve">Sve</option></select></label>
           <button type="submit">Prikaži</button>

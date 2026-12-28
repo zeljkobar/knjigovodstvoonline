@@ -479,6 +479,7 @@ export default async function AnalitickeKarticePage({
     </section>
   );
 
+  const showAccountColumn = variant !== "account" || !selectedAccountRecord;
   const cardPanel = (
     <section className="admin-card account-card-table-panel">
       <div className="card-header">
@@ -521,7 +522,7 @@ export default async function AnalitickeKarticePage({
             <tr>
               <th>Datum</th>
               <th>Nalog</th>
-              <th>Konto</th>
+              {showAccountColumn && <th>Konto</th>}
               <th>Partner</th>
               <th>Opis</th>
               <th>Duguje</th>
@@ -547,10 +548,12 @@ export default async function AnalitickeKarticePage({
                     <strong>{journalCode}</strong>
                     <small>{row.nalog.vrsta_naloga.naziv}</small>
                   </td>
-                  <td>
-                    {row.firma_konto.sifra}
-                    <small>{row.firma_konto.naziv}</small>
-                  </td>
+                  {showAccountColumn && (
+                    <td>
+                      {row.firma_konto.sifra}
+                      <small>{row.firma_konto.naziv}</small>
+                    </td>
+                  )}
                   <td>
                     {row.komitent?.naziv ?? "-"}
                     <small>{row.komitent?.pib ?? ""}</small>
@@ -569,7 +572,7 @@ export default async function AnalitickeKarticePage({
             })}
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={9}>
+                <td colSpan={showAccountColumn ? 9 : 8}>
                   {variant === "account" && !selectedAccount && !selectedAccountPrefix
                     ? "Izaberite konto sa spiska da otvorite njegovu karticu."
                     : "Nema proknjiženih stavki za izabrane uslove."}

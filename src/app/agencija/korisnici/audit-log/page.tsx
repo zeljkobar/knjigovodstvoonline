@@ -62,20 +62,27 @@ export default async function ActivityPage({ searchParams }: { searchParams?: Pr
     return `/agencija/korisnici/audit-log?${query}`;
   };
   return <div className="admin-stack">
-    <header className="admin-header"><div><h2>Dnevnik aktivnosti</h2><p>Zabilježene aktivnosti vaše agencije, od najnovijih ka starijim. Vrijeme je prikazano za Crnu Goru.</p></div></header>
+    <header className="admin-header"><div><p className="eyebrow">Korisnici i prava</p><h2>Dnevnik aktivnosti</h2><p>Zabilježene aktivnosti vaše agencije, od najnovijih ka starijim. Vrijeme je prikazano za Crnu Goru.</p></div></header>
     <section className="admin-panel">
-      <form className="admin-form" action="/agencija/korisnici/audit-log">
+      <div className="panel-header">
+        <h3>Filteri</h3>
+        <span><kbd>Enter</kbd> Sljedeći datum, zatim primijeni filtere</span>
+      </div>
+      <form className="admin-form activity-filters" data-admin-filter="" action="/agencija/korisnici/audit-log">
         <label>Korisnik<select name="korisnik" defaultValue={params.korisnik ?? ""}><option value="">Svi korisnici</option>{users.map((u) => <option key={u.id} value={u.id}>{u.korisnicko_ime}</option>)}</select></label>
         <label>Firma<select name="firma" defaultValue={params.firma ?? ""}><option value="">Sve firme agencije</option>{companies.map((c) => <option key={c.id} value={c.id}>{c.naziv}</option>)}</select></label>
         <label>Od datuma<input type="date" name="od" defaultValue={params.od} /></label>
         <label>Do datuma<input type="date" name="do" defaultValue={params.do} /></label>
         <label>Radnja<select name="akcija" defaultValue={params.akcija ?? ""}><option value="">Sve radnje</option>{actions.map(({ akcija }) => <option key={akcija} value={akcija}>{actionLabels[akcija] ?? akcija.replaceAll("_", " ")}</option>)}</select></label>
-        <button type="submit">Prikaži</button><Link className="table-link" href="/agencija/korisnici/audit-log">Poništi filtere</Link>
+        <div className="header-actions">
+          <button type="submit">Prikaži</button>
+          <Link className="table-link" href="/agencija/korisnici/audit-log">Poništi filtere</Link>
+        </div>
       </form>
     </section>
     <section className="admin-panel">
       <div className="panel-header"><h3>Aktivnosti</h3><span>{count} ukupno</span></div>
-      {invalid ? <p className="admin-message">Provjerite filtere i period: početni datum ne smije biti poslije završnog.</p> : rows.length === 0 ? <p className="empty-state">Nema zabilježenih aktivnosti za izabrane filtere.</p> : <div className="table-wrap"><table>
+      {invalid ? <p className="admin-message">Provjerite filtere i period: početni datum ne smije biti poslije završnog.</p> : rows.length === 0 ? <p className="empty-state">Nema zabilježenih aktivnosti za izabrane filtere.</p> : <div className="table-wrap activity-table"><table>
         <thead><tr><th>Vrijeme</th><th>Korisnik</th><th>Firma</th><th>Modul</th><th>Radnja</th><th>Zapis</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id}>
           <td>{row.created_at.toLocaleString("sr-Latn", { timeZone: "Europe/Podgorica" })}</td>

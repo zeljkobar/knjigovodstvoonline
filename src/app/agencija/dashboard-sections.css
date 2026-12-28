@@ -1,0 +1,74 @@
+@media screen {
+  .dashboard-section :is(.form-actions, .activity-filter-actions, .button-row) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .dashboard-section .activity-filter-actions > * { flex: none; min-height: 36px; }
+  .dashboard-section .admin-form[data-admin-filter] { grid-template-columns: 155px 1fr 1fr auto; }
+  .dashboard-section .admin-form.deadline-filter { grid-template-columns: 180px 1.4fr 1fr 1fr auto; }
+  .dashboard-section .admin-form.processing-filter { grid-template-columns: 1.4fr 1fr 1fr 150px 150px auto; }
+  .dashboard-section .admin-form.activity-filter-form {
+    grid-template-columns: 155px 155px minmax(0, 1fr) minmax(0, 1fr);
+    margin-top: 14px;
+  }
+  .dashboard-section .activity-filter-form label:nth-child(5) { grid-column: span 2; }
+  .dashboard-section .activity-quick-filters a { border-radius: 8px; font-size: 12px; font-weight: 600; }
+  .dashboard-section .activity-bar-row { grid-template-columns: 86px minmax(0, 1fr) auto; }
+  .dashboard-section .activity-module-list a { font-size: 13px; overflow-wrap: anywhere; }
+  .dashboard-section .activity-metric-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dashboard-section .dashboard-counts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dashboard-section .metric { align-content: start; }
+  .dashboard-section .metric strong { font-size: 20px; }
+  .dashboard-section :is(.metric small, .compact-note, .admin-stack > .muted-text, td small) {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .dashboard-section .admin-stack > :is(.muted-text, .compact-note) { margin: 0; }
+  .dashboard-section summary { cursor: pointer; font-weight: 600; }
+  .dashboard-section summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .dashboard-section td { vertical-align: top; overflow-wrap: anywhere; min-width: 96px; }
+  .dashboard-section td small { display: block; }
+  .dashboard-section td:first-child { min-width: 150px; }
+  .dashboard-section .statement-gaps td:first-child { min-width: 185px; }
+  .dashboard-section .statement-gaps td:nth-child(3) { min-width: 175px; }
+  .dashboard-section .statement-gaps td:last-child { min-width: 122px; }
+  .dashboard-section .activity-page td:last-child { min-width: 146px; }
+  .dashboard-section .activity-page td:first-child { white-space: nowrap; }
+  .dashboard-section .company-counts :is(th, td):not(:first-child),
+  .dashboard-section .worker-summary :is(th, td):not(:first-child, :last-child),
+  .dashboard-section .statement-gaps :is(th, td):nth-child(4) { text-align: right; }
+  .dashboard-section .company-counts :is(th, td):first-child {
+    position: sticky;
+    left: 0;
+    box-shadow: 1px 0 var(--line);
+    max-width: 230px;
+  }
+  .dashboard-section .company-counts td:first-child { background: var(--surface); }
+  .dashboard-section .company-counts th:first-child { z-index: 2; }
+
+  @container (max-width: 1100px) {
+    .dashboard-section .admin-form.processing-filter,
+    .dashboard-section .activity-metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @container (max-width: 930px) {
+    .dashboard-section .admin-form.deadline-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dashboard-section .dashboard-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @container (max-width: 780px) {
+    .dashboard-section .admin-form[data-admin-filter] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dashboard-section .activity-filter-form label:nth-child(5) { grid-column: auto; }
+    .dashboard-section .activity-insights-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container (max-width: 580px) {
+    .dashboard-section .admin-form[data-admin-filter] { grid-template-columns: minmax(0, 1fr); }
+    .dashboard-section :is(.activity-metric-grid, .warning-counts) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dashboard-section .warning-counts .metric:last-child { grid-column: 1 / -1; }
+    .dashboard-section .metric-grid { gap: 9px; }
+    .dashboard-section .metric { padding: 12px; }
+    .dashboard-section .company-counts :is(th, td):first-child { position: static; }
+    .dashboard-section .company-counts th:first-child { position: sticky; left: auto; }
+  }
+}

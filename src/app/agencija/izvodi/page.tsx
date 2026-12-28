@@ -711,21 +711,21 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                       </div>
                     </div>
                     <div className="responsive-table">
-                      <table>
+                      <table className="bank-table">
                         <thead>
                           <tr>
-                            <th />
-                            <th>Banka</th>
-                            <th>Broj</th>
-                            <th>Datum</th>
-                            <th>Status</th>
-                            <th>Prethodno</th>
-                            <th>Odliv</th>
-                            <th>Priliv</th>
-                            <th>Tekuće</th>
-                            <th>Stavke</th>
-                            <th>Nalog</th>
-                            <th>Akcija</th>
+                            <th scope="col" aria-label="Izbor" />
+                            <th scope="col">Banka</th>
+                            <th scope="col">Broj</th>
+                            <th scope="col">Datum</th>
+                            <th scope="col">Status</th>
+                            <th scope="col" className="bank-amount">Prethodno</th>
+                            <th scope="col" className="bank-amount">Odliv</th>
+                            <th scope="col" className="bank-amount">Priliv</th>
+                            <th scope="col" className="bank-amount">Tekuće</th>
+                            <th scope="col" className="bank-amount">Stavke</th>
+                            <th scope="col">Nalog</th>
+                            <th scope="col">Akcija</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -738,21 +738,22 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
 
                             return (
                               <tr key={statement.id} className={statement.id === selectedStatementId ? "selected-row" : ""}>
-                                <td>
+                                <td data-label="Izbor">
                                   <input
+                                    aria-label={`Izaberi izvod ${statement.statement_number}`}
                                     disabled={effectiveStatus !== "READY"}
                                     name="statement_id"
                                     type="checkbox"
                                     value={statement.id}
                                   />
                                 </td>
-                                <td>
+                                <td data-label="Banka">
                                   <strong>{statement.company_bank_account.naziv_banke}</strong>
                                   <small>{statement.company_bank_account.broj_racuna}</small>
                                 </td>
-                                <td>{statement.statement_number}</td>
-                                <td>{displayDate(statement.statement_date)}</td>
-                                <td>
+                                <td data-label="Broj">{statement.statement_number}</td>
+                                <td data-label="Datum">{displayDate(statement.statement_date)}</td>
+                                <td data-label="Status">
                                   <span className={`status-pill status-${effectiveStatus.toLowerCase()}`}>
                                     {effectiveStatementStatusLabel(statement)}
                                   </span>
@@ -760,12 +761,12 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                   {statement.journal_mode === "MANUAL" ? <small>Ručno uređen nalog</small> : null}
                                   {amountBlockers.map(issue => <small className="control-issue" key={issue}>{issue}</small>)}
                                 </td>
-                                <td>{money(Number(statement.opening_balance))}</td>
-                                <td>{money(Number(statement.total_outflow))}</td>
-                                <td>{money(Number(statement.total_inflow))}</td>
-                                <td>{money(Number(statement.closing_balance))}</td>
-                                <td>{statement._count.lines}</td>
-                                <td>
+                                <td data-label="Prethodno" className="bank-amount">{money(Number(statement.opening_balance))}</td>
+                                <td data-label="Odliv" className="bank-amount">{money(Number(statement.total_outflow))}</td>
+                                <td data-label="Priliv" className="bank-amount">{money(Number(statement.total_inflow))}</td>
+                                <td data-label="Tekuće" className="bank-amount">{money(Number(statement.closing_balance))}</td>
+                                <td data-label="Stavke" className="bank-amount">{statement._count.lines}</td>
+                                <td data-label="Nalog">
                                   {statement.journal && !statement.journal.is_deleted ? (
                                     <Link className="table-link" href={`/agencija/nalozi/${statement.journal.id}`}>
                                       {statement.journal.sifra}
@@ -774,7 +775,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                     "-"
                                   )}
                                 </td>
-                                <td>
+                                <td data-label="Akcija">
                                   <Link className="table-link" href={`/agencija/izvodi?izvod=${statement.id}&tab=${activeTab}`}>
                                     Otvori
                                   </Link>
@@ -881,19 +882,19 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
 
               {activeTab === "stavke" ? (
                 <div className="responsive-table">
-                  <table>
+                  <table className="bank-table">
                     <thead>
                       <tr>
-                        <th>#</th>
-                        <th>Datum</th>
-                        <th>Opis</th>
-                        <th>Šifra</th>
-                        <th>Žiro račun</th>
-                        <th>Partner</th>
-                        <th>Zatvara račun</th>
-                        <th>Odliv</th>
-                        <th>Priliv</th>
-                        <th>Status</th>
+                        <th scope="col">#</th>
+                        <th scope="col">Datum</th>
+                        <th scope="col">Opis</th>
+                        <th scope="col">Šifra</th>
+                        <th scope="col">Žiro račun</th>
+                        <th scope="col">Partner</th>
+                        <th scope="col">Zatvara račun</th>
+                        <th scope="col" className="bank-amount">Odliv</th>
+                        <th scope="col" className="bank-amount">Priliv</th>
+                        <th scope="col">Status</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -905,15 +906,15 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                             className={lineBlockers.length > 0 ? "statement-row-blocked" : undefined}
                             key={line.id}
                           >
-                            <td>{line.line_number}</td>
-                            <td>{displayDate(line.posting_date)}</td>
-                            <td>
+                            <td data-label="Stavka">{line.line_number}</td>
+                            <td data-label="Datum">{displayDate(line.posting_date)}</td>
+                            <td data-label="Opis">
                               <strong>{line.description}</strong>
                               {line.raw_text ? <small>{line.raw_text}</small> : null}
                             </td>
-                            <td>{line.payment_code ?? "-"}</td>
-                            <td>{line.counterparty_account_number ?? "-"}</td>
-                            <td>
+                            <td data-label="Šifra">{line.payment_code ?? "-"}</td>
+                            <td data-label="Žiro račun">{line.counterparty_account_number ?? "-"}</td>
+                            <td data-label="Partner">
                               {line.partner ? (
                                 <>
                                   <strong>{line.partner.naziv}</strong>
@@ -935,7 +936,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                 ) : "-"
                               )}
                             </td>
-                            <td>
+                            <td data-label="Zatvara račun">
                               {line.allocations.length > 0 ? (
                                 line.allocations.map((allocation) => (
                                   <small key={allocation.id}>
@@ -950,9 +951,9 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                 "-"
                               )}
                             </td>
-                            <td>{money(Number(line.outflow_amount))}</td>
-                            <td>{money(Number(line.inflow_amount))}</td>
-                            <td>
+                            <td data-label="Odliv" className="bank-amount">{money(Number(line.outflow_amount))}</td>
+                            <td data-label="Priliv" className="bank-amount">{money(Number(line.inflow_amount))}</td>
+                            <td data-label="Status">
                               {lineStatusLabels[line.posting_status] ?? line.posting_status}
                               {lineBlockers.map((blocker) => (
                                 <small className="control-issue" key={blocker}>
@@ -969,9 +970,9 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
               ) : manualJournal && selectedStatement.journal ? (
                 <div className="admin-stack">
                   <p className="status-banner">Ručno uređen nalog. Parser ne mijenja ove stavke. Iznosi izvornog izvoda ostaju kao referenca.</p>
-                  <div className="responsive-table"><table><thead><tr><th>#</th><th>Konto</th><th>Partner</th><th>Opis</th><th>Dokument</th><th>Duguje</th><th>Potražuje</th></tr></thead><tbody>
-                    {selectedStatement.journal.stavke.map(line => <tr key={line.id}><td>{line.redni_broj}</td><td>{line.firma_konto.sifra} · {line.firma_konto.naziv}</td><td>{line.komitent?.naziv ?? "—"}</td><td>{line.opis}</td><td>{line.broj_dokumenta}</td><td>{money(Number(line.duguje))}</td><td>{money(Number(line.potrazuje))}</td></tr>)}
-                  </tbody><tfoot><tr><td colSpan={5}>Ukupno naloga</td><td>{money(Number(selectedStatement.journal.stavke.reduce((sum, row) => sum + decimalToScaled(row.duguje, 2), BigInt(0))) / 100)}</td><td>{money(Number(selectedStatement.journal.stavke.reduce((sum, row) => sum + decimalToScaled(row.potrazuje, 2), BigInt(0))) / 100)}</td></tr></tfoot></table></div>
+                  <div className="responsive-table"><table className="bank-table"><thead><tr><th scope="col">#</th><th scope="col">Konto</th><th scope="col">Partner</th><th scope="col">Opis</th><th scope="col">Dokument</th><th scope="col" className="bank-amount">Duguje</th><th scope="col" className="bank-amount">Potražuje</th></tr></thead><tbody>
+                    {selectedStatement.journal.stavke.map(line => <tr key={line.id}><td data-label="Stavka">{line.redni_broj}</td><td data-label="Konto">{line.firma_konto.sifra} · {line.firma_konto.naziv}</td><td data-label="Partner">{line.komitent?.naziv ?? "—"}</td><td data-label="Opis">{line.opis}</td><td data-label="Dokument">{line.broj_dokumenta}</td><td data-label="Duguje" className="bank-amount">{money(Number(line.duguje))}</td><td data-label="Potražuje" className="bank-amount">{money(Number(line.potrazuje))}</td></tr>)}
+                  </tbody><tfoot><tr><td colSpan={5}>Ukupno naloga</td><td data-label="Duguje" className="bank-amount">{money(Number(selectedStatement.journal.stavke.reduce((sum, row) => sum + decimalToScaled(row.duguje, 2), BigInt(0))) / 100)}</td><td data-label="Potražuje" className="bank-amount">{money(Number(selectedStatement.journal.stavke.reduce((sum, row) => sum + decimalToScaled(row.potrazuje, 2), BigInt(0))) / 100)}</td></tr></tfoot></table></div>
                   {canPost && selectedStatement.journal.status === "DRAFT" && await hasPermission(user, { firmaId: selectedStatement.firma_id, modul: "nalozi", akcija: "post" }) ? <form action={postManualBankJournalAction}>
                     <input type="hidden" name="statement_id" value={selectedStatement.id} />
                     <input type="hidden" name="statement_version" value={selectedStatement.updated_at.toISOString()} />
@@ -985,52 +986,52 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                   <input name="statement_version" type="hidden" value={selectedStatement.updated_at.toISOString()} />
                   <input name="statement_id" type="hidden" value={selectedStatement.id} />
                   <div className="responsive-table statement-preview-table">
-                    <table>
+                    <table className="bank-table">
                       <thead>
                         <tr>
-                          <th className="statement-col-number">#</th>
-                          <th className="statement-col-description">Opis</th>
-                          <th className="statement-col-partner">Partner</th>
-                          <th className="statement-col-account">Zatvara račun</th>
-                          <th className="statement-col-account">Konto stavke</th>
-                          <th className="statement-col-amount">Duguje</th>
-                          <th className="statement-col-amount">Potražuje</th>
-                          <th className="statement-col-ignore">Ignoriši</th>
+                          <th scope="col" className="statement-col-number">#</th>
+                          <th scope="col" className="statement-col-description">Opis</th>
+                          <th scope="col" className="statement-col-partner">Partner</th>
+                          <th scope="col" className="statement-col-account">Zatvara račun</th>
+                          <th scope="col" className="statement-col-account">Konto stavke</th>
+                          <th scope="col" className="statement-col-amount">Duguje</th>
+                          <th scope="col" className="statement-col-amount">Potražuje</th>
+                          <th scope="col" className="statement-col-ignore">Ignoriši</th>
                         </tr>
                       </thead>
                       <tbody>
                         {selectedStatement.bank_account_konto && totalInflowPreview > 0 ? (
                           <tr className="statement-bank-row">
-                            <td className="statement-col-number">1</td>
-                            <td className="statement-col-description">
+                            <td data-label="Stavka" className="statement-col-number">1</td>
+                            <td data-label="Opis" className="statement-col-description">
                               <strong>Ukupan priliv po izvodu {selectedStatement.statement_number}</strong>
                               <small>Banka se knjiži zbirno automatski</small>
                             </td>
-                            <td className="statement-col-partner">-</td>
-                            <td className="statement-col-account">-</td>
-                            <td className="statement-col-account">
+                            <td data-label="Partner" className="statement-col-partner">-</td>
+                            <td data-label="Zatvara račun" className="statement-col-account">-</td>
+                            <td data-label="Konto stavke" className="statement-col-account">
                               {selectedStatement.bank_account_konto.sifra} - {selectedStatement.bank_account_konto.naziv}
                             </td>
-                            <td className="statement-col-amount">{money(totalInflowPreview)}</td>
-                            <td className="statement-col-amount">0,00</td>
-                            <td className="statement-col-ignore">-</td>
+                            <td data-label="Duguje" className="statement-col-amount">{money(totalInflowPreview)}</td>
+                            <td data-label="Potražuje" className="statement-col-amount">0,00</td>
+                            <td data-label="Ignoriši" className="statement-col-ignore">-</td>
                           </tr>
                         ) : null}
                         {selectedStatement.bank_account_konto && totalOutflowPreview > 0 ? (
                           <tr className="statement-bank-row">
-                            <td className="statement-col-number">{totalInflowPreview > 0 ? 2 : 1}</td>
-                            <td className="statement-col-description">
+                            <td data-label="Stavka" className="statement-col-number">{totalInflowPreview > 0 ? 2 : 1}</td>
+                            <td data-label="Opis" className="statement-col-description">
                               <strong>Ukupan odliv po izvodu {selectedStatement.statement_number}</strong>
                               <small>Banka se knjiži zbirno automatski</small>
                             </td>
-                            <td className="statement-col-partner">-</td>
-                            <td className="statement-col-account">-</td>
-                            <td className="statement-col-account">
+                            <td data-label="Partner" className="statement-col-partner">-</td>
+                            <td data-label="Zatvara račun" className="statement-col-account">-</td>
+                            <td data-label="Konto stavke" className="statement-col-account">
                               {selectedStatement.bank_account_konto.sifra} - {selectedStatement.bank_account_konto.naziv}
                             </td>
-                            <td className="statement-col-amount">0,00</td>
-                            <td className="statement-col-amount">{money(totalOutflowPreview)}</td>
-                            <td className="statement-col-ignore">-</td>
+                            <td data-label="Duguje" className="statement-col-amount">0,00</td>
+                            <td data-label="Potražuje" className="statement-col-amount">{money(totalOutflowPreview)}</td>
+                            <td data-label="Ignoriši" className="statement-col-ignore">-</td>
                           </tr>
                         ) : null}
                         {selectedStatement.lines.map((line) => {
@@ -1054,8 +1055,8 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
 
                           return (
                             <tr className={lineBlockers.length > 0 ? "statement-row-blocked" : undefined} key={line.id}>
-                              <td className="statement-col-number">{line.line_number}</td>
-                              <td className="statement-col-description">
+                              <td data-label="Stavka" className="statement-col-number">{line.line_number}</td>
+                              <td data-label="Opis" className="statement-col-description">
                                 <strong>{line.description}</strong>
                                 {settlementProposals.filter(p=>p.lineId===line.id).map(p=><small key={p.lineId}>Predlog: račun {p.document} · {money(p.cents/100)} · {p.reason} · datum zatvaranja {p.effectiveDate}. Povezuje se pri knjiženju.</small>)}
                                 <small>
@@ -1072,7 +1073,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                 <input name="line_id" type="hidden" value={line.id} />
                                 <input name="line_direction" type="hidden" value={line.direction} />
                               </td>
-                              <td className="statement-col-partner">
+                              <td data-label="Partner" className="statement-col-partner">
                                 <BankStatementPartnerInput
                                   key={`${line.id}:${selectedStatement.updated_at.toISOString()}`}
                                   account={line.counterparty_account_number}
@@ -1090,8 +1091,8 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                   }
                                 />
                               </td>
-                              <td className="statement-col-account">
-                                <select defaultValue={allocationValue} name="allocation_target">
+                              <td data-label="Zatvara račun" className="statement-col-account">
+                                <select aria-label={`Zatvara račun za stavku ${line.line_number}`} defaultValue={allocationValue} name="allocation_target">
                                   <option value="">
                                     {line.partner_id ? "Ne zatvara račun" : "Prvo izaberite partnera"}
                                   </option>
@@ -1128,8 +1129,9 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                   <small>Vezano: {money(Number(selectedAllocation.amount))}</small>
                                 ) : null}
                               </td>
-                              <td className="statement-col-account">
+                              <td data-label="Konto stavke" className="statement-col-account">
                                 <AccountSearchSelect
+                                  aria-label={`Konto za stavku ${line.line_number}`}
                                   defaultValue={selectedAccountCode ?? ""}
                                   name={isInflow ? "credit_account_code" : "debit_account_code"}
                                 >
@@ -1146,14 +1148,15 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                   value=""
                                 />
                               </td>
-                              <td className="statement-col-amount">
+                              <td data-label="Duguje" className="statement-col-amount">
                                 {line.direction === "OUTFLOW" ? money(amount) : "0,00"}
                               </td>
-                              <td className="statement-col-amount">
+                              <td data-label="Potražuje" className="statement-col-amount">
                                 {line.direction === "INFLOW" ? money(amount) : "0,00"}
                               </td>
-                              <td className="statement-col-ignore">
+                              <td data-label="Ignoriši" className="statement-col-ignore">
                                 <input
+                                  aria-label={`Ignoriši stavku ${line.line_number}`}
                                   defaultChecked={line.posting_status === "IGNORED"}
                                   name="ignored_line_id"
                                   type="checkbox"
@@ -1166,9 +1169,9 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                       </tbody>
                       <tfoot>
                         <tr>
-                          <td colSpan={5}>Ukupno preview naloga</td>
-                          <td className="statement-col-amount">{money(totalDebitPreview)}</td>
-                          <td className="statement-col-amount">{money(totalCreditPreview)}</td>
+                          <td colSpan={5}>Ukupno predloga naloga</td>
+                          <td data-label="Duguje" className="statement-col-amount">{money(totalDebitPreview)}</td>
+                          <td data-label="Potražuje" className="statement-col-amount">{money(totalCreditPreview)}</td>
                           <td />
                         </tr>
                       </tfoot>

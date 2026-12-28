@@ -1,4 +1,7 @@
 import { Prisma, type Virman } from "@prisma/client";
+import "../accounting-ui.css";
+import "../financial-ui.css";
+import "./orders.css";
 import Link from "next/link";
 import { ManualPaymentOrderEditor } from "@/components/ManualPaymentOrderEditor";
 import {
@@ -60,17 +63,17 @@ export default async function ManualPaymentOrdersPage({ searchParams }: PageProp
 
   if (!context.firma || !context.godina || !context.user.agencija_id) {
     return (
-      <section className="admin-panel">
+      <div className="accounting-ui financial-ui"><section className="admin-panel">
         <p className="empty-state">Izaberite firmu i poslovnu godinu u gornjoj traci.</p>
-      </section>
+      </section></div>
     );
   }
 
   if (!context.allowed) {
     return (
-      <section className="admin-panel">
+      <div className="accounting-ui financial-ui"><section className="admin-panel">
         <p className="empty-state">Nemate pravo za pregled virmana.</p>
-      </section>
+      </section></div>
     );
   }
 
@@ -154,27 +157,29 @@ export default async function ManualPaymentOrdersPage({ searchParams }: PageProp
 
   return (
     <div className="admin-stack manual-payment-orders-page">
-      <header className="admin-header">
-        <div>
-          <p className="eyebrow">Dashboard / Virmani</p>
-          <h2>Virmani</h2>
-          <p>{context.firma.naziv} · {context.godina.godina}</p>
-        </div>
-      </header>
+      <div className="accounting-ui financial-ui order-section">
+        <header className="admin-header">
+          <div>
+            <p className="eyebrow">Dashboard / Virmani</p>
+            <h2>Virmani</h2>
+            <p>{context.firma.naziv} · {context.godina.godina}</p>
+          </div>
+        </header>
 
-      {message ? <p className="admin-message">{message}</p> : null}
-      {!mainAccount ? (
-        <p className="admin-message">
-          Firma nema aktivan bankovni račun. Broj računa nalogodavca unesite ručno.
-        </p>
-      ) : null}
+        {message ? <p className="admin-message">{message}</p> : null}
+        {!mainAccount ? (
+          <p className="admin-message">
+            Firma nema aktivan bankovni račun. Broj računa nalogodavca unesite ručno.
+          </p>
+        ) : null}
 
-      <nav className="manual-payment-order-tabs" aria-label="Vrste virmana">
-        <Link className={tab === "novi" ? "active" : ""} href="/agencija/virmani?tab=novi">Novi virman</Link>
-        <Link className={tab === "nacrti" ? "active" : ""} href="/agencija/virmani?tab=nacrti">Nacrti ({drafts.length})</Link>
-        <Link className={tab === "odstampano" ? "active" : ""} href="/agencija/virmani?tab=odstampano">Odštampani ({printed.length})</Link>
-        <Link className={tab === "sabloni" ? "active" : ""} href="/agencija/virmani?tab=sabloni">Šabloni ({templates.length})</Link>
-      </nav>
+        <nav className="manual-payment-order-tabs tabs-row" aria-label="Vrste virmana">
+          <Link aria-current={tab === "novi" ? "page" : undefined} className={tab === "novi" ? "tab-link active" : "tab-link"} href="/agencija/virmani?tab=novi">Novi virman</Link>
+          <Link aria-current={tab === "nacrti" ? "page" : undefined} className={tab === "nacrti" ? "tab-link active" : "tab-link"} href="/agencija/virmani?tab=nacrti">Nacrti ({drafts.length})</Link>
+          <Link aria-current={tab === "odstampano" ? "page" : undefined} className={tab === "odstampano" ? "tab-link active" : "tab-link"} href="/agencija/virmani?tab=odstampano">Odštampani ({printed.length})</Link>
+          <Link aria-current={tab === "sabloni" ? "page" : undefined} className={tab === "sabloni" ? "tab-link active" : "tab-link"} href="/agencija/virmani?tab=sabloni">Šabloni ({templates.length})</Link>
+        </nav>
+      </div>
 
       {showEditor ? (
         <ManualPaymentOrderEditor
@@ -186,57 +191,59 @@ export default async function ManualPaymentOrdersPage({ searchParams }: PageProp
         />
       ) : null}
 
-      {tab === "nacrti" ? (
-        <PaymentOrderList
-          canDelete={canDelete && !context.godina.zakljucena}
-          canExport={canExport}
-          empty="Nema sačuvanih nacrta."
-          orders={drafts}
-          tab="nacrti"
-        />
-      ) : null}
+      <div className="accounting-ui financial-ui order-section">
+        {tab === "nacrti" ? (
+          <PaymentOrderList
+            canDelete={canDelete && !context.godina.zakljucena}
+            canExport={canExport}
+            empty="Nema sačuvanih nacrta."
+            orders={drafts}
+            tab="nacrti"
+          />
+        ) : null}
 
-      {tab === "odstampano" ? (
-        <PaymentOrderList
-          canDelete={canDelete && !context.godina.zakljucena}
-          canExport={canExport}
-          empty="Još nema odštampanih virmana."
-          orders={printed}
-          tab="odstampano"
-        />
-      ) : null}
+        {tab === "odstampano" ? (
+          <PaymentOrderList
+            canDelete={canDelete && !context.godina.zakljucena}
+            canExport={canExport}
+            empty="Još nema odštampanih virmana."
+            orders={printed}
+            tab="odstampano"
+          />
+        ) : null}
 
-      {tab === "sabloni" ? (
-        <section className="admin-panel">
-          <div className="panel-header"><h3>Šabloni</h3><span>{templates.length} ukupno</span></div>
-          {templates.length === 0 ? <p className="empty-state">Nema sačuvanih šablona.</p> : (
-            <div className="manual-payment-order-list">
-              {templates.map((order) => (
-                <article key={order.id}>
-                  <div>
-                    <strong>{order.naziv_sablona}</strong>
-                    <span>{order.primalac_naziv || "Primalac nije unesen"}</span>
-                  </div>
-                  <div className="button-row">
-                    <Link className="secondary-button" href={`/agencija/virmani?tab=novi&sablon=${order.id}`}>Koristi</Link>
-                    <Link className="secondary-button" href={`/agencija/virmani?tab=sabloni&id=${order.id}`}>Otvori</Link>
-                    {canDelete ? (
-                      <form action={deleteManualPaymentOrder}>
-                        <input name="id" type="hidden" value={order.id} />
-                        <button className="danger-button" type="submit">Obriši</button>
-                      </form>
-                    ) : null}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      ) : null}
+        {tab === "sabloni" ? (
+          <section className="admin-panel">
+            <div className="panel-header"><h3>Šabloni</h3><span>{templates.length} ukupno</span></div>
+            {templates.length === 0 ? <p className="empty-state">Nema sačuvanih šablona.</p> : (
+              <div className="manual-payment-order-list">
+                {templates.map((order) => (
+                  <article key={order.id}>
+                    <div>
+                      <strong>{order.naziv_sablona}</strong>
+                      <span>{order.primalac_naziv || "Primalac nije unesen"}</span>
+                    </div>
+                    <div className="button-row">
+                      <Link className="secondary-button" href={`/agencija/virmani?tab=novi&sablon=${order.id}`}>Koristi</Link>
+                      <Link className="secondary-button" href={`/agencija/virmani?tab=sabloni&id=${order.id}`}>Otvori</Link>
+                      {canDelete ? (
+                        <form action={deleteManualPaymentOrder}>
+                          <input name="id" type="hidden" value={order.id} />
+                          <button className="danger-button" type="submit">Obriši</button>
+                        </form>
+                      ) : null}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
 
-      <p className="compact-note">
-        Ovaj modul služi samo za pripremu i štampu platnih naloga. Ne knjiži promet i ne mijenja bankovne izvode.
-      </p>
+        <p className="compact-note">
+          Ovaj modul služi samo za pripremu i štampu platnih naloga. Ne knjiži promet i ne mijenja bankovne izvode.
+        </p>
+      </div>
     </div>
   );
 }
@@ -263,12 +270,15 @@ function PaymentOrderList({
         <span>{orders.length} ukupno</span>
       </div>
       {orders.length === 0 ? <p className="empty-state">{empty}</p> : (
-        <form data-review-allowed="" action={printManualPaymentOrders}>
+        <>
           <div className="manual-payment-order-list">
             {orders.map((order) => (
               <article key={order.id}>
                 <label className="manual-payment-order-select">
-                  <input disabled={!canExport} name="id" type="checkbox" value={order.id} />
+                  <input
+                    aria-label={`Izaberi virman · ${order.primalac_naziv} · ${manualPaymentOrderAmountInput(order.iznos)} EUR`}
+                    form="print-payment-orders" disabled={!canExport} name="id" type="checkbox" value={order.id}
+                  />
                   <span />
                 </label>
                 <div>
@@ -281,18 +291,22 @@ function PaymentOrderList({
                     <Link className="secondary-button" href={`/agencija/virmani?tab=nacrti&id=${order.id}`}>Otvori</Link>
                   ) : null}
                   {canDelete ? (
-                    <button className="danger-button" formAction={deleteManualPaymentOrder} name="delete_id" type="submit" value={order.id}>Obriši</button>
+                    <form action={deleteManualPaymentOrder}>
+                      <input type="hidden" name="delete_id" value={order.id} />
+                      <button className="danger-button" type="submit">Obriši</button>
+                    </form>
                   ) : null}
                 </div>
               </article>
             ))}
           </div>
           {canExport ? (
-            <div className="form-actions manual-payment-order-list-actions">
+            <form id="print-payment-orders" data-review-allowed="" action={printManualPaymentOrders}
+              className="form-actions manual-payment-order-list-actions">
               <button className="primary-button" type="submit">Štampaj izabrane</button>
-            </div>
+            </form>
           ) : null}
-        </form>
+        </>
       )}
     </section>
   );

@@ -99,7 +99,7 @@ export default async function AutomaticDocumentsPage({ searchParams }: { searchP
   return <div className="admin-stack">
     <header className="admin-header"><div><p className="eyebrow">Dashboard</p><h1>Automatski obrađena dokumenta</h1><p>Rezultati automatskog uvoza i knjiženja SEP računa i izvoda.</p></div><Link className="secondary-button" href="/agencija/podesavanja/sep-automatika">SEP podešavanja</Link></header>
     {query.poruka && messages[query.poruka] ? <p role="status" className="admin-message">{messages[query.poruka]}</p> : null}
-    <section className="admin-panel"><form key={`${selected?.id ?? "sve"}:${source}:${status}:${from}:${to}`} className="admin-form" method="get">
+    <section className="admin-panel"><form key={`${selected?.id ?? "sve"}:${source}:${status}:${from}:${to}`} className="admin-form processing-filter" method="get" data-admin-filter="">
       <label><span>Firma</span><select name="firma" defaultValue={selected?.id ?? "sve"}><option value="sve">Sve firme agencije</option>{firms.map(firm => <option key={firm.id} value={firm.id}>{firm.naziv}</option>)}</select></label>
       <label><span>Izvor</span><select name="izvor" defaultValue={source}><option value="">Svi izvori</option><option value="SEP">SEP računi</option>{bankAccess ? <option value="BANK">Email / izvodi</option> : null}</select></label>
       <label><span>Status</span><select name="status" defaultValue={status}><option value="">Svi statusi</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>

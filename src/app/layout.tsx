@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./themes.css";
+import "./workspace-sidebar.css";
 import { getCurrentUser } from "@/lib/auth";
 import { normalizeTheme } from "@/lib/theme";
 import { ThemeProvider } from "@/components/ThemeProvider";

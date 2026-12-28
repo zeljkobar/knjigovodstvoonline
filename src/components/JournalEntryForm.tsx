@@ -1,5 +1,7 @@
 "use client";
 
+import { shortcutBlocked } from "@/lib/entry-shortcuts";
+
 import {
   useEffect,
   useRef,
@@ -24,6 +26,7 @@ function isFocusable(element: HTMLElement) {
     !element.hasAttribute("disabled") &&
     !element.hasAttribute("readonly") &&
     element.tabIndex !== -1 &&
+    !element.matches(".partner-search-input-row button") &&
     element.offsetParent !== null
   );
 }
@@ -82,16 +85,7 @@ export function JournalEntryForm({
 
   useEffect(() => {
     function handlePageShortcut(event: globalThis.KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.shiftKey ||
-        event.metaKey ||
-        event.key !== "F9"
-      ) {
-        return;
-      }
+      if (event.key !== "F9" || shortcutBlocked(event)) return;
 
       const postForm = document.querySelector<HTMLFormElement>(
         'form[data-journal-post-form="true"]'
@@ -266,6 +260,11 @@ export function JournalEntryForm({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    if (!["F8", "F9", "F10", "Enter"].includes(event.key)) return;
+    if (shortcutBlocked(event.nativeEvent)) {
+      if (event.repeat && event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+      return;
+    }
     if (event.key === "F8") {
       event.preventDefault();
       event.currentTarget.requestSubmit();
@@ -290,7 +289,7 @@ export function JournalEntryForm({
 
     const target = event.target as HTMLElement;
 
-    if (target.tagName === "TEXTAREA") {
+    if (target.matches("textarea, .partner-search-input-row button")) {
       return;
     }
 

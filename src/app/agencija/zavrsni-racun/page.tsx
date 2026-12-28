@@ -1,25 +1,32 @@
+import Link from "next/link";
+
+const steps = [
+  ["kontrole", "Kontrole", "Provjerite greške i otvorene stavke prije zaključivanja."],
+  ["bruto-bilans", "Bruto bilans", "Pregledajte promet i salda po kontima."],
+  ["zakljucna-knjizenja", "Zaključna knjiženja", "Pregledajte predlog stavki i pripremite nacrt naloga."],
+  ["obrasci", "Obrasci", "Provjerite bilanse i statistički aneks i unesite korekcije."],
+  ["porez-na-dobit", "Porez na dobit", "Pripremite prijavu PD sa dodacima PG1 i PG2."],
+  ["arhiva", "Arhiva završnih računa", "Otvorite ranije sačuvane verzije obrazaca."]
+];
+
 export default function ZavrsniRacunPage() {
   return (
     <div className="admin-stack">
       <header className="admin-header">
         <div>
-          <h2>Završni račun</h2>
-          <p>Priprema obrazaca, kontrole i zaključna knjiženja za aktivnu firmu i godinu.</p>
+          <p className="eyebrow">Završni račun</p>
+          <h2>Priprema završnog računa</h2>
+          <p>Pregledi i obrasci odnose se na izabranu firmu i poslovnu godinu.</p>
         </div>
       </header>
-
-      <section className="admin-panel">
-        <div className="panel-header">
-          <div>
-            <h3>Status modula</h3>
-            <span>Prva implementacija pokriva Bilans uspjeha i Bilans stanja.</span>
-          </div>
-        </div>
-        <p className="muted">
-          Obrasci se računaju za aktivnu firmu i poslovnu godinu. Konta, izuzeci i formule mogu se
-          korigovati u podešavanjima za svaku firmu.
-        </p>
-      </section>
+      <nav className="final-links" aria-label="Priprema završnog računa">
+        {steps.map(([path, title, description]) => (
+          <Link className="admin-card" key={path} href={`/agencija/zavrsni-racun/${path}`}>
+            <div><h3>{title}</h3><p>{description}</p></div>
+            <span aria-hidden="true">›</span>
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

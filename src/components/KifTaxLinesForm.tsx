@@ -141,12 +141,12 @@ export function KifTaxLinesForm({
           <tbody>
             {calculatedLines.map((rate) => (
               <tr key={rate.id}>
-                <td>
+                <td data-label="PDV stopa">
                   <strong>{money(Number(rate.procenat))}%</strong>
                   <small>{rate.naziv}</small>
                   <input name="vat_rate_id" type="hidden" value={rate.id} />
                 </td>
-                <td>
+                <td data-label="Osnovica">
                   <input
                     name="tax_base"
                     inputMode="decimal"
@@ -172,7 +172,7 @@ export function KifTaxLinesForm({
                     }}
                   />
                 </td>
-                <td>
+                <td data-label="Izlazni PDV">
                   <input
                     name="output_vat_amount"
                     inputMode="decimal"

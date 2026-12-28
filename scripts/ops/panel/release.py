@@ -2,6 +2,8 @@ import os,sys,stat,hashlib,shutil,pwd,grp,signal,uuid,traceback
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from control import *
+import portal_approval as approval
+from portal_database import DB, Database, plan
 work=Path('/var/lib/summa-gradnja')
 worker='summa-gradnja'
 stage=Path('/opt/.summa-objave')
@@ -9,7 +11,7 @@ compose=Path('/opt/summa-fiscal/compose.yaml')
 svc={S:'summa',P:'spedicija',K:'knjigovodstvo'}
 paths={
  S:{k:Path('/var/www/app')/k for k in ('src','public','protected','app.js','marketing-email.js','email-templates')},
- K:{k:Path('/opt/knjigovodstvo')/p for k,p in [('next','.next'),('upustva','upustva'),('public','public'),('globals','src/app/globals.css'),('print','src/app/stampa/dnevnik-knjizenja/print.css')]},
+ K:{k:Path('/opt/knjigovodstvo')/p for k,p in [('next','.next'),('prisma','node_modules/.prisma/client'),('upustva','upustva'),('public','public'),('globals','src/app/globals.css'),('print','src/app/stampa/dnevnik-knjizenja/print.css')]},
  P:{'web':Path('/var/www/spedicija'),'api':Path('/opt/spedicija/src')},
  R:{'web':Path('/var/www/royalservices.me')},F:{'compose':compose}}
 def require(ok,detail):
@@ -118,6 +120,28 @@ def latest(n):
  v=txt.decode().split()[0]
  require(re.fullmatch('[a-f0-9]{40}',v),'revision')
  return v
+def approved_files(current):
+ require(approval.SHA.fullmatch(current),'installed revision')
+ receipt=state/('approved-'+current+'.json')
+ return read(receipt) if receipt.exists() else policy[K]['locked']
+
+def portal_plan(s,rev,probe=False):
+ if not probe:progress(s,'schema')
+ packet=work/'portal.json'
+ require(not packet.is_symlink() and packet.is_file() and packet.stat().st_nlink==1 and packet.stat().st_size<16000000,'approval')
+ data=read(packet)
+ previous=approved_files(s['currentCommit'])
+ sql=approval.verify(data,rev,previous)
+ db=Database()
+ expected,steps=plan(db.history(DB),sql)
+ # Missing migrations from an already installed revision are drift, not
+ # permission to repair a database silently.
+ require(len(expected)-len(steps)>=len(approval.migrations(previous)),'history')
+ require(not steps or data['files']!=previous,'unsigned SQL')
+ db.roles(DB)
+ if not probe:save(state/('approved-'+rev+'.json'),data['files'])
+ return db,expected,steps
+
 def build(s,rev,probe=False):
  n=s['site']
  require(not active(worker+'.service') and not active('summa-portal-build.service'),'busy')
@@ -125,7 +149,9 @@ def build(s,rev,probe=False):
     require(work.is_dir() and not work.is_symlink(),'work')
     shutil.rmtree(work)
  work.mkdir(mode=0o700)
- save(work/'input.json',dict(site=n,old=s['currentCommit'],revision=rev,check=probe),0o644)
+ params=dict(site=n,old=s['currentCommit'],revision=rev,check=probe)
+ if n==K:params['baseline']=approved_files(s['currentCommit'])
+ save(work/'input.json',params,0o644)
  shutil.chown(work,worker,worker)
  if not probe:progress(s,'build')
  p=sp.run(['systemctl','start',worker+'.service'],timeout=2800)
@@ -222,6 +248,8 @@ def prepare(n,rev,batch,probe=False):
     require(live.is_dir()==(new/key).is_dir() and live.stat().st_dev==batch.stat().st_dev,'target')
  if n==K:
     nxt=new/'next'
+    require(all((new/'prisma'/key).is_file() for key in ['schema.prisma','index.js','default.js']),'Prisma client')
+    require(any((new/'prisma').glob('libquery_engine*.so.node')),'Prisma engine')
     require((nxt/'server/app/admin/sajt/deploy/page.js').exists() and (nxt/'static').is_dir(),'next')
     routes=lambda d:set(read(d/'server/app-paths-manifest.json'))
     require(routes(paths[K]['next'])<=routes(nxt),'removed routes')
@@ -274,9 +302,17 @@ def portal_ready():
  msg=run('journalctl','--no-pager','-o','cat','_SYSTEMD_INVOCATION_ID='+inv,'--grep=SEP_PORTAL_TIMER_READY','-n','2')
  require(msg.count(b'SEP_PORTAL_TIMER_READY')==1,'SEP startup')
 
-def publish(s,batch,rev,install=False):
+def publish(s,batch,rev,install=False,database=None):
  if s['site']==K:
-    with sep_lock():
+    with sep_lock() as lease:
+        if database:
+            db,expected,steps=database
+            require(latest(K)==rev and lease.poll() is None,'revision or lease')
+            if steps:
+                check_drift(s)
+                progress(s,'migrations')
+                db.apply(DB,expected,steps)
+            require(lease.poll() is None and db.history(DB)==expected,'migration confirmation')
         return publish_locked(s,batch,rev,install)
  return publish_locked(s,batch,rev,install)
 def publish_locked(s,batch,rev,install=False):
@@ -348,12 +384,20 @@ def perform(s,checkonly=False):
     return
  require(shutil.disk_usage('/opt').free>12*1024**3,'disk')
  build(s,rev)
+ database=portal_plan(s,rev) if n==K else None
  batch=stage/s['requestId']
  batch.mkdir()
  prepare(n,rev,batch)
  check_drift(s)
  require(latest(n)==rev,'head changed')
  backup(s)
+ if n==K:
+    require(s['backup']['database']==DB and s['backup']['local']=='verified' and s['backup']['cloud']=='verified' and s['backup']['uploadedAt'],'portal backup')
+    db,expected,steps=database
+    if steps:
+        progress(s,'dependencies')
+        db.rehearse(expected,steps)
+    return publish(s,batch,rev,database=database)
  if n==F:
     require(latest(n)==rev,'head changed during backup')
     require(check_pair()==s['currentCommit'],'pair changed during backup')

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAnyRole } from "@/lib/auth";
 import { adminGuides } from "@/lib/admin-guides";
+import "@/app/agencija/accounting-ui.css";
 import styles from "@/app/pomoc/pomoc.module.css";
 
 export const metadata = { title: "Administratorska uputstva", robots: { index: false, follow: false } };
@@ -13,7 +14,7 @@ export default async function AdminGuidePage({ searchParams }: { searchParams: P
   const guide = guides.find(item => item.code === oznaka);
   if (oznaka !== undefined && !guide) notFound();
   const file = "/uputstva-administratora/fajl?oznaka=" + guide?.code;
-  return <main className={styles.page}>
+  return <main className={user.rola === "admin_agencije" ? `${styles.page} ${styles.agencyGuides} accounting-ui` : styles.page}>
     <nav className={styles.nav}>
       <Link href={user.rola === "admin" ? "/admin" : "/agencija"}>← Povratak u program</Link>
       {guide && <Link href="/uputstva-administratora">Sva administratorska uputstva</Link>}

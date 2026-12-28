@@ -1,8 +1,64 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Završna provjera izgleda agencije (28.12.2026.)
+- [x] Uskladiti brzi unos, kartice i spiskove virmana, označavanje aktivnog menija te ostale prozore i pretrage. Provjeriti da F9 iz otvorenog prozora ne šalje KUF i da prečice rade nakon zatvaranja.
+
+### Pomoćne stranice agencije (28.12.2026.)
+- [x] Uskladiti fiskalnu dostavu i adresar, izdvojeni bruto bilans, obavještenje o nesačuvanoj izmjeni i Pomoć. Provjeriti tastaturu, prikaz na telefonu i stilove za štampu bilansa.
+
+### Dashboard agencije (28.12.2026.)
+- [x] Dodati F8, F9 i F10 i prikazati dostupne prečice iznad virmana.
+- [x] Uskladiti pet podstranica Dashboarda i zadržati prvobitni izgled Virmana. Provjeriti filtere, napomene, duge tabele i prikaz na telefonu.
+
+### POS / Kasa (28.12.2026.)
+- [x] Uskladiti četiri stavke menija i povezane prikaze agencije. Provjeriti pretragu, izbor kupca, tastaturu i prikaz dužeg računa na manjim ekranima.
+
+### Administracija agencije (28.12.2026.)
+- [x] Uskladiti sve stavke Korisnika i prava i Podešavanja sa IRMS-om. Provjeriti tastaturu, matricu prava, izmjenu konta i PDV stopa i pregled podešavanja.
+
+### IRMS (28.12.2026.)
+- [x] Uskladiti četiri stavke sa Izvještajima, uključujući kategorije prijava, detalje i statuse osiguranika. Lokalno provjeriti Enter, filtere, tabele i listanje stranica.
+
+### Izvještaji (27.12.2026.)
+- [x] Uskladiti svih 12 stavki sa Završnim računom i lokalno provjeriti prikaze, filtere, izbor konta i označavanje partnera za IOS.
+
+### Završni račun (27.12.2026.)
+- [x] Uskladiti svih devet stavki, četiri kartice podešavanja i arhivirane obrasce sa Osnovnim sredstvima. Provjeriti Enter, čuvanje i prečice zaključnog naloga.
+
+### Osnovna sredstva (27.12.2026.)
+- [x] Uskladiti svih devet stranica sa Platama i lokalno provjeriti unos tastaturom i prikaz na različitim širinama ekrana.
+
+### Plate (27.12.2026.)
+- [x] Na spisku zaposlenih prikazati podatke koji nedostaju po radniku i link za dopunu, uključujući uvezene zaposlene iz IRMS-a.
+- [x] Pri ručnom unosu i izmjeni aktivnog zaposlenog zaustaviti čuvanje nepotpunih podataka i pokazati na kojem polju treba dopuna.
+
+### Fakturisanje (26.12.2026.)
+- [x] Odvojiti izradu izlazne fakture agencije od OFFICE licence i provjeriti razduženje robe na mješovitoj fakturi bez Summa fiskalizacije.
+
+### Izgled radnog prostora (26.12.2026.)
+- [x] Usklađen izgled svih deset stavki menija Plate sa Robnim i Blagajnom. Provjereni su Enter, Shift + Enter i F8.
+- [x] Lokalno usklađeno svih 26 stavki menija Robno sa Blagajnom i provjeren unos stavki preko tastature.
+- [x] Lokalno usklađene sve četiri stavke Blagajne sa Izvodima i provjereni Enter, Shift + Enter i F8.
+- [x] Usklađen izgled Izvoda sa KIF/KUF-om. Provjereni su Enter, F8, F9 i F10 u ručnom nalogu izvoda.
+- [x] Lokalno usklađen izgled svih sedam stavki PDV menija i sačuvanih verzija prijave sa KIF/KUF-om.
+- [x] Lokalno usklađen KIF/KUF sa Nalozima. Uređeni su početna stranica, svih osam stavki menija i povezane forme.
+- [x] Usklađen izgled Naloga sa Firmama. Provjereni su Enter, F8, F9, F10 i zaglavlje sa poslovnom jedinicom i bez nje.
+- [x] Usklađen izbor firme u obrascima i provjeren upis bankovnog računa iz dvije kartice. Prilagođeni fontovi i dugmad u Dokumentaciji.
+- [x] Lokalno usklađeni obrasci i tabele u svih devet stavki menija Firme i na kartici firme. Provjereni prikazi na računaru i telefonu.
+- [x] Usklađena oba nivoa gornjeg menija svih modula agencije sa dashboardom.
+- [x] Lokalno usklađen pregled agencije sa bočnim menijem i gornjom trakom. Provjereni prikazi bez firme, sa praznim i popunjenim listama i sa ograničenim pravima.
+- [x] Upozorenja o popunjenim mjestima premještena na odbijenu radnju. Lokalno provjereno zatvaranje poruke za radnike i OneDrive.
+- [x] Lokalno usklađena gornja traka i dodat birač sa pretragom po nazivu i PIB-u, omiljenim i nedavnim firmama, pregledom i potvrdom izbora.
+- [x] Lokalno usklađen bočni meni agencije i administratora. Provjereni prikazi na velikom i malom ekranu, sklapanje agencijskog menija i kontrast u svih deset kombinacija teme.
+
+### Potpisana objava (26.12.2026.)
+- [x] Instaliran serverski dio za potpisane objave i obavljena proba verzije 14476bd sa migracijom 165 na kopiji.
+- [ ] Vlasnik bira Knjigovodstvo online i pokreće Deploy uz 2FA. Prije objave provjeriti da je 14476bd i dalje na vrhu main. Potvrditi novu verziju i migraciju 165 poslije objave.
+- [ ] Naredna izmjena zaštićenih fajlova zahtijeva zaseban pregled i potpis nove revizije. Izvori servisa i dopune poruka u panelu čekaju zasebnu potvrdu za commit.
+
 ### SEP (26.12.2026.)
 - [x] Lokalno provjereni termini, oporavak poslije grešaka, evidencija pokušaja, upozorenja i prenos OFFICE računa u KIF na sintetičkim podacima.
-- [ ] Prije objave provjeriti adresu izabranog administratora i da li firma knjiži OFFICE račune kroz KIF. Na odobrenoj objavi primijeniti migraciju 165 i regenerisati klijent. Provjeriti prvi stvarni noćni ciklus i isporuku upozorenja.
+- [ ] Prije objave provjeriti adresu izabranog administratora i da li firma knjiži OFFICE račune kroz KIF. Panel će primijeniti migraciju 165 i postaviti regenerisani klijent. Provjeriti prvi stvarni noćni ciklus i isporuku upozorenja.
 
 ### Bezbjednost pristupa (23.12.2026.)
 
@@ -18,11 +74,13 @@
 - [x] Migracija 161 i serverska provjera vezuju jedinog administratora za postojeći ID i obaveznu 2FA.
 - [x] Provjereni agencija, firma, poslovna godina, prava, dokumenti i odabrani izvozi na dvije testne agencije i tri firme.
 - [x] Razdvojeni lokalni pristup aplikacije i migracija, provjerena prava i obavezni novi kod za osjetljive radnje vlasnika.
-- [ ] Na produkciji odvojiti sistemske naloge i pristup migracionim tajnama, pregledati pravila prijave na nivou cijele PostgreSQL instance i provjeriti proces objave na kopiji.
-- [ ] Prije objave pripremiti aktivan faktor vlasnika na ciljnoj bazi, konfiguraciju, odvojene uloge baze i provjeren oporavak. Vidjeti [uslove prelaska](docs/architecture.md#jedini-administrator-platforme-i-izolacija-firmi).
+- [x] Potvrđene odvojene uloge produkcijske baze i probna izgradnja. Usklađena prava aplikacijske uloge.
+- [ ] Posebno pregledati pravila prijave za ostale baze na PostgreSQL instanci.
+- [x] Pripremljeni produkcijska 2FA vlasnika, rezervni kodovi i šifrovana kopija ključa. Na kopiji baze potvrđeno jednokratno korišćenje probnog rezervnog koda.
+- [x] Verzija 2b3f400 je potvrđena na serveru. Poslije objave provjeriti prijavu novim produkcijskim kodom, odjavu i status panela. Odvojeno provjeriti pun oporavak iz šifrovane kopije.
 - [x] [Proširena izolacija po modulima](docs/architecture.md#pregled-izolacije-po-modulima) uz provjeru sadržaja dokumenata, portala i veza u lokalnoj bazi.
 - [x] Vrste naloga su isključivo sistemske, agencijske ili privatne za firmu. Lokalna migracija 164 štiti i veze između agencije, firme, godine, dodjela, šifarnika i dokumenata.
-- [ ] Prije eventualne objave provjeriti migraciju 164 na izdvojenoj kopiji ciljne baze, uključujući postojeće vlasnike šifarnika i pravila prenosa firme.
+- [x] Migracije 158–164 prošle na obnovljenoj kopiji ciljne baze i primijenjene na produkciji. Prenos firme provjeren na sintetičkim podacima.
 - [x] Proširena provjera u Chromiumu na preuzimanja, portale i odbijanje neusklađenih zahtjeva za integracije u zasebnom lokalnom okruženju sa probnim nalozima.
 - [ ] Prije uključivanja stvarnih integracija provjeriti i uspješno preuzimanje sa njihovim odvojenim testnim nalozima.
 
@@ -226,7 +284,11 @@ Pored 46 stavki ostaju stvarne provjere već napisanog koda. Potvrditi noćni SE
 - Prije stvarne aktivacije izabrati početni datum i provjeriti zasebne folder mape po firmama. Ispraviti Trans Cargo osnovni OneDrive folder (trenutno izabran folder godine), uz postojeće zabrane promjene mapiranja ako postoje dokumenti. Uključivanje prijema dokumenata ne zahtijeva uključivanje automatskog knjiženja izvoda.
 - Poslije produkcijskog deploy-a provesti kontrolisanu probu sa jednim mejlom koji sadrži izvod + račun/karticu + potpis: izvod nastavlja stari tok, dokumenti idu u Primljeno i čekaju korisničku obradu. Potvrditi realan prekid/retry, porijeklo i postojeće premještanje nakon knjiženja. Lokalni testovi koriste simulirane IMAP/Graph servise, bez stvarnog preuzimanja/slanja.
 
-## Euro model 2027 — nastavak nakon datiranih stopa (12.12.2026)
+## Euro model 2027 — provjera prije primjene (27.12.2026.)
+
+- [x] Lokalno uskladiti redovne zarade, opštinu prireza, knjiženje i dokumenta, dodati doplatu, kalkulator, poređenje firme i Excel izvoz.
+- [ ] Prije aktivacije provjeriti objavu i datum primjene EPA 1278, doprinose i konačni tekst poreskih i radnih propisa. Uskladiti zaštitu knjiženja u src/lib/payroll-legislation.ts tek poslije provjere.
+- [ ] Uporediti stope i brojeve računa svih 25 opština sa važećim lokalnim odlukama i posljednjom Naredbom. Postojeći računi nijesu prepisani.
 
 - Završeno lokalno: nove datirane poreske/doprinosne stope, izbor prema mjesecu zarade u obračunu/kopiranju, snapshot i pregled Pravila po periodima. Migracija `20261212120000_payroll_euro_2027`; testovi i izolovane DB regresije prolaze.
 - Prije produkcijske primjene potvrditi usvojene/objavljene EPA 1275/1278 i zasebna pravila poreza, doprinosa i IOPPD-a za decembar isplaćen u januaru, podijeljene isplate i korekcije. Trenutni izbor po mjesecu je zahtjev korisnika za pripremu, ne pravni zaključak.

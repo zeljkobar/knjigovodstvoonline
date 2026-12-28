@@ -118,68 +118,70 @@ export default async function PayrollIoppdPage() {
           <strong>{months.length} ukupno</strong>
         </div>
 
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Period</th>
-              <th>Obračuni</th>
-              <th>Radnici/lica</th>
-              <th>Stavke</th>
-              <th>Osnovica</th>
-              <th>Porez</th>
-              <th>Dopr. zaposleni</th>
-              <th>Dopr. poslodavac</th>
-              <th>Akcija</th>
-            </tr>
-          </thead>
-          <tbody>
-            {months.map((month) => (
-              <tr key={`${month.godina}-${month.mjesec}`}>
-                <td>
-                  <strong>{monthLabel(month.godina, month.mjesec)}</strong>
-                </td>
-                <td>
-                  <div className="muted-stack">
-                    {month.calculations.map((calculation) => (
-                      <span key={calculation.id}>
-                        {calculation.broj} - {payrollCategoryLabel(calculation.kategorija)}
-                      </span>
-                    ))}
-                  </div>
-                </td>
-                <td>{month.employeeCount}</td>
-                <td>{month.lines.length}</td>
-                <td>{money(month.totals.osnovicaCent)}</td>
-                <td>{money(month.totals.porezCent)}</td>
-                <td>{money(sumEmployeeContributions(month))}</td>
-                <td>{money(sumEmployerContributions(month))}</td>
-                <td>
-                  <div className="table-actions">
-                    <Link
-                      className="table-button"
-                      href={`/stampa/plate/ioppd?godina=${month.godina}&mjesec=${month.mjesec}`}
-                      target="_blank"
-                    >
-                      Pregled
-                    </Link>
-                    <Link
-                      className="table-button"
-                      href={`/api/plate/ioppd/xml?godina=${month.godina}&mjesec=${month.mjesec}`}
-                    >
-                      Download XML
-                    </Link>
-                    {context.user.rola==="admin_agencije"?<IrmsIoppdTransfer key={`${context.firma!.id}:${context.godina!.id}:${month.mjesec}`} input={{firmId:context.firma!.id,yearId:context.godina!.id,month:month.mjesec}} disabled={context.godina!.zakljucena}/>:null}
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {months.length === 0 ? (
+        <div className="table-wrap">
+          <table className="admin-table">
+            <thead>
               <tr>
-                <td colSpan={9}>Nema obrađenih obračuna za IOPPD.</td>
+                <th>Period</th>
+                <th>Obračuni</th>
+                <th>Radnici/lica</th>
+                <th>Stavke</th>
+                <th>Osnovica</th>
+                <th>Porez</th>
+                <th>Dopr. zaposleni</th>
+                <th>Dopr. poslodavac</th>
+                <th>Akcija</th>
               </tr>
-            ) : null}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {months.map((month) => (
+                <tr key={`${month.godina}-${month.mjesec}`}>
+                  <td>
+                    <strong>{monthLabel(month.godina, month.mjesec)}</strong>
+                  </td>
+                  <td>
+                    <div className="muted-stack">
+                      {month.calculations.map((calculation) => (
+                        <span key={calculation.id}>
+                          {calculation.broj} - {payrollCategoryLabel(calculation.kategorija)}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                  <td>{month.employeeCount}</td>
+                  <td>{month.lines.length}</td>
+                  <td>{money(month.totals.osnovicaCent)}</td>
+                  <td>{money(month.totals.porezCent)}</td>
+                  <td>{money(sumEmployeeContributions(month))}</td>
+                  <td>{money(sumEmployerContributions(month))}</td>
+                  <td>
+                    <div className="table-actions">
+                      <Link
+                        className="table-button"
+                        href={`/stampa/plate/ioppd?godina=${month.godina}&mjesec=${month.mjesec}`}
+                        target="_blank"
+                      >
+                        Pregled
+                      </Link>
+                      <Link
+                        className="table-button"
+                        href={`/api/plate/ioppd/xml?godina=${month.godina}&mjesec=${month.mjesec}`}
+                      >
+                        Download XML
+                      </Link>
+                      {context.user.rola==="admin_agencije"?<IrmsIoppdTransfer key={`${context.firma!.id}:${context.godina!.id}:${month.mjesec}`} input={{firmId:context.firma!.id,yearId:context.godina!.id,month:month.mjesec}} disabled={context.godina!.zakljucena}/>:null}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {months.length === 0 ? (
+                <tr>
+                  <td colSpan={9}>Nema obrađenih obračuna za IOPPD.</td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );

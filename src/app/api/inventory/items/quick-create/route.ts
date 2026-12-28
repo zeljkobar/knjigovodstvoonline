@@ -12,7 +12,8 @@ import {
   parseInventoryMoneyToCents
 } from "@/lib/inventory";
 import { hasPermission } from "@/lib/permissions";
-import { prisma } from "@/lib/prisma";
+import { accountingPaused } from "@/lib/fiscal-sale-subscription";
+import { fiscalPrisma, prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 
 function clean(value: unknown) {
@@ -24,7 +25,8 @@ function nullable(value: unknown) {
 }
 
 export async function POST(request: Request) {
-  const denied = await accountingWriteDenied("ROBNO");
+  const invoiceId = new URL(request.url).searchParams.get("faktura");
+  const denied = invoiceId ? await accountingWriteDenied() : await accountingWriteDenied("ROBNO");
   if (denied) return denied;
   const user = await getCurrentUser();
   if (!user || !["admin_agencije", "korisnik_agencije"].includes(user.rola) || !user.agencija_id) {
@@ -58,6 +60,11 @@ export async function POST(request: Request) {
   const saleGrossCents = parseInventoryMoneyToCents(clean(body?.saleGrossPrice));
   const service = body?.service === true;
 
+  if (invoiceId && (!workContext.poslovnaGodinaId ||
+      !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(invoiceId))) {
+    return NextResponse.json({ message: "Nacrt nije dostupan za izmjene." }, { status: 403 });
+  }
+
   if (!naziv || !unitId || !vatRateId || saleGrossCents === null || saleGrossCents <= 0) {
     return NextResponse.json(
       { message: "Naziv, jedinica mjere, PDV stopa i pozitivna prodajna cijena su obavezni." },
@@ -80,9 +87,9 @@ export async function POST(request: Request) {
               }
             })
       },
-      select: { id: true }
+      select: { id: true, pdv_obveznik: true }
     }),
-    hasPermission(user, { firmaId, modul: inventoryModule, akcija: "create" }),
+    hasPermission(user, { firmaId, modul: inventoryModule, akcija: "create", sale: !!invoiceId }),
     prisma.jedinicaMjere.findFirst({
       where: { id: unitId, aktivna: true },
       select: { id: true, oznaka: true }
@@ -112,11 +119,31 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Izabrana grupa, jedinica mjere ili PDV stopa nije dostupna." }, { status: 400 });
   }
 
-  const vatPercent = Number(vatRate.procenat.toString());
+  const vatPercent = invoiceId && !firma.pdv_obveznik ? 0 : Number(vatRate.procenat.toString());
   const price = calculateItemPriceAmounts("SA_PDV", saleGrossCents, vatPercent);
 
   try {
-    const item = await prisma.$transaction(async (tx) => {
+    const db = invoiceId ? fiscalPrisma : prisma;
+    const item = await db.$transaction(async (tx) => {
+      if (invoiceId) {
+        const yearId = workContext.poslovnaGodinaId;
+        if (!yearId || await accountingPaused(tx, agencijaId) ||
+            !await hasPermission(user, { firmaId, modul: inventoryModule, akcija: "update", sale: true }, tx)) return null;
+        await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${"outgoing-invoice:" + invoiceId}))`);
+        const scope = { agencija_id: agencijaId, firma_id: firmaId, poslovna_godina_id: yearId };
+        const draft = await tx.fiskalniIzlazniRacun.findFirst({
+          where: {
+            ...scope, id: invoiceId, document_type: "INVOICE", sales_channel: "OFFICE",
+            vrsta_racuna: "NORMAL", avansni_racun_id: null, status: "DRAFT", is_deleted: false,
+            fiscal_status: { in: ["DRAFT", "NOT_REQUIRED"] }, poslovna_godina: { zakljucena: false }
+          },
+          select: { datum_racuna: true, datum_prometa: true }
+        });
+        if (!draft || await tx.pdvPeriod.findFirst({
+          where: { ...scope, status: "LOCKED", mjesec: { in: [draft.datum_racuna, draft.datum_prometa].map(d => d.getUTCMonth() + 1) } },
+          select: { id: true }
+        })) return null;
+      }
       await tx.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(
           hashtext(${firmaId}),
@@ -178,6 +205,7 @@ export async function POST(request: Request) {
       return created;
     });
 
+    if (!item) return NextResponse.json({ message: "Nacrt nije dostupan za izmjene." }, { status: 403 });
     await auditLog({
       korisnikId: user.id,
       agencijaId,
@@ -186,7 +214,7 @@ export async function POST(request: Request) {
       akcija: "quick_create_item",
       tipEntiteta: "Artikal",
       entitetId: item.id,
-      novaVrijednost: { ...item, saleGrossPrice: inventoryCentsToDecimal(price.grossCents) }
+      novaVrijednost: { ...item, ...(invoiceId ? { invoiceId } : {}), saleGrossPrice: inventoryCentsToDecimal(price.grossCents) }
     });
 
     return NextResponse.json({
@@ -195,7 +223,7 @@ export async function POST(request: Request) {
         sifra: item.sifra,
         naziv: item.naziv,
         unitCode: unit.oznaka,
-        vatPercent: vatRate.procenat.toString(),
+        vatPercent: String(vatPercent),
         saleGrossPrice: inventoryCentsToDecimal(price.grossCents),
         service
       }

@@ -67,18 +67,18 @@ export default async function PdvPage({ searchParams }: PdvPageProps) {
         <p className="admin-message">{poruke[params.poruka]}</p>
       ) : null}
 
-      <section className="admin-panel">
+      <section className="admin-panel table-wrap">
         <table className="admin-table">
           <thead>
             <tr>
-              <th>Mjesec</th>
-              <th>Period</th>
-              <th>Status</th>
-              <th>Izlazni PDV</th>
-              <th>Ulazni PDV</th>
-              <th>Obaveza</th>
-              <th>Kredit</th>
-              <th>Akcija</th>
+              <th scope="col">Mjesec</th>
+              <th scope="col">Period</th>
+              <th scope="col">Status</th>
+              <th scope="col" className="numeric">Izlazni PDV</th>
+              <th scope="col" className="numeric">Ulazni PDV</th>
+              <th scope="col" className="numeric">Obaveza</th>
+              <th scope="col" className="numeric">Kredit</th>
+              <th scope="col">Akcija</th>
             </tr>
           </thead>
           <tbody>
@@ -97,20 +97,20 @@ export default async function PdvPage({ searchParams }: PdvPageProps) {
 
               return (
                 <tr key={monthLabel}>
-                  <td>{monthLabel}</td>
-                  <td>
+                  <td data-label="Mjesec">{monthLabel}</td>
+                  <td data-label="Period">
                     {period
                       ? `${period.datum_od.toLocaleDateString("sr-Latn-ME")} - ${period.datum_do.toLocaleDateString("sr-Latn-ME")}`
                       : "-"}
                   </td>
-                  <td>
+                  <td data-label="Status">
                     <PdvStatusPill status={status} />
                   </td>
-                  <td className="numeric">{money(Number(prijava?.total_output_vat?.toString() ?? 0))}</td>
-                  <td className="numeric">{money(Number(prijava?.total_input_vat?.toString() ?? 0))}</td>
-                  <td className="numeric">{money(Number(prijava?.payable_vat?.toString() ?? 0))}</td>
-                  <td className="numeric">{money(Number(prijava?.credit_vat?.toString() ?? 0))}</td>
-                  <td>
+                  <td data-label="Izlazni PDV" className="numeric">{money(Number(prijava?.total_output_vat?.toString() ?? 0))}</td>
+                  <td data-label="Ulazni PDV" className="numeric">{money(Number(prijava?.total_input_vat?.toString() ?? 0))}</td>
+                  <td data-label="Obaveza" className="numeric">{money(Number(prijava?.payable_vat?.toString() ?? 0))}</td>
+                  <td data-label="Kredit" className="numeric">{money(Number(prijava?.credit_vat?.toString() ?? 0))}</td>
+                  <td data-label="Akcija">
                     <Link className="secondary-button" href={`/agencija/pdv/prijava?mjesec=${month}`}>
                       Otvori
                     </Link>

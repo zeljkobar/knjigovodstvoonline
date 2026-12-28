@@ -1,5 +1,6 @@
 import { moduleDenied, payrollCopyAccess } from "./module-access";
 import "server-only";
+import { payrollMunicipality } from "./municipalities";
 import { payrollMinimumControls } from "./payroll-minimum-control";
 import { createHash } from "crypto";
 import { Prisma } from "@prisma/client";
@@ -102,8 +103,9 @@ async function copyCompany(a: PayrollCopyActor, from: PayrollCopyMonth, to: Payr
       const calculationPeriods = await db.$queryRaw<Array<{status:string}>>`SELECT status FROM pdv_periodi WHERE firma_id=${firm.id}::uuid AND datum_od<=${calculationDate}::date AND datum_do>=${calculationDate}::date FOR UPDATE`;
       if (calculationPeriods.some(p => p.status === "LOCKED")) fail("PDV period datuma obračuna je zaključan.");
       const copied = await db.plateObracun.create({ data: { agencija_id: a.agencyId, firma_id: firm.id, poslovna_godina_id: year.id, poslovna_jedinica_id: source.poslovna_jedinica_id, kategorija: category, broj: ++number, oznaka: source.oznaka, godina: to.year, mjesec: to.month, datum_od: to.from, datum_do: to.to, datum_obracuna: calculationDate, datum_isplate: source.datum_isplate ? shiftPayrollCopyDate(source.datum_isplate, from, to) : null, fond_sati: source.fond_sati, koristi_minuli_rad: source.koristi_minuli_rad, napomena: source.napomena, created_by: a.userId, updated_by: a.userId } });
+      const municipality = await payrollMunicipality(db, copied);
       if (!created.length) monthlyHistory = await postedMonthlyPayrollLines(db, copied);
-      const histories = new Map(employees.map(e => [e.id, payrollTaxHistory(monthlyHistory, e.id)]));
+      const histories = new Map(employees.map(e => [e.id, payrollTaxHistory(monthlyHistory, e.id, municipality)]));
       const workerIds = new Map<string, string>();
       const newHistory: typeof monthlyHistory = [];
       for (const input of source.stavke) {
@@ -130,7 +132,7 @@ async function copyCompany(a: PayrollCopyActor, from: PayrollCopyMonth, to: Payr
           workerId = worker.id; workerIds.set(employee.id, worker.id);
         }
         const history = histories.get(employee.id)!;
-        const result = await calculatePayrollLine({ monthlyTaxHistory: history, calculationDate, earningPeriod: { year: to.year, month: to.month }, incomeType: income, calculationType: type, netAmountCents: input.input_neto_cent, grossAmountCents: input.input_bruto_cent, fixedPartCents: input.fiksni_dio_cent, complexityCoefficient: Number(input.koeficijent_slozenosti ?? 0), usesSeniority: input.koristi_minuli_rad, seniorityCoefficient: Number(input.koeficijent_minuli_rad), seniorityYears: years, seniorityMonths: originalWorker?.minuli_rad_mjeseci ?? employee.minuli_rad_mjeseci, seniorityDays: originalWorker?.minuli_rad_dana ?? employee.minuli_rad_dana, workingHours: input.ukupno_sati, workingHoursFund: input.fond_sati, municipality: employee.poreska_opstina ?? employee.opstina }, db);
+        const result = await calculatePayrollLine({ monthlyTaxHistory: history, calculationDate, earningPeriod: { year: to.year, month: to.month }, incomeType: income, calculationType: type, netAmountCents: input.input_neto_cent, grossAmountCents: input.input_bruto_cent, fixedPartCents: input.fiksni_dio_cent, complexityCoefficient: Number(input.koeficijent_slozenosti ?? 0), usesSeniority: input.koristi_minuli_rad, seniorityCoefficient: Number(input.koeficijent_minuli_rad), seniorityYears: years, seniorityMonths: originalWorker?.minuli_rad_mjeseci ?? employee.minuli_rad_mjeseci, seniorityDays: originalWorker?.minuli_rad_dana ?? employee.minuli_rad_dana, workingHours: input.ukupno_sati, workingHoursFund: input.fond_sati, municipality }, db);
         result.details.monthlyHistoryKey = payrollHistoryKey(monthlyHistory, employee.id);
         appendPayrollTax(history, result);
         const line = await db.plateObracunStavka.create({ data: { agencija_id: a.agencyId, firma_id: firm.id, obracun_id: copied.id, obracun_radnik_id: workerId, radnik_id: employee.id, redni_broj: input.redni_broj, sifra_primanja_id: income.id, ioppd_sifra_id: income.ioppd_sifra_id, vrsta_obracuna_id: type.id, sifra_primanja: income.sifra, naziv_primanja: income.naziv, datum_od: lineFrom, datum_do: lineTo, fond_sati: input.fond_sati, ukupno_sati: input.ukupno_sati, procenat: input.procenat, input_neto_cent: input.input_neto_cent, input_bruto_cent: input.input_bruto_cent, fiksni_dio_cent: input.fiksni_dio_cent, koeficijent_slozenosti: input.koeficijent_slozenosti, koristi_minuli_rad: input.koristi_minuli_rad, ...payrollLineResultData(result), status: "CALCULATED", created_by: a.userId, updated_by: a.userId } });
@@ -161,7 +163,7 @@ export async function copyPayrollMonths(a: PayrollCopyActor, source: string, tar
       const calculations = await copyCompany(a, from, to, firm.id, selection.version, selected.length > 1);
       results.push({ companyId: firm.id, name: firm.naziv, ok: true, message: to.year >= 2027 ? "Obračuni su kopirani. Prije knjiženja potvrdite kontrolu minimalca u ciljnom mjesecu." : "Obračuni su kopirani i obračunati.", calculations });
     } catch (error) {
-      const message = error instanceof PayrollCopyError ? error.message : error instanceof Error && error.message.startsWith("PAYROLL_UNSUPPORTED_BASIS") ? "Osnova zahtijeva nepodržan obračun. Ovu firmu obradite posebno." : "Kopiranje nije završeno. Za ovu firmu nije sačuvana djelimična kopija.";
+      const message = error instanceof Error && error.message === "prirez_nedostaje" ? "Provjerite opštinu firme ili poslovne jedinice i važeću stopu prireza." : error instanceof PayrollCopyError ? error.message : error instanceof Error && error.message.startsWith("PAYROLL_UNSUPPORTED_BASIS") ? "Osnova zahtijeva nepodržan obračun. Ovu firmu obradite posebno." : "Kopiranje nije završeno. Za ovu firmu nije sačuvana djelimična kopija.";
       results.push({ companyId: firm.id, name: firm.naziv, ok: false, message, calculations: [] });
     }
   }

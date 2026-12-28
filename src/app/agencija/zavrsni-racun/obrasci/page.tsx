@@ -133,7 +133,7 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
   const activeReport = reportTabs.some((tab) => tab.key === params?.obrazac)
     ? params?.obrazac
     : "bilans-stanja";
-  const editMode = params?.edit === "1";
+
   const activePrintHref =
     reportTabs.find((tab) => tab.key === activeReport)?.printHref ??
     "/stampa/zavrsni-racun/bilans-stanja";
@@ -190,6 +190,7 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
       },
       select: {
         godina: true,
+        zakljucena: true,
         datum_od: true,
         datum_do: true
       }
@@ -217,6 +218,12 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
     return null;
   }
 
+  const canManage = !godina.zakljucena && await hasPermission(user, {
+    firmaId: workContext.firmaId,
+    modul: "zavrsni_racun",
+    akcija: "manage"
+  });
+  const editMode = canManage && params?.edit === "1";
   const [incomeResult, balanceResult, annexResult] = result;
 
   return (
@@ -225,24 +232,24 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
         <div>
           <h2>Obrasci završnog računa</h2>
           <p>
-            {firma.naziv} · {godina.godina}
+            {firma.naziv} · {godina.godina}{godina.zakljucena && " · Zaključana godina"}
           </p>
         </div>
         <div className="header-actions">
           {await hasPermission(user, { firmaId: workContext.firmaId, modul: "zavrsni_racun", akcija: "export" }) && (
             <Link className="primary-button" href="/agencija/zavrsni-racun/xml">XML izvoz</Link>
           )}
-          <Link className="secondary-button" href="/agencija/zavrsni-racun/podesavanja">
+          {user.rola === "admin_agencije" && <Link className="secondary-button" href="/agencija/zavrsni-racun/podesavanja">
             Podešavanja
-          </Link>
-          <form action={saveFinalAccountArchive}>
+          </Link>}
+          {canManage && <form action={saveFinalAccountArchive}>
             <button className="secondary-button" type="submit">
-              Snimi
+              Snimi u arhivu
             </button>
-          </form>
-          <Link className="secondary-button" href={reportHref(activeReport ?? "bilans-stanja", !editMode)}>
+          </form>}
+          {canManage && <Link className="secondary-button" href={reportHref(activeReport ?? "bilans-stanja", !editMode)}>
             {editMode ? "Pregled" : "Ručne korekcije"}
-          </Link>
+          </Link>}
           <Link className="secondary-button" href={activePrintHref} target="_blank">
             Štampa
           </Link>
@@ -253,6 +260,7 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
         {reportTabs.map((tab) => (
           <Link
             key={tab.key}
+            aria-current={activeReport === tab.key ? "page" : undefined}
             className={activeReport === tab.key ? "tab-link active" : "tab-link"}
             href={reportHref(tab.key, editMode)}
           >
@@ -295,14 +303,15 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
       <section className="admin-panel">
         <div className="panel-header">
           <div>
-            <h3>ISKAZ O UKUPNOM REZULTATU / BILANS USPJEHA</h3>
+            <h3>Iskaz o ukupnom rezultatu / Bilans uspjeha</h3>
             <span>
               Period {godina.datum_od.toLocaleDateString("sr-Latn-ME")} -{" "}
               {godina.datum_do.toLocaleDateString("sr-Latn-ME")}
             </span>
           </div>
         </div>
-        <form action={saveFinancialReportCorrections}>
+        <form data-final-editor="" action={saveFinancialReportCorrections}>
+          {editMode && <p className="final-keys"><kbd>Enter</kbd> Sljedeće polje <kbd>F8</kbd> Sačuvaj korekcije</p>}
           <input type="hidden" name="obrazac" value="bilans-uspjeha" />
           <input type="hidden" name="tip_sifra" value={financialReportTypes.incomeStatement} />
           <div className="table-wrap">
@@ -349,7 +358,7 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
           </div>
           {editMode ? (
             <div className="form-actions">
-              <button className="primary-button" type="submit">
+              <button className="primary-button" type="submit" aria-keyshortcuts="F8">
                 Sačuvaj korekcije
               </button>
             </div>
@@ -362,11 +371,12 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
       <section className="admin-panel">
         <div className="panel-header">
           <div>
-            <h3>ISKAZ O FINANSIJSKOJ POZICIJI / BILANS STANJA</h3>
+            <h3>Iskaz o finansijskoj poziciji / Bilans stanja</h3>
             <span>Na dan {godina.datum_do.toLocaleDateString("sr-Latn-ME")}</span>
           </div>
         </div>
-        <form action={saveFinancialReportCorrections}>
+        <form data-final-editor="" action={saveFinancialReportCorrections}>
+          {editMode && <p className="final-keys"><kbd>Enter</kbd> Sljedeće polje <kbd>F8</kbd> Sačuvaj korekcije</p>}
           <input type="hidden" name="obrazac" value="bilans-stanja" />
           <input type="hidden" name="tip_sifra" value={financialReportTypes.balanceSheet} />
         <div className="table-wrap">
@@ -422,7 +432,7 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
         </div>
           {editMode ? (
             <div className="form-actions">
-              <button className="primary-button" type="submit">
+              <button className="primary-button" type="submit" aria-keyshortcuts="F8">
                 Sačuvaj korekcije
               </button>
             </div>
@@ -435,11 +445,12 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
       <section className="admin-panel">
         <div className="panel-header">
           <div>
-            <h3>STATISTIČKI ANEKS</h3>
+            <h3>Statistički aneks</h3>
             <span>Na dan {godina.datum_do.toLocaleDateString("sr-Latn-ME")}</span>
           </div>
         </div>
-        <form action={saveFinancialReportCorrections}>
+        <form data-final-editor="" action={saveFinancialReportCorrections}>
+          {editMode && <p className="final-keys"><kbd>Enter</kbd> Sljedeće polje <kbd>F8</kbd> Sačuvaj korekcije</p>}
           <input type="hidden" name="obrazac" value="statisticki-aneks" />
           <input type="hidden" name="tip_sifra" value={financialReportTypes.statisticalAnnex} />
         <div className="table-wrap">
@@ -486,7 +497,7 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
         </div>
           {editMode ? (
             <div className="form-actions">
-              <button className="primary-button" type="submit">
+              <button className="primary-button" type="submit" aria-keyshortcuts="F8">
                 Sačuvaj korekcije
               </button>
             </div>

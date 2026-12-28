@@ -103,26 +103,26 @@ export default async function ParseriBanakaPage() {
 
       <section className="admin-panel">
         <div className="responsive-table">
-          <table>
+          <table className="bank-table">
             <thead>
               <tr>
-                <th>Parser</th>
-                <th>Status</th>
-                <th>Opis</th>
-                <th>Izvoda</th>
-                <th>Stavki</th>
+                <th scope="col">Parser</th>
+                <th scope="col">Status</th>
+                <th scope="col">Opis</th>
+                <th scope="col" className="bank-amount">Izvoda</th>
+                <th scope="col" className="bank-amount">Stavki</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.name}>
-                  <td>
+                  <td data-label="Parser">
                     <strong>{row.name}</strong>
                   </td>
-                  <td>{row.status}</td>
-                  <td>{row.description}</td>
-                  <td>{row.stats?.files ?? 0}</td>
-                  <td>{row.stats?.lines ?? 0}</td>
+                  <td data-label="Status">{row.status}</td>
+                  <td data-label="Opis">{row.description}</td>
+                  <td data-label="Izvoda" className="bank-amount">{row.stats?.files ?? 0}</td>
+                  <td data-label="Stavki" className="bank-amount">{row.stats?.lines ?? 0}</td>
                 </tr>
               ))}
             </tbody>

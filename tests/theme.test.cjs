@@ -15,7 +15,7 @@ test('all ten palettes/modes meet text contrast for surfaces, buttons and semant
  for(const p of themePalettes)for(const mode of ['light','dark']){
   const vars={};css.walkRules(rule=>{if(rule.selector===':root'||rule.selector===`:root[data-palette="${p.id}"]`||mode==='dark'&&rule.selector===':root[data-mode="dark"]')rule.walkDecls(d=>{if(d.prop.startsWith('--'))vars[d.prop]=d.value;});});
   const resolve=key=>{let v=vars[key];assert.ok(v,`${key} exists`);v=v.replace(/var\((--[\w-]+)\)/g,(_,n)=>resolve(n)).replace(/\bwhite\b/g,'#ffffff').replace(/\bblack\b/g,'#000000');const m=v.match(/^color-mix\(in srgb, (#[a-f\d]+) ([\d.]+)%, (#[a-f\d]+)\)$/i);if(m){const a=rgb(m[1]),b=rgb(m[3]),w=Number(m[2])/100;return '#'+a.map((x,i)=>Math.round(x*w+b[i]*(1-w)).toString(16).padStart(2,'0')).join('');}return v;};
-  const pairs=[['foreground','surface'],['foreground','field-surface'],['muted','surface'],['primary-strong','surface-blue'],['primary','surface'],['on-strong','button-bg'],['danger-text','danger-soft'],['success-text','success-soft'],['warning-text','warning-soft'],['info-text','info-soft']];
+  const pairs=[['workspace-heading','workspace-sidebar'],['workspace-text','workspace-sidebar'],['on-strong','workspace-active'],['foreground','surface'],['foreground','field-surface'],['muted','surface'],['primary-strong','surface-blue'],['primary','surface'],['on-strong','button-bg'],['danger-text','danger-soft'],['success-text','success-soft'],['warning-text','warning-soft'],['info-text','info-soft']];
   for(const [fg,bg]of pairs){const ratio=contrast(rgb(resolve('--'+fg)),rgb(resolve('--'+bg)));assert.ok(ratio>=4.5,`${p.id}/${mode} ${fg}/${bg}: ${ratio.toFixed(2)}`);}
  }
 });

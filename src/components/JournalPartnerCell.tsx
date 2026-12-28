@@ -1,5 +1,6 @@
 "use client";
 
+import { navigatePartnerResults } from "./partner-search-keys";
 import { useEffect, useRef, useState } from "react";
 import {
   QuickPartnerCreateModal,
@@ -144,7 +145,11 @@ export function JournalPartnerCell({
         }
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape" && isSearchOpen) {
+        navigatePartnerResults(event, () => {
+          setIsSearchOpen(false);
+          setResults([]);
+        });
+        if (!event.defaultPrevented && event.key === "Escape" && isSearchOpen) {
           event.preventDefault();
           event.stopPropagation();
           setIsSearchOpen(false);

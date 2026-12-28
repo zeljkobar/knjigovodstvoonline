@@ -1,0 +1,172 @@
+@media screen {
+  .admin-main:has(> .accounting-ui) { background: var(--background); }
+  :root[data-palette="blue"][data-mode="light"] .admin-main:has(> .accounting-ui) {
+    --accounting-accent: #234edb;
+    background: #f5f7fb;
+  }
+
+  .accounting-ui {
+    --line: color-mix(in srgb, var(--border) 55%, var(--surface));
+    --accent: var(--accounting-accent, var(--primary));
+    --display: "Manrope Variable", "Inter Variable", Arial, sans-serif;
+    --pad: clamp(14px, 1.8vw, 22px);
+    --gap: clamp(14px, 1.4vw, 20px);
+    container-type: inline-size;
+    min-width: 0;
+    font: 450 13px/1.5 "Inter Variable", Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  .accounting-ui :is(.admin-stack, .posting-journal, .journal-form, .metric-grid, .stats-grid) {
+    display: grid;
+    gap: var(--gap);
+    min-width: 0;
+  }
+  .accounting-ui :is(.admin-stack, .posting-journal) { grid-template-columns: minmax(0, 1fr); }
+  .accounting-ui :is(.admin-header, .panel-header, .card-header) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .accounting-ui :is(.panel-header, .card-header) { margin: 0 0 14px; }
+  .accounting-ui :is(h1, h2, h3) {
+    margin: 0;
+    font: 800 17px/1.3 var(--display);
+    letter-spacing: -.03em;
+    overflow-wrap: anywhere;
+  }
+  .accounting-ui h1, .accounting-ui .admin-header h2, .accounting-ui .admin-stack > h2 {
+    font-size: clamp(22px, 2.5cqw, 28px);
+    letter-spacing: -.04em;
+  }
+  .accounting-ui :is(.admin-panel, .admin-form-section, .admin-card, .metric, .stat-card) {
+    padding: 17px var(--pad);
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 2px 4px rgb(16 37 72 / 3%);
+    background: var(--surface);
+  }
+  .accounting-ui p { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .accounting-ui .admin-header p { margin: 3px 0 0; color: var(--muted); }
+  .accounting-ui :is(.admin-header, .panel-header, .card-header) > * { min-width: 0; }
+  .accounting-ui :is(.panel-header, .card-header, .metric, .stat-card, .journal-detail-grid) span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 550;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  .accounting-ui :is(.metric-grid, .stats-grid) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); }
+  .accounting-ui :is(.metric, .stat-card) { display: grid; align-content: center; gap: 5px; }
+  .accounting-ui :is(.metric, .stat-card) strong { font: 800 20px/1.3 var(--display); overflow-wrap: anywhere; }
+  .accounting-ui .metric .metric-text { font-size: 17px; }
+
+  /* Action links and buttons. Keep search suggestions and the account picker independent. */
+  :root[data-palette="blue"][data-mode="light"] .manual-payment-order-actions { --accounting-accent: #234edb; }
+  .accounting-ui :is(.primary-link, .primary-button, .secondary-button, .table-link, .table-button, .button, button[type="submit"], .journal-filters > a) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: start;
+    min-height: 36px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 7px 14px;
+    gap: 6px;
+    font: 600 13px/1.4 "Inter Variable", Arial, sans-serif;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--workspace-active);
+    color: var(--on-strong);
+    text-decoration: none;
+    white-space: normal;
+    text-align: center;
+    cursor: pointer;
+  }
+  .accounting-ui :is(.secondary-button, .table-link, .table-button, .button, .journal-filters > a) {
+    color: var(--accent);
+    background: var(--surface);
+    border-color: var(--border);
+  }
+  .accounting-ui td :is(.table-button, .secondary-button, .table-link, button[type="submit"]) {
+    font-size: 12px;
+    min-height: 31px;
+    padding: 6px 10px;
+  }
+  .accounting-ui .admin-table td .table-link {
+    display: inline;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    font-size: inherit;
+  }
+  .accounting-ui button.table-button-danger { color: var(--danger-text); border-color: var(--danger-border); }
+  .accounting-ui :is(.primary-button, .primary-link, button[type="submit"]):hover { filter: brightness(.94); }
+  .accounting-ui :is(.table-link, .secondary-button, .table-button, .button):hover { background: var(--surface-hover); }
+  .accounting-ui button:disabled { cursor: not-allowed; opacity: .6; }
+  .accounting-ui :is(.table-actions, .button-row, .admin-actions, .partner-row-actions, .company-form-actions) {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+  }
+  .accounting-ui :is(button, a):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* Filters and forms */
+  .accounting-ui :is(.admin-form, .compact-form, .journal-filters, .account-replacement-fields) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    align-items: end;
+    gap: 12px 16px;
+    margin-top: 0;
+    min-width: 0;
+  }
+  .accounting-ui :is(h2, h3) + :is(.admin-form, .journal-filters, form, .table-wrap) { margin-top: 14px; }
+  .accounting-ui :is(.panel-header > form, .account-replacement-fields, .form-wide, .company-form-actions, .irms-status) {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .accounting-ui :is(form, label, .admin-form > *, .compact-form > *) { min-width: 0; }
+  .accounting-ui form label { gap: 5px; }
+  .accounting-ui :is(form label, form label > span, .admin-form label > span) { font-size: 12.5px; line-height: 1.4; font-weight: 600; }
+  .accounting-ui :is(input:not([type="hidden"], [type="checkbox"], [type="radio"]), select, textarea) {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 36px;
+    border: 1px solid var(--border);
+    background: var(--field-surface);
+    color: var(--foreground);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font: 450 13px/1.45 "Inter Variable", Arial, sans-serif;
+    text-overflow: ellipsis;
+  }
+  .accounting-ui textarea { height: 60px; resize: vertical; }
+  .accounting-ui input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; accent-color: var(--workspace-active); }
+  .accounting-ui :is(input, select, textarea):focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+
+  /* Reports and lists */
+  .accounting-ui .table-wrap { max-width: 100%; overflow-x: auto; }
+  .accounting-ui :is(th, td) { padding: 10px; border-color: var(--line); }
+  .accounting-ui thead th {
+    background: color-mix(in srgb, var(--surface-alt) 68%, var(--surface));
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    font-weight: 650;
+    line-height: 1.45;
+    letter-spacing: .045em;
+    text-transform: uppercase;
+  }
+  .accounting-ui :is(td, tfoot th) { font-size: 13px; }
+  .accounting-ui td small { font-size: 12px; margin-top: 2px; }
+  .accounting-ui td strong { font-weight: 650; }
+  .accounting-ui tbody td[colspan] { color: var(--muted); padding: 22px 12px; text-align: center; }
+  .accounting-ui tbody tr:hover { background: color-mix(in srgb, var(--surface-blue) 60%, var(--surface)); }
+}

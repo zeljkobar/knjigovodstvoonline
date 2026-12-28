@@ -13,6 +13,7 @@ import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { WorkerPermissionMatrix } from "./WorkerPermissionMatrix";
 import { prisma } from "@/lib/prisma";
+import { readWorkContext } from "@/lib/work-context";
 import { clientPermissionGroups } from "@/lib/client-permission-policy";
 
 type KorisniciPageProps = {
@@ -25,9 +26,8 @@ type KorisniciPageProps = {
 };
 
 const poruke: Record<string, string> = {
-  limit_korisnika: "Nalog nije aktiviran. Nema slobodnog mjesta za dodatnog radnika.",
   korisnik_kreiran: "Korisnik je kreiran i pozivnica je poslata.",
-  korisnik_obavezno: "Korisnicko ime i email su obavezni.",
+  korisnik_obavezno: "Korisničko ime i email su obavezni.",
   korisnik_greska: "Korisnik nije sacuvan. Provjerite korisnicko ime ili email.",
   email_greska: "Korisnik je sacuvan, ali email nije poslat.",
   firma_dodijeljena: "Firma je dodijeljena korisniku.",
@@ -141,6 +141,7 @@ export default async function AgencijskiKorisniciPage({
     })
   ]);
 
+  const { firmaId } = await readWorkContext();
   const selectedUser = korisnici.find((korisnik) => korisnik.id === selectedUserId) ?? null;
   if (selectedUser?.rola === "klijent" && params?.tip !== "klijenti") {
     const query = new URLSearchParams({ ...params, tip: "klijenti" });
@@ -149,6 +150,7 @@ export default async function AgencijskiKorisniciPage({
   const clients = params?.tip === "klijenti";
   const visibleUsers = korisnici.filter((user) => user.rola === (clients ? "klijent" : "korisnik_agencije"));
   const typeQuery = clients ? "tip=klijenti&" : "";
+  const suggestedCompany = selectedUser?.firme.some(item => item.firma.id === firmaId) ? null : firmaId;
   const selectedAssignment =
     selectedUser?.firme.find((dodjela) => dodjela.firma.id === requestedFirmaId) ??
     (!requestedFirmaId && selectedUser?.firme.length === 1 ? selectedUser.firme[0] : null);
@@ -166,18 +168,24 @@ export default async function AgencijskiKorisniciPage({
     <div className="admin-stack">
       <header className="admin-header">
         <div>
+          <p className="eyebrow">Korisnici i prava</p>
           <h2>{clients ? "Klijenti" : "Radnici"}</h2>
         </div>
       </header>
-      <AgencyCapacity agency={admin.agencija_id} resource="users"/>
+      {!clients && params?.poruka === "limit_korisnika" && (
+        <AgencyCapacity agency={admin.agencija_id} resource="users" closeHref="/agencija/korisnici" />
+      )}
 
       {message ? <p className="admin-message">{message}</p> : null}
 
       <section className="admin-form-section">
-        <h3>{clients ? "Novi klijent" : "Novi radnik"}</h3>
-        <form className="admin-form" action={createAgencyUser}>
+        <div className="panel-header">
+          <h3>{clients ? "Novi klijent" : "Novi radnik"}</h3>
+          <span><kbd>Enter</kbd> Sljedeće polje</span>
+        </div>
+        <form className="admin-form user-invitation" action={createAgencyUser}>
           <label>
-            <span>Korisnicko ime</span>
+            <span>Korisničko ime</span>
             <input name="korisnicko_ime" required />
           </label>
           <label>
@@ -185,7 +193,7 @@ export default async function AgencijskiKorisniciPage({
             <input name="email" required type="email" />
           </label>
           <input type="hidden" name="rola" value={clients ? "klijent" : "korisnik_agencije"} />
-          <button type="submit">Posalji pozivnicu</button>
+          <button type="submit">Pošalji pozivnicu</button>
         </form>
       </section>
 
@@ -229,7 +237,7 @@ export default async function AgencijskiKorisniciPage({
                       <td>{korisnik.email ?? "-"}</td>
                       <td>{korisnik.firme.length}</td>
                       <td>{korisnik.prava.length}</td>
-                      <td>{korisnik.aktivan ? "Aktivan" : "Neaktivan"}</td>
+                      <td><span className="access-status" data-active={korisnik.aktivan}>{korisnik.aktivan ? "Aktivan" : "Neaktivan"}</span></td>
                       <td>
                         <div className="table-actions">
                           <Link
@@ -340,11 +348,11 @@ export default async function AgencijskiKorisniciPage({
 
             <section className="embedded-panel">
               <h4>Dodaj firmu</h4>
-              <form className="compact-form" action={assignCompanyToUser}>
+              <form className="compact-form" action={assignCompanyToUser} key={`${selectedUser.id}-${suggestedCompany}`}>
                 <input name="korisnik_id" type="hidden" value={selectedUser.id} />
                 <label>
                   <span>Firma</span>
-                  <select name="firma_id" required>
+                  <select name="firma_id" required defaultValue={suggestedCompany ?? ""}>
                     <option value="">Izaberite firmu</option>
                     {firme.map((firma) => (
                       <option key={firma.id} value={firma.id}>
@@ -385,7 +393,8 @@ export default async function AgencijskiKorisniciPage({
           {selectedUser.rola !== "klijent" ? <p className="admin-note">
             Pravo <strong>Pregled</strong> određuje da li radnik vidi modul u
             glavnom meniju za izabranu firmu. KIF/KUF se prikazuje kada radnik
-            ima pregled ulaznih ili izlaznih računa.
+            ima pregled ulaznih ili izlaznih računa. Za izlazne fakture koristite prava u koloni
+            <strong> Robno</strong>. Za fiskalizaciju je potrebno i pravo knjiženja u koloni <strong>Fiskalizacija</strong>.
           </p> : <p className="admin-note">Fiskalizacija se podešava zasebno. Ove opcije uređuju knjigovodstvene preglede klijenta.</p>}
 
           <p className="muted-text">Nedostupna prava su zaključana. Raniji izbor ostaje sačuvan do ponovnog uključivanja usluge.</p>
@@ -417,7 +426,10 @@ export default async function AgencijskiKorisniciPage({
                 initialPermissions={[...selectedPermissionActions]}
               />
             </>}
-            <button type="submit" disabled={!rights?.keys.length}>Sačuvaj prava</button>
+            <div className="header-actions">
+              <button type="submit" disabled={!rights?.keys.length}>Sačuvaj prava</button>
+              <span><kbd>Tab</kbd> Sljedeće polje <kbd>Razmak</kbd> Promijeni izbor</span>
+            </div>
           </form>
         </section>
       ) : null}

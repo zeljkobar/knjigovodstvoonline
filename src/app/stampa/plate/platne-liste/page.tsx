@@ -23,11 +23,10 @@ function PayrollSlip({
   data: PayrollDocumentData;
   worker: PayrollDocumentData["workers"][number];
 }) {
-  const employerCosts =
-    worker.totals.doprinosiPoslodavacCent +
-    worker.totals.fondRadaCent +
-    worker.totals.sindikatCent +
-    worker.totals.privrednaKomoraCent;
+  const employerCosts = worker.totals.ukupniTrosakCent - worker.totals.brutoCent;
+  const employerSurtax = worker.lines.reduce((sum, line) =>
+    sum + ((line.detalji as { employerSurtax?: boolean } | null)?.employerSurtax ? line.prirez_cent : 0), 0);
+  const employeeSurtax = worker.totals.prirezCent - employerSurtax;
   const authorizedPerson = data.firma.odgovorna_lica[0]?.ime_prezime ?? "Ovlašćeno lice";
 
   return (
@@ -109,10 +108,11 @@ function PayrollSlip({
             <h3>Obračun zarade</h3>
             <p><span>Neto</span><strong>{money(worker.totals.netoCent)}</strong></p>
             <p><span>Porez</span><strong>{money(worker.totals.porezCent)}</strong></p>
-            <p><span>Prirez</span><strong>{money(worker.totals.prirezCent)}</strong></p>
+            {employeeSurtax !== 0 && <p><span>Prirez</span><strong>{money(employeeSurtax)}</strong></p>}
             <p><span>Doprinosi zaposlenog</span><strong>{money(worker.totals.doprinosiZaposleniCent)}</strong></p>
             <p className="payroll-slip-subtotal"><span>Bruto I</span><strong>{money(worker.totals.brutoCent)}</strong></p>
-            <p><span>Troškovi poslodavca</span><strong>{money(employerCosts)}</strong></p>
+            {employerSurtax !== 0 && <p><span>Prirez poslodavca</span><strong>{money(employerSurtax)}</strong></p>}
+            <p><span>Troškovi poslodavca ukupno</span><strong>{money(employerCosts)}</strong></p>
             <p className="payroll-slip-total"><span>Ukupan trošak</span><strong>{money(worker.totals.ukupniTrosakCent)}</strong></p>
           </div>
           <div>

@@ -1,3 +1,4 @@
+import { EditDialog } from "../EditDialog";
 import {
   createVatRate,
   toggleVatRate,
@@ -15,13 +16,13 @@ type VatRatesPageProps = {
 
 const poruke: Record<string, string> = {
   pdv_kreirana: "PDV stopa je dodata.",
-  pdv_sacuvana: "PDV stopa je sacuvana.",
+  pdv_sacuvana: "PDV stopa je sačuvana.",
   pdv_aktivirana: "PDV stopa je aktivirana.",
   pdv_deaktivirana: "PDV stopa je deaktivirana.",
-  pdv_obavezno: "Sifra, naziv i procenat su obavezni.",
-  pdv_postoji: "PDV stopa sa ovom sifrom vec postoji.",
-  pdv_greska: "PDV stopa nije sacuvana. Provjerite podatke.",
-  pdv_agencija_nedostaje: "Agencija nije pronadjena."
+  pdv_obavezno: "Šifra, naziv i procenat su obavezni.",
+  pdv_postoji: "PDV stopa sa ovom šifrom već postoji.",
+  pdv_greska: "PDV stopa nije sačuvana. Provjerite podatke.",
+  pdv_agencija_nedostaje: "Agencija nije pronađena."
 };
 
 function formatPercent(value: { toString(): string }) {
@@ -113,22 +114,22 @@ export default async function VatRatesPage({ searchParams }: VatRatesPageProps) 
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Aktivne stope za KIF/KUF i racune</h3>
+          <h3>Aktivne stope za KIF/KUF i račune</h3>
           <span>
             {activeCount} aktivnih / {inactiveCount} neaktivnih
           </span>
         </div>
-        <p className="empty-state">
-          KIF i KUF ce na unosu prikazivati aktivne PDV stope iz ovog sifarnika. Stari
-          zapisi ce kasnije pamtiti procenat koji je vazio u trenutku unosa, zato se
+        <p className="muted-text">
+          KIF i KUF će na unosu prikazivati aktivne PDV stope iz ovog šifarnika. Stari
+          zapisi će kasnije pamtiti procenat koji je važio u trenutku unosa, zato se
           istorija ne gubi kada se stopa promijeni ili deaktivira.
         </p>
-        <form className="compact-form account-filter-form" action="/agencija/podesavanja/pdv-stope">
+        <form className="compact-form account-filter-form" data-admin-filter="" action="/agencija/podesavanja/pdv-stope">
           <label>
             <span>Pretraga</span>
-            <input name="q" placeholder="Sifra ili naziv stope" defaultValue={query} />
+            <input type="search" name="q" placeholder="Šifra ili naziv stope" defaultValue={query} />
           </label>
-          <button type="submit">Pretrazi</button>
+          <button type="submit">Pretraži</button>
         </form>
       </section>
 
@@ -136,12 +137,12 @@ export default async function VatRatesPage({ searchParams }: VatRatesPageProps) 
         <h3>Dodaj PDV stopu</h3>
         <form className="admin-form" action={createVatRate}>
           <label>
-            <span>Sifra</span>
+            <span>Šifra</span>
             <input name="sifra" placeholder="npr. PDV_21" required />
           </label>
           <label>
             <span>Naziv</span>
-            <input name="naziv" placeholder="Opsta stopa 21%" required />
+            <input name="naziv" placeholder="Opšta stopa 21%" required />
           </label>
           <label>
             <span>Procenat</span>
@@ -152,16 +153,16 @@ export default async function VatRatesPage({ searchParams }: VatRatesPageProps) 
             <input name="redosljed" type="number" defaultValue={50} />
           </label>
           <label>
-            <span>Vazi od</span>
+            <span>Važi od</span>
             <input name="vazi_od" type="date" />
           </label>
           <label>
-            <span>Vazi do</span>
+            <span>Važi do</span>
             <input name="vazi_do" type="date" />
           </label>
           <label className="form-wide">
             <span>Opis</span>
-            <input name="opis" placeholder="Kratka napomena za sta se stopa koristi" />
+            <input name="opis" placeholder="Kratka napomena za šta se stopa koristi" />
           </label>
           <button type="submit">Dodaj stopu</button>
         </form>
@@ -172,14 +173,14 @@ export default async function VatRatesPage({ searchParams }: VatRatesPageProps) 
           <h3>Pregled PDV stopa</h3>
           <span>{rates.length} prikazano</span>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap settings-register vat-rates">
           <table>
             <thead>
               <tr>
-                <th>Sifra</th>
+                <th>Šifra</th>
                 <th>Naziv</th>
                 <th>Procenat</th>
-                <th>Vazenje</th>
+                <th>Važenje</th>
                 <th>Status</th>
                 <th>Izmjena</th>
                 <th>Akcija</th>
@@ -208,42 +209,44 @@ export default async function VatRatesPage({ searchParams }: VatRatesPageProps) 
                     </td>
                     <td>{rate.aktivna ? "Aktivna" : "Neaktivna"}</td>
                     <td>
-                      <form className="global-account-edit-form" action={updateVatRate}>
-                        <input name="stopa_id" type="hidden" value={rate.id} />
-                        <input name="q" type="hidden" value={query} />
-                        <label>
-                          <span>Naziv</span>
-                          <input name="naziv" defaultValue={rate.naziv} required />
-                        </label>
-                        <label>
-                          <span>Procenat</span>
-                          <input
-                            name="procenat"
-                            inputMode="decimal"
-                            defaultValue={rate.procenat.toString()}
-                            required
-                          />
-                        </label>
-                        <label>
-                          <span>Redosljed</span>
-                          <input name="redosljed" type="number" defaultValue={rate.redosljed} />
-                        </label>
-                        <label>
-                          <span>Od</span>
-                          <input name="vazi_od" type="date" defaultValue={inputDate(rate.vazi_od)} />
-                        </label>
-                        <label>
-                          <span>Do</span>
-                          <input name="vazi_do" type="date" defaultValue={inputDate(rate.vazi_do)} />
-                        </label>
-                        <label>
-                          <span>Opis</span>
-                          <input name="opis" defaultValue={rate.opis ?? ""} />
-                        </label>
-                        <button className="table-button" type="submit">
-                          Sacuvaj
-                        </button>
-                      </form>
+                      <EditDialog title={`Izmijeni PDV stopu ${rate.sifra}`}>
+                        <form className="global-account-edit-form" action={updateVatRate}>
+                          <input name="stopa_id" type="hidden" value={rate.id} />
+                          <input name="q" type="hidden" value={query} />
+                          <label>
+                            <span>Naziv</span>
+                            <input name="naziv" defaultValue={rate.naziv} required />
+                          </label>
+                          <label>
+                            <span>Procenat</span>
+                            <input
+                              name="procenat"
+                              inputMode="decimal"
+                              defaultValue={rate.procenat.toString()}
+                              required
+                            />
+                          </label>
+                          <label>
+                            <span>Redosljed</span>
+                            <input name="redosljed" type="number" defaultValue={rate.redosljed} />
+                          </label>
+                          <label>
+                            <span>Od</span>
+                            <input name="vazi_od" type="date" defaultValue={inputDate(rate.vazi_od)} />
+                          </label>
+                          <label>
+                            <span>Do</span>
+                            <input name="vazi_do" type="date" defaultValue={inputDate(rate.vazi_do)} />
+                          </label>
+                          <label>
+                            <span>Opis</span>
+                            <input name="opis" defaultValue={rate.opis ?? ""} />
+                          </label>
+                          <button className="table-button" type="submit">
+                            Sačuvaj
+                          </button>
+                        </form>
+                      </EditDialog>
                     </td>
                     <td>
                       <form action={toggleVatRate}>

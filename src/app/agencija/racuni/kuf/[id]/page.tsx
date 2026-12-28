@@ -505,136 +505,12 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
 
       {message ? <p className="admin-message">{message}</p> : null}
 
-      <section className="admin-panel">
-        <div className="panel-header">
-          <div>
-            <h3>Knjiženje KUF-a</h3>
-            <span>
-              {journalId
-                ? `${unpostedCount} računa čeka dodavanje na postojeći nalog`
-                : `${unpostedCount} računa čeka knjiženje`}
-            </span>
-          </div>
-          <div className="button-row">
-            <span className={postingStatusClass(postingLabel)}>{postingLabel}</span>
-            {journalId ? (
-              <Link className="secondary-button" href={`/agencija/nalozi/${journalId}`}>
-                Vidi nalog
-              </Link>
-            ) : null}
-            {unpostedCount > 0 && !isPdvLocked ? (
-              <form action={postInvoiceBook}>
-                <input type="hidden" name="dokument_tip" value="KUF" />
-                <input type="hidden" name="book_id" value={kufBook.id} />
-                <input type="hidden" name="return_to" value={`/agencija/racuni/kuf/${kufBook.id}`} />
-                <button className="primary-button" type="submit">
-                  {journalId ? "Dodaj na nalog" : "Proknjiži KUF"}
-                </button>
-              </form>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      <section className="admin-panel">
-        <div className="panel-header">
-          <div>
-            <h3>Preuzmi kalkulacije</h3>
-            <span>
-              {pendingCalculations.length
-                ? `${pendingCalculations.length} završenih kalkulacija čeka prenos u ovu KUF knjigu`
-                : "Nema završenih kalkulacija za ovaj mjesec"}
-            </span>
-          </div>
-        </div>
-
-        {pendingCalculations.length ? (
-          <form action={importCalculationsToKuf}>
-            <input type="hidden" name="kuf_book_id" value={kufBook.id} />
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Preuzmi</th>
-                    <th>Kalkulacija</th>
-                    <th>Dobavljač</th>
-                    <th>Račun / datum</th>
-                    <th>Osnovica</th>
-                    <th>PDV</th>
-                    <th>Ukupno</th>
-                    <th>Nalog</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingCalculations.map((calculation) => (
-                    <tr key={calculation.id}>
-                      <td>
-                        <input
-                          aria-label={`Preuzmi ${calculation.interni_broj}`}
-                          defaultChecked
-                          disabled={isLocked}
-                          name="calculation_id"
-                          type="checkbox"
-                          value={calculation.id}
-                        />
-                      </td>
-                      <td>
-                        <Link href={`/agencija/robno/kalkulacije/${calculation.id}`}>
-                          <strong>{calculation.interni_broj}</strong>
-                        </Link>
-                      </td>
-                      <td>
-                        {calculation.dobavljac.naziv}
-                        <small>{calculation.dobavljac.pib ?? ""}</small>
-                      </td>
-                      <td>
-                        {normalizeFiscalInvoiceNumber(calculation.broj_racuna_dobavljaca)}
-                        <small>{displayDate(calculation.datum_racuna_dobavljaca)}</small>
-                      </td>
-                      <td>{decimalText(calculation.ukupno_neto_fakturno)}</td>
-                      <td>{decimalText(calculation.ukupno_ulazni_pdv)}</td>
-                      <td>{decimalText(calculation.ukupno_racun_sa_pdv)}</td>
-                      <td>{calculation.nalog_id ? "Kreiran kroz kalkulaciju" : "Nedostaje"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="form-actions">
-              <button className="primary-button" disabled={isLocked} type="submit">
-                Preuzmi označene kalkulacije
-              </button>
-            </div>
-          </form>
-        ) : (
-          <p className="empty-state">
-            Završene kalkulacije se ovdje pojavljuju automatski prema mjesecu računa
-            dobavljača.
-          </p>
-        )}
-      </section>
-
       {isPdvLocked ? <p className="admin-message">PDV period je zaključan. Za dodavanje računa prvo ga otključajte.</p> : null}
 
-      <section className="metric-grid">
-        <div className="metric">
-          <span>Računa</span>
-          <strong>{kufBook.entries.length}</strong>
-          <small>{postingLabel}</small>
-        </div>
-        <div className="metric">
-          <span>Osnovica</span>
-          <strong>{decimalText(totals.base)}</strong>
-          <small>zbir poreskih osnovica</small>
-        </div>
-        <div className="metric">
-          <span>PDV / Ukupno</span>
-          <strong>{decimalText(totals.vat)} / {decimalText(totals.gross)}</strong>
-          <small>ulazni PDV i bruto iznos</small>
-        </div>
-      </section>
-
-      <section className="admin-form-section">
+      <section
+        className="admin-form-section"
+        key={editingEntry?.id ?? `new-kuf-entry-${kufBook.entries.length}`}
+      >
         <div className="panel-header">
           <h3>{editingEntry ? "Izmjena ulaznog računa" : "Unos ulaznog računa"}</h3>
           <span>
@@ -653,7 +529,6 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
         ) : null}
 
         <form
-          key={editingEntry?.id ?? `new-kuf-entry-${kufBook.entries.length}`}
           id="kuf-entry-form"
           className="admin-form kuf-entry-form"
           action={formAction}
@@ -683,12 +558,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
             defaultValue={editingEntry?.fiscal_source_url ?? ""}
           />
 
-          {!isLocked ? (
-            <>
-              <InvoiceQrUpload />
-              <FiskalniLinkInput formId="kuf-entry-form" />
-            </>
-          ) : null}
+          {!isLocked ? <FiskalniLinkInput formId="kuf-entry-form" /> : null}
 
           <PartnerSearchInput
             disabled={isLocked}
@@ -899,6 +769,134 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
             ) : null}
           </div>
         </form>
+        {!isLocked ? <InvoiceQrUpload /> : null}
+      </section>
+
+      <section className="metric-grid">
+        <div className="metric">
+          <span>Računa</span>
+          <strong>{kufBook.entries.length}</strong>
+          <small>{postingLabel}</small>
+        </div>
+        <div className="metric">
+          <span>Osnovica</span>
+          <strong>{decimalText(totals.base)}</strong>
+          <small>zbir poreskih osnovica</small>
+        </div>
+        <div className="metric">
+          <span>PDV / Ukupno</span>
+          <strong>{decimalText(totals.vat)} / {decimalText(totals.gross)}</strong>
+          <small>ulazni PDV i bruto iznos</small>
+        </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="panel-header">
+          <div>
+            <h3>Knjiženje KUF-a</h3>
+            <span>
+              {journalId
+                ? `${unpostedCount} računa čeka dodavanje na postojeći nalog`
+                : `${unpostedCount} računa čeka knjiženje`}
+            </span>
+          </div>
+          <div className="button-row">
+            <span className={postingStatusClass(postingLabel)}>{postingLabel}</span>
+            {journalId ? (
+              <Link className="secondary-button" href={`/agencija/nalozi/${journalId}`}>
+                Vidi nalog
+              </Link>
+            ) : null}
+            {unpostedCount > 0 && !isPdvLocked ? (
+              <form action={postInvoiceBook}>
+                <input type="hidden" name="dokument_tip" value="KUF" />
+                <input type="hidden" name="book_id" value={kufBook.id} />
+                <input type="hidden" name="return_to" value={`/agencija/racuni/kuf/${kufBook.id}`} />
+                <button className="primary-button" type="submit">
+                  {journalId ? "Dodaj na nalog" : "Proknjiži KUF"}
+                </button>
+              </form>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="panel-header">
+          <div>
+            <h3>Preuzmi kalkulacije</h3>
+            <span>
+              {pendingCalculations.length
+                ? `${pendingCalculations.length} završenih kalkulacija čeka prenos u ovu KUF knjigu`
+                : "Nema završenih kalkulacija za ovaj mjesec"}
+            </span>
+          </div>
+        </div>
+
+        {pendingCalculations.length ? (
+          <form action={importCalculationsToKuf}>
+            <input type="hidden" name="kuf_book_id" value={kufBook.id} />
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Preuzmi</th>
+                    <th>Kalkulacija</th>
+                    <th>Dobavljač</th>
+                    <th>Račun / datum</th>
+                    <th className="amount">Osnovica</th>
+                    <th className="amount">PDV</th>
+                    <th className="amount">Ukupno</th>
+                    <th>Nalog</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pendingCalculations.map((calculation) => (
+                    <tr key={calculation.id}>
+                      <td data-label="Preuzmi">
+                        <input
+                          aria-label={`Preuzmi ${calculation.interni_broj}`}
+                          defaultChecked
+                          disabled={isLocked}
+                          name="calculation_id"
+                          type="checkbox"
+                          value={calculation.id}
+                        />
+                      </td>
+                      <td data-label="Kalkulacija">
+                        <Link href={`/agencija/robno/kalkulacije/${calculation.id}`}>
+                          <strong>{calculation.interni_broj}</strong>
+                        </Link>
+                      </td>
+                      <td data-label="Dobavljač">
+                        {calculation.dobavljac.naziv}
+                        <small>{calculation.dobavljac.pib ?? ""}</small>
+                      </td>
+                      <td data-label="Račun / datum">
+                        {normalizeFiscalInvoiceNumber(calculation.broj_racuna_dobavljaca)}
+                        <small>{displayDate(calculation.datum_racuna_dobavljaca)}</small>
+                      </td>
+                      <td className="amount" data-label="Osnovica">{decimalText(calculation.ukupno_neto_fakturno)}</td>
+                      <td className="amount" data-label="PDV">{decimalText(calculation.ukupno_ulazni_pdv)}</td>
+                      <td className="amount" data-label="Ukupno">{decimalText(calculation.ukupno_racun_sa_pdv)}</td>
+                      <td data-label="Nalog">{calculation.nalog_id ? "Kreiran kroz kalkulaciju" : "Nedostaje"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="form-actions">
+              <button className="primary-button" disabled={isLocked} type="submit">
+                Preuzmi označene kalkulacije
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="empty-state">
+            Završene kalkulacije se ovdje pojavljuju automatski prema mjesecu računa
+            dobavljača.
+          </p>
+        )}
       </section>
 
       <section className="admin-panel">
@@ -916,9 +914,9 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
                 <th>Tip prometa</th>
                 <th>Konto knjiženja</th>
                 <th>Datumi</th>
-                <th>Osnovica</th>
-                <th>PDV</th>
-                <th>Ukupno</th>
+                <th className="amount">Osnovica</th>
+                <th className="amount">PDV</th>
+                <th className="amount">Ukupno</th>
                 <th>Razrada</th>
                 <th>Status</th>
                 <th>Akcija</th>
@@ -932,40 +930,40 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
               ) : (
                 kufBook.entries.map((entry) => (
                   <tr key={entry.id}>
-                    <td>
+                    <td data-label="KUF broj">
                       <strong>{entry.internal_kuf_number}</strong>
                       {entry.note ? <small>{entry.note}</small> : null}
                     </td>
-                    <td>
+                    <td data-label="Dobavljač">
                       {entry.dobavljac.naziv}
                       <small>{entry.dobavljac.pib ?? ""}</small>
                     </td>
-                    <td>{normalizeFiscalInvoiceNumber(entry.supplier_invoice_number)}</td>
-                    <td>
+                    <td data-label="Račun">{normalizeFiscalInvoiceNumber(entry.supplier_invoice_number)}</td>
+                    <td data-label="Tip prometa">
                       {vatTransactionLabels[
                         entry.vat_transaction_type as keyof typeof vatTransactionLabels
                       ] ?? entry.vat_transaction_type}
                     </td>
-                    <td>
+                    <td data-label="Konto knjiženja">
                       {entry.expense_account
                         ? `${entry.expense_account.sifra} - ${entry.expense_account.naziv}`
                         : entry.posting_mode === "SOURCE_DOCUMENT"
                           ? "Šema kalkulacije"
                           : "-"}
                     </td>
-                    <td>
+                    <td data-label="Datumi">
                       {displayDate(entry.invoice_date)}
                       <small>prijem {displayDate(entry.receipt_date)}</small>
                     </td>
-                    <td>{decimalText(entry.total_base)}</td>
-                    <td>
+                    <td className="amount" data-label="Osnovica">{decimalText(entry.total_base)}</td>
+                    <td className="amount" data-label="PDV">
                       {decimalText(entry.total_input_vat)}
                       {Number(entry.non_deductible_vat.toString()) > 0 ? (
                         <small>neodbitni {decimalText(entry.non_deductible_vat)}</small>
                       ) : null}
                     </td>
-                    <td>{decimalText(entry.total_gross)}</td>
-                    <td>
+                    <td className="amount" data-label="Ukupno">{decimalText(entry.total_gross)}</td>
+                    <td data-label="Razrada">
                       {entry.tax_lines.map((line) => (
                         <small key={line.id}>
                           {decimalText(line.vat_rate_percent)}%: {decimalText(line.tax_base)} +{" "}
@@ -973,7 +971,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
                         </small>
                       ))}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span
                         className={
                           invoiceEntryPostingLabel(entry, journalStatusesById) === "Knjiženo"
@@ -994,7 +992,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
                         </small>
                       ) : null}
                     </td>
-                    <td>
+                    <td data-label="Akcija">
                       {entry.posting_mode === "KUF_RULES" &&
                       entry.posting_status === "UNPOSTED" &&
                       !isLocked ? (

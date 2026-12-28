@@ -333,14 +333,14 @@ export function KifPazarForm({
             <tbody>
               {calculatedTaxLines.map((rate) => (
                 <tr key={rate.id}>
-                  <td>
+                  <td data-label="PDV stopa">
                     <strong>
                       {Number(rate.procenat).toFixed(2).replace(".", ",")}%
                     </strong>
                     <small>{rate.naziv}</small>
                     <input name="vat_rate_id" type="hidden" value={rate.id} />
                   </td>
-                  <td>
+                  <td data-label="Osnovica">
                     <input
                       name="tax_base"
                       inputMode="decimal"
@@ -368,7 +368,7 @@ export function KifPazarForm({
                       }}
                     />
                   </td>
-                  <td>
+                  <td data-label="Izlazni PDV">
                     <input
                       name="output_vat_amount"
                       inputMode="decimal"

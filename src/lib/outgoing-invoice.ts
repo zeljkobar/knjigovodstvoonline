@@ -2,6 +2,24 @@ import { decimalToScaled, parseScaledInteger, roundDivision, scaledToDecimal } f
 
 export const outgoingInvoiceStatuses = { draft: "DRAFT", waitingKif: "WAITING_KIF", posted: "POSTED", cancelled: "CANCELLED" } as const;
 export const outgoingInvoiceFiscalModes = { summa: "SUMMA", externalOrNone: "EXTERNAL_OR_NONE" } as const;
+type InvoiceKind = { vrsta_racuna: string; avansni_racun_id: string | null };
+
+export function isOrdinaryInvoice(invoice: InvoiceKind) {
+  return invoice.vrsta_racuna === "NORMAL" && !invoice.avansni_racun_id;
+}
+
+// Recheck the company link in case fiscalization was activated after opening the draft.
+export function isAccountingInvoice(invoice: InvoiceKind & {
+  fiskalizacija_rezim: string;
+  fiscal_status: string;
+  firma: { fiscalCompanyLink: { fiscal_api_company_id: string | null } | null };
+}) {
+  return isOrdinaryInvoice(invoice) &&
+    invoice.fiskalizacija_rezim === outgoingInvoiceFiscalModes.externalOrNone &&
+    invoice.fiscal_status === "NOT_REQUIRED" &&
+    !invoice.firma.fiscalCompanyLink?.fiscal_api_company_id;
+}
+
 export const outgoingInvoicePostingScope = { documentType: "OUTGOING_INVOICE", subtype: "GENERAL", vatRate: "GENERAL" } as const;
 export const outgoingInvoicePostingFields = [
   { purpose: "INVOICE_CUSTOMER", label: "Kupac", defaultDirection: "D", description: "Ukupan iznos potraživanja od kupca." },

@@ -24,16 +24,16 @@ export default async function AgencyProfilePage({searchParams}:{searchParams?:Pr
     <section className="admin-panel"><div className="panel-header"><h2>Template firma za knjiženje</h2></div>
       <p>Kada firma nema određeno podešavanje ili šemu knjiženja, koristi ih iz izabrane template firme. Sopstvena podešavanja uvijek imaju prednost. Promjene važe za buduća knjiženja.</p>
       {template && !companies.some(company => company.id === template.firma_id) ? <p role="status" className="admin-message">Izabrana template firma nije aktivna. Izaberite drugu firmu da biste nastavili nasljeđivanje.</p> : null}
-      <form action={savePostingTemplate} className="admin-form">
+      <form action={savePostingTemplate} className="admin-form template-choice">
         <input type="hidden" name="template_verzija" value={template?.updated_at.toISOString() ?? ""}/>
         <label className="form-wide"><span>Template firma</span><select name="template_firma_id" defaultValue={template?.firma_id ?? ""}><option value="">Bez template firme</option>{template && !companies.some(company => company.id === template.firma_id) ? <option value={template.firma_id} disabled>Nedostupna template firma</option> : null}{companies.map(company=><option key={company.id} value={company.id}>{company.naziv}{company.pib ? ` (${company.pib})` : ""}</option>)}</select></label>
         <button type="submit">Sačuvaj template firmu</button>
       </form>
       <p className="muted-text">Nasljeđuju se šeme i podrazumijevana konta. Računi, partneri, bankovni računi, sertifikati i pristupni podaci ostaju vezani za svoju firmu.</p>
     </section>
-    <form action={saveAgencyProfile} className="admin-stack">
+    <form action={saveAgencyProfile} data-admin-entry="" className="admin-stack">
       <input type="hidden" name="verzija" value={version}/>
-      <section className="admin-panel"><div className="panel-header"><h2>Osnovni podaci</h2></div>
+      <section className="admin-panel"><div className="panel-header"><h2>Osnovni podaci</h2><span><kbd>Enter</kbd> Sljedeće polje</span></div>
         <div className="admin-form">
           <label className="form-wide"><span>Puni naziv agencije</span><input name="naziv" defaultValue={agency.naziv} required maxLength={250}/></label>
           <label><span>PIB</span><input name="pib" defaultValue={agency.pib??""} inputMode="numeric" maxLength={8} pattern="[0-9]{8}"/></label>
@@ -54,7 +54,7 @@ export default async function AgencyProfilePage({searchParams}:{searchParams?:Pr
     </form>
     <section className="admin-panel"><div className="panel-header"><div><h2>Bankovni računi</h2><p className="muted-text">Glavni račun se preuzima u nove ugovore. Prvi uneseni račun automatski postaje glavni.</p></div></div>
       {agency.bankovni_racuni.map(account=><div className={styles.account} key={account.id}>
-        <form action={saveAgencyBankAccount} className="admin-form">
+        <form action={saveAgencyBankAccount} className="admin-form agency-bank-form">
           <input type="hidden" name="verzija" value={version}/><input type="hidden" name="racun_id" value={account.id}/>
           <label><span>Banka</span><input name="naziv_banke" defaultValue={account.naziv_banke} required maxLength={150}/></label>
           <label><span>Broj računa / IBAN</span><input name="broj_racuna" defaultValue={account.broj_racuna} required maxLength={40}/></label>
@@ -64,7 +64,7 @@ export default async function AgencyProfilePage({searchParams}:{searchParams?:Pr
         <form action={deleteAgencyBankAccount} className={styles.remove}><input type="hidden" name="verzija" value={version}/><input type="hidden" name="racun_id" value={account.id}/><button className="table-button" type="submit">Ukloni račun</button></form>
       </div>)}
       <h3>Novi bankovni račun</h3>
-      <form action={saveAgencyBankAccount} className="admin-form">
+      <form action={saveAgencyBankAccount} className="admin-form agency-bank-form">
         <input type="hidden" name="verzija" value={version}/>
         <label><span>Banka</span><input name="naziv_banke" required maxLength={150}/></label>
         <label><span>Broj računa / IBAN</span><input name="broj_racuna" placeholder="000-0000000000000-00" required maxLength={40}/></label>

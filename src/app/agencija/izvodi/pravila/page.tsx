@@ -161,7 +161,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
 
       {params?.poruka ? <p className="admin-message">{messages[params.poruka] ?? params.poruka}</p> : null}
 
-      {inheritedRules.length ? <section className="admin-panel"><h3>Pravila iz template firme</h3><p>Primjenjuju se kada nema odgovarajućeg pravila ove firme. Izmjene čuvajte kao sopstveno pravilo ili uredite template firmu.</p><div className="table-wrap"><table className="admin-table"><thead><tr><th>Smjer</th><th>Uslovi</th><th>Konto</th><th>Prioritet</th><th>Primjena</th></tr></thead><tbody>{inheritedRules.map(rule => <tr key={rule.id}><td>{directionLabels[rule.direction] ?? rule.direction}</td><td>{[rule.counterparty_account_number, rule.description_contains, rule.payment_code, rule.reference_contains].filter(Boolean).join(" · ") || "Svi prometi"}</td><td>{rule.account_code ?? rule.account.sifra}</td><td>{rule.priority}</td><td>{rule.requires_review ? "Za provjeru" : "Automatski"}</td></tr>)}</tbody></table></div></section> : null}
+      {inheritedRules.length ? <section className="admin-panel"><h3>Pravila iz template firme</h3><p>Primjenjuju se kada nema odgovarajućeg pravila ove firme. Izmjene čuvajte kao sopstveno pravilo ili uredite template firmu.</p><div className="table-wrap"><table className="bank-table"><thead><tr><th scope="col">Smjer</th><th scope="col">Uslovi</th><th scope="col">Konto</th><th scope="col" className="bank-amount">Prioritet</th><th scope="col">Primjena</th></tr></thead><tbody>{inheritedRules.map(rule => <tr key={rule.id}><td data-label="Smjer">{directionLabels[rule.direction] ?? rule.direction}</td><td data-label="Uslovi">{[rule.counterparty_account_number, rule.description_contains, rule.payment_code, rule.reference_contains].filter(Boolean).join(" · ") || "Svi prometi"}</td><td data-label="Konto">{rule.account_code ?? rule.account.sifra}</td><td data-label="Prioritet" className="bank-amount">{rule.priority}</td><td data-label="Primjena">{rule.requires_review ? "Za provjeru" : "Automatski"}</td></tr>)}</tbody></table></div></section> : null}
       <section className="admin-panel">
         <div className="section-title-row">
           <div>
@@ -179,7 +179,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
           ) : null}
         </div>
 
-        <form action={createBankPostingRule} className="admin-form">
+        <form action={createBankPostingRule} className="admin-form bank-rule">
           <input name="rule_id" type="hidden" value={selectedRule?.id ?? ""} />
           <label>
             <span>Primjena</span>
@@ -259,30 +259,30 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
           <p className="empty-state">Još nema zapamćenih pravila. Sačuvajte predlog naloga za stavku izvoda.</p>
         ) : (
           <div className="responsive-table">
-            <table>
+            <table className="bank-table">
               <thead>
                 <tr>
-                  <th>Žiro račun</th>
-                  <th>Smjer</th>
-                  <th>Uslovi</th>
-                  <th>Primjena</th>
-                  <th>Prioritet</th>
-                  <th>Konto</th>
-                  <th>Partner</th>
-                  <th>Upotreba</th>
-                  <th>Zadnji put</th>
-                  <th>Akcija</th>
+                  <th scope="col">Žiro račun</th>
+                  <th scope="col">Smjer</th>
+                  <th scope="col">Uslovi</th>
+                  <th scope="col">Primjena</th>
+                  <th scope="col" className="bank-amount">Prioritet</th>
+                  <th scope="col">Konto</th>
+                  <th scope="col">Partner</th>
+                  <th scope="col" className="bank-amount">Upotreba</th>
+                  <th scope="col">Zadnji put</th>
+                  <th scope="col">Akcija</th>
                 </tr>
               </thead>
               <tbody>
                 {rules.map((rule) => (
                   <tr key={rule.id}>
-                    <td>
+                    <td data-label="Žiro račun">
                       <strong>{rule.counterparty_account_number ?? "-"}</strong>
                       <small>{rule.counterparty_account_number_normalized ?? ""}</small>
                     </td>
-                    <td>{directionLabels[rule.direction] ?? rule.direction}</td>
-                    <td>
+                    <td data-label="Smjer">{directionLabels[rule.direction] ?? rule.direction}</td>
+                    <td data-label="Uslovi">
                       {rule.description_contains ? <small>Opis: {rule.description_contains}</small> : null}
                       {rule.payment_code ? <small>Šifra: {rule.payment_code}</small> : null}
                       {rule.reference_contains ? <small>Poziv: {rule.reference_contains}</small> : null}
@@ -290,13 +290,13 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
                         <small>Samo žiro račun</small>
                       ) : null}
                     </td>
-                    <td>{rule.firma_id ? "Firma" : "Agencija"}</td>
-                    <td>{rule.priority}</td>
-                    <td>
+                    <td data-label="Primjena">{rule.firma_id ? "Firma" : "Agencija"}</td>
+                    <td data-label="Prioritet" className="bank-amount">{rule.priority}</td>
+                    <td data-label="Konto">
                       <strong>{rule.account_code ?? rule.account.sifra}</strong>
                       <small>{rule.account.naziv}</small>
                     </td>
-                    <td>
+                    <td data-label="Partner">
                       {rule.partner ? (
                         <>
                           <strong>{rule.partner.naziv}</strong>
@@ -306,9 +306,9 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
                         "-"
                       )}
                     </td>
-                    <td>{rule.times_used}</td>
-                    <td>{rule.last_used_at ? displayDate(rule.last_used_at) : "-"}</td>
-                    <td>
+                    <td data-label="Upotreba" className="bank-amount">{rule.times_used}</td>
+                    <td data-label="Zadnji put">{rule.last_used_at ? displayDate(rule.last_used_at) : "-"}</td>
+                    <td data-label="Akcija">
                       <div className="table-actions">
                         <Link href={`/agencija/izvodi/pravila?pravilo=${rule.id}`}>Ispravi</Link>
                         <form action={deleteBankPostingRule}>

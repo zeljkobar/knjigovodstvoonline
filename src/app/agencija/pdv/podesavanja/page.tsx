@@ -132,25 +132,26 @@ export default async function PdvPodesavanjaPage({ searchParams }: PageProps) {
           </label>
 
           <div className="form-wide">
-            <span>Šema knjiženja PDV prijave</span>
+            <h3>Šema knjiženja PDV prijave</h3>
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Stavka</th>
-                  <th>Smjer</th>
-                  <th>Konto</th>
+                  <th scope="col">Stavka</th>
+                  <th scope="col">Smjer</th>
+                  <th scope="col">Konto</th>
                 </tr>
               </thead>
               <tbody>
                 {postingRows.map((row) => (
                   <tr key={row.code}>
-                    <td>{row.label}</td>
-                    <td>
+                    <td data-label="Stavka">{row.label}</td>
+                    <td data-label="Smjer">
                       <input name="polje_sifra" type="hidden" value={row.code} />
                       <input name="polje_naziv" type="hidden" value={row.label} />
                       <input name="pdv_stopa_sifra" type="hidden" value={row.rateCode ?? ""} />
                       <input name="redosljed" type="hidden" value={row.order} />
                       <select
+                        aria-label={`Smjer za ${row.label}`}
                         name="smjer"
                         defaultValue={ruleMap.get(row.code)?.smjer ?? row.defaultDirection}
                       >
@@ -158,8 +159,9 @@ export default async function PdvPodesavanjaPage({ searchParams }: PageProps) {
                         <option value="P">Potražuje</option>
                       </select>
                     </td>
-                    <td>
+                    <td data-label="Konto">
                       <AccountSearchSelect
+                        aria-label={`Konto za ${row.label}`}
                         name="konto_id"
                         defaultValue={
                           ruleMap.get(row.code)?.inherited

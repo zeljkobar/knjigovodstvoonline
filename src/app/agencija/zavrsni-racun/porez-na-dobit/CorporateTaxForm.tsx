@@ -45,6 +45,7 @@ export function CorporateTaxForm({ data }: { data: CorporateTaxData }) {
   function nextInput(key: string, event: KeyboardEvent<HTMLInputElement>) {
     if (event.key !== "Enter" || event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
+    if (event.repeat) return;
     const next = editableTaxKeys.slice(editableTaxKeys.indexOf(key) + 1)
       .map(k => inputRefs.current[k]).find(element => element && !element.disabled);
     next?.focus();
@@ -86,7 +87,9 @@ export function CorporateTaxForm({ data }: { data: CorporateTaxData }) {
         </>}
       </div> : null}
       <p>Poreski period: <strong>{data.dateFrom} — {data.dateTo}</strong>. Iznosi su u eurima; unosite najviše dvije decimale bez razdvajanja hiljada.</p>
+      <details><summary>Kako se popunjavaju iznosi prijave?</summary>
       <p>Dobit ili gubitak nove prijave preuzima se iz bilansa uspjeha za izabranu firmu i godinu, iz reda 244 — rezultat prije oporezivanja, sa sačuvanim korekcijama bilansa. Ostale poreske korekcije unesite ručno. Kapitalni iznosi 42/43 su poreski iznosi i mogu se razlikovati od računovodstvenih 3/4.</p>
+      </details>
       {data.statementResult ? <>
         <p>Bilans uspjeha, AOP 244: <strong>{data.statementResult.x02 ? `gubitak ${money(data.statementResult.x02)}` : `dobit ${money(data.statementResult.x01)}`} €</strong>. Sačuvana prijava zadržava svoje iznose; preuzimanje zamjenjuje samo redove 1 i 2.</p>
         <button data-accounting-write="" type="button" className="secondary-button" disabled={!canSave || busy} onClick={() => {
@@ -105,13 +108,14 @@ export function CorporateTaxForm({ data }: { data: CorporateTaxData }) {
         setFields(previous => ({ ...previous, ...Object.fromEntries(Object.entries(data.depreciationInputs).map(([key, cents]) => [key, taxDecimal(cents)])) }));
         setDirty(true); setMessage(""); setError("");
       }}>Preuzmi amortizaciju u polja 5 i 6</button>
-      <label><input type="checkbox" checked={amended} disabled={!canSave || busy} onChange={e => { setAmended(e.target.checked); setDirty(true); setMessage(""); }} /> Izmijenjena prijava</label>
+      <label className="tax-amended"><input type="checkbox" checked={amended} disabled={!canSave || busy} onChange={e => { setAmended(e.target.checked); setDirty(true); setMessage(""); }} /> Izmijenjena prijava</label>
       <p className="muted">XML prenosi iznose i period u PD/PG1/PG2 formatu. Vrstu prijave i podatke obveznika potvrdite na poreskom portalu. Preuzimanje ne podnosi prijavu.</p>
       {data.locked ? <p role="status">Godina je zaključana. Dostupni su pregled i izvoz sačuvane prijave.</p> : !canSave ? <p role="status">Nemate pravo čuvanja ove prijave.</p> : null}
     </section>
     <div className="admin-panel tax-actions">
       <div><strong>Ukupna poreska obaveza: {calculated ? `${money(calculated.x59)} €` : "provjerite unos"}</strong><p>{dirty ? "Postoje nesačuvane izmjene." : revision ? `Sačuvana verzija ${revision}.` : "Prijava još nije sačuvana."}</p></div>
-      <button data-accounting-write="" type="button" className="primary-button" disabled={busy || !canSave || Boolean(calculationError)} onClick={() => send("save")}>Sačuvaj prijavu</button>
+      {canSave && <span className="final-keys"><kbd>Enter</kbd> Sljedeće polje</span>}
+      <button data-accounting-write="" type="button" className="primary-button" aria-keyshortcuts={canSave ? "F8" : undefined} disabled={busy || !canSave || Boolean(calculationError)} onClick={() => send("save")}>Sačuvaj prijavu{canSave && <kbd>F8</kbd>}</button>
       <button type="button" className="secondary-button" disabled={busy || !data.canExport || dirty || revision === 0 || Boolean(calculationError)} onClick={() => send("export")}>Preuzmi XML</button>
       {calculationError || error ? <p className="form-wide" role="alert">{error || calculationError}</p> : null}
       {message ? <p className="form-wide" role="status">{message}</p> : null}

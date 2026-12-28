@@ -124,24 +124,24 @@ export default async function ZiroRacuniKomitenataPage() {
           <p className="empty-state">Još nema ručno naučenih žiro računa iz izvoda.</p>
         ) : (
           <div className="responsive-table">
-            <table>
+            <table className="bank-table">
               <thead>
                 <tr>
-                  <th>Partner</th>
-                  <th>PIB</th>
-                  <th>Žiro račun</th>
-                  <th>Banka</th>
-                  <th>Izvor</th>
+                  <th scope="col">Partner</th>
+                  <th scope="col">PIB</th>
+                  <th scope="col">Žiro račun</th>
+                  <th scope="col">Banka</th>
+                  <th scope="col">Izvor</th>
                 </tr>
               </thead>
               <tbody>
                 {learnedAccounts.map((account) => (
                   <tr key={account.id}>
-                    <td>{account.partner.naziv}</td>
-                    <td>{account.partner.pib ?? "-"}</td>
-                    <td>{account.account_number}</td>
-                    <td>{account.bank_name ?? "-"}</td>
-                    <td>{account.source}</td>
+                    <td data-label="Partner">{account.partner.naziv}</td>
+                    <td data-label="PIB">{account.partner.pib ?? "-"}</td>
+                    <td data-label="Žiro račun">{account.account_number}</td>
+                    <td data-label="Banka">{account.bank_name ?? "-"}</td>
+                    <td data-label="Izvor">{account.source}</td>
                   </tr>
                 ))}
               </tbody>
@@ -156,22 +156,22 @@ export default async function ZiroRacuniKomitenataPage() {
           <p className="empty-state">Nema ručno mapiranih žiro računa na stavkama izvoda.</p>
         ) : (
           <div className="responsive-table">
-            <table>
+            <table className="bank-table">
               <thead>
                 <tr>
-                  <th>Partner</th>
-                  <th>PIB</th>
-                  <th>Žiro račun</th>
-                  <th>Opis sa izvoda</th>
+                  <th scope="col">Partner</th>
+                  <th scope="col">PIB</th>
+                  <th scope="col">Žiro račun</th>
+                  <th scope="col">Opis sa izvoda</th>
                 </tr>
               </thead>
               <tbody>
                 {uniqueMappedLines.map((line) => (
                   <tr key={`${line.partner_id}:${line.counterparty_account_number_normalized}`}>
-                    <td>{line.partner?.naziv ?? "-"}</td>
-                    <td>{line.partner?.pib ?? "-"}</td>
-                    <td>{line.counterparty_account_number ?? line.counterparty_account_number_normalized}</td>
-                    <td>{line.counterparty_name ?? line.description}</td>
+                    <td data-label="Partner">{line.partner?.naziv ?? "-"}</td>
+                    <td data-label="PIB">{line.partner?.pib ?? "-"}</td>
+                    <td data-label="Žiro račun">{line.counterparty_account_number ?? line.counterparty_account_number_normalized}</td>
+                    <td data-label="Opis sa izvoda">{line.counterparty_name ?? line.description}</td>
                   </tr>
                 ))}
               </tbody>
@@ -186,24 +186,24 @@ export default async function ZiroRacuniKomitenataPage() {
           <p className="empty-state">Nema postojećih žiro računa koji su povezani sa uvezenim izvodima.</p>
         ) : (
           <div className="responsive-table">
-            <table>
+            <table className="bank-table">
               <thead>
                 <tr>
-                  <th>Partner</th>
-                  <th>PIB</th>
-                  <th>Žiro račun</th>
-                  <th>Banka</th>
-                  <th>Glavni</th>
+                  <th scope="col">Partner</th>
+                  <th scope="col">PIB</th>
+                  <th scope="col">Žiro račun</th>
+                  <th scope="col">Banka</th>
+                  <th scope="col">Glavni</th>
                 </tr>
               </thead>
               <tbody>
                 {usedPartnerAccounts.map((account) => (
                   <tr key={account.id}>
-                    <td>{account.komitent.naziv}</td>
-                    <td>{account.komitent.pib ?? "-"}</td>
-                    <td>{account.broj_racuna}</td>
-                    <td>{account.banka?.naziv ?? "-"}</td>
-                    <td>{account.glavni ? "Da" : "Ne"}</td>
+                    <td data-label="Partner">{account.komitent.naziv}</td>
+                    <td data-label="PIB">{account.komitent.pib ?? "-"}</td>
+                    <td data-label="Žiro račun">{account.broj_racuna}</td>
+                    <td data-label="Banka">{account.banka?.naziv ?? "-"}</td>
+                    <td data-label="Glavni">{account.glavni ? "Da" : "Ne"}</td>
                   </tr>
                 ))}
               </tbody>

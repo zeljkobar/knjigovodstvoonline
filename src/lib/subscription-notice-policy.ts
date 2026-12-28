@@ -1,7 +1,7 @@
 import { shortDate } from "./subscription-catalog";
 import { periodState, type SubscriptionService } from "./subscription-policy";
 
-export type Notice = { title: string; text: string; urgent?: boolean; stopsSale?: boolean };
+export type Notice = { title: string; text: string; urgent?: boolean; stopsSale?: boolean; channel?: "POS" | "OFFICE" };
 type Term = NonNullable<Parameters<typeof periodState>[0]>;
 
 export const daysLeft = (end: Date, day: Date) => (end.getTime() - day.getTime()) / 86400000;

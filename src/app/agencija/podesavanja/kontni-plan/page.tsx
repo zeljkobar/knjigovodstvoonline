@@ -1,8 +1,8 @@
+import { AccountEditor } from "./AccountEditor";
 import Link from "next/link";
 import {
   createGlobalAccount,
-  toggleGlobalAccount,
-  updateGlobalAccount
+  toggleGlobalAccount
 } from "../../actions";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -16,17 +16,17 @@ type GlobalKontniPlanPageProps = {
 
 const poruke: Record<string, string> = {
   konto_kreiran: "Konto je dodato u osnovni kontni plan.",
-  konto_sacuvan: "Konto je sacuvano u osnovnom kontnom planu.",
+  konto_sacuvan: "Konto je sačuvano u osnovnom kontnom planu.",
   konto_aktiviran: "Konto je aktivirano u osnovnom kontnom planu.",
   konto_deaktiviran: "Konto je deaktivirano u osnovnom kontnom planu.",
-  konto_obavezno: "Sifra i naziv konta su obavezni.",
-  konto_postoji: "Konto sa ovom sifrom vec postoji u osnovnom planu.",
+  konto_obavezno: "Šifra i naziv konta su obavezni.",
+  konto_postoji: "Konto sa ovom šifrom već postoji u osnovnom planu.",
   konto_tip_nevalidan: "Tip konta nije validan.",
-  konto_greska: "Konto nije sacuvano. Provjerite podatke."
+  konto_greska: "Konto nije sačuvano. Provjerite podatke."
 };
 
 function accountTypeLabel(tip: string) {
-  return tip === "sinteticko" ? "Sinteticko" : "Analiticko";
+  return tip === "sinteticko" ? "Sintetičko" : "Analitičko";
 }
 
 function balanceLabel(balance: string | null) {
@@ -35,7 +35,7 @@ function balanceLabel(balance: string | null) {
   }
 
   if (balance === "P") {
-    return "Potrazuje";
+    return "Potražuje";
   }
 
   return "-";
@@ -108,21 +108,21 @@ export default async function GlobalKontniPlanPage({
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Globalni plan koji firme nasljedjuju</h3>
+          <h3>Globalni plan koji firme nasljeđuju</h3>
           <span>
             {activeCount} aktivnih / {inactiveCount} neaktivnih
           </span>
         </div>
-        <p className="empty-state">
+        <p className="muted-text">
           Izmjene ovdje mijenjaju osnovni kontni plan za sve firme. Ako treba izmjena
           samo za jednu firmu, koristite ekran Kontni plan firme.
         </p>
-        <form className="compact-form account-filter-form" action="/agencija/podesavanja/kontni-plan">
+        <form className="compact-form account-filter-form" data-admin-filter="" action="/agencija/podesavanja/kontni-plan">
           <label>
             <span>Pretraga</span>
-            <input name="q" placeholder="Sifra ili naziv konta" defaultValue={query} />
+            <input type="search" name="q" placeholder="Šifra ili naziv konta" defaultValue={query} />
           </label>
-          <button type="submit">Pretrazi</button>
+          <button type="submit">Pretraži</button>
         </form>
       </section>
 
@@ -130,7 +130,7 @@ export default async function GlobalKontniPlanPage({
         <h3>Dodaj konto u osnovni plan</h3>
         <form className="admin-form" action={createGlobalAccount}>
           <label>
-            <span>Sifra konta</span>
+            <span>Šifra konta</span>
             <input name="sifra" placeholder="npr. 2021" required />
           </label>
           <label>
@@ -140,12 +140,12 @@ export default async function GlobalKontniPlanPage({
           <label>
             <span>Tip konta</span>
             <select name="tip_konta" defaultValue="analiticko" required>
-              <option value="analiticko">Analiticko</option>
-              <option value="sinteticko">Sinteticko</option>
+              <option value="analiticko">Analitičko</option>
+              <option value="sinteticko">Sintetičko</option>
             </select>
           </label>
           <label>
-            <span>Sinteticko konto</span>
+            <span>Sintetičko konto</span>
             <input name="sinteticki_konto" placeholder="opciono" />
           </label>
           <label>
@@ -153,7 +153,7 @@ export default async function GlobalKontniPlanPage({
             <select name="normalni_saldo" defaultValue="">
               <option value="">Nije definisano</option>
               <option value="D">Duguje</option>
-              <option value="P">Potrazuje</option>
+              <option value="P">Potražuje</option>
             </select>
           </label>
           <label className="single-checkbox form-checkbox">
@@ -173,11 +173,11 @@ export default async function GlobalKontniPlanPage({
           <h3>Pregled osnovnog kontnog plana</h3>
           <span>{accounts.length} prikazano</span>
         </div>
-        <div className="table-wrap">
+        <div className="table-wrap settings-register">
           <table>
             <thead>
               <tr>
-                <th>Sifra</th>
+                <th>Šifra</th>
                 <th>Naziv i tip</th>
                 <th>Saldo</th>
                 <th>Analitika</th>
@@ -212,55 +212,7 @@ export default async function GlobalKontniPlanPage({
                     </td>
                     <td>{account.aktivan ? "Aktivno" : "Neaktivno"}</td>
                     <td>
-                      <form className="global-account-edit-form" action={updateGlobalAccount}>
-                        <input name="konto_id" type="hidden" value={account.id} />
-                        <input name="q" type="hidden" value={query} />
-                        <label>
-                          <span>Naziv</span>
-                          <input name="naziv" defaultValue={account.naziv} required />
-                        </label>
-                        <label>
-                          <span>Tip</span>
-                          <select name="tip_konta" defaultValue={account.tip_konta}>
-                            <option value="analiticko">Analiticko</option>
-                            <option value="sinteticko">Sinteticko</option>
-                          </select>
-                        </label>
-                        <label>
-                          <span>Roditelj</span>
-                          <input
-                            name="sinteticki_konto"
-                            defaultValue={account.sinteticki_konto ?? ""}
-                          />
-                        </label>
-                        <label>
-                          <span>Saldo</span>
-                          <select name="normalni_saldo" defaultValue={account.normalni_saldo ?? ""}>
-                            <option value="">-</option>
-                            <option value="D">Duguje</option>
-                            <option value="P">Potrazuje</option>
-                          </select>
-                        </label>
-                        <label className="single-checkbox">
-                          <input
-                            name="analitika_obavezna"
-                            type="checkbox"
-                            defaultChecked={account.analitika_obavezna}
-                          />
-                          <span>Analitika</span>
-                        </label>
-                        <label className="single-checkbox">
-                          <input
-                            name="koristi_radnu_jedinicu"
-                            type="checkbox"
-                            defaultChecked={account.koristi_radnu_jedinicu}
-                          />
-                          <span>RJ</span>
-                        </label>
-                        <button className="table-button" type="submit">
-                          Sacuvaj
-                        </button>
-                      </form>
+                      <AccountEditor account={account} query={query} />
                     </td>
                     <td>
                       <form action={toggleGlobalAccount}>

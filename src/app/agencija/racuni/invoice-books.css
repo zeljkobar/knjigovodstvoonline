@@ -1,0 +1,269 @@
+@media screen {
+  .invoice-books .book-link {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-decoration: none;
+    color: var(--foreground);
+  }
+  .invoice-books .book-link:hover { border-color: var(--accent); }
+  .invoice-books .book-link span:first-child {
+    background: var(--surface-blue);
+    color: var(--accent);
+    padding: 10px;
+    border-radius: 10px;
+    font-weight: 700;
+  }
+  .invoice-books .book-link span:last-child { margin-left: auto; color: var(--accent); font-size: 20px; }
+  .invoice-books .secondary-button { margin-top: 0; }
+  .invoice-books .panel-header:only-child { margin-bottom: 0; }
+  .invoice-books :is(input[type="date"], select) { height: 36px; }
+
+  .invoice-books .admin-message { font-weight: 550; }
+  .invoice-books :is(.metric small, .admin-hint, .admin-form small, .empty-state) {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 450;
+    overflow-wrap: anywhere;
+  }
+  .invoice-books .admin-header .eyebrow {
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: .06em;
+    margin-bottom: 4px;
+  }
+  .invoice-books .admin-panel > :is(h3, p) + form,
+  .invoice-books .admin-message + form,
+  .invoice-books .table-wrap + .form-actions,
+  .invoice-books .invoice-import-form + .kuf-tax-totals { margin-top: 14px; }
+  .invoice-books .admin-form { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .invoice-books .new-book-form { grid-template-columns: 1.25fr 1fr 1fr auto; }
+  .invoice-books .inline-filter-form { grid-template-columns: repeat(2, minmax(0, 240px)) auto auto; justify-content: start; }
+  .invoice-books .sep-download-form { grid-template-columns: repeat(2, minmax(0, 240px)) auto; justify-content: start; }
+  .invoice-books .sep-download-form > .form-wide:not(.admin-message) { grid-column: auto; }
+  .invoice-books .kuf-book-filters { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .invoice-books .kuf-book-filters .table-actions { gap: 6px; }
+  .invoice-books .kuf-book-filters .table-actions > * { padding-inline: 10px; }
+  .invoice-books .admin-form label:has(> input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+  }
+  .invoice-books :is(.form-actions, .kuf-form-actions, .invoice-qr-upload) {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .invoice-books .kuf-form-actions > *,
+  .invoice-books .kuf-form-actions :is(button, .secondary-button) { min-width: 0; }
+  .invoice-books .invoice-qr-upload {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .invoice-books .invoice-qr-upload small { color: var(--muted); font-size: 12px; }
+  .invoice-books .invoice-qr-upload button { align-self: center; }
+  .invoice-books .partner-search-input-row button {
+    flex-basis: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    font-size: 17px;
+    background: var(--surface-blue);
+    color: var(--accent);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .invoice-books .partner-search-input-row button:hover { background: var(--surface-hover); }
+  .invoice-books .partner-search-results button { font-size: 13px; min-height: 36px; }
+  .invoice-books .kif-entry-tabs {
+    gap: 3px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--surface-alt);
+  }
+  .invoice-books .kif-entry-tab {
+    min-height: 32px;
+    min-width: 0;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: none;
+  }
+  .invoice-books .kif-entry-tab:hover { color: var(--accent); }
+  .invoice-books .kif-entry-tab[aria-current] { color: var(--on-strong); background: var(--workspace-active); }
+  .invoice-books .kif-pazar-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .invoice-books .kuf-tax-section { gap: 12px; }
+  .invoice-books .kuf-tax-section td { padding-block: 6px; }
+  .invoice-books .kuf-tax-section :is(th, td):not(:first-child),
+  .invoice-books .kuf-tax-section input[inputmode="decimal"],
+  .invoice-books .pazar-payment-grid input { text-align: right; }
+  .invoice-books .kuf-tax-section input[readonly] {
+    background: var(--surface-alt);
+    font-weight: 600;
+  }
+  .invoice-books .kuf-tax-totals { gap: 6px; }
+  .invoice-books .kuf-tax-totals span {
+    border: 0;
+    background: var(--surface-alt);
+    color: var(--foreground);
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 550;
+    border-radius: 7px;
+  }
+  .invoice-books .kuf-tax-section .kuf-tax-totals span:last-child {
+    background: var(--surface-blue);
+    color: var(--accent);
+    font-weight: 650;
+  }
+
+  /* Book lists, invoices and posting schemes */
+  .invoice-books :is(th, td) { padding-inline: 8px; }
+  .invoice-books td { overflow-wrap: break-word; }
+  .invoice-books td button { overflow-wrap: normal; }
+  .invoice-books td[data-label="Tip"], .invoice-books td[data-label="Mjesec"] { white-space: nowrap; }
+  .invoice-books .amount { text-align: right; white-space: nowrap; }
+  .invoice-books td[data-label="Ukupno"] { font-weight: 650; }
+  .invoice-books td[data-label="PDV"] small { white-space: normal; }
+  .invoice-books .table-action { font-weight: 600; font-size: 13px; color: var(--accent); }
+  .invoice-books .control-issues { min-width: 135px; max-width: 225px; overflow-wrap: anywhere; }
+  .invoice-books .control-issues small { font-weight: 550; }
+  .invoice-books :is(.table-actions, .form-actions) form { margin: 0; }
+  .invoice-books span.status-pill {
+    min-height: 24px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    font-weight: 600;
+    padding: 4px 9px;
+    letter-spacing: normal;
+    border-radius: 20px;
+  }
+  .invoice-books td .status-pill { overflow-wrap: normal; }
+  .invoice-books td :is(.table-button, .primary-button) { white-space: nowrap; }
+  .invoice-books .kuf-delete-actions button.danger-button { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger-text); }
+  .invoice-books .racuni-podesavanja .admin-form:not(.single-row-form) { grid-template-columns: .7fr .85fr 1.3fr 1.3fr auto; }
+  .invoice-books .single-row-form { grid-template-columns: minmax(0, 420px); margin-block: 12px; }
+  .invoice-books .invoice-settings-import-form { grid-template-columns: minmax(0, 420px) auto; justify-content: start; }
+  .invoice-books .racuni-podesavanja .table-wrap { overflow-x: auto; }
+  .invoice-books .racuni-podesavanja :is(th, td) { overflow: visible; }
+  .invoice-books .racuni-podesavanja td { padding-block: 7px; }
+  .invoice-books .racuni-podesavanja .selected-row { background: var(--surface-blue); }
+  .invoice-books .book-types-table :is(td, th):last-child { width: 90px; }
+
+  /* Import */
+  .invoice-books .invoice-import-form { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .invoice-books .invoice-import-form label:has(input[type="file"]) { grid-column: span 1; }
+  .invoice-books .invoice-import-form input.file-input[type="file"] { padding: 4px; min-height: 36px; font-size: 12px; }
+  .invoice-books .invoice-import-form input.file-input::file-selector-button {
+    min-height: 26px;
+    margin-right: 8px;
+    padding: 4px 9px;
+    font-weight: 600;
+    background: var(--surface-blue);
+    color: var(--accent);
+  }
+  .invoice-books .invoice-import-form textarea { height: 108px; }
+  .invoice-books .invoice-import-form .primary-button { grid-column: 1 / -1; }
+}
+
+@container (930px < width <= 1070px) {
+  .invoice-books .unposted-books :is(th, td) { padding-inline: 5px; }
+  .invoice-books .unposted-books th { letter-spacing: normal; }
+  .invoice-books .unposted-books .control-issues { min-width: 120px; }
+  .invoice-books .unposted-books td .primary-button { white-space: normal; }
+}
+@container (max-width: 1070px) {
+  .invoice-books .kuf-book-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .invoice-books .kuf-book-filters .table-actions { grid-column: 1 / -1; }
+}
+@container (max-width: 865px) {
+  .invoice-books :is(.admin-form, .pazar-payment-grid),
+  .invoice-books .racuni-podesavanja .admin-form:not(.single-row-form) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .invoice-books .inline-filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)) auto auto; }
+  .invoice-books .new-book-form > button { justify-self: stretch; width: 100%; }
+  .invoice-books .kuf-book-filters .table-actions { grid-column: auto; }
+}
+@container (max-width: 650px) {
+  .invoice-books .inline-filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .invoice-books .inline-filter-form > :is(button, a) { width: 100%; }
+  .invoice-books .invoice-settings-import-form { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 510px) {
+  .invoice-books .admin-form,
+  .invoice-books .racuni-podesavanja .admin-form:not(.single-row-form) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .invoice-books .metric { padding-block: 11px; }
+  .invoice-books .metric-grid { grid-template-columns: minmax(0, 1fr); }
+  .invoice-books .kuf-form-actions > *, .invoice-books .kuf-form-actions button { width: 100%; }
+  .invoice-books .kif-entry-tab { flex: 1 0 auto; padding-inline: 8px; }
+  .invoice-books .kif-entry-tabs { width: 100%; }
+}
+
+/* Keep the header accessible when each record becomes a labelled grid. */
+@container (max-width: 930px) {
+  .invoice-books table:not(.kuf-tax-section table),
+  .invoice-books table:not(.kuf-tax-section table) tbody { display: block; }
+  .invoice-books table:not(.kuf-tax-section table) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .invoice-books table:not(.kuf-tax-section table) tr:has(td[data-label]) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+    border-top: 1px solid var(--line);
+    padding: 14px 0;
+  }
+  .invoice-books table:not(.kuf-tax-section table) tbody tr td[data-label] {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    text-align: left;
+  }
+  .invoice-books table:not(.kuf-tax-section table) td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 11.5px;
+  }
+  .invoice-books .control-issues { min-width: 0; }
+  .invoice-books td[data-label] { overflow-wrap: anywhere; }
+  .invoice-books tbody tr:has(td[colspan]) { display: block; }
+  .invoice-books tbody td[colspan] { display: block; }
+}
+@container (max-width: 680px) {
+  .invoice-books table:not(.kuf-tax-section table) tr:has(td[data-label]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .invoice-books :is(.admin-header, .panel-header) { flex-direction: row; text-align: left; }
+  .invoice-books :is(.import-scheme-table, .posting-scheme-table) td:nth-child(n+3) { grid-column: 1 / -1; }
+  .invoice-books .kuf-tax-section :is(table, tbody) { display: block; }
+  .invoice-books .kuf-tax-section thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .invoice-books .kuf-tax-section tr:has(td) { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .invoice-books .kuf-tax-section td { display: flex; align-items: center; gap: 8px; padding: 0; border: 0; }
+  .invoice-books .kuf-tax-section td:not(:first-child)::before {
+    content: attr(data-label);
+    min-width: 42%;
+    color: var(--muted);
+    text-align: left;
+    font-size: 12px;
+    font-weight: 550;
+  }
+}

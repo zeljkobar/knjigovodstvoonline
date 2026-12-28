@@ -22,7 +22,7 @@ export function DownloadForm({ firmId, from, to }: { firmId: string; from: strin
     } catch { setMessage("Preuzimanje nije uspjelo. Provjerite vezu i pokušajte ponovo."); }
     finally { setBusy(false); }
   }
-  return <form onSubmit={download} className="admin-form">
+  return <form onSubmit={download} className="admin-form sep-download-form">
     <input type="hidden" name="firma_id" value={firmId}/>
     <label><span>Datum fiskalizacije od</span><input type="date" name="od" defaultValue={from} required disabled={busy}/></label>
     <label><span>Datum fiskalizacije do</span><input type="date" name="do" defaultValue={to} required disabled={busy}/></label>

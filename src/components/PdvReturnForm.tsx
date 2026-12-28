@@ -127,6 +127,7 @@ export function PdvReturnForm({ locked, month, prijavaId, rows }: PdvReturnFormP
     return (
       <input
         className="pdv-return-input"
+        id={`pdv-${key}`}
         name={`vrijednost_${key}`}
         value={values[key] ?? "0.00"}
         onChange={(event) => updateValue(row, event.target.value)}
@@ -143,6 +144,7 @@ export function PdvReturnForm({ locked, month, prijavaId, rows }: PdvReturnFormP
       <label className="pdv-return-check">
         <input name={`vrijednost_${key}`} type="hidden" value={checked ? "1" : "0"} />
         <input
+          id={`pdv-${key}`}
           checked={checked}
           disabled={locked}
           onChange={(event) => updateValue(row, event.target.checked ? "1" : "0")}
@@ -175,8 +177,11 @@ export function PdvReturnForm({ locked, month, prijavaId, rows }: PdvReturnFormP
 
             return (
               <div className="pdv-return-row" key={row.id}>
-                <label>
+                <label htmlFor={`pdv-${valueKey(row)}`}>
                   <span>{row.sifra}. {row.opis}</span>
+                  {row.kolona !== "CHECK" ? (
+                    <small>{row.kolona === "INPUT" ? "Ulazni PDV" : "Izlazni PDV"}</small>
+                  ) : null}
                 </label>
                 {row.kolona === "CHECK" ? (
                   <>

@@ -82,6 +82,11 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
         if (match) choose(match);
       }}
       onKeyDown={event => {
+        if (event.nativeEvent.isComposing || event.defaultPrevented) return;
+        if (event.key === "Enter" && event.repeat) {
+          event.preventDefault();
+          return;
+        }
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault(); event.stopPropagation(); setOpen(true);
           setActive(index => Math.max(0, Math.min(matches.length - 1, index + (event.key === "ArrowDown" ? 1 : -1))));
@@ -90,7 +95,7 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
           if (matches[active]) { choose(matches[active]); if (matches[active].value) onConfirm?.(); }
         } else if (event.key === "Enter" && onConfirm && current && query === display) {
           event.preventDefault(); event.stopPropagation(); onConfirm();
-        } else if (event.key === "Escape") {
+        } else if (event.key === "Escape" && open) {
           event.preventDefault(); event.stopPropagation(); setOpen(false); setQuery(display); inputRef.current?.setCustomValidity("");
         }
       }}
@@ -103,13 +108,13 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
         if (next === "" && match) choose(match);
       }}
     />
-    {open && !disabled ? createPortal(<div id={listId} role="listbox" aria-label={isItem ? "Artikli" : "Konta"} style={{ position: "fixed", ...position, maxHeight: 280, overflowY: "auto", zIndex: 10000, background: "var(--surface)", color: "var(--foreground)", border: "1px solid var(--border)", borderRadius: 8, boxShadow: "0 6px 18px #0002" }} onMouseDown={event => event.preventDefault()}>
+    {open && !disabled ? createPortal(<div className="account-options" id={listId} role="listbox" aria-label={isItem ? "Artikli" : "Konta"} style={{ position: "fixed", ...position, maxHeight: 280, font: "450 13px/1.5 'Inter Variable', Arial, sans-serif", overflowY: "auto", zIndex: 10000, background: "var(--surface)", color: "var(--foreground)", border: "1px solid var(--border)", borderRadius: 8, boxShadow: "0 6px 18px #0002" }} onMouseDown={event => event.preventDefault()}>
       {matches.length ? matches.map((choice, index) => <div key={choice.value} id={`${listId}-${index}`} role="option" aria-selected={index === active}
         onMouseEnter={() => setActive(index)} onClick={() => choose(choice)}
-        style={{ padding: "9px 12px", cursor: "pointer", background: index === active ? "var(--surface-hover)" : "var(--surface)", fontSize: 14 }}>
+        style={{ padding: "8px 10px", cursor: "pointer", background: index === active ? "var(--surface-hover)" : "var(--surface)" }}>
         {choice.label}
       </div>) : <div style={{ padding: 12 }}>{isItem ? "Nema odgovarajućih artikala." : "Nema odgovarajućih konta."}</div>}
-    </div>, document.body) : null}
+    </div>, inputRef.current?.closest("dialog") ?? document.body) : null}
     <select {...props} ref={selectRef} value={current} disabled={disabled} tabIndex={-1} aria-hidden="true" style={{ display: "none" }}
       onChange={event => { setSelected(event.target.value); onChange?.(event); }}>
       {children}

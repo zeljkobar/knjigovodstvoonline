@@ -4,6 +4,7 @@ import { CapacityError, withCapacity } from "@/lib/agency-capacity";
 
 import { delegation } from "@/lib/module-delegation";
 import { permissionKey } from "@/lib/permission-policy";
+import { readWorkContext } from "@/lib/work-context";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 
 import bcrypt from "bcryptjs";
@@ -848,6 +849,9 @@ export async function createCompanyBankAccount(formData: FormData) {
 
   if (!admin.agencija_id || !firmaId) {
     redirectCompanyBankAccounts("racun_greska");
+  }
+  if ((await readWorkContext()).firmaId !== firmaId) {
+    redirectCompanyBankAccounts("firma_promijenjena");
   }
 
   const agencijaId = admin.agencija_id;

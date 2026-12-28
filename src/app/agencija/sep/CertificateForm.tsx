@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmAction } from "@/components/ConfirmAction";
 import { useFormStatus } from "react-dom";
 import { saveSepCertificate, removeSepCertificate } from "./actions";
 function Submit({ children }: { children: React.ReactNode }) {
@@ -14,6 +15,9 @@ export function CertificateForm({ configured, enabled }: { configured: boolean; 
       <label><span>Vaš JMBG</span><input type="password" name="jmbg" inputMode="numeric" pattern="[0-9]{13}" minLength={13} maxLength={13} required autoComplete="new-password" disabled={!enabled}/></label>
       {enabled ? <div className="form-wide"><Submit>{configured ? "Zamijeni sertifikat" : "Sačuvaj sertifikat"}</Submit></div> : null}
     </form>
-    {configured ? <form action={removeSepCertificate} onSubmit={event => { if (!confirm("Ukloniti vaš sačuvani SEP sertifikat i podatke za pristup?")) event.preventDefault(); }}><Submit>Ukloni sačuvani pristup</Submit></form> : null}
+    {configured ? <form action={removeSepCertificate}>
+      <ConfirmAction label="Ukloni sačuvani pristup" confirmLabel="Ukloni pristup"
+        message="Ukloniti vaš sačuvani SEP sertifikat i podatke za pristup?" />
+    </form> : null}
   </>;
 }

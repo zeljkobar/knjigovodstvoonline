@@ -1,7 +1,9 @@
+import { PanelTitle } from "../PanelTitle";
 import Link from "next/link";
 import { assignCompanyAccess, removeCompanyAccess } from "../../actions";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readWorkContext } from "@/lib/work-context";
 
 type RadniciNaFirmamaPageProps = {
   searchParams?: Promise<{
@@ -23,6 +25,7 @@ export default async function RadniciNaFirmamaPage({
 }: RadniciNaFirmamaPageProps) {
   const admin = await requireRole("admin_agencije");
   const params = await searchParams;
+  const { firmaId } = await readWorkContext();
   const message = params?.poruka ? poruke[params.poruka] : null;
 
   if (!admin.agencija_id) {
@@ -109,20 +112,20 @@ export default async function RadniciNaFirmamaPage({
     <div className="admin-stack">
       <header className="admin-header">
         <div>
-          <h2>Radnici na firmama</h2>
+          <h1>Radnici na firmama</h1>
         </div>
       </header>
 
       {message ? <p className="admin-message">{message}</p> : null}
 
       <section className="admin-form-section">
-        <h3>Dodijeli radnika firmi</h3>
-        <form className="admin-form" action={assignCompanyAccess}>
+        <PanelTitle icon="person">Dodijeli radnika firmi</PanelTitle>
+        <form className="admin-form worker-form" action={assignCompanyAccess} key={firmaId}>
           <input name="return_to" type="hidden" value="/agencija/firme/radnici" />
           <input name="rola" type="hidden" value="korisnik_agencije" />
           <label>
             <span>Firma</span>
-            <select name="firma_id" required>
+            <select name="firma_id" required defaultValue={firmaId ?? ""}>
               <option value="">Izaberite firmu</option>
               {firme.map((firma) => (
                 <option key={firma.id} value={firma.id}>
@@ -154,7 +157,7 @@ export default async function RadniciNaFirmamaPage({
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Pregled dodjela</h3>
+          <PanelTitle icon="list">Pregled dodjela</PanelTitle>
           <span>{dodjele.length} ukupno</span>
         </div>
 
@@ -182,19 +185,19 @@ export default async function RadniciNaFirmamaPage({
 
                   return (
                     <tr key={dodjela.id}>
-                      <td>
+                      <td data-label="Firma">
                         <Link className="inline-link" href={`/agencija/firme/${dodjela.firma.id}`}>
                           {dodjela.firma.naziv}
                         </Link>
                         <small>{dodjela.firma.pib ?? "Bez PIB-a"}</small>
                       </td>
-                      <td>
+                      <td data-label="Radnik">
                         <strong>{dodjela.korisnik.korisnicko_ime}</strong>
                         <small>{dodjela.korisnik.email ?? "-"}</small>
                       </td>
-                      <td>{dodjela.glavni_radnik ? "Glavni radnik" : "Radnik"}</td>
-                      <td>{pravaCount}</td>
-                      <td>
+                      <td data-label="Uloga">{dodjela.glavni_radnik ? "Glavni radnik" : "Radnik"}</td>
+                      <td data-label="Prava">{pravaCount}</td>
+                      <td data-label="Akcija">
                         <div className="table-actions">
                           <Link
                             className="table-link"

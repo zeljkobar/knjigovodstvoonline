@@ -1,7 +1,9 @@
+import { PanelTitle } from "../PanelTitle";
 import Link from "next/link";
 import { assignCompanyAccess, removeCompanyAccess } from "../../actions";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { readWorkContext } from "@/lib/work-context";
 
 type KlijentiNaFirmamaPageProps = {
   searchParams?: Promise<{
@@ -23,6 +25,7 @@ export default async function KlijentiNaFirmamaPage({
 }: KlijentiNaFirmamaPageProps) {
   const admin = await requireRole("admin_agencije");
   const params = await searchParams;
+  const { firmaId } = await readWorkContext();
   const message = params?.poruka ? poruke[params.poruka] : null;
 
   if (!admin.agencija_id) {
@@ -107,20 +110,20 @@ export default async function KlijentiNaFirmamaPage({
     <div className="admin-stack">
       <header className="admin-header">
         <div>
-          <h2>Klijentski korisnici</h2>
+          <h1>Klijentski korisnici</h1>
         </div>
       </header>
 
       {message ? <p className="admin-message">{message}</p> : null}
 
       <section className="admin-form-section">
-        <h3>Dodijeli klijenta firmi</h3>
-        <form className="admin-form" action={assignCompanyAccess}>
+        <PanelTitle icon="person">Dodijeli klijenta firmi</PanelTitle>
+        <form className="admin-form client-form" action={assignCompanyAccess} key={firmaId}>
           <input name="return_to" type="hidden" value="/agencija/firme/klijenti" />
           <input name="rola" type="hidden" value="klijent" />
           <label>
             <span>Firma</span>
-            <select name="firma_id" required>
+            <select name="firma_id" required defaultValue={firmaId ?? ""}>
               <option value="">Izaberite firmu</option>
               {firme.map((firma) => (
                 <option key={firma.id} value={firma.id}>
@@ -148,7 +151,7 @@ export default async function KlijentiNaFirmamaPage({
 
       <section className="admin-panel">
         <div className="panel-header">
-          <h3>Pregled klijenata po firmama</h3>
+          <PanelTitle icon="list">Pregled klijenata po firmama</PanelTitle>
           <span>{dodjele.length} ukupno</span>
         </div>
 
@@ -175,18 +178,18 @@ export default async function KlijentiNaFirmamaPage({
 
                   return (
                     <tr key={dodjela.id}>
-                      <td>
+                      <td data-label="Firma">
                         <Link className="inline-link" href={`/agencija/firme/${dodjela.firma.id}`}>
                           {dodjela.firma.naziv}
                         </Link>
                         <small>{dodjela.firma.pib ?? "Bez PIB-a"}</small>
                       </td>
-                      <td>
+                      <td data-label="Klijent">
                         <strong>{dodjela.korisnik.korisnicko_ime}</strong>
                         <small>{dodjela.korisnik.email ?? "-"}</small>
                       </td>
-                      <td>{pravaCount}</td>
-                      <td>
+                      <td data-label="Prava">{pravaCount}</td>
+                      <td data-label="Akcija">
                         <div className="table-actions">
                           <Link
                             className="table-link"

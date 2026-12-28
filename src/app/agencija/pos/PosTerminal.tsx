@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { PartnerSearchInput } from "@/components/PartnerSearchInput";
@@ -38,6 +38,7 @@ type PaymentMethod = { value: string; label: string };
 type PosSaleAction = (formData: FormData) => void | Promise<void>;
 
 type PosTerminalProps = {
+  agency?: boolean;
   items: Item[];
   registers: Register[];
   saleAction?: PosSaleAction;
@@ -57,11 +58,19 @@ const defaultPaymentMethods: readonly PaymentMethod[] = [
   { value: "BANK_TRANSFER", label: "Virman" }
 ];
 
-function money(value: number) {
-  return value.toLocaleString("de-DE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+const money = new Intl.NumberFormat("de-DE", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+}).format;
+
+export function matchPosItem(visible: Item[], query: string) {
+  const code = query.trim().toLocaleLowerCase();
+  if (!code) return;
+  if (visible.length === 1) return visible[0];
+  const exact = visible.filter(item =>
+    item.code.toLocaleLowerCase() === code || item.barcode?.toLocaleLowerCase() === code
+  );
+  return exact.length === 1 ? exact[0] : undefined;
 }
 
 function lineTotalCents(line: Item, quantity: number) {
@@ -88,6 +97,7 @@ function PayButton({ blocked, totalCents }: { blocked: boolean; totalCents: numb
 }
 
 export function PosTerminal({
+  agency = false,
   items,
   registers,
   saleAction = createAndFiscalizePosSale,
@@ -100,6 +110,8 @@ export function PosTerminal({
   blockedReason = null,
   exitHref
 }: PosTerminalProps) {
+  const mobileCart = useRef<HTMLButtonElement>(null);
+  const closeCart = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("Sve");
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -145,6 +157,15 @@ export function PosTerminal({
     setSubmissionId(window.crypto.randomUUID());
   }, []);
 
+  useEffect(() => {
+    if (agency && cartOpen) closeCart.current?.focus();
+  }, [agency, cartOpen]);
+
+  function dismissCart() {
+    setCartOpen(false);
+    if (agency) mobileCart.current?.focus();
+  }
+
   function add(item: Item) {
     setCart((current) => {
       const found = current.find((line) => line.id === item.id);
@@ -180,6 +201,11 @@ export function PosTerminal({
     setCart([]);
   }
 
+  function unitPrice(item: Item) {
+    const price = item.warehouseType === "RETAIL" ? item.grossPrice : item.netPrice;
+    return agency ? money(price) : price.toFixed(2);
+  }
+
   const cartPanel = (
     <div className="pos-cart">
       <div className="pos-cart-header">
@@ -187,7 +213,7 @@ export function PosTerminal({
           <span>Račun</span>
           <strong>{cart.reduce((sum, line) => sum + line.quantity, 0)} stavki</strong>
         </div>
-        <button className="pos-mobile-close" onClick={() => setCartOpen(false)} type="button">
+        <button ref={closeCart} className="pos-mobile-close" onClick={dismissCart} type="button">
           Zatvori
         </button>
       </div>
@@ -198,14 +224,14 @@ export function PosTerminal({
               <div>
                 <strong>{line.name}</strong>
                 <small>
-                  {(line.warehouseType === "RETAIL" ? line.grossPrice : line.netPrice).toFixed(2)} €
+                  {unitPrice(line)} €
                   {line.warehouseType === "WHOLESALE" ? " bez PDV-a" : ""} × {line.quantity}
                 </small>
               </div>
               <div className="pos-quantity">
-                <button onClick={() => quantity(line.id, -1)} type="button">−</button>
+                <button aria-label={`Smanji količinu za ${line.name}`} onClick={() => quantity(line.id, -1)} type="button">−</button>
                 <span>{line.quantity}</span>
-                <button onClick={() => quantity(line.id, 1)} type="button">+</button>
+                <button aria-label={`Povećaj količinu za ${line.name}`} onClick={() => quantity(line.id, 1)} type="button">+</button>
               </div>
               <b>{money(lineTotalCents(line, line.quantity) / 100)} €</b>
             </div>
@@ -216,11 +242,12 @@ export function PosTerminal({
       </div>
       <div className="pos-total">
         <span>Ukupno sa PDV-om</span>
-        <strong>{money(totalCents / 100)} €</strong>
+        <strong aria-live="polite">{money(totalCents / 100)} €</strong>
       </div>
       <div className="pos-payments">
         {paymentMethods.map(({ value, label }) => (
           <button
+            aria-pressed={payment === value}
             className={payment === value ? "active" : ""}
             key={value}
             onClick={() => setPayment(value)}
@@ -237,7 +264,15 @@ export function PosTerminal({
       {!canCreate ? (
         <p className="status-banner error">Nemate pravo izdavanja POS računa.</p>
       ) : null}
-      <form data-review-allowed="" action={saleAction} className="pos-checkout-form">
+      <form data-review-allowed="" action={saleAction} className="pos-checkout-form"
+        onKeyDown={event => {
+          // Buyer lookup must never implicitly submit a fiscal sale.
+          if (!agency || event.key !== "Enter" || !(event.target instanceof HTMLInputElement) ||
+              event.target.form !== event.currentTarget || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          if (event.repeat || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+          event.currentTarget.querySelector<HTMLButtonElement>(".partner-search-results button")?.focus();
+        }}>
         <PartnerSearchInput
           companyOnly={partnerCompanyOnly}
           label={payment === "BANK_TRANSFER" ? "Kupac (obavezan za virman)" : "Kupac (opciono)"}
@@ -281,8 +316,29 @@ export function PosTerminal({
               {selectedRegister?.warehouseName ? ` · ${selectedRegister.warehouseName}` : ""}
             </small>
           </label>
+          {agency && <div className="pos-search-caption">
+            <span>Pretraga artikala</span><small><kbd>Enter</kbd> Dodaj · <kbd>Esc</kbd> Očisti</small>
+          </div>}
           <input
             aria-label="Pretraga artikala"
+            onKeyDown={event => {
+              if (!agency || event.nativeEvent.isComposing || event.altKey || event.metaKey ||
+                  event.ctrlKey || event.shiftKey || event.defaultPrevented) return;
+              if (event.key === "Escape") {
+                setQuery("");
+                return;
+              }
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              if (event.repeat || !query.trim()) return;
+              const match = matchPosItem(filtered, query);
+              if (match) {
+                add(match);
+                setQuery("");
+              } else if (filtered.length > 1) {
+                event.currentTarget.closest(".pos-catalog")?.querySelector<HTMLButtonElement>(".pos-item")?.focus();
+              }
+            }}
             autoComplete="off"
             inputMode="search"
             onChange={(event) => setQuery(event.target.value)}
@@ -293,6 +349,7 @@ export function PosTerminal({
         <div className="pos-groups">
           {groups.map((name) => (
             <button
+              aria-pressed={group === name}
               className={group === name ? "active" : ""}
               key={name}
               onClick={() => setGroup(name)}
@@ -303,21 +360,28 @@ export function PosTerminal({
           ))}
         </div>
         <div className="pos-item-grid">
+          {agency && !filtered.length && <p className="pos-empty" role="status">
+            {registerItems.length ? "Nema artikala za izabranu pretragu." : "Nema artikala sa aktivnom cijenom za ovu kasu."}
+          </p>}
           {filtered.map((item) => (
             <button className="pos-item" key={item.id} onClick={() => add(item)} type="button">
               <span>{item.group}</span>
               <strong>{item.name}</strong>
               <small>{item.code} · {item.unit}</small>
-              <b>{(item.warehouseType === "RETAIL" ? item.grossPrice : item.netPrice).toFixed(2)} €</b>
+              <b>{unitPrice(item)} €</b>
               {item.warehouseType === "WHOLESALE" ? <small>bez PDV-a</small> : null}
             </button>
           ))}
         </div>
       </div>
-      <aside className={`pos-cart-column${cartOpen ? " open" : ""}`}>{cartPanel}</aside>
-      <button className="pos-mobile-cart" onClick={() => setCartOpen(true)} type="button">
+      <aside className={`pos-cart-column${cartOpen ? " open" : ""}`}
+        onKeyDown={event => {
+          if (agency && cartOpen && event.key === "Escape" && !event.defaultPrevented &&
+              event.currentTarget.contains(event.target as Node) && !event.currentTarget.querySelector('[role="dialog"]')) dismissCart();
+        }}>{cartPanel}</aside>
+      <button ref={mobileCart} className="pos-mobile-cart" aria-expanded={cartOpen} onClick={() => setCartOpen(true)} type="button">
         <span>{cart.reduce((sum, line) => sum + line.quantity, 0)} stavki</span>
-        <strong>{money(totalCents / 100)} €</strong>
+        <strong aria-live="polite">{money(totalCents / 100)} €</strong>
       </button>
     </div>
     </>

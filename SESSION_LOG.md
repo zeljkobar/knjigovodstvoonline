@@ -1,7 +1,102 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-28 — Završna provjera agencije i F9
+Usklađeni prozori, pretrage, virmani i aktivne stavke menija. Ispravljen prolazak F9 do KUF obrasca dok se dodaje partner. U Chromiumu na 390, 940 i 1430 px provjereni su prozori, vraćanje fokusa, tastatura i kartice virmana. Posebno su provjereni Enter, Shift+Enter i F8–F10 u virmanima. Korišćeni su probni podaci i presretnuto slanje. Prošlo je 120 testova, provjera tipova i ciljani ESLint.
+
+### 2026-12-28 — Pomoćne stranice agencije
+Lokalno provjereni dostava i adresar, bruto bilans i obavještenje o ograničenju izmjena u Chromiumu sa probnim podacima na četiri širine. Slanje obrasca je presretnuto bez mejla i upisa. Na lokalnom serveru provjereni su pretraga Pomoći i otvaranje uputstva. Prošlo je 27 testova, ESLint i provjera tipova.
+
+### 2026-12-28 — Prečice na virmanima
+F8, F9 i F10 koriste postojeća dugmad. Provjereni su dostupnost po pravima i zaključavanju godine, redosljed unosa i zadržani taster u lokalnom Chromiumu sa probnim podacima i presretnutim slanjem obrasca.
+
+### 2026-12-28 — Virmani
+Vraćeni su prethodni izgled kreditnog naloga, kartice i ponašanje tastature. Odvojeni obrasci za štampu i brisanje ostaju. Ostalih pet podstranica zadržava novi izgled.
+
+### 2026-12-28 — Izgled šest podstranica Dashboarda
+U Chromiumu su provjereni prikazi sa simuliranim podacima na 390, 940, 1430 i 1470 px, uključujući tamnu temu. Provjereni su Enter, Shift + Enter, filteri perioda i odvajanje ID-jeva za grupnu štampu i brisanje virmana. Nije bilo upisa poslovnih podataka, stvarne štampe ili brisanja. Prethodno prijavljeni test izvoza iz kalkulatora plata sada prolazi.
+
+### 2026-12-28 — Izgled POS-a agencije
+U lokalnom Chromiumu na 390, 940 i 1430 px sa izdvojenom PostgreSQL bazom provjereni su prodaja, računi, izvještaji, podešavanja i povezane stranice. Provjereni su Enter, Esc, šifra, barkod, količina, izbor plaćanja i unos kupca bez stvarne naplate, storna ili fiskalizacije. Prošla su 62 ciljana testa. Zasebni test accounting-writes prijavljuje authorizeSimulationExport u kalkulatoru plata.
+
+### 2026-12-28 — Izgled Administracije agencije
+Usklađeni su fontovi, forme, dugmad i tabele. Sistem sada vodi do postojećih podešavanja. U lokalnom Chromiumu na 390, 940 i 1430 px otvorena je svaka od 21 stavke uz izdvojenu PostgreSQL bazu. Provjereni su unos pozivnice bez slanja, filteri, matrica prava i prozori za izmjenu. Prošlo je 45 testova prikaza, navigacije, prava, pretplate i uputstava.
+
+### 2026-12-28 — Izgled IRMS-a
+Ujednačeni su fontovi, filteri, dugmad i tabele. U lokalnom Chromiumu na 390, 940 i 1430 px provjereni su svi prikazi, Enter i listanje stranica. Korišćena je izdvojena PostgreSQL baza sa 55 probnih prijava, simulirani odgovori za obaveze i 56 zapisa osiguranja. PDF je provjeren u stanju bez sertifikata. Nije bilo preuzimanja sa stvarnog IRMS-a. Prošlo je 55 automatizovanih testova.
+
+### 2026-12-27 — Izgled Izvještaja
+Usklađeni su fontovi, forme, dugmad i tabele sa Završnim računom. U Chromiumu na 390, 940 i 1430 px sa izdvojenom PostgreSQL bazom provjereno je svih 12 stavki, uključujući prelaz na finansijske obrasce. Provjereni su Enter pri unosu perioda i pretrazi, strelice i Esc pri izboru konta te razmaknica za IOS. Prošlo je 14 testova prikaza, štampe i računovodstvenih pravila.
+
+### 2026-12-27 — Izgled Završnog računa
+Usklađeni su zaglavlja, forme, tabele, kartice i dugmad. U Chromiumu na 390, 940 i 1430 px i u privremenoj PostgreSQL bazi provjereni su unos, korekcije, nacrt zaključnog naloga, čuvanje PD, arhiva i zaključana godina. Enter preskače povrat pojedinačne korekcije. Testovi kontrola, poreza, naloga i XML-a su prošli. Windows provjera XSD-a zamijenjena je lokalnom provjerom ispravnog i neispravnog primjera pomoću xmllint.
+
+### 2026-12-27 — Izgled Osnovnih sredstava
+Usklađeni su fontovi, forme, dugmad i tabele u sve četiri stavke menija. U Chromiumu su provjereni prikazi na 1430, 940 i 390 px, Enter, Shift+Enter i F8. Prošao je 51 test, a na izdvojenoj lokalnoj PostgreSQL bazi provjereni su i knjiženje, prodaja, poreski prenos i zaključani periodi. Pravila obračuna ostala su ista.
+
+### 2026-12-27 — Obavezna polja zaposlenog
+Na spisku zaposlenih dodati su pojedinačni linkovi za dopunu kartice, kvalifikacije i računa za virman. Provjereni su probni IRMS uvoz, prava, zaključana godina i nestanak upozorenja nakon dopune u Chromiumu. IRMS uvoz ostaje nepromijenjen.
+
+Dodata je serverska provjera kartice zaposlenog sa pojedinačnim porukama, fokusom na prvo neispravno polje i vezom za dopunu kvalifikacije za administratora agencije. Na izdvojenoj lokalnoj bazi i u Chromiumu provjereni su odbijanje nepotpunog unosa, čuvanje ispravnog unosa, izmjena, Enter i F8. Bez izmjena šeme i IRMS uvoza.
+
+### 2026-12-27 — Lokalni obračun zarada i prireza
+Primijenjene su dvije lokalne migracije podataka za poreske razrede, četiri opštine i nedostajuće račune prireza. Usklađeni su obračun, kopiranje, knjiženje, platna lista, virmani i OPP-ND. Na izdvojenoj PostgreSQL bazi provjereni su granice poreza, sjedište i poslovna jedinica, minimalac, doplata, zaštita knjiženja, IOPPD XML i konkurentno kopiranje. Chromium je provjerio kalkulator, simulaciju firme, mobilni prikaz i dvije tabele u Excel izvozu. Bez produkcijske objave.
+
+### 2026-12-26 — Izgled modula Plate
+Usklađeni su obrasci, tabele, dugmad i podešavanja. Na izdvojenoj lokalnoj PostgreSQL bazi u Chromiumu provjereni su meni, izmjena zaposlenog, novi obračun, priprema radnika, izmjena stavke preko F8 i obrada. Testovi prikaza obuhvataju i prava za odjavu, zaključanu godinu i redosljed polja sa poslovnom jedinicom i bez nje. Pravila obračuna i šema baze su nepromijenjeni. Bez objave.
+
+### 2026-12-26 — Izgled Robnog
+Usklađeni su pregledi, obrasci, tabele i komande sa Blagajnom. U Chromiumu na izdvojenoj lokalnoj PostgreSQL bazi provjereni su meni na 1470 i 390 px, pretraga artikala, unos stavke kalkulacije i čuvanje nacrta fakture preko F8 nakon prelaska u novi red. Dodati su testovi navigacije kroz grupe, prava pregleda i validacije praznog reda. Bez izmjena šeme ili objave.
+
+### 2026-12-26 — Fakturisanje kroz računovodstvo
+Uklonjeno je upozorenje za Robno sa izlaznih faktura. Agencija može otvoriti i mijenjati običan nacrt, dodati artikal ili uslugu iz tog nacrta i koristiti OFFICE licencu povezane firme. Na izdvojenoj PostgreSQL bazi i u Chromiumu provjereni su usluge, mješovita faktura, nacrt naloga i dostupnost fiskalizacije. Ponovno završavanje ne razdužuje robu drugi put. Bez slanja stvarnih računa i izmjena šeme.
+
+### 2026-12-26 — Blagajna
+Usklađeni su prikaz putnih naloga, obračuna, relacija i podešavanja sa Izvodima. Na izdvojenoj lokalnoj bazi u Chromiumu provjereni su prikazi na sedam širina od 320 do 1470 px, pretraga, unos sa povratnom relacijom i dodatnim troškom, čuvanje preko F8, rad sa zatvorenom i otvorenom tabelom dnevnica i zaključana godina. Bez izmjena obračuna, štampe ili produkcije.
+
+### 2026-12-26 — Izvodi
+Lokalno su usklađene forme i tabele za svih devet stavki menija, uvoz, predlog i ručni nalog izvoda. Na izdvojenoj bazi u Chromiumu provjereni su prelazak na sljedeće polje i red, popunjavanje razlike, čuvanje nacrta, blokada knjiženja nesačuvanih izmjena i knjiženje probnog naloga. Prikaz pošte i OneDrive fajlova provjeren je na simuliranim podacima.
+
+### 2026-12-26 — PDV
+Usklađen je izgled sedam stavki PDV menija i detalja arhivske verzije sa KIF/KUF-om. U Chromiumu na izdvojenoj lokalnoj bazi provjereni su prikazi u svijetloj i tamnoj temi od 320 do 1470 px, prazna i zaključana prijava, preračunavanje pri unosu i pretraga konta. Bez slanja na IRMS i bez izmjena obračuna.
+
+### 2026-12-26 — KIF/KUF
+Usklađene forme i tabele sa Nalozima. Početni ekran prikazuje dozvoljene preglede knjiga. Import ima dugme ispod linkova. Chromium na izdvojenoj bazi provjerio je prikaz na sedam širina, Enter i poziv za slanje forme preko F9 bez upisa računa. Bez izmjena knjiženja, šeme baze, štampe ili produkcije.
+
+### 2026-12-26 — Nalozi
+Usklađeno svih 12 stavki, uvoz početnog stanja i detalj naloga. Nacrti su označeni u meniju i kad je uključen filter statusa. Ispravljen je prikaz ukupnih iznosa poslije F10. Enter zadržava postojeću navigaciju. Chromium je na izdvojenoj probnoj bazi provjerio sedam širina, obaveznu analitiku, oba smjera popunjavanja razlike, čuvanje nacrta i knjiženje. Bez izmjena šeme, štampe i produkcije.
+
+### 2026-12-26 — Aktivna firma u obrascima i Dokumentacija
+Bankovni račun vezan je za aktivnu firmu i pri upisu. Ugovor, kontni plan i podrazumijevana konta više ne biraju prvu firmu po abecedi. Usklađen je početni izbor pri otvaranju godine i dodjeli firme korisnicima. Chromium je na izdvojenoj lokalnoj bazi provjerio promjene firme, odbijanje zastarjelog unosa, uspješan upis i prikaz Dokumentacije na računaru i telefonu. Prošli su TypeScript, ciljani ESLint i 11 testova. Bez izmjena šeme i produkcije.
+
+### 2026-12-26 — Firme
+Forme, tabele i naslovi usklađeni su sa dashboardom. Forma bankovnog računa na širini od 1470 px sada zauzima 211 px. IRMS pretraga je uz PIB. Ispravljen je prikaz ugovorenog dana plaćanja na kartici firme. Chromium je na izdvojenoj lokalnoj bazi provjerio 10 stranica na po sedam širina. Prošli su TypeScript, ciljani ESLint i osam testova. Bez izmjena šeme ili produkcije.
+
+### 2026-12-26 — Zajednički gornji meni
+Oba nivoa agencijskih podmenija koriste stil dashboarda. Chromium je provjerio 81 prikaz komponente u 16 modula na širinama 1470, 390 i 320 px. Prošli su TypeScript, ciljani ESLint i 21 test navigacije, tema i dashboarda. Izmjene su lokalne.
+
+### 2026-12-26 — Dashboard agencije
+Usklađeni su podmeni, kartice agencije, prečice za obradu i liste naloga i dokumenata. Na izdvojenoj PostgreSQL bazi u Chromiumu provjereni su administrator i radnik, širine od 320 do 1470 px, svijetla i tamna tema i sklopljeni meni. Dva testa automatskih obrada usklađena su sa prikazom po karticama i odvojenim čitanjem SEP istorije i izvoda. Prošli su TypeScript, ciljani ESLint i 27 testova. Produkcija i poslovni podaci nisu mijenjani.
+
+### 2026-12-26 — Upozorenja o limitima pretplate
+Na izdvojenoj PostgreSQL bazi provjerene su kvote za firme, radnike i automatizacije. U Chromium prikazu sa svim mjestima zauzetim pregled agencije je bez poruke o limitima. Odbijena pozivnica i dodjela OneDrive mjesta daju zasebne poruke koje korisnik može zatvoriti. Broj naloga, pozivnica i dodjela ostao je nepromijenjen. Produkcija nije mijenjana.
+
+### 2026-12-26 — Izbor firme i poslovne godine
+U Chromium prikazu provjereni su pretraga, tastatura, odustajanje, prikaz greške, svijetla i tamna tema i širine od 320 do 1470 px. Prva izolovana Next proba sa simboličkom vezom na zavisnosti imala je grešku konteksta kolačića. Ponovljena proba sa sopstvenim zavisnostima i privremenom PostgreSQL bazom prošla je za dvije agencije, devet demo firmi i dvije godine. Potvrđeni su izbor i poništavanje firme, omiljene i nedavne, zaključana godina poslije osvježavanja i prikaz za radnika sa jednom dodjelom. Prošli su TypeScript, ciljani ESLint i testovi navigacije i tema. Produkcija nije mijenjana.
+
+### 2026-12-26 — Lokalni dizajn bočnog menija
+Usklađeni fontovi, znak, ikonice, razmaci i oznaka aktivne stavke u agenciji i administraciji. U Chromium prikazu komponenti sa demo podacima provjereni su prošireni i sklopljeni meni, mobilno otvaranje i zatvaranje, vidljivost aktivne stavke i podmeni Pretplate. Prošli su testovi navigacije i tema, TypeScript i ciljani ESLint. Bez izmjena baze i produkcije.
+
+### 2026-12-26 — Potpis i proba objave bez produkcijskog deploya
+Provjeren je potpis verzije 14476bd. Prošlo je 20 testova panela sa izdvojenom PostgreSQL instancom, devet testova administracije, TypeScript i ciljani ESLint. Administrator je odobrio jednokratnu instalaciju servisa pomoću Terminala. Sačuvana je kopija prethodnog servisa. Na VPS-u prošli su izolovana izgradnja, provjera uloga i istorije, obnova probne baze i proba migracije 165. Aktivna verzija, PID i svih 164 zapisa istorije produkcijske baze ostali su isti. Stvarni deploy pokreće vlasnik.
+
 ### 2026-12-26 — SEP ponavljanje i zaštita od duplog knjiženja
 Lokalna migracija 165, provjere šest termina i SMTP ponavljanja, istorija u pregledu i dobrovoljan OFFICE prenos. Lokalni PostgreSQL testovi sa poništavanjem transakcija provjerili su dvije firme, prenos, ravnotežu naloga, sertifikate i trajno brisanje probne firme. Spoljni servisi su simulirani. Prikaz istorije provjeren na 390 i 1140 piksela. Bez izmjena na produkciji.
+
+### 2026-12-24 — Priprema produkcije bez objave aplikacije
+
+Potvrđeni stari aktivni paket, main 2b3f400, jedan administrator i 157 ranijih migracija. Probna izgradnja i priprema paketa prošle su na izdvojenom servisu. Prva proba na kopiji prepoznala je nasljeđivanje prava na aplikacijskoj ulozi. Usklađeni su NOINHERIT i prava na poslovnim tabelama. Ponovna proba na obnovljenoj kopiji prošla je uz provjeru faktora i jednokratnog rezervnog koda. Prvi neprikladno prikazan QR odbačen je prije aktivacije. Vlasnik je potvrdio novi produkcijski unos i čuvanje rezervnih kodova.
+
+Poslije svježe šifrovane kopije primijenjene su SQL migracije 158–164 u jednoj transakciji uz evidenciju izvornih kontrolnih suma u Prisma istoriji. Pripremljeni su produkcijska konfiguracija, Prisma klijent i pravila za Knjigovodstvo. Provjereni broj migracija, prava, zaštićeni faktor, otisak prethodnog paketa i dostupnost portala. Aplikacija nije objavljena niti restartovana. Poslije objave treba provjeriti prijavu sa telefonom.
 
 ### 2026-12-23 — Lokalna migracija 164 i prošireni testovi izolacije
 

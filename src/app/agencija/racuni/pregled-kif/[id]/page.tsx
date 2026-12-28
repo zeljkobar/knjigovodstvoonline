@@ -291,9 +291,9 @@ export default async function PregledKifDetailPage({ params }: PregledKifDetailP
                 <th>Račun</th>
                 <th>Konto prihoda</th>
                 <th>Datum</th>
-                <th>Osnovica</th>
-                <th>PDV</th>
-                <th>Ukupno</th>
+                <th className="amount">Osnovica</th>
+                <th className="amount">PDV</th>
+                <th className="amount">Ukupno</th>
                 <th>Razrada</th>
                 <th>Status</th>
               </tr>
@@ -309,15 +309,15 @@ export default async function PregledKifDetailPage({ params }: PregledKifDetailP
 
                   return (
                   <tr key={entry.id}>
-                    <td>
+                    <td data-label="KIF broj">
                       <strong>{entry.internal_kif_number}</strong>
                       {entry.note ? <small>{entry.note}</small> : null}
                     </td>
-                    <td>
+                    <td data-label="Kupac">
                       {entry.kupac.naziv}
                       <small>{entry.kupac.pib ?? ""}</small>
                     </td>
-                    <td>
+                    <td data-label="Račun">
                       {entry.entry_kind === kifEntryKinds.pazar
                         ? `Pazar${entry.pazar_report_number ? ` · ${entry.pazar_report_number}` : ""}`
                         : normalizeFiscalInvoiceNumber(entry.customer_invoice_number)}
@@ -328,16 +328,16 @@ export default async function PregledKifDetailPage({ params }: PregledKifDetailP
                         </small>
                       ) : null}
                     </td>
-                    <td>
+                    <td data-label="Konto prihoda">
                       {entry.revenue_account
                         ? `${entry.revenue_account.sifra} - ${entry.revenue_account.naziv}`
                         : "-"}
                     </td>
-                    <td>{displayDate(entry.invoice_date)}</td>
-                    <td>{decimalText(entry.total_base)}</td>
-                    <td>{decimalText(entry.total_output_vat)}</td>
-                    <td>{decimalText(entry.total_gross)}</td>
-                    <td>
+                    <td data-label="Datum">{displayDate(entry.invoice_date)}</td>
+                    <td className="amount" data-label="Osnovica">{decimalText(entry.total_base)}</td>
+                    <td className="amount" data-label="PDV">{decimalText(entry.total_output_vat)}</td>
+                    <td className="amount" data-label="Ukupno">{decimalText(entry.total_gross)}</td>
+                    <td data-label="Razrada">
                       {entry.tax_lines.map((line) => (
                         <small key={line.id}>
                           {decimalText(line.vat_rate_percent)}%: {decimalText(line.tax_base)} +{" "}
@@ -345,7 +345,7 @@ export default async function PregledKifDetailPage({ params }: PregledKifDetailP
                         </small>
                       ))}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className={statusClass(entryStatus)}>{entryStatus}</span>
                     </td>
                   </tr>

@@ -65,7 +65,7 @@ export function BankStatementImportForm({
   }
 
   return (
-    <form action={importBankStatement} className="admin-form">
+    <form action={importBankStatement} className="admin-form bank-import">
       <label>
         <span>Bankovni račun firme</span>
         <select

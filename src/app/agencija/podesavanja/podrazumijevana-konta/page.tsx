@@ -44,9 +44,9 @@ export default async function DefaultAccountsSettingsPage({ searchParams }: Page
     orderBy: { naziv: "asc" },
     select: { id: true, naziv: true, pib: true }
   });
-  const requestedCompanyId = params?.firma ?? context.firmaId ?? "";
+  const requestedCompanyId = params?.firma || context.firmaId;
   const company =
-    companies.find((item) => item.id === requestedCompanyId) ?? companies[0] ?? null;
+    companies.find((item) => item.id === requestedCompanyId) ?? null;
 
   const [baseAccounts, companyOverrides, defaults] = company
     ? await Promise.all([
@@ -105,7 +105,7 @@ export default async function DefaultAccountsSettingsPage({ searchParams }: Page
   const message = params?.poruka ? messages[params.poruka] : null;
 
   return (
-    <div className="admin-stack">
+    <div className="admin-stack" key={company?.id}>
       {company ? <PostingTemplateNotice companyId={company.id}/> : null}
       <header className="admin-header">
         <div>
@@ -121,7 +121,7 @@ export default async function DefaultAccountsSettingsPage({ searchParams }: Page
       <section className="admin-panel">
         <div className="panel-header">
           <h3>Firma</h3>
-          <span>{company ? `${defaults.length} / 4 podešeno` : "Nema firmi"}</span>
+          <span>{company ? `${defaults.length} / 4 podešeno` : companies.length ? "Izaberite firmu" : "Nema firmi"}</span>
         </div>
         <form
           action="/agencija/podesavanja/podrazumijevana-konta"
@@ -129,7 +129,8 @@ export default async function DefaultAccountsSettingsPage({ searchParams }: Page
         >
           <label>
             <span>Izabrana firma</span>
-            <select defaultValue={company?.id ?? ""} name="firma">
+            <select defaultValue={company?.id ?? ""} name="firma" required>
+              <option value="">Izaberite firmu</option>
               {companies.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.naziv}{item.pib ? ` (${item.pib})` : ""}
@@ -181,7 +182,7 @@ export default async function DefaultAccountsSettingsPage({ searchParams }: Page
             ))}
           </div>
         ) : (
-          <p className="empty-state">Nema aktivnih firmi za podešavanje.</p>
+          <p className="empty-state">{companies.length ? "Izaberite firmu za podešavanje." : "Nema aktivnih firmi za podešavanje."}</p>
         )}
       </section>
 

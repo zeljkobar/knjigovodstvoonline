@@ -5,6 +5,9 @@ import { journalStatuses } from "@/lib/journals";
 import { requirePermissionForUser } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
+import "../accounting-ui.css";
+import "../financial-ui.css";
+import "./balance.css";
 
 const OPENING_BALANCE_SIFRA = "OPENING_BALANCE";
 
@@ -169,7 +172,7 @@ export default async function BilansiPage({ searchParams }: BilansiPageProps) {
   const nulteUrl = prikaziNulte ? "/agencija/bilansi" : "/agencija/bilansi?nulte=1";
 
   return (
-    <div className="admin-stack">
+    <div className="accounting-ui financial-ui agency-balance admin-stack">
       <header className="admin-header">
         <div>
           <h2>Bruto bilans</h2>
@@ -225,7 +228,7 @@ export default async function BilansiPage({ searchParams }: BilansiPageProps) {
                 Nema proknjiženih naloga za izabranu firmu i godinu.
               </p>
             ) : (
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label="Bruto bilans po kontima">
                 <table className="bilans-table">
                   <thead>
                     <tr>

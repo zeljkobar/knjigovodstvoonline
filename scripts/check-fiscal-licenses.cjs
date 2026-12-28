@@ -339,7 +339,44 @@ const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cj
  const attempts=sends;
  const office=await tx.firmaOfficeLicenca.findFirstOrThrow({where:scope});
  await change({...version(office),action:'review'});
+ const accountingDraft=await draft(false,1);
+ const savedDraft=await tx.fiskalniIzlazniRacun.findUniqueOrThrow({where:{id:accountingDraft},include:{stavke:true}});
+ assert.equal(savedDraft.stavke.length,1);
+ assert.equal(savedDraft.status,'DRAFT');
+ assert.equal(savedDraft.fiskalizacija_rezim,'SUMMA');
+ await assert.rejects(fiscalize(accountingDraft),e=>e.code==='office_licenca');
+ await assert.rejects(draft(true,1),e=>e.code==='office_licenca');
+ options.accountingMode='FISCAL_ONLY';
+ options.partnerAccess='DIRECT';
  await assert.rejects(draft(false,1),e=>e.code==='office_licenca');
+ options.accountingMode='CONFIGURED';
+ options.partnerAccess='AGENCY';
+ await finish(accountingDraft,'fiskalizacija_obavezna');
+ {
+   // An accounting invoice has no fiscal link. Only goods affect stock, once, at completion.
+   await tx.$executeRawUnsafe("SAVEPOINT accounting_invoice");
+   await tx.fiscalCompanyLink.update({where:{firma_id:firm.id},data:{fiscal_api_company_id:null}});
+   const stockQuantity=async()=>Number((await tx.stanjeZaliha.findUniqueOrThrow({where:{id:stock.id}})).kolicina);
+   const before=await stockQuantity();
+   const mixed=await draft(false,1);
+   const lines=new FormData();
+   lines.set('faktura_id',mixed);
+   lines.set('stavke_json',JSON.stringify([item,service].map(article=>({
+     itemId:article.id,quantity:'1',netUnitPrice:'100',discountPercent:'0'
+   }))));
+   await svc.saveOutgoingInvoiceDraft({context:ctx,formData:lines,options});
+   assert.equal(await stockQuantity(),before);
+   const completed=await finish(mixed);
+   assert.equal(completed.fiscal_status,'NOT_REQUIRED');
+   assert.equal(completed.kif_status,'WAITING_KIF');
+   assert.equal(completed.nalog.status,'DRAFT');
+   await finish(mixed,'nije_nacrt');
+   assert.equal(await stockQuantity(),before-1);
+   const moves=await tx.prometZaliha.findMany({where:{...scope,dokument_id:mixed},select:{artikal_id:true}});
+   assert.deepEqual(moves,[{artikal_id:item.id}]);
+   await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT accounting_invoice");
+   console.log('PASS agency draft without OFFICE, no fiscal issue, mixed invoice and one stock movement');
+ }
  await assert.rejects(fiscalize(unsent),e=>e.code==='office_licenca');
  assert.equal((await fiscalize(started)).status,'fiscalized');
  assert.equal(sends,attempts);

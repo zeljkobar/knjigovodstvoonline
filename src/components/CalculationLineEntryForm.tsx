@@ -39,13 +39,13 @@ export function CalculationLineEntryForm({ companyId, calculationId, ...picker }
     if (field instanceof HTMLInputElement) { field.focus({ preventScroll: true }); field.select(); }
   }
   function enter(event: KeyboardEvent<HTMLFormElement>) {
-    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.defaultPrevented) return;
+    if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented) return;
     const field = event.target;
     if (!(field instanceof HTMLInputElement) || field.getAttribute("role") === "combobox") return;
     const index = order.indexOf(field.name);
     if (index < 0) return;
     event.preventDefault();
-    if (pending || !field.reportValidity()) return;
+    if (pending || event.repeat || !field.reportValidity()) return;
     if (index < order.length - 1) focusField(order[index + 1]);
     else formRef.current?.requestSubmit();
   }

@@ -1,0 +1,50 @@
+@media screen {
+  .agency-delivery .admin-panel { overflow-wrap: anywhere; }
+  .agency-delivery .delivery-prepare .delivery-filters { grid-column: span 2; margin: 0; align-self: center; }
+  .agency-delivery .delivery-compose {
+    margin-top: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .agency-delivery .delivery-compose textarea { height: 132px; }
+  .agency-delivery .delivery-compose > :is(div, p) { grid-column: 1 / -1; margin: 0; }
+  .agency-delivery .fiscal-access-fields {
+    min-inline-size: 0;
+    padding: 12px;
+    gap: 12px;
+    align-items: center;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-color: var(--line);
+    background: var(--surface-alt);
+  }
+  .agency-delivery legend { padding-inline: 5px; font-weight: 600; }
+  .agency-delivery .api-checkbox { margin-block: 8px; }
+  .agency-delivery iframe { max-height: 55vh; border-radius: 8px; }
+  .agency-delivery table { min-width: 630px; }
+  .agency-delivery td:first-child { width: 155px; }
+  .agency-delivery td:last-child { width: 70px; }
+  .agency-delivery td small { display: block; color: var(--danger-text); }
+  .agency-delivery details { border-top: 1px solid var(--line); }
+  .agency-delivery summary { cursor: pointer; color: var(--accent); font-weight: 600; padding-block: 10px; }
+  .agency-delivery summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .agency-delivery .delivery-contact { padding-block: 4px 16px; }
+  .agency-delivery .danger-button {
+    justify-self: start;
+    min-height: 36px;
+    padding: 7px 14px;
+    border: 1px solid var(--danger-border);
+    border-radius: 8px;
+    color: var(--danger-text);
+    background: var(--surface);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  @container (min-width: 901px) {
+    .agency-delivery .delivery-contact { grid-template-columns: 1fr 1.3fr 1fr auto auto; }
+  }
+  @container (max-width: 760px) {
+    .agency-delivery :is(.delivery-compose, .fiscal-access-fields) { grid-template-columns: minmax(0, 1fr); }
+  }
+  @container (max-width: 540px) {
+    .agency-delivery .delivery-prepare .delivery-filters { grid-column: 1 / -1; }
+  }
+}

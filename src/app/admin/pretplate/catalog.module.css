@@ -1,26 +1,17 @@
-.menu summary {
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 15px;
-  font-size: 16px;
-  font-weight: 700;
-  border-radius: 10px;
+.menu summary { list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary::after {
+  content: "";
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
 }
-.menu summary span {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: #ffffff1a;
-}
-.menu summary::after { content: "⌄"; margin-left: auto; }
-.menu[open] summary::after { transform: rotate(180deg); }
-.menu[open], .menu summary:hover { background: #ffffff12; border-radius: 10px; }
-.menu.menu a { padding: 8px 12px 8px 34px; min-height: 36px; font-size: 14px; }
-.menu small { display: block; padding: 6px 12px 14px 34px; opacity: .8; line-height: 1.4; }
+.menu[open] summary::after { transform: rotate(225deg); }
+.menu[open] { background: #ffffff09; border-radius: 12px; }
+.menu.menu a { padding: 8px 12px 8px 44px; min-height: 36px; font-size: 13px; }
 .tabs, .bar, .footer, .operations { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .tabs { gap: 4px 16px; border-bottom: 1px solid var(--border); }
 .tabs a { text-decoration: none; color: var(--muted); padding: 10px 4px; font-weight: 700; border-bottom: 3px solid transparent; }

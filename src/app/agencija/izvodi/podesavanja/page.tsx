@@ -328,8 +328,8 @@ export default async function PodesavanjaIzvodaPage({
           inbox: mailSettings?.ukljuci_inbox ?? true, active: mailSettings?.aktivno ?? true,
           rules: parseMailRules(mailSettings?.pravila || []), version: mailSettings?.updated_at.toISOString() || "" }} />}
       {mailEnabled && documentReceipts.length > 0 && <section className="admin-panel"><h3>Prijem ostalih dokumenata iz maila</h3>
-        <div className="table-wrapper"><table className="data-table"><thead><tr><th>Poruka</th><th>Primljeno</th><th>Za tok izvoda</th><th>Preskočeno</th><th>Stanje</th></tr></thead><tbody>
-        {documentReceipts.map(row=>{const meta=row.podaci as {subject?:string;from?:string;received?:string}|null;return <tr key={row.id}><td>{meta?.subject || "Mail poruka"}<small>{meta?.from}</small></td><td>{row.primljeno}</td><td>{row.izvodi}</td><td>{row.preskoceno}</td><td>{row.status==="DONE" ? "Završeno" : row.greska || "Čeka ponovni pokušaj"}</td></tr>;})}
+        <div className="table-wrapper"><table className="bank-table"><thead><tr><th scope="col">Poruka</th><th scope="col">Primljeno</th><th scope="col">Za tok izvoda</th><th scope="col">Preskočeno</th><th scope="col">Stanje</th></tr></thead><tbody>
+        {documentReceipts.map(row=>{const meta=row.podaci as {subject?:string;from?:string;received?:string}|null;return <tr key={row.id}><td data-label="Poruka">{meta?.subject || "Mail poruka"}<small>{meta?.from}</small></td><td data-label="Primljeno">{row.primljeno}</td><td data-label="Za tok izvoda">{row.izvodi}</td><td data-label="Preskočeno">{row.preskoceno}</td><td data-label="Stanje">{row.status==="DONE" ? "Završeno" : row.greska || "Čeka ponovni pokušaj"}</td></tr>;})}
         </tbody></table></div></section>}
 
     </div>

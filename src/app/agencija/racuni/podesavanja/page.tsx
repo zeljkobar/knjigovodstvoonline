@@ -423,9 +423,9 @@ export default async function RacuniPodesavanjaPage({
                   <tbody>
                     {pazarPostingSchemeFields.map(([purpose, label]) => (
                       <tr key={purpose}>
-                        <td>{label}</td>
-                        <td>Duguje</td>
-                        <td>
+                        <td data-label="Način naplate">{label}</td>
+                        <td data-label="D/P">Duguje</td>
+                        <td data-label="Konto">
                           <AccountSearchSelect
                             name={`pazar_konto_${purpose}`}
                             defaultValue={pazarSchemeByPurpose.get(purpose) ?? ""}
@@ -496,17 +496,17 @@ export default async function RacuniPodesavanjaPage({
                 <tbody>
                   {invoiceTypes.map((type) => (
                     <tr key={type.id} className={selectedType?.id === type.id ? "selected-row" : ""}>
-                      <td>{type.dokument_tip}</td>
-                      <td>
+                      <td data-label="Tip">{type.dokument_tip}</td>
+                      <td data-label="Šifra">
                         <strong>{type.sifra}</strong>
                       </td>
-                      <td>{type.naziv}</td>
-                      <td>{type.opis ?? "-"}</td>
-                      <td>
+                      <td data-label="Naziv">{type.naziv}</td>
+                      <td data-label="Opis">{type.opis ?? "-"}</td>
+                      <td data-label="Vrsta naloga">
                         {journalTypes.find((journalType) => journalType.id === type.vrsta_naloga_id)
                           ?.naziv ?? "-"}
                       </td>
-                      <td>
+                      <td data-label="Šema">
                         <Link
                           className="table-action"
                           href={`/agencija/racuni/podesavanja?vrsta=${type.id}`}
@@ -614,8 +614,8 @@ export default async function RacuniPodesavanjaPage({
                   <tbody>
                     {importPostingSchemeFields.map(([purpose, label, direction]) => (
                       <tr key={purpose}>
-                        <td>{label}</td>
-                        <td>
+                        <td data-label="Stavka">{label}</td>
+                        <td data-label="D/P">
                           <select
                             name={`uvoz_smjer_${purpose}`}
                             defaultValue={importDirectionByPurpose.get(purpose) ?? direction}
@@ -624,7 +624,7 @@ export default async function RacuniPodesavanjaPage({
                             <option value="P">Potražuje</option>
                           </select>
                         </td>
-                        <td>
+                        <td data-label="Konto">
                           <AccountSearchSelect
                             name={`uvoz_konto_${purpose}`}
                             defaultValue={importSchemeByPurpose.get(purpose) ?? ""}
@@ -637,7 +637,7 @@ export default async function RacuniPodesavanjaPage({
                             ))}
                           </AccountSearchSelect>
                         </td>
-                        <td>
+                        <td data-label="Partner">
                           <select
                             name={`uvoz_komitent_${purpose}`}
                             defaultValue={importKomitentByPurpose.get(purpose) ?? ""}

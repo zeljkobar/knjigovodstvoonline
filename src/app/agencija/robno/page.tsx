@@ -83,6 +83,12 @@ export default async function RobnoPage() {
             <small>{section.description}</small>
           </Link>
         ))}
+        {context.user.rola === "admin_agencije" && (
+          <Link className="inventory-codebook-card" href="/agencija/robno/podesavanja">
+            <strong>Podešavanja</strong>
+            <small>Konta i šeme knjiženja robnih dokumenata.</small>
+          </Link>
+        )}
       </section>
     </div>
   );

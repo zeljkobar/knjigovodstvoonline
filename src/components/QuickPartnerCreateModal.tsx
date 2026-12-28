@@ -1,5 +1,6 @@
 "use client";
 
+import { EntryDialog } from "./EntryDialog";
 import { useState } from "react";
 
 export type QuickPartnerResult = {
@@ -110,98 +111,95 @@ export function QuickPartnerCreateModal({
   }
 
   return (
-    <div aria-modal="true" className="quick-partner-modal" role="dialog">
-      <div className="quick-partner-panel">
-        <div className="panel-header">
-          <div>
-            <h3>Novi partner</h3>
-            <p>Partner će biti odmah izabran u polju iz kog je dodat.</p>
-          </div>
-          <button type="button" onClick={onClose}>
-            Zatvori
-          </button>
+    <EntryDialog className="quick-partner-panel" title="Novi partner" busy={isSaving} onClose={onClose}>
+      <div className="panel-header">
+        <div>
+          <h3>Novi partner</h3>
+          <p>Partner će biti odmah izabran u polju iz kog je dodat.</p>
         </div>
+        <button className="secondary-button" disabled={isSaving} type="button" onClick={onClose}>
+          Zatvori
+        </button>
+      </div>
 
-        <div className="quick-partner-form">
+      <div className="quick-partner-form">
+        <label>
+          <span>Naziv</span>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>PIB</span>
+          <input
+            inputMode="numeric"
+            value={pib}
+            onChange={(event) => setPib(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>Tip</span>
+          <select value={type} onChange={(event) => setType(event.target.value)}>
+            <option value="kupac">Kupac</option>
+            <option value="dobavljac">Dobavljač</option>
+            <option value="kupac_dobavljac">Kupac i dobavljač</option>
+            <option value="ostalo">Ostalo</option>
+          </select>
+        </label>
+        <label>
+          <span>Adresa</span>
+          <input value={address} onChange={(event) => setAddress(event.target.value)} />
+        </label>
+        {companyOnly ? (
           <label>
-            <span>Naziv</span>
-            <input
-              autoFocus
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
+            <span>Vidljivost</span>
+            <input disabled value="Samo aktivna firma" />
           </label>
+        ) : (
           <label>
-            <span>PIB</span>
-            <input
-              inputMode="numeric"
-              value={pib}
-              onChange={(event) => setPib(event.target.value)}
-            />
-          </label>
-          <label>
-            <span>Tip</span>
-            <select value={type} onChange={(event) => setType(event.target.value)}>
-              <option value="kupac">Kupac</option>
-              <option value="dobavljac">Dobavljač</option>
-              <option value="kupac_dobavljac">Kupac i dobavljač</option>
-              <option value="ostalo">Ostalo</option>
+            <span>Vidljivost</span>
+            <select value={scope} onChange={(event) => setScope(event.target.value)}>
+              <option value="AGENCY">Cijela agencija</option>
+              <option value="COMPANY">Samo aktivna firma</option>
             </select>
           </label>
-          <label>
-            <span>Adresa</span>
-            <input value={address} onChange={(event) => setAddress(event.target.value)} />
-          </label>
-          {companyOnly ? (
-            <label>
-              <span>Vidljivost</span>
-              <input disabled value="Samo aktivna firma" />
-            </label>
-          ) : (
-            <label>
-              <span>Vidljivost</span>
-              <select value={scope} onChange={(event) => setScope(event.target.value)}>
-                <option value="AGENCY">Cijela agencija</option>
-                <option value="COMPANY">Samo aktivna firma</option>
-              </select>
-            </label>
-          )}
-          <label>
-            <span>Žiro račun</span>
-            <input
-              value={accountNumber}
-              onChange={(event) => setAccountNumber(event.target.value)}
-            />
-          </label>
-          <label>
-            <span>Grad</span>
-            <input value={city} onChange={(event) => setCity(event.target.value)} />
-          </label>
-          <label>
-            <span>Država</span>
-            <input value={country} onChange={(event) => setCountry(event.target.value)} />
-          </label>
-          <label className="quick-partner-checkbox">
-            <input
-              checked={isForeign}
-              type="checkbox"
-              onChange={(event) => setIsForeign(event.target.checked)}
-            />
-            <span>Ino komitent</span>
-          </label>
-        </div>
-
-        {status ? <p className="partner-search-status">{status}</p> : null}
-
-        <div className="company-form-actions">
-          <button disabled={isSaving} type="button" onClick={onClose}>
-            Odustani
-          </button>
-          <button data-accounting-write="" disabled={isSaving} type="button" onClick={() => void submit()}>
-            {isSaving ? "Čuvam..." : "Sačuvaj partnera"}
-          </button>
-        </div>
+        )}
+        <label>
+          <span>Žiro račun</span>
+          <input
+            value={accountNumber}
+            onChange={(event) => setAccountNumber(event.target.value)}
+          />
+        </label>
+        <label>
+          <span>Grad</span>
+          <input value={city} onChange={(event) => setCity(event.target.value)} />
+        </label>
+        <label>
+          <span>Država</span>
+          <input value={country} onChange={(event) => setCountry(event.target.value)} />
+        </label>
+        <label className="quick-partner-checkbox">
+          <input
+            checked={isForeign}
+            type="checkbox"
+            onChange={(event) => setIsForeign(event.target.checked)}
+          />
+          <span>Ino komitent</span>
+        </label>
       </div>
-    </div>
+
+      {status ? <p role="alert" className="partner-search-status">{status}</p> : null}
+
+      <div className="company-form-actions">
+        <button className="secondary-button" disabled={isSaving} type="button" onClick={onClose}>
+          Odustani
+        </button>
+        <button className="primary-button" data-accounting-write="" disabled={isSaving} type="button" onClick={() => void submit()}>
+          {isSaving ? "Čuvam..." : "Sačuvaj partnera"}
+        </button>
+      </div>
+    </EntryDialog>
   );
 }

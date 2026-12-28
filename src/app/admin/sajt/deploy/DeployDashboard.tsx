@@ -46,13 +46,16 @@ export function DeployDashboard({ initial, requestId }: { initial: DeploySnapsho
   const visibleAction = action.site === selectedSite || !action.site ? action : null;
   const title = !status ? "Status nije dostupan" : status.running ? "Deploy je u toku" : status.phase === "same" ? "Nema novih izmjena" : status.outcome === "succeeded" ? "Posljednji deploy je uspješan" : status.outcome === "failed" ? "Deploy nije završen uspješno" : !status.ready ? "Sajt trenutno nije spreman" : "Spremno za deploy";
   const failed = status?.outcome === "failed";
-  const currentPhase = status ? deployPhases[status.phase] : null;
+  const portal = selectedSite === "knjigovodstvoonline";
+  const currentPhase = portal && status?.phase === "dependencies" ? "Proba migracija na izdvojenoj kopiji baze"
+    : portal && status?.phase === "schema" ? "Provjera potpisa verzije i istorije baze"
+    : status ? deployPhases[status.phase] : null;
   return <div className="admin-stack">
     <header className="admin-header">
       <div><p className="eyebrow">Admin sajta</p><h2>Deploy sajta</h2><p>Izaberite sajt koji želite da ažurirate.</p></div>
       <div className={styles.actions}>
         <button className="secondary-button" type="button" onClick={() => void refresh()} disabled={refreshing}>{refreshing ? "Osvježavam…" : "Osvježi status"}</button>
-        <form action={submit} onSubmit={event => { if (!window.confirm("Provjeriti GitHub i objaviti novu verziju za " + site.name + "? " + site.description)) event.preventDefault(); }}>
+        <form action={submit} onSubmit={event => { if (!window.confirm("Provjeriti GitHub i objaviti novu verziju za " + site.name + "? " + site.description + (portal ? " Potpisane i provjerene migracije mogu promijeniti produkcijsku bazu." : ""))) event.preventDefault(); }}>
           <input type="hidden" name="request_id" value={formId} /><input type="hidden" name="site" value={selectedSite} />
           <AdminCode key={site.id} disabled={pending || !status?.ready || busy} /><button className="primary-button" disabled={pending || !status?.ready || busy}>{pending ? "Pokrećem…" : busy ? "Deploy u toku…" : `Pokreni deploy · ${site.name}`}</button>
         </form>
@@ -72,6 +75,9 @@ export function DeployDashboard({ initial, requestId }: { initial: DeploySnapsho
       {!snapshot.available ? <p>{snapshot.message}</p> : !status?.ready ? <p>{status?.blockReason ? deployBlockReasons[status.blockReason] : "Provjerite serverska podešavanja za ovaj sajt."}</p> : null}
       {status && (status.running || failed) ? <p><strong>Korak:</strong> {currentPhase}</p> : null}
       {failed ? <p className={styles.error}>{status?.error === "backup_failed" ? "Rezervna kopija nije potvrđena. Aplikacija ostaje na prethodnoj verziji." : "Objava nije uspjela. Provjerite prikazani korak prije sljedećeg pokušaja."}</p> : null}
+      {failed && portal && status?.phase === "schema" && <p>Provjerite odobrenje za tačan commit i istoriju migracija. Obrada je zaustavljena prije izmjena baze.</p>}
+      {failed && portal && status?.phase === "dependencies" && <p>Proba na kopiji nije završena. Produkcijska baza nije mijenjana.</p>}
+      {failed && portal && status?.phase === "rollback" && <p>Prethodna aplikacija je vraćena. Uspješno dodate kolone ostaju u bazi sa sačuvanim podacima.</p>}
       {status?.backup ? <div>
         <p><strong>Lokalni backup:</strong> {status.backup.local === "not_required" ? "Ovaj sajt nema bazu podataka." :
           status.backup.retained ? `Provjeren — ${status.backup.database}, ${backupDate(status.backup.createdAt)}.` : "Kopija je uklonjena po isteku perioda čuvanja."}</p>
@@ -95,6 +101,7 @@ export function DeployDashboard({ initial, requestId }: { initial: DeploySnapsho
         <li>Provjerava granu main i lokalna prilagođavanja. Ako je revizija već aktivna, aplikacija nastavlja rad bez restarta.</li>
         <li>Priprema novu verziju odvojeno od aktivnih fajlova. Sukob sa zaštićenim izmjenama ili neodobrena migracija zaustavlja objavu.</li>
         {selectedSite !== "royalservices" && <li>Prije zamjene provjerava novu šifrovanu kopiju na OneDrive-u. Ako provjera zakaže, objava staje.</li>}
+        {portal && <li>Za promjene baze provjerava potpis verzije i isprobava odobrene migracije na kopiji. Tek poslije uspješne probe primjenjuje ih u jednoj transakciji. Brisanje i preimenovanje kolona zahtijevaju poseban pregled.</li>}
         <li>Provjerava dostupnost poslije zamjene. Ako provjera ne uspije, pokreće povratak prethodne verzije.</li>
       </ol>
       <p>Redovni backup u 03:00 ostaje uključen.</p>

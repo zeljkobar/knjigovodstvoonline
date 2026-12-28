@@ -7,7 +7,7 @@ const db=new PrismaClient({datasources:{db:{url:process.env.TEST_DATABASE_URL}}}
 let agency,firm,user,kind,ioppd;
 (async()=>{
  agency=await db.agencija.create({data:{naziv:'Payroll copy concurrent QA'}});
- firm=await db.firma.create({data:{agencija_id:agency.id,naziv:'Payroll copy concurrent QA'}});
+ firm=await db.firma.create({data:{agencija_id:agency.id,naziv:'Payroll copy concurrent QA',opstina:'BAR'}});
  user=await db.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
  const year=await db.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
  kind=await db.plateVrstaObracuna.create({data:{sifra:randomUUID(),naziv:'Copy QA',input_type:'NET',algoritam:'NET_TO_GROSS',valid_from:date('2026-01-01')}});

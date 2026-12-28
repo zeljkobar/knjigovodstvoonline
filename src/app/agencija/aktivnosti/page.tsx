@@ -425,6 +425,7 @@ export default async function AktivnostiRadnikaPage({
     <div className="admin-stack activity-page">
       <header className="admin-header">
         <div>
+          <p className="eyebrow">Dashboard</p>
           <h2>Aktivnosti radnika</h2>
           <p className="muted-text">
             Stvarne poslovne akcije evidentirane u periodu {formatDate(dateFromValue(fromValue))}–{formatDate(dateFromValue(toValue))}
@@ -442,7 +443,7 @@ export default async function AktivnostiRadnikaPage({
           <Link href={filterLink(currentFilters, { od: weekStart, do: today })}>Posljednjih 7 dana</Link>
           <Link href={filterLink(currentFilters, { od: monthStart, do: today })}>Ovaj mjesec</Link>
         </div>
-        <form className="admin-form activity-filter-form" method="get">
+        <form className="admin-form activity-filter-form" method="get" data-admin-filter="">
           <label>
             <span>Datum od</span>
             <input defaultValue={fromValue} name="od" type="date" />
@@ -516,7 +517,7 @@ export default async function AktivnostiRadnikaPage({
           <span>{visibleWorkers.length} korisnika</span>
         </div>
         <div className="table-wrap">
-          <table>
+          <table className="worker-summary">
             <thead>
               <tr>
                 <th>Radnik</th><th>Aktivnosti</th><th>Firmi</th><th>Kreirano</th><th>Izmijenjeno</th><th>Knjiženo</th><th>Brisano / storno</th><th>Posljednja aktivnost</th>

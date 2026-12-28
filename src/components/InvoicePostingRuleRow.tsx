@@ -36,17 +36,17 @@ export function InvoicePostingRuleRow({
 
   return (
     <tr>
-      <td>
+      <td data-label="Polje">
         <strong>{label}</strong>
         <small>{code}</small>
       </td>
-      <td>
+      <td data-label="D/P">
         <select name={`smjer_${code}`} defaultValue={direction}>
           <option value="D">Duguje</option>
           <option value="P">Potražuje</option>
         </select>
       </td>
-      <td>
+      <td data-label="Izvor konta">
         <select
           name={`konto_izvor_${code}`}
           value={accountSource}
@@ -58,7 +58,7 @@ export function InvoicePostingRuleRow({
           </option> : null}
         </select>
       </td>
-      <td>
+      <td data-label="Konto">
         {isPartnerTotal ? <span className="posting-account-label">Domaći partner</span> : null}
         <AccountSearchSelect
           aria-label={isPartnerTotal ? "Konto domaćeg partnera" : `Konto: ${label}`}

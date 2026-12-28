@@ -1,3 +1,4 @@
+import styles from "./documents.module.css";
 import Link from "next/link";
 import { RemoveIncomingDocument } from "@/components/RemoveIncomingDocument";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +13,7 @@ export default async function DokumentacijaPage({ searchParams }: {
   searchParams: Promise<{ onedrive?: string; folder?: string; arhivirano?: string; preostalo?: string }>;
 }) {
   const context = await dokumentaContext("view").catch(() => null);
-  if (!context || context.client) return <p>Izaberite dostupnu firmu i poslovnu godinu.</p>;
+  if (!context || context.client) return <p className={styles.documents}>Izaberite dostupnu firmu i poslovnu godinu.</p>;
   const { scope, user, firma, year } = context;
   const query = await searchParams;
   const archiveResult = /^\d+$/.test(query.arhivirano ?? "") && /^\d+$/.test(query.preostalo ?? "");
@@ -60,7 +61,7 @@ export default async function DokumentacijaPage({ searchParams }: {
     uklonjeno: "Dokument je uklonjen iz evidencije. Fajl na OneDrive-u nije obrisan.",
     uklanjanje_blokirano: "Dokument nije uklonjen: provjerite zaključavanje godine, vezu sa KUF-om ili dopunama i osvježite prikaz.",
     greska: "OneDrive operacija nije uspjela.", osvjezeno: "Primljena dokumentacija je osvježena." };
-  return <div className="admin-stack">
+  return <div className={`admin-stack ${styles.documents}`}>
     <header className="admin-header"><div><h2>Primljena dokumentacija</h2><p>{firma.naziv} · {year.godina}</p></div></header>
     {query.onedrive && messages[query.onedrive] && <p role="status">{messages[query.onedrive]}</p>}
     <section className="admin-panel">

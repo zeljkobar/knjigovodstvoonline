@@ -1,3 +1,4 @@
+import { amount } from "../format";
 import Link from "next/link";
 import { getPosContext } from "@/lib/pos";
 import { prisma } from "@/lib/prisma";
@@ -39,11 +40,12 @@ export default async function PosReceiptsPage({ searchParams }: { searchParams: 
     {params.storno_greska ? <p className="status-banner error">Storno dokument je sačuvan, ali fiskalizacija nije uspjela.</p> : null}
     {params.poruka ? <p className="status-banner error">Ponovna fiskalizacija nije moguća za izabrani račun ili fiskalna kasa nije spremna.</p> : null}
     {params.obrada ? <p className="status-banner error">Račun je fiskalizovan, ali računovodstvena obrada nije završena: {accountingErrors[params.obrada] ?? accountingErrors.neocekivano}</p> : null}
-    <section className="admin-panel"><div className="table-wrap"><table><thead><tr><th>Vrijeme</th><th>Broj</th><th>Kasa</th><th>Plaćanje</th><th>Ukupno</th><th>Fiskalni status</th><th>Računovodstvo</th><th></th></tr></thead><tbody>
+    <section className="admin-panel"><div className="table-wrap pos-receipts"><table><thead><tr><th>Vrijeme</th><th>Broj</th><th>Kasa</th><th>Plaćanje</th><th>Ukupno</th><th>Fiskalni status</th><th>Računovodstvo</th><th>Akcije</th></tr></thead><tbody>
+      {!invoices.length && <tr><td colSpan={8}>{pending ? "Nema računa koji čekaju obradu." : "Nema POS računa u izabranoj godini."}</td></tr>}
       {invoices.map((invoice) => <tr key={invoice.id}>
         <td>{invoice.issued_at?.toLocaleString("sr-Latn-ME")}</td><td>{invoice.broj_racuna}</td><td>{invoice.pos_register?.naziv}</td>
-        <td>{invoice.placanja.map((payment) => paymentLabels[payment.payment_method] ?? payment.payment_method).join(", ")}</td><td>{Number(invoice.ukupno_sa_pdv).toFixed(2)} €</td>
-        <td>{invoice.fiscal_status}</td><td>{accountingLabels[invoice.kif_status] ?? invoice.kif_status}</td>
+        <td>{invoice.placanja.map((payment) => paymentLabels[payment.payment_method] ?? payment.payment_method).join(", ")}</td><td>{amount(invoice.ukupno_sa_pdv)} €</td>
+        <td><span className="status-pill" data-status={invoice.fiscal_status}>{invoice.fiscal_status === "Fiscalized" ? "Fiskalizovan" : invoice.fiscal_status === "FiscalizationFailed" ? "Neuspjela fiskalizacija" : invoice.fiscal_status}</span></td><td>{accountingLabels[invoice.kif_status] ?? invoice.kif_status}</td>
         <td><div className="table-actions"><Link className="table-button" href={`/stampa/pos/racuni/${invoice.id}`}>POS štampa</Link><Link className="table-button" href={`/stampa/robno/izlazne-fakture/${invoice.id}`}>A4</Link>
           {invoice.fiscal_status === "FiscalizationFailed" ? <form data-review-allowed="" action={retryPosFiscalization}><input name="invoice_id" type="hidden" value={invoice.id}/><button className="table-button" type="submit">Ponovi fiskalizaciju</button></form> : null}
           {invoice.fiscal_status === "Fiscalized" && invoice.nacin_placanja === "BANK_TRANSFER" && ["ACCOUNTING_PENDING", "SUBSCRIPTION_DEFERRED"].includes(invoice.kif_status) ? <form action={completePosTransferAccounting}><input name="invoice_id" type="hidden" value={invoice.id}/><button className="table-button" type="submit">Završi knjiženje</button></form> : null}

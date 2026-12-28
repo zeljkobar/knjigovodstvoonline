@@ -312,7 +312,7 @@ export default async function ZavrsniRacunArhivaDetaljPage({
             Arhiva
           </Link>
           <Link className="secondary-button" href="/agencija/zavrsni-racun/obrasci">
-            Live obrasci
+            Aktuelni obrasci
           </Link>
         </div>
       </header>
@@ -346,6 +346,7 @@ export default async function ZavrsniRacunArhivaDetaljPage({
         {reportTabs.map((tab) => (
           <Link
             key={tab.key}
+            aria-current={activeReport === tab.key ? "page" : undefined}
             className={activeReport === tab.key ? "tab-link active" : "tab-link"}
             href={`/agencija/zavrsni-racun/arhiva/${archive.id}?obrazac=${tab.key}`}
           >
@@ -359,12 +360,12 @@ export default async function ZavrsniRacunArhivaDetaljPage({
           <div>
             <h3>
               {activeReport === "bilans-uspjeha"
-                ? "ISKAZ O UKUPNOM REZULTATU / BILANS USPJEHA"
+                ? "Iskaz o ukupnom rezultatu / Bilans uspjeha"
                 : activeReport === "statisticki-aneks"
-                  ? "STATISTIČKI ANEKS"
-                  : "ISKAZ O FINANSIJSKOJ POZICIJI / BILANS STANJA"}
+                  ? "Statistički aneks"
+                  : "Iskaz o finansijskoj poziciji / Bilans stanja"}
             </h3>
-            <span>Arhivirani snapshot, bez ponovnog preračuna.</span>
+            <span>Sačuvani iznosi na dan arhiviranja.</span>
           </div>
         </div>
         <div className="table-wrap">

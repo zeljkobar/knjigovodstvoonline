@@ -21,5 +21,9 @@ export async function handleDeliveryAction(surface:DeliverySurface,form:FormData
     const message=error instanceof Error&&/^[A-Z_]+$/.test(error.message)?error.message:"DOSTAVA_GRESKA";
     destination=`${base}?poruka=${encodeURIComponent(message)}`;
   }
+  const origin = form.get("iz");
+  if (surface === "AGENCY" && (origin === "robno" || origin === "racuni")) {
+    destination += (destination.includes("?") ? "&" : "?") + "iz=" + origin;
+  }
   revalidatePath(base);redirect(destination);
 }

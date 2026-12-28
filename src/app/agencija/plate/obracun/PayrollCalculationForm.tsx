@@ -45,7 +45,7 @@ export function PayrollCalculationForm({
   }, [month, year]);
 
   return (
-    <form className="admin-form" action={action}>
+    <form className="admin-form new-payroll" action={action}>
       <label>
         <span>Kategorija obračuna</span>
         <select name="kategorija" defaultValue="REDOVAN_RAD">

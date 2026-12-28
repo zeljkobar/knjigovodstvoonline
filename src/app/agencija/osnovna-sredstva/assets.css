@@ -1,0 +1,147 @@
+@media screen {
+  .asset-office :is(.admin-header, .admin-panel, .admin-form, section, fieldset, .table-wrap) { min-width: 0; }
+  .asset-office .admin-header .eyebrow {
+    margin: 0 0 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+  }
+  .asset-office :is(.admin-panel, fieldset, .tax-report) p {
+    color: var(--muted);
+    margin: 6px 0 13px;
+    font-size: 12.5px;
+  }
+  .asset-office .admin-panel p:last-child { margin-bottom: 0; }
+  .asset-office .admin-panel :is(.admin-note, [role="alert"]), .asset-office :is(.admin-message, .admin-note, [role="status"]) {
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-alt);
+    color: var(--foreground);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 10px 12px;
+  }
+  .asset-office [role="alert"], .asset-office .admin-panel [role="alert"] {
+    border-color: var(--danger-border);
+    color: var(--danger-text);
+  }
+  .asset-office .admin-note + .admin-note, .asset-office h3 + .admin-note { margin-top: 8px; }
+  .asset-office .admin-header a, .asset-office button { flex-shrink: 0; }
+  .asset-office :is(.asset-actions, .asset-keys) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-width: 0;
+  }
+  .asset-office .asset-keys, .asset-office nav.asset-actions { color: var(--muted); font-size: 12px; font-weight: 500; }
+  .asset-office .asset-keys { gap: 6px; }
+  .asset-office kbd {
+    display: inline-block;
+    font: 550 11px/1.4 "Inter Variable", sans-serif;
+    border: 1px solid var(--line);
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--surface-alt);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .asset-office button kbd { background: #ffffff20; border-color: #ffffff48; color: inherit; }
+  .asset-office button.danger-button {
+    background: var(--surface);
+    border-color: var(--danger-border);
+    color: var(--danger-text);
+  }
+  .asset-office fieldset { border: 0; padding: 0; margin: 0; grid-column: 1 / -1; }
+  .asset-office :is(.asset-category, .asset-new, .asset-tax-inputs) { grid-template-columns: minmax(0, 1fr); }
+  .asset-office .asset-fields, .asset-office .asset-tax-group, .asset-office .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+    align-items: end;
+    gap: 12px 16px;
+  }
+  .asset-office .asset-fields > *, .asset-office .asset-tax-group > * { min-width: 0; }
+  .asset-office .asset-new h3:not(:first-child), .asset-office .asset-tax-inputs section + section {
+    padding-top: 16px;
+    margin-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .asset-office .asset-tax-inputs section + section { margin-top: 0; }
+  .asset-office .asset-new .asset-actions, .asset-office .asset-new .admin-note,
+  .asset-office .asset-usage + .table-wrap, .asset-office nav.asset-actions { margin-top: 14px; }
+  .asset-office .asset-tax-group { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); margin-top: 14px; }
+  .asset-office .secondary-button { margin-top: 0; }
+  .asset-office :is(.asset-sale, .asset-new h3:nth-of-type(-n+2) + div) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .asset-office .asset-category .asset-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .asset-office .asset-category .asset-fields label:nth-child(2) { grid-column: span 2; }
+  .asset-office .asset-filters { grid-template-columns: 1.35fr 1fr 1fr auto; }
+  .asset-office :is(.asset-period, .asset-accounts) { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
+  .asset-office .asset-period { max-width: 700px; }
+  .asset-office .asset-parameters { grid-template-columns: 1fr 1fr auto; }
+  .asset-office .asset-parameters > label:first-of-type { grid-column: 1; }
+  .asset-office .asset-parameters > label:last-of-type { grid-column: span 2; }
+  .asset-office .asset-parameters fieldset > div > div { margin: 0; }
+  .asset-office .asset-usage { grid-template-columns: 1fr 1fr 1fr 1.5fr auto; }
+  .asset-office form label { display: grid; align-content: end; margin: 0; gap: 5px; }
+  .asset-office .admin-form .checkbox-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+  .asset-office .checkbox-row input { margin: 0; flex-shrink: 0; }
+  .asset-office input[readonly], .asset-office :is(input, select, textarea):disabled { background: var(--surface-alt); color: var(--muted); }
+  .asset-office input[inputmode="decimal"] { text-align: right; font-variant-numeric: tabular-nums; }
+  .asset-office .partner-search-input-row button { min-height: 36px; width: 36px; padding: 0; border-radius: 8px; }
+  .asset-office .partner-search-results button { min-height: 36px; font-size: 13px; }
+  .asset-office .kuf-tax-section { gap: 12px; }
+  .asset-office .kuf-tax-section td { padding-block: 6px; }
+  .asset-office .kuf-tax-totals span { font-size: 12px; padding: 6px 9px; font-weight: 550; border-radius: 7px; }
+  .asset-office .detail-grid { margin: 0; align-items: start; }
+  .asset-office dt { font-size: 12px; color: var(--muted); }
+  .asset-office dd { margin: 3px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+  .asset-office summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 13px; }
+  .asset-office summary:focus-visible { outline: 2px solid var(--focus); }
+  .asset-office .asset-tax-item { padding: 11px 0; border-top: 1px solid var(--line); }
+  .asset-office details .asset-fields, .asset-office .table-wrap + details { margin-top: 12px; }
+  .asset-office .asset-event { margin-bottom: 14px; }
+  .asset-office .asset-tax-inputs label + .table-wrap { margin-top: 14px; }
+  .asset-office .asset-pools input[inputmode] { min-width: 115px; max-width: 240px; }
+  .asset-office .asset-pools :is(td, th):last-child { text-align: center; }
+  .asset-office .asset-pools td { padding-block: 6px; }
+  .asset-office .table-wrap { width: 100%; }
+  .asset-office table { width: 100%; }
+  .asset-office :is(td, nav, .admin-panel p) a:not(.button) { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .asset-office :is(td, nav, .admin-panel p) a:hover { text-decoration: underline; }
+  .asset-office td .compact-form { width: min(420px, 70cqw); }
+  .asset-office :is(.asset-register, .asset-history) :is(td, th):nth-child(5),
+  .asset-office :is(.asset-register, .asset-history) :is(td, th):nth-child(6),
+  .asset-office .asset-register :is(td, th):nth-child(7),
+  .asset-office :is(.asset-batches, .asset-monthly, .asset-pools) :is(td, th):nth-child(2),
+  .asset-office :is(.asset-lines, .asset-tax-batches) :is(td, th):nth-child(4),
+  .asset-office :is(.asset-lines, .asset-events) :is(td, th):nth-child(5),
+  .asset-office :is(.tax-report, .kuf-tax-section) :is(td, th):not(:first-child) { text-align: right; }
+  .asset-office .asset-register td:nth-child(n+5), .asset-office .asset-lines td:nth-child(4),
+  .asset-office .tax-report td:not(:first-child) { white-space: nowrap; }
+  .asset-office .tax-report thead th { min-width: 86px; }
+  .asset-office .tax-report thead th:first-child { min-width: 145px; }
+  .asset-office .tax-report tbody th, .asset-office tfoot th { background: var(--surface-alt); font-weight: 650; font-size: 12px; }
+  .asset-office .tax-report h2 { margin-bottom: 6px; }
+  @container (max-width: 890px) {
+    .asset-office :is(.asset-filters, .asset-usage, .asset-accounts, .asset-sale, .asset-category .asset-fields, .asset-new h3:nth-of-type(-n+2) + div) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .asset-office .asset-category .asset-fields label:nth-child(2) { grid-column: auto; }
+  }
+  @container (max-width: 620px) {
+    .asset-office :is(.admin-form, .asset-tax-group, .asset-category .asset-fields, .asset-sale, .asset-period, .asset-usage, .asset-accounts, .asset-filters, .asset-parameters, .asset-new h3:nth-of-type(-n+2) + div) { grid-template-columns: minmax(0, 1fr); }
+    .asset-office .asset-parameters > label:last-of-type { grid-column: auto; }
+    .asset-office :is(.admin-header, .panel-header) { align-items: flex-start; }
+    .asset-office .metric-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .asset-office .metric strong { font-size: 17px; }
+  }
+}

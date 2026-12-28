@@ -33,10 +33,17 @@ export function OutgoingInvoiceLinesEditor({ items: initialItems, initialLines, 
     setNewItemTarget(null);
   }
   function onEnter(event: React.KeyboardEvent<HTMLElement>) {
-    if (event.key !== "Enter" || event.shiftKey || event.currentTarget instanceof HTMLTextAreaElement) return;
-    event.preventDefault(); const controls = [...(tableRef.current?.querySelectorAll<HTMLElement>("[data-invoice-cell]:not([disabled])") ?? [])]; const index = controls.indexOf(event.currentTarget);
+    if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    const controls = [...(tableRef.current?.querySelectorAll<HTMLElement>("[data-invoice-cell]:not([disabled])") ?? [])]; const index = controls.indexOf(event.currentTarget);
     if (index >= 0 && index < controls.length - 1) controls[index + 1].focus();
     else { setLines((current) => [...current, newLine()]); setTimeout(() => { const next = tableRef.current?.querySelectorAll<HTMLElement>("[data-invoice-cell]:not([disabled])"); next?.[next.length - 4]?.focus(); }, 0); }
+  }
+  // The untouched trailing row opened by Enter is not part of the draft.
+  function isEmptyTail(line: Line, index: number) {
+    return index > 0 && index === lines.length - 1 && !line.itemId &&
+      line.quantity === "1" && !line.netUnitPrice && line.discountPercent === "0" && !line.note;
   }
   const payload = lines.filter((line) => line.itemId).map(({ itemId, quantity, netUnitPrice, discountPercent, note }) => ({ itemId, quantity, netUnitPrice, discountPercent, note }));
 
@@ -45,12 +52,12 @@ export function OutgoingInvoiceLinesEditor({ items: initialItems, initialLines, 
     <div className="table-wrap outgoing-invoice-lines"><table ref={tableRef}>
       <thead><tr><th>#</th><th>Artikal / usluga</th><th>JM</th><th>Količina</th><th>Cijena bez PDV</th><th>Rabat %</th><th>PDV</th><th>Osnovica</th><th>Ukupno</th><th></th></tr></thead>
       <tbody>{lines.map((line, index) => { const item = itemMap.get(line.itemId); const qty = number(line.quantity); const price = number(line.netUnitPrice); const base = qty * price * (1 - Math.min(100, Math.max(0, number(line.discountPercent))) / 100); const total = base * (1 + (item?.vat ?? 0) / 100); return <tr key={line.key}>
-        <td>{index + 1}</td><td><select data-invoice-cell disabled={disabled} value={line.itemId} onChange={(e) => selectItem(line.key, e.target.value)} onKeyDown={onEnter} required><option value="">Izaberi po šifri ili nazivu</option>{items.map((option) => <option key={option.id} value={option.id}>{option.code} · {option.name}{option.service ? " · usluga" : ""}</option>)}</select></td>
+        <td>{index + 1}</td><td><select data-invoice-cell disabled={disabled} value={line.itemId} onChange={(e) => selectItem(line.key, e.target.value)} onKeyDown={onEnter} required={!isEmptyTail(line, index)}><option value="">Izaberi po šifri ili nazivu</option>{items.map((option) => <option key={option.id} value={option.id}>{option.code} · {option.name}{option.service ? " · usluga" : ""}</option>)}</select></td>
         <td>{item?.unit ?? "-"}</td><td><input data-invoice-cell disabled={disabled} inputMode="decimal" value={line.quantity} onChange={(e) => update(line.key, { quantity: e.target.value })} onKeyDown={onEnter} /></td>
         <td><input data-invoice-cell disabled={disabled} inputMode="decimal" value={line.netUnitPrice} onChange={(e) => update(line.key, { netUnitPrice: e.target.value })} onKeyDown={onEnter} /></td>
         <td><input data-invoice-cell disabled={disabled} inputMode="decimal" value={line.discountPercent} onChange={(e) => update(line.key, { discountPercent: e.target.value })} onKeyDown={onEnter} /></td>
         <td>{item?.vat ?? 0}%</td><td>{base.toFixed(2)}</td><td><strong>{total.toFixed(2)}</strong></td>
-        <td><button className="table-button table-button-danger" disabled={disabled || lines.length === 1} type="button" onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))}>×</button></td>
+        <td><button className="table-button table-button-danger" disabled={disabled || lines.length === 1} aria-label={`Ukloni stavku ${index + 1}`} type="button" onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))}>×</button></td>
       </tr>; })}</tbody>
     </table></div>
     <div className="outgoing-invoice-editor-footer"><div className="button-row"><button className="secondary-button" disabled={disabled} type="button" onClick={() => setLines((current) => [...current, newLine()])}>+ Dodaj stavku</button><button className="secondary-button" disabled={disabled} type="button" onClick={() => setNewItemTarget(lines.find((line) => !line.itemId)?.key ?? lines[lines.length - 1]?.key ?? null)}>+ Novi artikal / usluga</button></div><div className="invoice-live-totals"><span>Osnovica <strong>{totals.base.toFixed(2)} €</strong></span><span>PDV <strong>{totals.vat.toFixed(2)} €</strong></span><span>Za plaćanje <strong>{totals.total.toFixed(2)} €</strong></span></div></div>

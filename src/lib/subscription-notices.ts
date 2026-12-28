@@ -107,20 +107,11 @@ export const agencySummary = cache(async (db: Db, agencija_id: string, date = +p
     { label: "Aktivne firme", used: firms, limit: limits?.firms, href: "/agencija/firme" },
     { label: "Administratori i radnici", used: users, limit: limits?.users, href: "/agencija/korisnici" }
   ];
-  for (const { label, used, limit } of usage) {
-    if (active && limit != null && used >= limit) notices.push({
-      title: label + " · " + used + " / " + limit,
-      text: "Dostignut je limit. Pregledajte aktivna mjesta ili zatražite povećanje limita."
-    });
-  }
+  // Capacity belongs in the subscription overview and failed actions, not the workspace banner.
   const quotas = current ? automations.map(code => {
     const q = automationQuota(code, current.stavke, seats, reference);
     const label = contractServices[code];
     const waiting = q.selected.size - q.used.size;
-    if (active && (waiting || (q.limit !== null && q.limit > 0 && q.sharedUsed >= q.limit))) notices.push({
-      title: label, text: (waiting ? "Broj dodjela bez mjesta je " + waiting + "." : "Sva zajednička mjesta su zauzeta.") +
-        " Provjerite dodjele ili zatražite dodatna mjesta."
-    });
     return { label, used: q.used.size, total: q.total, dedicated: q.dedicated.length, waiting,
       free: q.limit === null ? null : q.limit - q.sharedUsed };
   }) : [];
@@ -145,7 +136,7 @@ async function fiscalNotices(db: Db, agencija_id: string, firma_id: string, offi
   const enforce = fiscalChecksEnabled();
   const notices: Notice[] = [];
   const message = licenseNotice("OFFICE fiskalizacija", "OFFICE", licenses, day, enforce);
-  if (message) notices.push(message);
+  if (message) notices.push({ ...message, channel: "OFFICE" });
   const groups = new Map<string, typeof registers>();
   for (const term of registers) {
     const list = groups.get(term.pos_register_id) ?? [];

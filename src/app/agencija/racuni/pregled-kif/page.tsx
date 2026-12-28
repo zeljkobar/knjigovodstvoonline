@@ -326,9 +326,9 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
                     <th>Mjesec</th>
                     <th>Datum KIF-a</th>
                     <th>Računa</th>
-                    <th>Osnovica</th>
-                    <th>PDV</th>
-                    <th>Ukupno</th>
+                    <th className="amount">Osnovica</th>
+                    <th className="amount">PDV</th>
+                    <th className="amount">Ukupno</th>
                     <th>Status</th>
                     <th>Akcija</th>
                   </tr>
@@ -362,20 +362,20 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
 
                       return (
                         <tr key={book.id}>
-                          <td>
+                          <td data-label="Broj">
                             <strong>{book.internal_kif_number}</strong>
                           </td>
-                          <td>{book.racun_vrsta.naziv}</td>
-                          <td>{mjeseci[book.mjesec - 1] ?? book.mjesec}</td>
-                          <td>{displayDate(book.kif_date)}</td>
-                          <td>{book.entries.length}</td>
-                          <td>{decimalText(bookTotals.base)}</td>
-                          <td>{decimalText(bookTotals.vat)}</td>
-                          <td>{decimalText(bookTotals.gross)}</td>
-                          <td>
+                          <td data-label="Vrsta">{book.racun_vrsta.naziv}</td>
+                          <td data-label="Mjesec">{mjeseci[book.mjesec - 1] ?? book.mjesec}</td>
+                          <td data-label="Datum KIF-a">{displayDate(book.kif_date)}</td>
+                          <td data-label="Računa">{book.entries.length}</td>
+                          <td className="amount" data-label="Osnovica">{decimalText(bookTotals.base)}</td>
+                          <td className="amount" data-label="PDV">{decimalText(bookTotals.vat)}</td>
+                          <td className="amount" data-label="Ukupno">{decimalText(bookTotals.gross)}</td>
+                          <td data-label="Status">
                             <span className={bookPostingClass(statusLabel)}>{statusLabel}</span>
                           </td>
-                          <td>
+                          <td data-label="Akcija">
                             <div className="table-actions">
                               <Link className="table-button" href={`/agencija/racuni/pregled-kif/${book.id}`}>
                                 Otvori

@@ -1,0 +1,41 @@
+/* Only the navigation and lists use the compact styles. The payment slip keeps its own dimensions. */
+@media screen {
+  .admin-main:has(> .manual-payment-orders-page) { background: var(--background); }
+  :root[data-palette="blue"][data-mode="light"] .admin-main:has(> .manual-payment-orders-page) {
+    --accounting-accent: #234edb;
+    background: #f5f7fb;
+  }
+  .manual-payment-orders-page { gap: clamp(14px, 1.4vw, 20px); }
+  .manual-payment-orders-page .payroll-payment-order-form { overflow-x: auto; }
+  .order-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+  .order-section .manual-payment-order-tabs .tab-link {
+    display: inline-flex;
+    align-items: center;
+    font: 600 13px/1.45 "Inter Variable", sans-serif;
+    text-decoration: none;
+  }
+  .order-section .manual-payment-order-list { gap: 0; }
+  .order-section .manual-payment-order-list article {
+    background: var(--surface);
+    padding: 12px 8px;
+    border: 0;
+    border-radius: 0;
+    border-top: 1px solid var(--line);
+  }
+  .order-section .manual-payment-order-list article:not(:has(label)) { grid-template-columns: minmax(0, 1fr) auto; }
+  .order-section .manual-payment-order-list article:hover { background: var(--surface-hover); }
+  .order-section .manual-payment-order-list article:has(input:checked) { background: var(--surface-blue); }
+  .order-section article strong { font-weight: 650; }
+  .order-section article small { font-size: 12px; }
+  .order-section .button-row { display: flex; margin: 0; }
+  .order-section .button-row :is(button, a) { min-height: 32px; margin: 0; padding: 6px 10px; font-size: 12px; }
+  .order-section .button-row .danger-button { color: var(--danger-text); border-color: var(--danger-border); background: var(--surface); }
+  .order-section .button-row .danger-button:hover { background: var(--danger-soft); }
+  .order-section .manual-payment-order-list-actions { display: flex; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .order-section .compact-note { margin: 0; color: var(--muted); font-size: 12px; }
+  @container (max-width: 580px) {
+    .order-section .manual-payment-order-list article { grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+    .order-section .manual-payment-order-list article:not(:has(label)) { grid-template-columns: minmax(0, 1fr); }
+    .order-section .manual-payment-order-list article > .button-row { grid-column: -2 / -1; justify-content: flex-start; }
+  }
+}

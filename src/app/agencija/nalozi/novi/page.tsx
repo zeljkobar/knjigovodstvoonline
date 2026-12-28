@@ -1,3 +1,4 @@
+import { JournalShortcuts } from "../JournalShortcuts";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -19,16 +20,16 @@ type NoviNalogPageProps = {
 
 const poruke: Record<string, string> = {
   nalog_obavezno: "Izaberite firmu, godinu, vrstu naloga i datum.",
-  godina_zakljucena: "Poslovna godina je zakljucena.",
+  godina_zakljucena: "Poslovna godina je zaključena.",
   pocetno_postoji: "Za izabranu firmu i godinu već postoji nalog početnog stanja.",
   stavke_obavezne: "Nalog mora imati bar jednu stavku.",
   stavke_nevalidne: "Provjerite konta i iznose na stavkama.",
-  stavka_iznos: "Jedna stavka mora imati samo duguje ili samo potrazuje.",
+  stavka_iznos: "Unesite iznos u samo jedno polje po stavci, „Duguje“ ili „Potražuje“.",
   vrsta_nevalidna: "Vrsta naloga nije validna.",
   konto_nevalidno: "Konto ne postoji ili je deaktivirano za firmu.",
-  partner_obavezan: "Za analiticko konto morate izabrati partnera.",
+  partner_obavezan: "Za analitičko konto morate izabrati partnera.",
   poslovna_jedinica_nevalidna: "Poslovna jedinica nije dostupna u izabranoj firmi.",
-  nalog_greska: "Nalog nije sacuvan.",
+  nalog_greska: "Nalog nije sačuvan.",
   prava: "Nemate pravo za kreiranje naloga ove firme."
 };
 
@@ -87,6 +88,10 @@ export default async function NoviNalogPage({ searchParams }: NoviNalogPageProps
   ) {
     redirect("/agencija?greska=prava");
   }
+
+  const canPost = activeCompany
+    ? await hasPermission(user, { firmaId: activeCompany.id, modul: "nalozi", akcija: "post" })
+    : false;
 
   const activeYear =
     activeCompany && workContext.poslovnaGodinaId
@@ -223,7 +228,10 @@ export default async function NoviNalogPage({ searchParams }: NoviNalogPageProps
           <input name="poslovna_godina_id" type="hidden" value={activeYear.id} />
 
           <section className="admin-form-section">
-            <h3>Zaglavlje</h3>
+            <div className="panel-header">
+              <h3>Zaglavlje</h3>
+              <JournalShortcuts canPost={canPost} />
+            </div>
             <div className="admin-form journal-header-form">
               <label>
                 <span>Vrsta naloga</span>
@@ -250,7 +258,7 @@ export default async function NoviNalogPage({ searchParams }: NoviNalogPageProps
                   </select>
                 </label>
               ) : null}
-              <label className="form-wide">
+              <label>
                 <span>Opis naloga</span>
                 <input name="opis" placeholder="npr. Ručni nalog za korekciju" />
               </label>
@@ -260,7 +268,7 @@ export default async function NoviNalogPage({ searchParams }: NoviNalogPageProps
           <section className="admin-panel">
             <div className="panel-header">
               <h3>Stavke</h3>
-              <span>nacrt može biti neizbalansiran</span>
+              <span>Nacrt možete sačuvati i kad postoji razlika.</span>
             </div>
 
             <JournalLinesEditor

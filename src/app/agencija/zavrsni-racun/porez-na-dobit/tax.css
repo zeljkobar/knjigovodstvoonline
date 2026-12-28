@@ -8,3 +8,19 @@
 .corporate-tax .tax-actions > div { flex: 1 1 300px; }
 .corporate-tax .tax-actions > p { flex-basis: 100%; margin: 0; }
 @media (max-width: 640px) { .corporate-tax .tax-table th:last-child, .corporate-tax .tax-table td:last-child { width: 125px; } }
+
+.final-office .tax-table { border-collapse: collapse; }
+.final-office .tax-table :is(td, th) { border-bottom: 1px solid var(--line); }
+.final-office .tax-table th:first-child { text-align: left; }
+.final-office .tax-table label { font-weight: 500; font-size: 13px; }
+.final-office .tax-table input { scroll-margin-top: 140px; }
+.final-office .tax-computed { background: var(--surface-alt); font-weight: 650; }
+.final-office .tax-actions { gap: 10px; padding-block: 12px; border-radius: 12px; }
+.final-office .tax-actions p { margin: 0; }
+.final-office .tax-actions .secondary-button { margin: 0; }
+.final-office .tax-actions > div { flex-basis: 225px; }
+.final-office .tax-amended { display: flex; align-items: center; gap: 7px; margin-top: 14px; font-weight: 600; }
+@container (max-width: 760px) {
+  .final-office .tax-actions { position: static; }
+  .final-office .tax-table input { scroll-margin-top: 10px; }
+}

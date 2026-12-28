@@ -24,19 +24,38 @@ export default async function IrmsAnalyticalCard({ searchParams }: { searchParam
   const pdfUrl = `/agencija/irms/analiticka-kartica/pdf?${new URLSearchParams({ firma_id: context.firm.id, od: period.from, do: period.to, dospijece_do: period.dueTo })}`;
   return <div className="admin-stack">
     <header className="admin-header"><div><p className="eyebrow">IRMS</p><h1>Analitička kartica</h1><p className="muted-text">{context.firm.naziv} · PIB {context.firm.pib}</p></div></header>
-    <section className="admin-panel admin-stack">
-      <p>Pregled i originalni PDF analitičke kartice preuzimaju se vašim sačuvanim SEP sertifikatom. Kartica obuhvata sve šifre prihoda izabranog perioda.</p>
-      <form action="/agencija/irms/analiticka-kartica" method="get" className="admin-form" key={`${context.firm.id}:${period.from}:${period.to}:${period.dueTo}`}>
-        <input type="hidden" name="firma_id" value={context.firm.id} /><input type="hidden" name="prikazi" value="1" />
-        <label><span>Datum knjiženja od</span><input type="date" name="od" defaultValue={period.from} required /></label>
-        <label><span>Datum knjiženja do</span><input type="date" name="do" defaultValue={period.to} required /></label>
-        <label><span>Datum dospijeća do</span><input type="date" name="dospijece_do" defaultValue={period.dueTo} /></label>
-        <p className="form-wide muted-text">Prazan datum dospijeća uključuje sva dospijeća. Za knjiženja prije 2026. izaberite datume unutar iste godine.</p>
-        <div className="form-wide admin-actions"><button className="primary-button" type="submit">Prikaži karticu</button>{show ? <a className="table-button" href={`${pdfUrl}&download=1`} download={`IRMS-kartica-${context.firm.pib}-${period.from}-${period.to}.pdf`}>Preuzmi PDF</a> : null}</div>
+    <section className="admin-card">
+      <div className="card-header">
+        <h2>Period knjiženja</h2>
+        <span><kbd>Enter</kbd> Sljedeći datum · Na kraju prikaži karticu</span>
+      </div>
+      <form action="/agencija/irms/analiticka-kartica" method="get" className="admin-form irms-period"
+        data-irms-filters="" key={`${context.firm.id}:${period.from}:${period.to}:${period.dueTo}`}>
+        <input type="hidden" name="firma_id" value={context.firm.id} />
+        <input type="hidden" name="prikazi" value="1" />
+        <label>Datum knjiženja od<input type="date" name="od" defaultValue={period.from} required /></label>
+        <label>Datum knjiženja do<input type="date" name="do" defaultValue={period.to} required /></label>
+        <label>Datum dospijeća do<input type="date" name="dospijece_do" defaultValue={period.dueTo} /></label>
+        <button className="primary-button" type="submit">Prikaži karticu</button>
       </form>
-      {error ? <p className="admin-message" role="alert">{error}</p> : null}
-      {show ? <><p className="muted-text">Originalni IRMS izvještaj. Učitavanje može potrajati; ako portal nije dostupan, pokušajte ponovo. PDF se ne čuva u aplikaciji.</p><iframe title="PDF analitičke kartice" src={pdfUrl} style={{ width: "100%", height: "80vh", minHeight: 500, border: "1px solid var(--border-color, #d4dce8)", borderRadius: 8 }} /></> : <p className="muted-text">Izaberite period i kliknite Prikaži karticu.</p>}
-      <Link href="/agencija/podesavanja/sep">Podešavanja sertifikata</Link>
+      <p className="irms-help">Za sva dospijeća ostavite posljednje polje prazno. Za knjiženja prije 2026. izaberite datume unutar iste godine.</p>
+      {error && <p className="admin-message" role="alert">{error}</p>}
+      <div className="irms-note">
+        <p>Pregled obuhvata sve šifre prihoda u izabranom periodu. PDF se preuzima iz IRMS-a vašim SEP sertifikatom i ne čuva se u aplikaciji.</p>
+        <Link className="table-button" href="/agencija/podesavanja/sep">Podešavanja sertifikata</Link>
+      </div>
     </section>
+    {show && (
+      <section className="admin-card">
+        <div className="card-header">
+          <div>
+            <h2>Originalni izvještaj</h2>
+            <span>Učitavanje može potrajati. Ako portal nije dostupan, pokušajte ponovo.</span>
+          </div>
+          <a className="table-button" href={`${pdfUrl}&download=1`} download={`IRMS-kartica-${context.firm.pib}-${period.from}-${period.to}.pdf`}>Preuzmi PDF</a>
+        </div>
+        <iframe title="PDF analitičke kartice" src={pdfUrl} />
+      </section>
+    )}
   </div>;
 }
