@@ -1,10 +1,13 @@
 import Link from "next/link";
-import { SidebarAccount, SidebarBrand, SidebarLink } from "@/components/WorkspaceSidebar";
+import { SidebarAccount, SidebarIcon, SidebarLink } from "@/components/WorkspaceSidebar";
+import { AdminSidebar } from "./AdminSidebar";
 import { SubscriptionMenu } from "./pretplate/SubscriptionMenu";
 import { ThemePicker } from "@/components/ThemePicker";
 import { logout } from "@/app/actions";
 import { canManageSecurity } from "@/lib/two-factor";
 import { requireRole } from "@/lib/auth";
+import "@/app/agencija/accounting-ui.css";
+import "./admin.css";
 
 export default async function AdminLayout({
   children
@@ -15,8 +18,7 @@ export default async function AdminLayout({
 
   return (
     <main className="admin-app">
-      <aside className="admin-sidebar">
-        <SidebarBrand />
+      <AdminSidebar>
         <nav className="admin-nav" aria-label="Admin navigacija">
           <span className="sidebar-heading">Administracija</span>
           <SidebarLink href="/admin" section="dashboard" label="Pregled" />
@@ -35,9 +37,22 @@ export default async function AdminLayout({
           <SidebarLink href="/admin/sajt" section="podesavanja" label="Admin sajta" />
         </nav>
         <SidebarAccount userName={user.korisnicko_ime} logoutAction={logout} />
-      </aside>
+      </AdminSidebar>
 
-      <section className="admin-main"><div className="admin-theme-toolbar"><span>{user.korisnicko_ime}</span><Link href="/pomoc" className="workspace-help-link" target="_blank" rel="noreferrer">Pomoć</Link><ThemePicker/></div>{children}</section>
+      <section className="admin-main platform-main">
+        <div className="admin-theme-toolbar">
+          <Link href="/admin" className="platform-home">
+            <SidebarIcon section="dashboard" /> Administracija
+          </Link>
+          <Link href="/pomoc" className="workspace-help-link" target="_blank" rel="noreferrer">Pomoć</Link>
+          <ThemePicker />
+          <span className="platform-user" title={user.korisnicko_ime}>
+            <span aria-hidden="true">{user.korisnicko_ime.slice(0, 1).toUpperCase()}</span>
+            <strong>{user.korisnicko_ime}</strong>
+          </span>
+        </div>
+        <div className="accounting-ui platform-content">{children}</div>
+      </section>
     </main>
   );
 }

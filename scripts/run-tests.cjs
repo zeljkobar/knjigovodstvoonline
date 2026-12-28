@@ -13,7 +13,7 @@ function run(args) {
   if(result.status!==0) process.exit(result.status||1);
 }
 if(!dbOnly) {
-  run(['--test', 'tests/access-security.test.cjs']);
+  run(['--test', 'tests/access-security.test.cjs', 'tests/owner-security.test.cjs']);
   run(['scripts/check-outgoing-invoice-delete.cjs']);
   run(['--test', 'tests/fiscal-buyer.test.cjs', 'tests/fiscal-item-name.test.cjs']);
   run(['--test','tests/irms-server.test.cjs','tests/irms-vat.test.cjs','tests/irms-ioppd.test.cjs','tests/payroll-irms-comparison.test.cjs','tests/payroll-irms-import.test.cjs','tests/employment-contract-readiness.test.cjs']);

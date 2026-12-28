@@ -1,5 +1,5 @@
 import "server-only";
-import { isPlatformOwner } from "./platform-owner";
+import { isPlatformOwner, localSecurityEnvironment } from "./platform-owner";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { DrugiFaktor, Prisma, Rola } from "@prisma/client";
 import { cookies } from "next/headers";
@@ -28,12 +28,14 @@ export function trustDays(agency: string | null) {
   return agency ? 30 : 0;
 }
 
-// Enrollment is local and voluntary. Verification of an active factor is unconditional.
+// readSession also requires the platform owner's active, unscoped factor.
 export function canManageSecurity(user: Identity) {
-  if (process.env.NODE_ENV !== "development" || !process.env.DATABASE_URL ||
-      !["127.0.0.1", "localhost"].includes(new URL(process.env.DATABASE_URL).hostname)) return false;
-  if (user.rola !== factorRole(user.agencija_id)) return false;
-  return user.agencija_id ? !!process.env.TOTP_ENCRYPTION_KEY : isPlatformOwner(user.id, user.agencija_id);
+  if (!/^[a-f0-9]{64}$/i.test(process.env.TOTP_ENCRYPTION_KEY ?? "")) return false;
+  if (user.rola === "admin") {
+    return isPlatformOwner(user.id, user.agencija_id) &&
+      (process.env.NODE_ENV === "production" || localSecurityEnvironment());
+  }
+  return user.rola === "admin_agencije" && !!user.agencija_id && localSecurityEnvironment();
 }
 
 function key() {

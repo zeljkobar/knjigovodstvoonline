@@ -118,7 +118,7 @@ export default async function AgencijskiKorisniciPage({
               ))}
             </select>
           </label>
-          <AdminCode /><button type="submit">Posalji pozivnicu</button>
+          <AdminCode /><button type="submit">Pošalji pozivnicu</button>
         </form>
       </section>
 

@@ -28,13 +28,35 @@ export default async function FiscalPlatformPage({ searchParams }: Props) {
   const inTest = linked.filter((x) => x.fiscalCompanyLink?.fiscal_environment === "Test");
 
   return <div className="admin-stack">
-    <header className="admin-header"><div><p className="eyebrow">Centralno upravljanje</p><h2>Fiskalna platforma</h2><p>Firme, spremnost, sertifikati i pristup aplikacija.</p></div><div className="admin-actions"><Link className="table-link" href="/admin/fiskalizacija/racuni">Fiskalni računi</Link><Link className="primary-link" href="/admin/fiskalizacija/korisnici">Dodaj fiskalnog klijenta</Link><Link className="table-link" href="/admin/fiskalizacija/aplikacije">API aplikacije</Link></div></header>
+    <header className="admin-header">
+      <div>
+        <p className="eyebrow">Centralno upravljanje</p>
+        <h2>Fiskalna platforma</h2>
+        <p>Firme, spremnost, sertifikati i pristup aplikacija.</p>
+      </div>
+      <div className="admin-actions">
+        <Link className="table-link" href="/admin/fiskalizacija/racuni">Fiskalni računi</Link>
+        <Link className="table-link" href="/admin/fiskalizacija/aplikacije">API aplikacije</Link>
+        <Link className="primary-link" href="/admin/fiskalizacija/korisnici">Dodaj fiskalnog klijenta</Link>
+      </div>
+    </header>
     {query?.poruka ? <p className="admin-message">{query.poruka === "ISTEK_SERTIFIKATA_PROVJEREN" ? "Provjera isteka sertifikata je završena." : `Fiscal API: ${query.poruka}`}</p> : null}
     {!isFiscalApiConfigured() ? <p className="admin-message">Serverska Fiscal API veza nije podešena.</p> : null}
-    <section className="metric-grid" aria-label="Fiskalna statistika"><div className="metric"><span>Povezane firme</span><strong>{linked.length}</strong></div><div className="metric"><span>Nijesu spremne</span><strong>{notReady.length}</strong></div><div className="metric"><span>U testu</span><strong>{inTest.length}</strong></div><div className="metric"><span>Suspendovane</span><strong>{suspended.length}</strong></div></section>
+    <section className="metric-grid fiscal-metrics" aria-label="Fiskalna statistika">
+      <div className="metric"><span>Povezane firme</span><strong>{linked.length}</strong></div>
+      <div className="metric"><span>Nijesu spremne</span><strong>{notReady.length}</strong></div>
+      <div className="metric"><span>U testu</span><strong>{inTest.length}</strong></div>
+      <div className="metric"><span>Suspendovane</span><strong>{suspended.length}</strong></div>
+    </section>
 
-    <section className="admin-panel"><div className="panel-header"><h3>Centralna upozorenja</h3><form action={scanFiscalCertificateExpirations}><button>Pokreni provjeru sertifikata</button></form></div>
-      {expirations.length ? <div className="table-wrap"><table><thead><tr><th>Firma</th><th>PIB</th><th>Sertifikat</th><th>Važi do</th><th>Status</th></tr></thead><tbody>{expirations.map((x) => <tr key={x.certificateId}><td>{x.companyName}</td><td>{x.companyTin}</td><td>{x.fileName}</td><td>{new Date(x.validTo).toLocaleDateString("sr-Latn-ME")}</td><td>{x.isExpired ? "Istekao" : `${x.daysRemaining} dana`}</td></tr>)}</tbody></table></div> : <p>Nema aktivnih sertifikata koji ističu u narednih 90 dana.</p>}
+    <section className="admin-panel">
+      <div className="panel-header">
+        <h3>Centralna upozorenja</h3>
+        <form action={scanFiscalCertificateExpirations}>
+          <button type="submit" className="secondary-button">Pokreni provjeru sertifikata</button>
+        </form>
+      </div>
+      {expirations.length ? <div className="table-wrap"><table><thead><tr><th>Firma</th><th>PIB</th><th>Sertifikat</th><th>Važi do</th><th>Status</th></tr></thead><tbody>{expirations.map((x) => <tr key={x.certificateId}><td>{x.companyName}</td><td>{x.companyTin}</td><td>{x.fileName}</td><td>{new Date(x.validTo).toLocaleDateString("sr-Latn-ME")}</td><td>{x.isExpired ? "Istekao" : `${x.daysRemaining} dana`}</td></tr>)}</tbody></table></div> : <p className="muted-text">Nema aktivnih sertifikata koji ističu u narednih 90 dana.</p>}
     </section>
 
     {notReady.length ? <section className="admin-panel"><div className="panel-header"><h3>Firme koje nijesu spremne</h3><span>{notReady.length}</span></div>{notReady.map((x) => <p key={x.id}><Link className="table-link" href={`/admin/fiskalizacija/${x.id}`}>{x.naziv}</Link> · {readinessByFirma.get(x.id)?.issues.map((issue) => issue.code).join(", ") || fiscalOnboardingLabel(x.fiscalCompanyLink)}</p>)}</section> : null}

@@ -1,8 +1,16 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
-### 2026-12-28 — Lokalna podrška za potpisanu objavu plata i prireza
-- Servis lokalno prihvata migracije 166 i 167 samo zajedno, po tačnom redosljedu i SHA-256 sadržaju, uz prethodnu SEP migraciju 165 ako još čeka. Na kopiji i pri primjeni provjerava šifarnike i izvršava sve izmjene sa istorijom u jednoj transakciji.
-- Provjereni su prelazi sa 164 i 165 migracija na 167. Izvorne migracije su nepromijenjene. Nova verzija servisa još nije instalirana na server, a za novu reviziju treba zaseban potpis.
+### 2026-12-28 — Bezbjednost naloga vlasnika
+- Lokalno pripremljen pristup stranici i radnjama u produkcijskom režimu za jedinog vlasnika platforme s aktivnom 2FA. Odjava drugih sesija traži novi kod iz aplikacije Authenticator. Dobrovoljna aktivacija za agencije ostaje lokalna.
+- [Obavještenja vlasnika](docs/architecture.md#bezbjednosna-obavještenja-vlasnika) podrazumijevano ostaju u panelu. Za email su potrebni izričito uključenje slanja i podešen primalac. Produkcijska provjera prije objave potvrdila je aktivnu 2FA i osnovna SMTP podešavanja. Slanje ovih upozorenja nije uključeno, a red je prazan. Nema novih migracija.
+
+### 2026-12-28 — Centralna administracija
+- Lokalni prikaz platforme koristi tipografiju, forme, dugmad i tabele agencije. Fiskalna platforma ima četiri pokazatelja u redu na širokom ekranu i dvije kolone na uskom. Na telefonu se meni otvara dugmetom, a Esc ga zatvara.
+- Izmjene se odnose na prikaz. Prava, potvrde administratora, fiskalne radnje i postupak objave ostali su isti.
+
+### 2026-12-28 — Potpisana objava plata i prireza
+- Zaštićeni servis prihvata migracije 166 i 167 samo zajedno, po tačnom redosljedu i SHA-256 sadržaju, uz prethodnu SEP migraciju 165 ako još čeka. Na kopiji i pri primjeni provjerava šifarnike i izvršava sve izmjene sa istorijom u jednoj transakciji.
+- Provjereni su prelazi sa 164 i 165 migracija na 167. Izvorne migracije su nepromijenjene. Na serveru je nadograđena provjera migracija. Potpisani vrh grane main `808f0a3` prošao je gradnju i probu na privatnoj kopiji produkcijske baze od 164 do 167. Vlasnik je pokrenuo Deploy i u 10:39 CET potvrđena je objava `808f0a3`. Produkcijska baza ima svih 167 završenih migracija sa očekivanim kontrolnim sumama.
 
 ### 2026-12-28 — Prozori agencije, virmani i navigacija
 - Brzi unos partnera, artikla i usluge, otvorene stavke i potvrde radnji koriste zajednički prozor. Usklađeni su i izbor firme, potvrda poslovne godine, teme, pretraga partnera i konta te potvrda brisanja u KUF-u.
@@ -127,7 +135,7 @@
 ### 2026-12-23 — Lokalna bezbjednosna obavještenja vlasnika
 
 - Migracija 163 dodaje red za slanje upozorenja jedinom administratoru platforme. [Bezbjednost naloga](src/app/admin/bezbjednost/page.tsx) prikazuje posljednjih deset poruka i status slanja.
-- Provjerene sve vrste događaja uz simulirani SMTP i ograničena prava aplikacije. Nakon ispravke SMTP prijave potvrđeni su slanje iz lokalne aplikacije i prijem testne poruke u sandučetu. [Lokalna podešavanja](docs/architecture.md#lokalna-bezbjednosna-obavještenja-vlasnika). Produkcija nije mijenjana.
+- Provjerene sve vrste događaja uz simulirani SMTP i ograničena prava aplikacije. Nakon ispravke SMTP prijave potvrđeni su slanje iz lokalne aplikacije i prijem testne poruke u sandučetu. [Lokalna podešavanja](docs/architecture.md#bezbjednosna-obavještenja-vlasnika). Produkcija nije mijenjana.
 
 ### 2026-12-23 — Ograničena uloga aplikacije i potvrda administratorskih radnji
 
@@ -143,7 +151,7 @@
 ### 2026-12-23 — Dobrovoljna dvofaktorska prijava za administratore agencija (lokalno)
 
 - Lokalno primijenjena migracija `20261223170000_admin_dvofaktorska_prijava`. Na stranici [Bezbjednost naloga](src/app/admin/bezbjednost/page.tsx) administrator je povezao Authenticator. Dostupni su zamjena rezervnih kodova, opoziv sesija i istorija pristupa.
-- Za administratora platforme potvrđene su aktivacija i ponovna prijava. Migracija 160 dodaje vezu sa agencijom. Administrator agencije može dobrovoljno povezati svoj telefon kroz [Podešavanja → Bezbjednost naloga](src/app/agencija/podesavanja/bezbjednost/page.tsx). Od migracije 161 samo agencije mogu zapamtiti preglednik na 30 dana. Radnici i klijenti nemaju ovu opciju. Produkcija nije mijenjana. [Pravila probne prijave](docs/architecture.md#lokalna-dvofaktorska-prijava-23122026).
+- Za administratora platforme potvrđene su aktivacija i ponovna prijava. Migracija 160 dodaje vezu sa agencijom. Administrator agencije može dobrovoljno povezati svoj telefon kroz [Podešavanja → Bezbjednost naloga](src/app/agencija/podesavanja/bezbjednost/page.tsx). Od migracije 161 samo agencije mogu zapamtiti preglednik na 30 dana. Radnici i klijenti nemaju ovu opciju. Produkcija nije mijenjana. [Pravila probne prijave](docs/architecture.md#dvofaktorska-prijava).
 
 ### 2026-12-23 — Zaštita prijave i pozivnica (lokalno)
 

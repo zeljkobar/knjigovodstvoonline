@@ -22,7 +22,7 @@ export function FiscalClientActivationForm({
     [agencyId, companies]
   );
 
-  return <form className="admin-form" action={action}>
+  return <form className="admin-form fiscal-client-form" action={action}>
     <label><span>Način saradnje</span><select name="client_type" value={type} onChange={(event) => setType(event.target.value)}><option value="AGENCY">Klijent knjigovodstvene agencije</option><option value="DIRECT">Direktni klijent — bez agencije</option></select></label>
     {type === "AGENCY" ? <>
       <label><span>Agencija</span><select name="agencija_id" value={agencyId} onChange={(event) => setAgencyId(event.target.value)} required><option value="">Izaberi agenciju</option>{agencies.map((agency) => <option key={agency.id} value={agency.id}>{agency.naziv}{agency.pib ? ` — ${agency.pib}` : ""}</option>)}</select></label>

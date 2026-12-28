@@ -39,16 +39,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       </p>}
       <header className="admin-header">
         <div>
-          <p className="eyebrow">Pregled sistema</p>
-          <h2>Dobro dosao admin</h2>
+          <h2>Pregled sistema</h2>
         </div>
-        <Link className="table-link" href="/admin/pretplate">Pretplate i isteci</Link>
-        <Link className="primary-link" href="/admin/agencije">
-          Nova agencija
-        </Link>
-        <Link className="table-link" href="/admin/globalni-partneri">
-          Globalni partneri
-        </Link>
+        <div className="admin-actions">
+          <Link className="table-link" href="/admin/pretplate">Pretplate i isteci</Link>
+          <Link className="table-link" href="/admin/globalni-partneri">Globalni partneri</Link>
+          <Link className="primary-link" href="/admin/agencije">Nova agencija</Link>
+        </div>
       </header>
 
       <section className="metric-grid" aria-label="Statistika sistema">

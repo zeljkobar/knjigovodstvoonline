@@ -2,7 +2,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { cookies } from "next/headers";
 import { accessDigest } from "./access-digest";
-import { isPlatformOwner, platformOwnerId } from "./platform-owner";
+import { localSecurityEnvironment, platformOwnerId } from "./platform-owner";
 
 const headings = new Map([
   ["auth.new_login", "Prijava iz novog preglednika ili sa druge IP adrese"],
@@ -20,14 +20,16 @@ export function alertHeading(modul: string | null, akcija: string) {
   return headings.get(modul + "." + akcija);
 }
 
-export function localAlertOwner() {
-  if (process.env.NODE_ENV !== "development" || !process.env.DATABASE_URL) return;
-  const url = new URL(process.env.DATABASE_URL);
-  if (["127.0.0.1", "localhost"].includes(url.hostname)) return platformOwnerId();
+export function alertOwner() {
+  if (process.env.NODE_ENV === "production" || localSecurityEnvironment()) return platformOwnerId();
 }
 
 export function alertRecipient() {
-  if (!localAlertOwner() || process.env.ADMIN_SECURITY_EMAIL_MODE !== "smtp") return null;
+  if (!alertOwner() || process.env.ADMIN_SECURITY_EMAIL_MODE !== "smtp") return null;
+  if (process.env.NODE_ENV === "production" && process.env.PORTAL_BACKGROUND_DISABLED === "true") return null;
+  const port = Number(process.env.SMTP_PORT);
+  if (!process.env.SMTP_HOST?.trim() || !process.env.SMTP_USER?.trim() || !process.env.SMTP_PASS ||
+      !Number.isInteger(port) || port < 1 || port > 65535) return null;
   const email = process.env.ADMIN_SECURITY_EMAIL?.trim();
   if (!email || email.length > 254 || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(email)) return null;
   return { email, hash: accessDigest("alert-recipient", email) };
@@ -35,14 +37,14 @@ export function alertRecipient() {
 
 // A recognition marker only. It grants no access and is never used to skip 2FA.
 export async function loginMarker(id: string, ip: string | null, browser: string) {
-  if (localAlertOwner() !== id) return null;
+  if (alertOwner() !== id) return null;
   const jar = await cookies();
   const name = "sso_alert_browser";
   const digest = accessDigest("alert-browser", JSON.stringify([id, ip, browser]));
   return {
     changed: jar.get(name)?.value !== digest,
     publish: () => jar.set(name, digest, {
-      httpOnly: true, sameSite: "lax", path: "/", maxAge: 90 * 86400
+      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 90 * 86400
     })
   };
 }
@@ -51,7 +53,7 @@ const failures = ["login_failed", "2fa_failed"];
 export async function queueOwnerAlert(
   tx: Prisma.TransactionClient, auditId: string, id: string, modul: string, akcija: string
 ) {
-  if (!alertHeading(modul, akcija) || !isPlatformOwner(id, null) || localAlertOwner() !== id) return;
+  if (!id || !alertHeading(modul, akcija) || alertOwner() !== id) return;
   const recipient = alertRecipient();
   if (failures.includes(akcija)) {
     // Both password failures and TOTP checks serialize on the same user row.

@@ -18,11 +18,12 @@ export function alertMessage(event: Prisma.AuditLogGetPayload<{ select: typeof a
   const ip = event.ip_adresa && isIP(event.ip_adresa) ? event.ip_adresa : "nije dostupna";
   const site = event.akcija === "deploy_accepted"
     ? deploySites.find(item => item.id === (event.nova_vrijednost as { site?: string } | null)?.site) : null;
+  const local = process.env.NODE_ENV === "development";
   return {
-    subject: "[Summa Summarum · lokalno] " + heading,
+    subject: (local ? "[Summa Summarum · lokalno] " : "[Summa Summarum] ") + heading,
     text: [
       heading,
-      "Administratorski nalog platforme · lokalna aplikacija",
+      local ? "Administratorski nalog platforme · lokalna aplikacija" : "Administratorski nalog platforme",
       ...(site ? ["Sajt · " + site.name] : []),
       ...(["login_failed", "2fa_failed"].includes(event.akcija)
         ? ["Najmanje tri neuspješna pokušaja u posljednjih 15 minuta. Podaci ispod odnose se na posljednji pokušaj."] : []),

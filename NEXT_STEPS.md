@@ -1,9 +1,16 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Bezbjednost vlasnika (28.12.2026.)
+- [x] Lokalno provjeriti meni, stranicu i zaštitu radnji u produkcijskom režimu te pregledati ostala razvojna ograničenja. Provjeriti serverske postavke bez slanja poruke.
+- [ ] Za objavu pripremiti potpis zbog izmjene src/instrumentation.ts. Poslije objave provjeriti stranicu vlasnika i uz dogovorenu adresu posebno uključiti slanje bezbjednosnih upozorenja.
+
+### Centralna administracija (28.12.2026.)
+- [x] Lokalno uskladiti prikaz administracije, pretplata, fiskalizacije i sistema sa modulima agencije. Provjeriti raspored kartica i dugmadi, forme, tabele i mobilni meni.
+
 ### Objava plata i prireza (28.12.2026.)
 - [x] Lokalno ograničiti izuzetak za izmjene podataka na migracije 166 i 167. Provjeriti potpis, probu, očuvanje ručnih unosa i poništavanje cijele transakcije.
-- [ ] Poslije odobrenja nadograditi zaštićeni servis izvan aplikacije. Za pregledani vrh grane main pribaviti novi potpis vlasnika. Provjeriti verziju i migracije na kopiji bez pokretanja produkcijskog deploya.
-- [ ] Vlasnik pokreće Deploy za Knjigovodstvo online uz 2FA. Provjeriti aktivni commit i istoriju zaključno sa migracijom 167.
+- [x] Nadograđena je provjera migracija na serveru. Potpis vlasnika za `808f0a3` je na GitHubu. Gradnja i proba migracija 165–167 na privatnoj kopiji prošle su bez pokretanja deploya.
+- [x] Vlasnik je pokrenuo Deploy za Knjigovodstvo online. Provjereni su aktivni commit `808f0a3` i istorija svih 167 migracija na produkciji.
 
 ### Završna provjera izgleda agencije (28.12.2026.)
 - [x] Uskladiti brzi unos, kartice i spiskove virmana, označavanje aktivnog menija te ostale prozore i pretrage. Provjeriti da F9 iz otvorenog prozora ne šalje KUF i da prečice rade nakon zatvaranja.

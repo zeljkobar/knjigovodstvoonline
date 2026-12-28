@@ -1,7 +1,7 @@
 import "server-only";
 import type { PrismaClient } from "@prisma/client";
 import { rawPrisma } from "./prisma";
-import { alertRecipient, localAlertOwner } from "./security-alerts";
+import { alertRecipient, alertOwner } from "./security-alerts";
 import { alertFields, alertMessage } from "./security-alert-message";
 import { sendSecurityAlert } from "./email";
 
@@ -18,7 +18,7 @@ export function ownerEmailPaused() { return !!state.ownerEmailAuthBlocked; }
 // Claim one committed event. A crashed worker releases its lease after two minutes.
 export async function deliverOwnerAlert(db: PrismaClient, send = sendSecurityAlert) {
   const recipient = alertRecipient();
-  const id = localAlertOwner();
+  const id = alertOwner();
   if (!recipient || !id || state.ownerEmailAuthBlocked) return false;
   const now = new Date();
   const due = {

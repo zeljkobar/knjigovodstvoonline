@@ -42,6 +42,7 @@ export async function AccountSecurity({ role, recovery }: {
     }),
     currentDigest(), factorCookie("trusted")
   ]);
+  if (role === "admin" && !factor?.aktivirano_at) notFound();
   const rows = (items: typeof sessions, digest: string | null) => items.map(item => ({
     id: item.id, name: item.opis, expires: date(item.expires_at), current: item.token_hash === digest
   }));

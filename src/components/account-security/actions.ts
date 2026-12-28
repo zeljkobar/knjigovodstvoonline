@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
 import { lockActiveIdentity } from "@/lib/access-lock";
+import { checkAdminCode } from "@/lib/admin-confirmation";
 import { requireAnyRole } from "@/lib/auth";
 import { rawPrisma as db } from "@/lib/prisma";
 import { accessRequestMetadata, reserveFactor } from "@/lib/rate-limit";
@@ -34,6 +35,15 @@ export async function manageSecurity(form: FormData): Promise<SecurityResult> {
   const password = String(form.get("lozinka") ?? "");
   const where = { korisnik_id: id };
   const stale = { error: "Zahtjev više ne važi. Osvježi stranicu i pokušaj ponovo." };
+
+  const allowed = agency
+    ? ["begin", "confirm", "cancel", "disable", "regenerate", "revoke", "signout", "revokeAll"]
+    : ["password", "regenerate", "signout", "revokeAll"];
+  if (!allowed.includes(action)) return stale;
+  if (admin.rola === "admin" && (action === "signout" || action === "revokeAll")) {
+    const error = await checkAdminCode(id, form, "security." + action);
+    if (error) return { error };
+  }
 
   type Outcome = SecurityResult & { publish?: () => Promise<void> };
   const { publish, ...result } = await db.$transaction(async (tx): Promise<Outcome> => {
@@ -70,8 +80,6 @@ export async function manageSecurity(form: FormData): Promise<SecurityResult> {
       await tx.drugiFaktor.deleteMany({ where: { ...where, aktivirano_at: null, priprema_sesija: session } });
       return { message: "Aktivacija je otkazana." };
     }
-    const allowed = agency ? ["begin", "confirm", "disable", "regenerate"] : ["password", "regenerate"];
-    if (!allowed.includes(action)) return stale;
     const next = String(form.get("nova") ?? "");
     if (action === "password" && (next !== form.get("potvrda") || next === password ||
         [...next.trim()].length < 16 || Buffer.byteLength(next) > 72)) {

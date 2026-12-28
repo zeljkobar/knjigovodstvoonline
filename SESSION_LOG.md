@@ -1,5 +1,17 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-28 — Bezbjednost vlasnika u produkcijskom režimu
+Lokalno su omogućeni stranica vlasnika i evidencija upozorenja. U dvije izdvojene baze provjereni su prijava, oporavak, promjena lozinke, potvrda odjave drugih sesija, izolacija agencija i simulirana SMTP isporuka. Na serveru su samo pročitani statusi podešavanja i zbirni brojevi. Nije bilo slanja poruka, izmjena produkcije ni objave.
+
+### 2026-12-28 — Dizajn centralne administracije
+Usklađeni su gornja traka, kartice, forme, tabele, akcije i administratorska uputstva. U Chromeu sa probnim administratorom i izdvojenom lokalnom bazom provjereni su prikazi na 1470, 820 i 390 px, mobilni meni na Enter i Esc te svijetla i tamna tema Fiskalne platforme. Prošlo je 45 testova, TypeScript i ciljani ESLint. Bez produkcijskih radnji.
+
+### 2026-12-28 — Potvrda produkcijske objave
+Vlasnik je pokrenuo objavu `808f0a3` iz panela. Servis je u 10:39 CET prijavio uspjeh uz potvrđenu lokalnu i udaljenu rezervnu kopiju. Provjerom samo za čitanje potvrđene su kontrolne sume svih 167 migracija, šest SEP polja i dvije kontrole, tri poreska razreda od januara 2027. i popunjeni računi za 15 obuhvaćenih opština. Sajt odgovara, a zaštićene stranice traže prijavu.
+
+### 2026-12-28 — Priprema objave na serveru
+Za `808f0a3` potvrđeno je podudaranje grane main i potpisane oznake na GitHubu. Nakon nadogradnje zaštićenog validatora prošle su izolovana gradnja i proba migracija 165–167 na privatnoj kopiji baze. Produkcijski proces, verzija `2b3f400` i istorija od 164 migracije ostali su nepromijenjeni. Deploy pokreće vlasnik iz panela uz 2FA.
+
 ### 2026-12-28 — Provjera objave plata i prireza
 U izolovanom PostgreSQL 17 klasteru iz migracija su napravljene dvije početne baze, do 164 i do 165. Provjereni su obnova, proba i primjena do 167, podudaranje sa direktnom primjenom originalnih migracija, očuvanje ručno upisanog računa i poništavanje izmjena pri grešci. Prošla su 23 testa panela i 94 testa administracije, pristupa i plata, provjera tipova, ciljani ESLint i provjera pokrivenosti brisanja firme. Potpis je testiran privremenim ključem. Bez pristupa produkciji, instalacije i objave.
 

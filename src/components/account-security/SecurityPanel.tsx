@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { manageSecurity, type SecurityResult } from "./actions";
+import { AdminCode } from "./AdminCode";
 import styles from "./security.module.css";
 
 type Device = { id: string; name: string; expires: string; current: boolean };
@@ -27,6 +28,7 @@ export function SecurityPanel({ platform, enabled, remaining, recovery, sessions
       {(trusted || !item.current) && <form data-review-allowed action={submit}>
         <input type="hidden" name="radnja" value={trusted ? "revoke" : "signout"} />
         <input type="hidden" name="id" value={item.id} />
+        {platform && <AdminCode disabled={pending} />}
         <button className={styles.secondary} disabled={pending}>{trusted ? "Ukloni" : "Odjavi"}</button>
       </form>}
     </div>);
@@ -122,6 +124,7 @@ export function SecurityPanel({ platform, enabled, remaining, recovery, sessions
       </>}
       {(devices.length > 0 || sessions.length > 1) && <form data-review-allowed action={submit}>
         <input type="hidden" name="radnja" value="revokeAll" />
+        {platform && <AdminCode disabled={pending} />}
         <button disabled={pending} className={styles.secondary}>Odjavi ostale sesije i ukloni sva povjerenja</button>
       </form>}
     </section>}

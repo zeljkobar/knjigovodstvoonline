@@ -14,7 +14,7 @@ export default async function AdminGuidePage({ searchParams }: { searchParams: P
   const guide = guides.find(item => item.code === oznaka);
   if (oznaka !== undefined && !guide) notFound();
   const file = "/uputstva-administratora/fajl?oznaka=" + guide?.code;
-  return <main className={user.rola === "admin_agencije" ? `${styles.page} ${styles.agencyGuides} accounting-ui` : styles.page}>
+  return <main className={`${styles.page} ${styles.agencyGuides} accounting-ui`}>
     <nav className={styles.nav}>
       <Link href={user.rola === "admin" ? "/admin" : "/agencija"}>← Povratak u program</Link>
       {guide && <Link href="/uputstva-administratora">Sva administratorska uputstva</Link>}

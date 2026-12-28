@@ -38,7 +38,7 @@ const load = sourceLoader({
   "next/cache": { revalidatePath() {} },
   "next/headers": {
     headers: async () => new Headers({ "x-real-ip": "192.0.2.55", "user-agent": "Firefox/" + secret }),
-    cookies: async () => ({ get: key => jar.get(key), set: (key, value) => jar.set(key, { value }) })
+    cookies: async () => ({ get: key => jar.get(key), set: (key, value, options) => jar.set(key, { value, options }) })
   },
   nodemailer: { createTransport: options => ({
     sendMail: async mail => {
@@ -48,7 +48,7 @@ const load = sourceLoader({
     }, close() {}
   }) }
 });
-const { loginMarker } = load("src/lib/security-alerts.ts");
+const { loginMarker, alertRecipient } = load("src/lib/security-alerts.ts");
 const { deliverOwnerAlert, ownerEmailPaused } = load("src/lib/security-alert-worker.ts");
 const { auditLog } = load("src/lib/audit.ts");
 const { startBackup } = load("src/app/admin/sajt/backup/actions.ts");
@@ -72,6 +72,24 @@ async function check() {
   const marker = await loginMarker(id, "192.0.2.1", "Firefox");
   assert.ok(marker.changed);
   marker.publish();
+  assert.equal(jar.get("sso_alert_browser").options.secure, false);
+  process.env.NODE_ENV = "production";
+  process.env.PORTAL_BACKGROUND_DISABLED = "false";
+  (await loginMarker(id, "192.0.2.1", "Firefox")).publish();
+  assert.equal(jar.get("sso_alert_browser").options.secure, true);
+  process.env.ADMIN_SECURITY_EMAIL_MODE = "preview";
+  await log("new_login");
+  assert.equal(await db.adminObavjestenje.count({ where: { status: "PREGLED", primalac_hash: null } }), 1);
+  process.env.ADMIN_SECURITY_EMAIL_MODE = "smtp";
+  assert.equal(await deliverOwnerAlert(db), false);
+  for (const [key, value] of Object.entries({
+    ADMIN_SECURITY_EMAIL: "invalid", SMTP_PORT: "0", SMTP_PASS: "", PLATFORM_ADMIN_ID: "", PORTAL_BACKGROUND_DISABLED: "true"
+  })) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    assert.equal(alertRecipient(), null);
+    process.env[key] = previous;
+  }
   assert.equal((await loginMarker(id, "192.0.2.1", "Firefox")).changed, false);
   assert.ok((await loginMarker(id, "192.0.2.2", "Firefox")).changed);
   assert.ok((await loginMarker(id, "192.0.2.1", "Safari")).changed);
@@ -107,6 +125,7 @@ async function check() {
   assert.equal(sent.length, 5);
   assert.equal(new Set(sent.map(mail => mail.messageId)).size, 5);
   assert.ok(sent.every(mail => mail.to === recipient && !JSON.stringify(mail).includes(secret)));
+  assert.ok(sent.every(mail => !/lokaln/i.test(mail.subject + mail.text)));
   assert.ok(sent.some(mail => mail.text.includes("Knjigovodstvo online")));
   assert.ok(sent.some(mail => mail.subject.includes("Kreiran je API ključ")));
   assert.ok(sent.some(mail => mail.subject.includes("Zamijenjen je API ključ")));
@@ -116,6 +135,6 @@ async function check() {
   assert.equal(ownerEmailPaused(), true);
   assert.equal(await deliverOwnerAlert(db), false);
   assert.equal(await count(), 1);
-  console.log("PASS local security mail, new browser/IP, threshold, API and server outcomes, privacy, retry, concurrency and SMTP auth pause. No network.");
+  console.log("PASS production-mode owner alerts, preview, browser/IP, threshold, API and server outcomes, privacy, retry, concurrency and SMTP auth pause. No network.");
 }
 check().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => db.$disconnect());

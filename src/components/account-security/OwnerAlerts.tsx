@@ -1,31 +1,35 @@
 import { rawPrisma } from "@/lib/prisma";
-import { alertRecipient, localAlertOwner } from "@/lib/security-alerts";
+import { alertRecipient, alertOwner } from "@/lib/security-alerts";
 import { alertFields, alertMessage } from "@/lib/security-alert-message";
 import { ownerEmailPaused } from "@/lib/security-alert-worker";
 import styles from "./security.module.css";
 
 const stateNames: Record<string, string> = {
-  PREGLED: "Lokalni pregled", CEKA: "Čeka slanje", SLANJE: "Slanje u toku",
+  PREGLED: "Samo pregled", CEKA: "Čeka slanje", SLANJE: "Slanje u toku",
   POSLATO: "SMTP prihvatio", GRESKA: "Slanje nije uspjelo"
 };
 
 export async function OwnerAlerts({ ownerId }: { ownerId: string }) {
-  if (localAlertOwner() !== ownerId) return null;
+  if (alertOwner() !== ownerId) return null;
   const recipient = alertRecipient();
+  const paused = !!recipient && ownerEmailPaused();
   const alerts = await rawPrisma.adminObavjestenje.findMany({
     where: { audit: { korisnik_id: ownerId, firma_id: null, agencija_id: null } },
-    select: { audit_id: true, status: true, audit: { select: alertFields } },
+    select: { audit_id: true, status: true, primalac_hash: true, audit: { select: alertFields } },
     orderBy: { created_at: "desc" }, take: 10
   });
   return <section className={styles.card}>
     <div className={styles.heading}>
       <h3>Bezbjednosna obavještenja</h3>
-      <span className={styles.inactive}>{recipient ? "Lokalni email" : "Samo pregled"}</span>
+      <span className={styles.inactive}>{paused ? "Slanje pauzirano" : recipient ? "Email" : "Samo pregled"}</span>
     </div>
     {recipient && <p>Primalac · {recipient.email}</p>}
-    {recipient && !ownerEmailPaused() && !alerts.some(item => item.status === "POSLATO") &&
+    {!recipient && <small>{process.env.ADMIN_SECURITY_EMAIL_MODE === "smtp"
+      ? "Slanje nije dostupno. Provjeri adresu primaoca, SMTP podešavanja i pozadinske poslove na serveru."
+      : "Obavještenja se bilježe ovdje. Slanje emailom nije uključeno."}</small>}
+    {recipient && !paused && !alerts.some(item => item.status === "POSLATO" && item.primalac_hash === recipient.hash) &&
       <small>SMTP još nije potvrdio prijem nijednog upozorenja prikazanog u ovoj listi.</small>}
-    {ownerEmailPaused() && <p className={styles.error} role="alert">
+    {paused && <p className={styles.error} role="alert">
       SMTP server je odbio prijavu. Poruke čekaju ispravku podešavanja i ponovno pokretanje servera.
     </p>}
     <p>Obavještenje se bilježi za novi preglednik ili promjenu IP adrese, tri neuspješne prijave u 15 minuta,

@@ -14,6 +14,7 @@ process.env.TOTP_ENCRYPTION_KEY = randomBytes(32).toString("hex");
 const db = new PrismaClient();
 const password = randomUUID();
 let secret = otp.generateSecret();
+let testEpoch;
 const name = randomUUID();
 const jar = new Map();
 const starts = [];
@@ -23,7 +24,8 @@ const load = sourceLoader({
   "@/lib/backup-control": { startBackupControl: async () => { starts.push("backup"); return "accepted"; } },
   "@/lib/deploy-control": { startDeployControl: async () => { starts.push("deploy"); return "accepted"; } },
   "@/lib/prisma": { prisma: db, rawPrisma: db },
-  otplib: { ...otp, generateSecret: () => secret },
+  otplib: { ...otp, generateSecret: () => secret,
+    verifySync: options => otp.verifySync(testEpoch ? { ...options, epoch: testEpoch } : options) },
   "next/cache": { revalidatePath() {} },
   "next/navigation": {
     redirect: path => { throw new Redirect(path); },
@@ -65,7 +67,7 @@ async function test() {
   const where = { korisnik_id: user.id };
   process.env.LOCAL_2FA_ADMIN_ID = user.id;
   assert.equal(await signIn(), "/?greska=prijava");
-  const { sealSecret, newRecoveryCodes } = load("src/lib/two-factor.ts");
+  const { sealSecret, newRecoveryCodes, canManageSecurity } = load("src/lib/two-factor.ts");
   const { codes, hashes } = newRecoveryCodes(user.id);
   await db.drugiFaktor.create({ data: { ...where, tajna_sifrovana: sealSecret(user.id, secret),
     aktivirano_at: new Date(), zadnji_korak: 0, rezervni_kodovi: hashes } });
@@ -85,16 +87,23 @@ async function test() {
   process.env.LOCAL_2FA_ADMIN_ID = randomUUID();
   assert.equal(await signIn(), "/?greska=prijava");
   process.env.LOCAL_2FA_ADMIN_ID = user.id;
+  assert.equal(canManageSecurity(user), true);
+  process.env.NODE_ENV = "production";
+  assert.equal(canManageSecurity(user), false);
+  process.env.PLATFORM_ADMIN_ID = user.id;
+  assert.equal(canManageSecurity(user), true);
+  assert.equal(canManageSecurity({ ...user, id: randomUUID() }), false);
+  assert.equal(canManageSecurity({ ...user, agencija_id: randomUUID() }), false);
   assert.equal(await signIn(), "/potvrda-prijave");
   const code = otp.generateSync({ secret });
   assert.equal(await confirm(code), "/admin");
   assert.equal(await db.pouzdaniUredjaj.count({ where }), 0);
   assert.equal((await getCurrentUser()).id, user.id);
-  delete process.env.LOCAL_2FA_ADMIN_ID;
+  delete process.env.PLATFORM_ADMIN_ID;
   assert.equal(await getCurrentUser(), null);
   await destination(logout());
   assert.equal(await signIn(), "/?greska=prijava");
-  process.env.LOCAL_2FA_ADMIN_ID = user.id;
+  process.env.PLATFORM_ADMIN_ID = user.id;
   assert.equal(await signIn(), "/potvrda-prijave");
   assert.equal(await getCurrentUser(), null);
   assert.equal(await confirm(code), "/potvrda-prijave?greska=kod");
@@ -109,7 +118,6 @@ async function test() {
   assert.equal((await getCurrentUser()).id, user.id);
   console.log("Expired challenge, no flag bypass, OTP replay, concurrent single-use recovery passed.");
 
-  process.env.LOCAL_2FA_ADMIN_ID = user.id;
   const { startBackup } = load("src/app/admin/sajt/backup/actions.ts");
   const { startDeploy } = load("src/app/admin/sajt/deploy/actions.ts");
   const request = admin_otp => form({ admin_otp, request_id: randomUUID(), site: "knjigovodstvoonline" });
@@ -163,6 +171,24 @@ async function test() {
   assert.equal(await signIn(), "/?greska=prijava");
   assert.equal(await destination(login(form({ korisnicko_ime: name, lozinka: next }))), "/potvrda-prijave");
   assert.equal(await confirm(replaced.codes[2]), "/admin/bezbjednost?oporavak=1");
+  for (const action of ["begin", "confirm", "cancel", "disable", "revoke"]) {
+    assert.ok((await manage(action, replaced.codes[3])).error);
+  }
+  const { createSession } = load("src/lib/session.ts");
+  for (const radnja of ["signout", "revokeAll"]) {
+    await createSession({ korisnikId: user.id, rola: "admin" }, db, "Other");
+    const other = await db.korisnickaSesija.findFirstOrThrow({ where: { ...where, opis: "Other" } });
+    const revoke = admin_otp => manageSecurity(form({ radnja, id: other.id, admin_otp }));
+    assert.ok((await revoke(replaced.codes[3])).error);
+    assert.equal(await db.korisnickaSesija.count({ where }), 2);
+    testEpoch = (testEpoch ?? Math.floor(Date.now() / 1000)) + 90;
+    const token = otp.generateSync({ secret, epoch: testEpoch });
+    assert.ok((await revoke(token)).message);
+    assert.equal(await db.korisnickaSesija.count({ where }), 1);
+    assert.equal((await getCurrentUser()).id, user.id);
+    assert.ok((await manageSecurity(form({ radnja: "revokeAll", admin_otp: token }))).error);
+  }
+  testEpoch = undefined;
   await destination(logout());
   const logs = JSON.stringify(await db.auditLog.findMany({ where }));
   for (const item of [secret, password, next, ...codes, ...replaced.codes]) assert.ok(!logs.includes(item));
@@ -176,6 +202,8 @@ async function test() {
   assert.ok(events.includes("2fa_recovery") && events.includes("password_changed"));
   assert.equal(events.filter(event => event.endsWith("_accepted")).length, 1);
   console.log("Code rotation, shared throttling, password change with second factor, owner alerts and audit privacy passed.");
+  process.env.NODE_ENV = "development";
+  delete process.env.PLATFORM_ADMIN_ID;
 }
 
 async function agencies() {
@@ -193,6 +221,9 @@ async function agencies() {
   const enroll = async user => {
     secret = otp.generateSecret();
     assert.equal(await enter(user), "/agencija");
+    process.env.NODE_ENV = "production";
+    await assert.rejects(manage("begin"), /NOT_FOUND/);
+    process.env.NODE_ENV = "development";
     assert.ok((await manage("begin")).qr);
     const { codes } = await manage("confirm", otp.generateSync({ secret }));
     assert.equal(codes.length, 10);
