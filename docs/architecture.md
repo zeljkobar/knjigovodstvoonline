@@ -588,10 +588,25 @@ Izolovana izgradnja provjerava Git stablo i odobrenje, generiše Prisma klijent
 i gradi aplikaciju bez pristupa produkcijskoj bazi. Servis ponovo provjerava
 potpis, sadržaj svih migracija i odnos sa aktivnom verzijom. Nepotpuna migracija,
 odstupanje kontrolne sume, uklanjanje ili umetanje ranije migracije prekida posao.
-Prva verzija podržava dodavanje kolona ograničenog skupa tipova uz literalne
+Servis podržava dodavanje kolona ograničenog skupa tipova uz literalne
 podrazumijevane vrijednosti i jednostavne CHECK uslove na novim kolonama.
-Ostali SQL, uključujući brisanje, preimenovanje, prenos podataka, izmjene
-prava, nove tabele i proizvoljne izraze, zahtijeva odvojenu pripremu.
+
+Lokalna dopuna [servisa za bazu](../scripts/ops/panel/portal_database.py)
+ima jedan izuzetak za podatke. Migracije `20261227124000_payroll_brackets_and_surtax`
+i `20261227125500_payroll_missing_surtax_accounts` moraju biti uzastopne,
+odmah iza `20261226093000_sep_ponavljanje`. Primjenjuju se obje zajedno.
+Ako SEP još čeka, ulazi u istu transakciju. Druge istovremene promjene nijesu
+dozvoljene. Servis nezavisno od potpisa provjerava nazive i SHA-256 izvornih
+bajtova iz Gita pri planiranju i ponovo pri svakoj primjeni. Samo za ovaj par
+kvalifikuje reference na dvije javne tabele i uklanja unutrašnji transakcijski
+omotač prve migracije. Za ostale migracije i dalje odbija izmjene podataka.
+
+Pod zaključavanjem provjerava tip i vlasništvo tabela, okidače, pravila,
+porezne razrede i veze šifara sa opštinama. Poslije izmjena traži očekivane
+razrede i popunjene račune za svih 15 ciljanih opština. Dvosmislene evidencije,
+nepotpun rezultat ili greška prekidaju transakciju prije potvrde. Izuzetak
+zahtijeva zasebnu instalaciju pregledanog servisa. Aplikacija ne instalira
+servis i ne šalje SQL.
 
 Nakon provjere svježe kopije na OneDrive-u za probu se koristi dodatni privremeni
 pg_dump sa istog servera. [Obnova](https://www.postgresql.org/docs/16/app-pgrestore.html)
@@ -602,7 +617,7 @@ fajlova. DDL i Prisma istorija se potvrđuju jednom PostgreSQL transakcijom pod
 ulogom vlasnika baze. Aplikacijska uloga ostaje ograničena. Potom slijede zamjena
 aplikacije i generisanog klijenta i provjera zdravlja. Neuspjeh pri primjeni
 migracije ne ostavlja djelimične izmjene. Ako poslije uspješnog upisa zakaže
-nova aplikacija, vraćaju se prethodni kod i klijent. Dodatne kolone ostaju
+nova aplikacija, vraćaju se prethodni kod i klijent. Potvrđene promjene kolona i šifarnika ostaju
 sačuvane. Ponovni pokušaj provjerava evidenciju i preskače već primijenjen SQL.
 Prekinutu zamjenu sa oznakom pending mora pregledati operator. Prije uklanjanja
 oznake provjeriti aplikaciju, klijent, bazu i sačuvanu prethodnu verziju.

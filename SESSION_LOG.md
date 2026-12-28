@@ -1,5 +1,8 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-28 — Provjera objave plata i prireza
+U izolovanom PostgreSQL 17 klasteru iz migracija su napravljene dvije početne baze, do 164 i do 165. Provjereni su obnova, proba i primjena do 167, podudaranje sa direktnom primjenom originalnih migracija, očuvanje ručno upisanog računa i poništavanje izmjena pri grešci. Prošla su 23 testa panela i 94 testa administracije, pristupa i plata, provjera tipova, ciljani ESLint i provjera pokrivenosti brisanja firme. Potpis je testiran privremenim ključem. Bez pristupa produkciji, instalacije i objave.
+
 ### 2026-12-28 — Završna provjera agencije i F9
 Usklađeni prozori, pretrage, virmani i aktivne stavke menija. Ispravljen prolazak F9 do KUF obrasca dok se dodaje partner. U Chromiumu na 390, 940 i 1430 px provjereni su prozori, vraćanje fokusa, tastatura i kartice virmana. Posebno su provjereni Enter, Shift+Enter i F8–F10 u virmanima. Korišćeni su probni podaci i presretnuto slanje. Prošlo je 120 testova, provjera tipova i ciljani ESLint.
 

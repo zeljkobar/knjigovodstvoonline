@@ -1,5 +1,10 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Objava plata i prireza (28.12.2026.)
+- [x] Lokalno ograničiti izuzetak za izmjene podataka na migracije 166 i 167. Provjeriti potpis, probu, očuvanje ručnih unosa i poništavanje cijele transakcije.
+- [ ] Poslije odobrenja nadograditi zaštićeni servis izvan aplikacije. Za pregledani vrh grane main pribaviti novi potpis vlasnika. Provjeriti verziju i migracije na kopiji bez pokretanja produkcijskog deploya.
+- [ ] Vlasnik pokreće Deploy za Knjigovodstvo online uz 2FA. Provjeriti aktivni commit i istoriju zaključno sa migracijom 167.
+
 ### Završna provjera izgleda agencije (28.12.2026.)
 - [x] Uskladiti brzi unos, kartice i spiskove virmana, označavanje aktivnog menija te ostale prozore i pretrage. Provjeriti da F9 iz otvorenog prozora ne šalje KUF i da prečice rade nakon zatvaranja.
 
@@ -53,12 +58,12 @@
 
 ### Potpisana objava (26.12.2026.)
 - [x] Instaliran serverski dio za potpisane objave i obavljena proba verzije 14476bd sa migracijom 165 na kopiji.
-- [ ] Vlasnik bira Knjigovodstvo online i pokreće Deploy uz 2FA. Prije objave provjeriti da je 14476bd i dalje na vrhu main. Potvrditi novu verziju i migraciju 165 poslije objave.
+- Potpis za 14476bd važi samo za tu reviziju. Zajednička objava sa platama ima zaseban plan iznad.
 - [ ] Naredna izmjena zaštićenih fajlova zahtijeva zaseban pregled i potpis nove revizije. Izvori servisa i dopune poruka u panelu čekaju zasebnu potvrdu za commit.
 
 ### SEP (26.12.2026.)
 - [x] Lokalno provjereni termini, oporavak poslije grešaka, evidencija pokušaja, upozorenja i prenos OFFICE računa u KIF na sintetičkim podacima.
-- [ ] Prije objave provjeriti adresu izabranog administratora i da li firma knjiži OFFICE račune kroz KIF. Panel će primijeniti migraciju 165 i postaviti regenerisani klijent. Provjeriti prvi stvarni noćni ciklus i isporuku upozorenja.
+- [ ] Prije objave provjeriti adresu izabranog administratora i da li firma knjiži OFFICE račune kroz KIF. Panel primjenjuje migraciju 165 ako još čeka i postavlja regenerisani klijent. Provjeriti prvi stvarni noćni ciklus i isporuku upozorenja.
 
 ### Bezbjednost pristupa (23.12.2026.)
 

@@ -77,7 +77,7 @@ export function DeployDashboard({ initial, requestId }: { initial: DeploySnapsho
       {failed ? <p className={styles.error}>{status?.error === "backup_failed" ? "Rezervna kopija nije potvrđena. Aplikacija ostaje na prethodnoj verziji." : "Objava nije uspjela. Provjerite prikazani korak prije sljedećeg pokušaja."}</p> : null}
       {failed && portal && status?.phase === "schema" && <p>Provjerite odobrenje za tačan commit i istoriju migracija. Obrada je zaustavljena prije izmjena baze.</p>}
       {failed && portal && status?.phase === "dependencies" && <p>Proba na kopiji nije završena. Produkcijska baza nije mijenjana.</p>}
-      {failed && portal && status?.phase === "rollback" && <p>Prethodna aplikacija je vraćena. Uspješno dodate kolone ostaju u bazi sa sačuvanim podacima.</p>}
+      {failed && portal && status?.phase === "rollback" && <p>Prethodna verzija aplikacije je vraćena. Uspješno primijenjene migracije ostaju u bazi, uključujući izmjene šifarnika.</p>}
       {status?.backup ? <div>
         <p><strong>Lokalni backup:</strong> {status.backup.local === "not_required" ? "Ovaj sajt nema bazu podataka." :
           status.backup.retained ? `Provjeren — ${status.backup.database}, ${backupDate(status.backup.createdAt)}.` : "Kopija je uklonjena po isteku perioda čuvanja."}</p>
@@ -101,7 +101,7 @@ export function DeployDashboard({ initial, requestId }: { initial: DeploySnapsho
         <li>Provjerava granu main i lokalna prilagođavanja. Ako je revizija već aktivna, aplikacija nastavlja rad bez restarta.</li>
         <li>Priprema novu verziju odvojeno od aktivnih fajlova. Sukob sa zaštićenim izmjenama ili neodobrena migracija zaustavlja objavu.</li>
         {selectedSite !== "royalservices" && <li>Prije zamjene provjerava novu šifrovanu kopiju na OneDrive-u. Ako provjera zakaže, objava staje.</li>}
-        {portal && <li>Za promjene baze provjerava potpis verzije i isprobava odobrene migracije na kopiji. Tek poslije uspješne probe primjenjuje ih u jednoj transakciji. Brisanje i preimenovanje kolona zahtijevaju poseban pregled.</li>}
+        {portal && <li>Za promjene baze provjerava potpis verzije i isprobava odobrene migracije na kopiji. Tek poslije uspješne probe primjenjuje ih u jednoj transakciji. Za izmjene šifarnika plata i prireza servis dodatno provjerava tačan sadržaj obje migracije i stanje podataka.</li>}
         <li>Provjerava dostupnost poslije zamjene. Ako provjera ne uspije, pokreće povratak prethodne verzije.</li>
       </ol>
       <p>Redovni backup u 03:00 ostaje uključen.</p>

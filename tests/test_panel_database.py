@@ -12,12 +12,15 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts/ops/panel'))
 from portal_approval import SCHEMA, NAMESPACE, verify, message, blob, base64, tag, fetch_approval, git
-from portal_database import additions, Database, DB, OWNER, APP, Blocked, plan
+from portal_database import additions, Database, DB, OWNER, APP, Blocked, plan, statements
 
 SEP = '20261226093000_sep_ponavljanje'
 SQL = (ROOT/'prisma/migrations'/SEP/'migration.sql').read_bytes()
 START = '20261223210000_izolacija_firmi'
 OLD = b'SELECT 1;'
+TAX = '20261227124000_payroll_brackets_and_surtax'
+SURTAX = '20261227125500_payroll_missing_surtax_accounts'
+PAYROLL = {name: (ROOT/'prisma/migrations'/name/'migration.sql').read_bytes() for name in (TAX, SURTAX)}
 
 
 class Approval(unittest.TestCase):
@@ -34,6 +37,8 @@ class Approval(unittest.TestCase):
             files = {SCHEMA:b'model', 'prisma/migrations/'+START+'/migration.sql':OLD}
             baseline = {k:blob(v) for k,v in files.items()}
             files['prisma/migrations/'+SEP+'/migration.sql'] = SQL
+            for name, raw in PAYROLL.items():
+                files['prisma/migrations/'+name+'/migration.sql'] = raw
             tree = {k:blob(v) for k,v in files.items()}
             for k,v in files.items():
                 (p/k).parent.mkdir(parents=True,exist_ok=True)
@@ -46,7 +51,10 @@ class Approval(unittest.TestCase):
                 verify(data,rev,baseline,signers)
             sig = sp.run(['ssh-keygen','-Y','sign','-n',NAMESPACE,'-f',str(key)],input=message(data),check=True,capture_output=True).stdout
             data['signature'] = sig.decode()
-            self.assertEqual(verify(data,rev,baseline,signers)[SEP],SQL)
+            authorized = verify(data,rev,baseline,signers)
+            self.assertEqual(authorized[SEP], SQL)
+            _, steps = plan([(START, hashlib.sha256(OLD).hexdigest())], authorized)
+            self.assertEqual([name for name, _ in steps], [SEP, TAX, SURTAX])
             git(p,'tag','--no-sign','-a',tag(rev),rev,'--cleanup=verbatim','-F','-',data=sig)
             clone = p/'remote'
             git(p,'init','--bare',str(clone))
@@ -64,6 +72,33 @@ class Approval(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(data,rev,baseline,signers)
 
+    def test_payroll_policy(self):
+        old = [(SEP, hashlib.sha256(SQL).hexdigest())]
+        files = {SEP: SQL, **PAYROLL}
+        expected, steps = plan(old, files)
+        self.assertEqual([n for n, _ in steps], [TAX, SURTAX])
+        self.assertEqual(plan(expected, files)[1], [])
+        for name in PAYROLL:
+            with self.subTest(name=name):
+                with self.assertRaises(Blocked):
+                    additions(files[name].decode())
+                with self.assertRaises(Blocked):
+                    plan(old, {**files, name: files[name]+b'\n'})
+                with self.assertRaises(Blocked):
+                    plan(old, {**files, name: b'ALTER TABLE a ADD COLUMN b TEXT;'})
+                with self.assertRaises(Blocked):
+                    plan(old, {k:v for k,v in files.items() if k!=name})
+                with self.assertRaises(Blocked):
+                    plan(old, {**files, '20261227130000_copy': files[name]})
+        with self.assertRaises(Blocked):
+            plan(old, {**files, '20261227130000_extra': b'ALTER TABLE a ADD COLUMN b TEXT;'})
+        with self.assertRaises(Blocked):
+            plan(expected[:-1], files)
+        with self.assertRaises(Blocked):
+            statements(expected, list(reversed(steps)))
+        with self.assertRaises(Blocked):
+            statements(expected, [steps[0], (SURTAX, PAYROLL[SURTAX]+b'\nSELECT 1;')])
+
     def test_incompatible(self):
         for sql in ['DROP TABLE x;', 'ALTER TABLE x DROP COLUMN a;', 'ALTER TABLE x ADD COLUMN a TEXT NOT NULL;',
                     'ALTER TABLE x ADD COLUMN y TEXT; COMMIT; DELETE FROM z;', 'ALTER TABLE korisnici ADD COLUMN z TEXT;',
@@ -77,47 +112,133 @@ class Approval(unittest.TestCase):
 
 @unittest.skipUnless(os.getenv('SUMMA_TEST_PG')=='1','Dedicated initdb cluster required')
 class TestDatabase(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(dir='/tmp')
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        self.db = db = Database()
+        db.bin = Path(shutil.which('initdb')).parent
+        db.options = dict(cwd=root,env={'PATH':os.environ['PATH'],'PGHOST':str(root),'PGPORT':'55492','PGUSER':'postgres','LANG':'C'})
+        db.run('initdb','-U','postgres','-D','data','--no-locale','-E','UTF8','-A','trust')
+        db.run('pg_ctl','-D','data','-l','log','-o',f"-h '' -k {root} -p 55492",'-w','start')
+        self.addCleanup(db.run,'pg_ctl','-D','data','-m','immediate','-w','stop')
+        db.query('postgres',f'CREATE ROLE {OWNER} NOLOGIN; CREATE ROLE {APP} LOGIN NOINHERIT;')
+        db.query('postgres',f'CREATE DATABASE {DB} OWNER {OWNER}')
+
     def test_trial(self):
-        with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
-            root = Path(tmp).resolve()
-            db = Database()
-            db.bin = Path(shutil.which('initdb')).parent
-            db.options = dict(cwd=root,env={'PATH':os.environ['PATH'],'PGHOST':str(root),'PGPORT':'55492','PGUSER':'postgres','LANG':'C'})
-            db.run('initdb','-U','postgres','-D','data','--no-locale','-E','UTF8','-A','trust')
-            db.run('pg_ctl','-D','data','-l','log','-o',f"-h '' -k {root} -p 55492",'-w','start')
-            try:
-                db.query('postgres',f'CREATE ROLE {OWNER} NOLOGIN; CREATE ROLE {APP} LOGIN NOINHERIT;')
-                db.query('postgres',f'CREATE DATABASE {DB} OWNER {OWNER}')
-                db.query(DB,f"""SET ROLE {OWNER};
-                CREATE EXTENSION pg_trgm;
-                CREATE TABLE _prisma_migrations(id text PRIMARY KEY, migration_name text, checksum text,
-                  started_at timestamptz, finished_at timestamptz, rolled_back_at timestamptz, applied_steps_count int);
-                INSERT INTO _prisma_migrations VALUES ('1','{START}','{hashlib.sha256(OLD).hexdigest()}',now(),now(),null,1);
-                CREATE TABLE korisnici(id int); CREATE TABLE audit_log(id int);
-                CREATE TABLE sep_automatika_podesavanja(id int);
-                CREATE TABLE sep_automatika_obrade(id int,status text);
-                GRANT SELECT,UPDATE ON sep_automatika_obrade TO {APP};
-                INSERT INTO sep_automatika_obrade VALUES(1,'DONE');""")
-                first = db.history(DB)
-                change = {START:OLD,SEP:SQL}
-                expected, steps = plan(first,change)
-                bad = plan(first,{**change,'20261227000000_bad':b'ALTER TABLE missing_table ADD COLUMN newcol TEXT;'})
-                with self.assertRaises(Blocked):
-                    db.rehearse(*bad)
-                self.assertEqual(first,db.history(DB))
-                self.assertEqual(db.query('postgres',"SELECT count(*) FROM pg_database WHERE datname LIKE 'summa_trial_%'"),'0')
-                db.rehearse(expected,steps)
-                self.assertEqual(first,db.history(DB))
-                with self.assertRaises(Blocked):
-                    db.apply(DB,*bad)
-                self.assertEqual(first,db.history(DB))
-                db.apply(DB,expected,steps)
-                self.assertEqual(db.query(DB,'SELECT id,status,rucno FROM sep_automatika_obrade'),'1|DONE|f')
-                self.assertEqual(plan(db.history(DB),change)[1],[])
-                with self.assertRaises(Blocked):
-                    db.apply(DB,expected,steps)
-            finally:
-                db.run('pg_ctl','-D','data','-m','immediate','-w','stop')
+        db = self.db
+        db.query(DB,f"""SET ROLE {OWNER};
+        CREATE EXTENSION pg_trgm;
+        CREATE TABLE _prisma_migrations(id text PRIMARY KEY, migration_name text, checksum text,
+          started_at timestamptz, finished_at timestamptz, rolled_back_at timestamptz, applied_steps_count int);
+        INSERT INTO _prisma_migrations VALUES ('1','{START}','{hashlib.sha256(OLD).hexdigest()}',now(),now(),null,1);
+        CREATE TABLE korisnici(id int); CREATE TABLE audit_log(id int);
+        CREATE TABLE sep_automatika_podesavanja(id int);
+        CREATE TABLE sep_automatika_obrade(id int,status text);
+        GRANT SELECT,UPDATE ON sep_automatika_obrade TO {APP};
+        INSERT INTO sep_automatika_obrade VALUES(1,'DONE');""")
+        first = db.history(DB)
+        change = {START:OLD,SEP:SQL}
+        expected, steps = plan(first,change)
+        bad = plan(first,{**change,'20261227000000_bad':b'ALTER TABLE missing_table ADD COLUMN newcol TEXT;'})
+        with self.assertRaises(Blocked):
+            db.rehearse(*bad)
+        self.assertEqual(first,db.history(DB))
+        self.assertEqual(db.query('postgres',"SELECT count(*) FROM pg_database WHERE datname LIKE 'summa_trial_%'"),'0')
+        db.rehearse(expected,steps)
+        self.assertEqual(first,db.history(DB))
+        with self.assertRaises(Blocked):
+            db.apply(DB,*bad)
+        self.assertEqual(first,db.history(DB))
+        db.apply(DB,expected,steps)
+        self.assertEqual(db.query(DB,'SELECT id,status,rucno FROM sep_automatika_obrade'),'1|DONE|f')
+        self.assertEqual(plan(db.history(DB),change)[1],[])
+        with self.assertRaises(Blocked):
+            db.apply(DB,expected,steps)
+
+
+    def test_payroll(self):
+        self.check_payroll(SEP)
+
+    def test_payroll_including_pending_sep(self):
+        self.check_payroll(START)
+
+    def check_payroll(self, baseline):
+        # Build the real pre-release schema and reference data in the disposable
+        # cluster. No application connection string or production dump is used.
+        db = self.db
+        files = {f.parent.name:f.read_bytes() for f in sorted((ROOT/'prisma/migrations').glob('*/migration.sql'))
+                 if f.parent.name <= SURTAX}
+        db.query(DB, f"""SET ROLE {OWNER};
+            CREATE TABLE _prisma_migrations(id text PRIMARY KEY, migration_name text, checksum text,
+              started_at timestamptz, finished_at timestamptz, rolled_back_at timestamptz, applied_steps_count int)""")
+        with tempfile.TemporaryFile() as seed:
+            seed.write(f'SET client_min_messages=warning; SET ROLE {OWNER};\n'.encode())
+            for name, raw in files.items():
+                if name <= baseline:
+                    seed.write(raw+b'\n')
+                    seed.write(f"""INSERT INTO _prisma_migrations(id,migration_name,checksum,finished_at)
+                        VALUES ('{name}','{name}','{hashlib.sha256(raw).hexdigest()}',now());\n""".encode())
+            seed.seek(0)
+            sp.run([str(db.bin/'psql'),'-Xqw','-v','ON_ERROR_STOP=1','-d',DB],
+                   stdin=seed,stdout=sp.DEVNULL,check=True,**db.options)
+        db.query(DB, f"""SET ROLE {OWNER};
+            GRANT SELECT,UPDATE ON sep_automatika_obrade TO {APP};
+            UPDATE plate_prirez_stope SET prirez_ziro_racun='custom' WHERE djp_sifra='418'""")
+        first = db.history(DB)
+        expected, steps = plan(first, files)
+
+        def records(database):
+            return db.query(database, """SELECT to_jsonb(p)-'id'-'created_at'-'updated_at'
+                FROM plate_porez_razredi p ORDER BY sifra,valid_from,bruto_od;
+                SELECT to_jsonb(p)-'id'-'created_at'-'updated_at'
+                FROM plate_prirez_stope p ORDER BY opstina,valid_from""")
+
+        before = records(DB)
+        db.query('postgres',f'CREATE DATABASE reference_copy TEMPLATE {DB}')
+        for name, raw in files.items():
+            if name > baseline:
+                db.query('reference_copy', raw.decode())
+        reference = records('reference_copy')
+        self.assertNotEqual(reference, before)
+
+        db.query(DB, "UPDATE plate_porez_razredi SET stopa=0.08 WHERE bruto_od=70000 AND valid_from='2027-01-01'")
+        with self.assertRaises(Blocked):
+            db.rehearse(expected, steps)
+        db.query(DB, "UPDATE plate_porez_razredi SET stopa=0.09 WHERE bruto_od=70000 AND valid_from='2027-01-01'")
+        db.rehearse(expected, steps)
+        self.assertEqual(db.history(DB), first)
+        self.assertEqual(records(DB), before)
+        self.assertEqual(db.query('postgres',"SELECT count(*) FROM pg_database WHERE datname LIKE 'summa_trial_%'"),'0')
+
+        # Simulate drift after rehearsal and a failure of the second migration.
+        db.query(DB, "UPDATE plate_prirez_stope SET opstina='OTHER' WHERE djp_sifra='310'")
+        with self.assertRaises(Blocked):
+            db.apply(DB, expected, steps)
+        db.query(DB, """UPDATE plate_prirez_stope SET opstina='CETINJE' WHERE djp_sifra='310';
+            ALTER TABLE plate_prirez_stope ADD CONSTRAINT simulate_failure
+            CHECK (djp_sifra<>'310' OR prirez_ziro_racun IS NULL)""")
+        with self.assertRaises(Blocked):
+            db.apply(DB, expected, steps)
+        self.assertEqual(db.history(DB), first)
+        self.assertEqual(records(DB), before)
+        db.query(DB, 'ALTER TABLE plate_prirez_stope DROP CONSTRAINT simulate_failure')
+        # An inactive bracket could suppress the INSERT without a SQL error.
+        # Postconditions must reject that partial result and undo the transaction.
+        db.query(DB, """INSERT INTO plate_porez_razredi
+            (sifra,naziv,bruto_od,stopa,valid_from,aktivan,updated_at)
+            VALUES ('REGULAR_SALARY','inactive',1200000,0.15,'2027-01-01',false,now())""")
+        with self.assertRaises(Blocked):
+            db.apply(DB, expected, steps)
+        self.assertEqual(db.history(DB), first)
+        db.query(DB, "DELETE FROM plate_porez_razredi WHERE naziv='inactive'")
+        self.assertEqual(records(DB), before)
+        db.apply(DB, expected, steps)
+        self.assertEqual(records(DB), reference)
+        self.assertEqual(db.query(DB, "SELECT count(rucno) FROM sep_automatika_obrade"), '0')
+        self.assertEqual(db.query(DB,"SELECT prirez_ziro_racun FROM plate_prirez_stope WHERE djp_sifra='418'"),'custom')
+        self.assertEqual(db.history(DB), expected)
+        self.assertEqual(plan(expected, files)[1], [])
 
 
 class Pipeline(unittest.TestCase):

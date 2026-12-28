@@ -1,5 +1,9 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-28 — Lokalna podrška za potpisanu objavu plata i prireza
+- Servis lokalno prihvata migracije 166 i 167 samo zajedno, po tačnom redosljedu i SHA-256 sadržaju, uz prethodnu SEP migraciju 165 ako još čeka. Na kopiji i pri primjeni provjerava šifarnike i izvršava sve izmjene sa istorijom u jednoj transakciji.
+- Provjereni su prelazi sa 164 i 165 migracija na 167. Izvorne migracije su nepromijenjene. Nova verzija servisa još nije instalirana na server, a za novu reviziju treba zaseban potpis.
+
 ### 2026-12-28 — Prozori agencije, virmani i navigacija
 - Brzi unos partnera, artikla i usluge, otvorene stavke i potvrde radnji koriste zajednički prozor. Usklađeni su i izbor firme, potvrda poslovne godine, teme, pretraga partnera i konta te potvrda brisanja u KUF-u.
 - U brzom unosu Enter vodi kroz polja do dugmeta za čuvanje, a Esc zatvara prozor. Dok je prozor otvoren F9 ne šalje KUF i ne knjiži nalog u pozadini. Isto važi za učitavanje PDV-a na F8 i prečice naloga.

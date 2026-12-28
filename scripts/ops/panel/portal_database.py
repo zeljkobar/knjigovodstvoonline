@@ -56,12 +56,92 @@ def additions(text):
     return "\n".join(out)
 
 
+# Installed with the service, independently of the signed release. Hash the
+# original Git bytes (including comments and line endings) before any rewriting.
+SEP = ("20261226093000_sep_ponavljanje",
+       "b0d336fb969574702168023fd650e85e533c0adeff118f2dc2ecf4a2f9153763")
+BRACKETS = ("20261227124000_payroll_brackets_and_surtax",
+            "ad0a5f7a42204a4ae587d6fd11f8d57aa6543a2dd9a613fd8955c8f6ebf53ac8")
+ACCOUNTS = ("20261227125500_payroll_missing_surtax_accounts",
+            "e978c7e42e03e33648d3c73a535a5e74cd8f8832768275fed4df2b7938cf15c9")
+
+
+def payroll_guard(after):
+    # Lock before checking the starting state, on both the restored copy and
+    # the live transaction. These are ordinary, global reference tables.
+    brackets = ('[[0,70000,0],[70000,1200000,0.09],[1200000,null,0.15]]' if after
+                else '[[0,70000,0],[70000,null,0.09]]')
+    # The four new municipalities may already have been configured manually.
+    missing = ("count(p.id)=0 OR bool_or(nullif(btrim(p.prirez_ziro_racun),'') IS NULL)"
+               if after else "count(p.id)=0 AND m.kod NOT IN ('655','647','337','345')")
+    lock = "" if after else ("LOCK TABLE public.plate_porez_razredi, public.plate_prirez_stope "
+                             "IN SHARE ROW EXCLUSIVE MODE;")
+    return f"""
+        {lock}
+        DO $guard$ BEGIN
+          IF (SELECT count(*) FROM pg_class c
+              WHERE c.oid IN ('public.plate_porez_razredi'::regclass,'public.plate_prirez_stope'::regclass)
+              AND relkind='r' AND relowner='{OWNER}'::regrole AND NOT relrowsecurity AND NOT relhasrules
+              AND NOT EXISTS (SELECT FROM pg_inherits WHERE inhparent=c.oid OR inhrelid=c.oid)
+              AND NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid=c.oid AND NOT tgisinternal)) <> 2
+          THEN RAISE EXCEPTION 'unexpected payroll tables'; END IF;
+          IF (SELECT jsonb_agg(jsonb_build_array(bruto_od,bruto_do,stopa) ORDER BY bruto_od)
+              FROM public.plate_porez_razredi WHERE sifra='REGULAR_SALARY' AND aktivan
+                AND valid_from <= DATE '2027-01-01' AND (valid_to IS NULL OR valid_to >= DATE '2027-01-01'))
+                IS DISTINCT FROM '{brackets}'::jsonb
+          OR EXISTS (SELECT FROM public.plate_porez_razredi WHERE sifra='REGULAR_SALARY' AND aktivan
+              AND valid_from=DATE '2027-01-01' AND valid_to IS NOT NULL)
+          THEN RAISE EXCEPTION 'unexpected salary brackets'; END IF;
+          IF EXISTS (
+            SELECT FROM (VALUES ('310','CETINJE'),('418','ŠAVNIK'),('426','PLUŽINE'),
+              ('515','ŽABLJAK'),('612','PLAV'),('620','ROŽAJE'),('639','ANDRIJEVICA'),
+              ('710','MOJKOVAC'),('728','KOLAŠIN'),('914','TIVAT'),('922','KOTOR'),
+              ('655','GUSINJE'),('647','PETNJICA'),('337','TUZI'),('345','ZETA')) AS m(kod,naziv)
+            LEFT JOIN public.plate_prirez_stope p ON (p.djp_sifra=m.kod OR upper(p.opstina)=m.naziv)
+              AND p.aktivan AND (p.valid_to IS NULL OR p.valid_to >= DATE '2026-01-01')
+              AND p.valid_from <= DATE '2027-01-01'
+            GROUP BY m.kod,m.naziv
+            HAVING count(p.id)>1 OR bool_or(p.id IS NOT NULL AND
+              (p.djp_sifra IS DISTINCT FROM m.kod OR upper(p.opstina) IS DISTINCT FROM m.naziv))
+              OR ({missing})
+          ) THEN RAISE EXCEPTION 'unexpected surtax records'; END IF;
+        END $guard$;"""
+
+
+def statements(expected, changes):
+    require(len(changes) < len(expected))
+    require(all(re.fullmatch(r"[0-9]{14}_[a-z0-9_]{1,140}", n) and
+                re.fullmatch("[a-f0-9]{64}", h) for n, h in expected))
+    if not changes:
+        return []
+    pending = [(name, hashlib.sha256(raw).hexdigest()) for name, raw in changes]
+    require(pending == expected[-len(changes):])
+    if any(n in (BRACKETS[0], ACCOUNTS[0]) for n, _ in pending):
+        # No partial rollout, reordering or extra changes in this release.
+        require(expected[-3:] == [SEP, BRACKETS, ACCOUNTS])
+        require(pending in ([BRACKETS, ACCOUNTS], [SEP, BRACKETS, ACCOUNTS]))
+    result = []
+    for (name, checksum), (_, raw) in zip(pending, changes):
+        text = raw.decode("utf-8")
+        if (name, checksum) in (BRACKETS, ACCOUNTS):
+            # Only these two byte-identical files reach this branch. Keep
+            # search_path restricted and let apply() own the sole transaction.
+            text = re.sub(r"\bplate_(porez_razredi|prirez_stope)\b", r"public.\g<0>", text)
+            if name == BRACKETS[0]:
+                text = payroll_guard(False) + "\n" + text.split("BEGIN;", 1)[1].rsplit("COMMIT;", 1)[0]
+            else:
+                text += payroll_guard(True)
+        else:
+            text = additions(text)
+        result.append((name, checksum, text))
+    return result
+
+
 def plan(history, sql):
     expected = [(name, hashlib.sha256(raw).hexdigest()) for name, raw in sorted(sql.items())]
     require(history and len(history) <= len(expected) and history == expected[:len(history)])
-    pending = expected[len(history):]
-    changes = [(name, checksum, additions(sql[name].decode("utf-8"))) for name, checksum in pending]
-    require(all(re.fullmatch(r"[0-9]{14}_[a-z0-9_]{1,140}", name) for name, _ in expected))
+    changes = [(name, sql[name]) for name, _ in expected[len(history):]]
+    statements(expected, changes)
     return expected, changes
 
 
@@ -108,12 +188,12 @@ class Database:
 
     def apply(self, db, expected, changes):
         require(changes)
+        steps = statements(expected, changes)
         self.roles(db)
         before = expected[:-len(changes)]
         require(self.history(db) == before)
         # One server-side transaction, including the history. No client meta-commands.
         summary = ",".join(n+":"+h for n,h in before)
-        require(all(re.fullmatch("[a-f0-9]{64}", h) for _,h in expected))
         parts = [f"""BEGIN;
           SET LOCAL ROLE {OWNER};
           SET LOCAL search_path=pg_catalog;
@@ -125,7 +205,7 @@ class Database:
               FROM public._prisma_migrations) IS DISTINCT FROM '{summary}'
               OR EXISTS (SELECT FROM public._prisma_migrations WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)
               THEN RAISE EXCEPTION 'history changed'; END IF; END $$;"""]
-        for name, checksum, sql in changes:
+        for name, checksum, sql in steps:
             parts.extend([sql, f"""INSERT INTO public._prisma_migrations
                 (id,checksum,migration_name,started_at,finished_at,applied_steps_count)
                 VALUES ('{uuid.uuid4()}','{checksum}','{name}',transaction_timestamp(),clock_timestamp(),1);"""])
