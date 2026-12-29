@@ -13,6 +13,12 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
  const company=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Manual bank company'}}),other=await tx.firma.create({data:{agencija_id:foreignAgency.id,naziv:'Foreign manual company'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:company.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+ const pkg=await tx.pretplataPaket.create({data:{created_by:admin.id,sifra:randomUUID(),naziv:'Test',mjesecna_cijena:'29',godisnja_cijena:'290'}});
+ await tx.agencijaPretplata.create({data:{
+  agencija_id:agency.id,paket:pkg.naziv,paket_id:pkg.id,created_by:admin.id,vrsta:'REDOVNA',period:'MJESECNI',
+  redovna_cijena:'29',ugovorena_cijena:'29',pocinje_at:new Date(Date.now()-864000000),
+  istice_at:new Date(Date.now()+1728000000),cijene_sa_pdv:false,status:'AKTIVNA'
+ }});
  const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
  await tx.korisnikFirma.create({data:{korisnik_id:worker.id,firma_id:company.id}});
  const partner=await tx.komitent.create({data:{agencija_id:agency.id,scope:'AGENCY',naziv:'Supplier manual',pib:'12345678'}});
@@ -26,7 +32,7 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
   {line_number:1,posting_date:date('2026-06-20'),description:'Misparsed commission',direction:'INFLOW',inflow_amount:'.36',outflow_amount:'12.8',partner_id:partner.id,credit_account_id:accounts['4330'].id,posting_status:'READY'},
   {line_number:2,posting_date:date('2026-06-20'),description:'Expense',direction:'OUTFLOW',outflow_amount:'113.6',debit_account_id:accounts['5530'].id,posting_status:'READY'}]}}});
  const actor={userId:admin.id,agencyId:agency.id,companyId:company.id,yearId:year.id};let user=admin,failAudit=false;
- const base={'@/lib/prisma':{prisma:transactionProxy(tx)},'@/lib/auth':{requireAnyRole:async()=>user,isDirectFiscalTenantUser:()=>false},'@/lib/work-context':{readWorkContext:async()=>({firmaId:company.id,poslovnaGodinaId:year.id})},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url)},useRouter:()=>({replace(){},refresh(){}})},'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)}};
+ const base={'@/lib/prisma':{prisma:transactionProxy(tx)},'@/lib/auth':{getCurrentUser:async()=>user,requireAnyRole:async()=>user,isDirectFiscalTenantUser:()=>false},'@/lib/work-context':{readWorkContext:async()=>({firmaId:company.id,poslovnaGodinaId:year.id})},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url)},useRouter:()=>({replace(){},refresh(){}})},'next/link':{__esModule:true,default:({children,href,className})=>React.createElement('a',{href,className},children)}};
  const audit=sourceLoader(base)('src/lib/audit.ts');
  const load=sourceLoader({...base,'@/lib/audit':{...audit,auditLogInTransaction:async(t,input,...args)=>{if(failAudit&&['manual_journal_save','manual_journal_post'].includes(input.akcija))throw Error('AUDIT_FAILURE');return audit.auditLogInTransaction(t,input,...args)}}});
  const manual=load('src/lib/bank-manual-journal.ts'),service=load('src/lib/bank-statement-service.ts'),life=load('src/lib/bank-statement-lifecycle.ts');

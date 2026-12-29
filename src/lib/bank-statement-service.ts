@@ -3614,22 +3614,76 @@ export async function deleteBankPostingRule(formData: FormData) {
   redirect("/agencija/izvodi/pravila?poruka=pravilo_obrisano");
 }
 
-export async function postSelectedBankStatements(formData: FormData, scheduled?: ScheduledBankContext, skipInvalidAmounts = false) {
-  const run = () => executeSelectedBankStatements(formData, scheduled, skipInvalidAmounts);
+type PostingContext = Awaited<ReturnType<typeof getActiveContext>>;
+type PostingResult = { message: string; statementId?: string };
+type PostingProgress = (processed: number, total: number) => void;
+
+function readyStatementsForPosting(agencyId: string, companyId: string, yearId: string) {
+  return prisma.bankStatement.findMany({
+    where: {
+      agencija_id: agencyId,
+      firma_id: companyId,
+      poslovna_godina_id: yearId,
+      status: bankStatementStatuses.ready,
+      is_deleted: false
+    },
+    orderBy: [
+      {
+        statement_date: "asc"
+      },
+      {
+        statement_number: "asc"
+      }
+    ],
+    select: {
+      id: true
+    }
+  });
+}
+
+export async function postSelectedBankStatements(formData: FormData, scheduled?: ScheduledBankContext) {
+  const run = async () => {
+    const context = await getActiveContext("post", scheduled);
+    const result = await executeSelectedBankStatements(context, formData.getAll("statement_id").map(String), {
+      scheduled, versions: value(formData, "statement_version") ? formData : undefined
+    });
+    if (Array.isArray(result)) return result;
+    redirectStatements(result.message, result.statementId);
+  };
   return scheduled ? withPartnerAgency(scheduled.agencyId, run) : run();
 }
 
-async function executeSelectedBankStatements(formData: FormData, scheduled?: ScheduledBankContext, skipInvalidAmounts = false) {
-  const { user, firma, poslovnaGodina } = await getActiveContext("post", scheduled);
-  const statementIds = formData.getAll("statement_id").map((item) => String(item));
+export async function postReadyBankStatements() {
+  const result = await executeSelectedBankStatements(await getActiveContext("post"), null);
+  if (!Array.isArray(result)) redirectStatements(result.message, result.statementId);
+}
 
-  if (!user.agencija_id || !firma || !poslovnaGodina || statementIds.length === 0) {
-    redirectStatements("izvod_nije_izabran");
+// Check the page context before starting the response, including when another tab changed the active company.
+export async function prepareBankStatementPosting(companyId: string, yearId: string, selected: string[] | null) {
+  const context = await getActiveContext("post");
+  if (!context.user.agencija_id || context.firma?.id !== companyId || context.poslovnaGodina?.id !== yearId) {
+    return null;
   }
+  return async (report: PostingProgress) => {
+    const result = await executeSelectedBankStatements(context, selected, { report });
+    if (Array.isArray(result)) throw new Error("Unexpected scheduled posting");
+    return result;
+  };
+}
 
-  if (poslovnaGodina.zakljucena) {
-    redirectStatements("godina_zakljucena");
-  }
+async function executeSelectedBankStatements(
+  { user, firma, poslovnaGodina }: PostingContext,
+  selected: string[] | null,
+  { scheduled, versions, report }: {
+    scheduled?: ScheduledBankContext; versions?: FormData; report?: PostingProgress;
+  } = {}
+): Promise<PostingResult | string[]> {
+  const empty = { message: selected === null ? "nema_spremnih_izvoda" : "izvod_nije_izabran" };
+  if (!user.agencija_id || !firma || !poslovnaGodina) return empty;
+  if (poslovnaGodina.zakljucena) return { message: "godina_zakljucena" };
+  const statementIds = selected ?? (await readyStatementsForPosting(user.agencija_id, firma.id, poslovnaGodina.id)).map(row => row.id);
+  if (!statementIds.length) return empty;
+  report?.(0, statementIds.length);
 
   const postedIds: string[] = [];
   const skippedInvalidIds: string[] = [];
@@ -3639,7 +3693,7 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
   const poslovnaGodinaId = poslovnaGodina.id;
   const poslovnaGodinaValue = poslovnaGodina.godina;
 
-  await prisma.$transaction(async (tx) => {
+  const failure = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM firme WHERE id=${firmaId}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${poslovnaGodinaId}::uuid FOR UPDATE`;
     const currentYear = await tx.poslovnaGodina.findFirst({ where: { id: poslovnaGodinaId, firma_id: firmaId, zakljucena: false, firma: { agencija_id: agencijaId, aktivan: true, is_deleted: false } } });
@@ -3661,7 +3715,9 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
       throw new Error("vrsta_izvoda_ne_postoji");
     }
 
-    for (const statementId of statementIds) {
+    for (const [index, statementId] of statementIds.entries()) {
+      // The previous item has finished, including any intentionally skipped rows.
+      if (index) report?.(index, statementIds.length);
       failedStatementId = statementId;
       await tx.$queryRaw`SELECT id FROM bank_statements WHERE id=${statementId}::uuid FOR UPDATE`;
       const statement = await tx.bankStatement.findFirst({
@@ -3695,7 +3751,6 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
       if (statement.journal_mode === "MANUAL") {
         // A manually reviewed ledger is authoritative. Never regenerate it
         // from parsed rows, including after reopen or from a batch action.
-        const versions = value(formData, "statement_version") ? formData : undefined;
         await postManualBankJournalInTransaction(tx, { userId: user.id, agencyId: agencijaId, companyId: firmaId, yearId: poslovnaGodinaId }, statement.id, versions);
         postedIds.push(statement.id);
         continue;
@@ -3718,7 +3773,7 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
       const closingBalance = Math.round(Number(statement.closing_balance) * 100);
 
       if (bankStatementAmountBlockers(statement).length > 0) {
-        if (skipInvalidAmounts && !scheduled) {
+        if (selected === null && !scheduled) {
           skippedInvalidIds.push(statement.id);
           continue;
         }
@@ -3927,28 +3982,21 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
       await auditLogInTransaction(tx, { korisnikId: user.id, agencijaId, firmaId, modul: "agencija.izvodi", akcija: scheduled ? "AUTO_POST" : "post_statement", tipEntiteta: "BankStatement", entitetId: statement.id, staraVrijednost: draftJournal ?? undefined, novaVrijednost: { journalId: nalog.id, reused: Boolean(draftJournal) }, napomena: scheduled ? "Automatska dnevna obrada" : null });
       postedIds.push(statement.id);
     }
-  }, { isolationLevel: "Serializable", timeout: 30000 }).catch((error) => {
+    report?.(statementIds.length, statementIds.length);
+  }, { isolationLevel: "Serializable", timeout: 30000 }).catch((error): PostingResult => {
     if (scheduled) throw error;
-    if (error instanceof BankStatementError) redirectStatements(error.message, failedStatementId);
-    if (error instanceof Error && error.message === "partner_obavezan") {
-      redirectStatements("partner_obavezan");
+    if (error instanceof BankStatementError) return { message: error.message, statementId: failedStatementId };
+    if (error instanceof Error && ["partner_obavezan", "izvod_broj_naloga_greska", "izvod_broj_naloga_zauzet"].includes(error.message)) {
+      return { message: error.message };
     }
-
-    if (error instanceof Error && error.message === "izvod_broj_naloga_greska") {
-      redirectStatements("izvod_broj_naloga_greska");
-    }
-
-    if (error instanceof Error && error.message === "izvod_broj_naloga_zauzet") {
-      redirectStatements("izvod_broj_naloga_zauzet");
-    }
-
-    redirectStatements("knjizenje_greska");
+    return { message: "knjizenje_greska" };
   });
 
+  if (failure) return failure;
   if (scheduled) return postedIds;
 
   if (postedIds.length === 0) {
-    redirectStatements(skippedInvalidIds.length ? "izvodi_za_provjeru" : "nema_spremnih_izvoda");
+    return { message: skippedInvalidIds.length ? "izvodi_za_provjeru" : "nema_spremnih_izvoda" };
   }
 
   await auditLog({
@@ -3968,50 +4016,8 @@ async function executeSelectedBankStatements(formData: FormData, scheduled?: Sch
   revalidatePath("/agencija/nalozi", "layout");
   revalidatePath("/agencija/racuni", "layout");
   revalidatePath("/agencija/izvjestaji", "layout");
-  redirectStatements(skippedInvalidIds.length ? "izvodi_proknjizeni_dio_za_provjeru" : "izvodi_proknjizeni", postedIds[0]);
+  return { message: skippedInvalidIds.length ? "izvodi_proknjizeni_dio_za_provjeru" : "izvodi_proknjizeni", statementId: postedIds[0] };
 }
-
-export async function postReadyBankStatements() {
-  const { user, firma, poslovnaGodina } = await getActiveContext("post");
-
-  if (!user.agencija_id || !firma || !poslovnaGodina) {
-    redirectStatements("nema_spremnih_izvoda");
-  }
-
-  const readyStatements = await prisma.bankStatement.findMany({
-    where: {
-      agencija_id: user.agencija_id,
-      firma_id: firma.id,
-      poslovna_godina_id: poslovnaGodina.id,
-      status: bankStatementStatuses.ready,
-      is_deleted: false
-    },
-    orderBy: [
-      {
-        statement_date: "asc"
-      },
-      {
-        statement_number: "asc"
-      }
-    ],
-    select: {
-      id: true
-    }
-  });
-
-  if (readyStatements.length === 0) {
-    redirectStatements("nema_spremnih_izvoda");
-  }
-
-  const formData = new FormData();
-
-  for (const statement of readyStatements) {
-    formData.append("statement_id", statement.id);
-  }
-
-  return postSelectedBankStatements(formData, undefined, true);
-}
-
 
 // Each request processes one message. The browser queue keeps large batches bounded
 // and repeats these authorization/context checks for every message.

@@ -78,6 +78,30 @@
   .bank-statements .bank-import label.file-picker-button:hover { background: var(--surface-hover); }
   .bank-statements .bank-import button[type="submit"] { grid-column: 1 / -1; }
 
+  .bank-statements .statement-posting-list { min-width: 0; border: 0; margin: 0; padding: 0; }
+  .bank-statements .statement-posting-progress {
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border-radius: 9px;
+    background: var(--surface-blue);
+    color: var(--accent);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bank-statements .statement-posting-progress [role="status"] {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .bank-statements .statement-posting-progress progress {
+    display: block;
+    width: 100%;
+    height: 10px;
+    margin-top: 6px;
+    accent-color: var(--accent);
+  }
+  .bank-statements .statement-top-actions[aria-busy="true"] button:disabled { cursor: wait; opacity: .65; }
+
   /* Promet, predlog naloga i iznosi */
   .bank-statements .bank-table :is(td, th) { padding: 9px 7px; }
   .bank-statements .bank-table td { overflow-wrap: anywhere; }

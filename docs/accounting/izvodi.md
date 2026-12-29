@@ -95,6 +95,12 @@ audit) ostaju obavezne i njihova greška poništava grupnu transakciju. Pogrešn
 parsiran iznos ne prepravlja se automatski prema očekivanom saldu: provjeriti
 originalni izvod i tek zatim kontrolisano ponoviti uvoz neproknjiženog dokumenta.
 
+**Proknjiži spremne** i **Proknjiži izabrane** zaključavaju oba dugmeta i izbor
+čim se pokrene obrada. Traka prikazuje broj obrađenih izvoda u grupi, uključujući
+preskočene. Na 100% aplikacija još čeka potvrdu transakcije. Konačna poruka
+prikazuje ishod knjiženja. Ako se veza prekine prije potvrde, izaberite
+**Osvježi pregled** i provjerite statuse prije novog pokušaja.
+
 ## Ručni konačni nalog — 2026-11-01
 
 **Predlog naloga → Edituj nalog** otvara puni nalog na

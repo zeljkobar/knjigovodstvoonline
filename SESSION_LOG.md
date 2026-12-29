@@ -1,5 +1,8 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-29 — Napredak grupnog knjiženja izvoda
+Pregled izvoda prima broj obrađenih izvoda tokom postojeće grupne transakcije. Lokalno su provjereni dvoklik, Enter, prekid veze i čekanje potvrde u Chromiumu sa simuliranim odgovorima. PostgreSQL provjere obuhvatile su obje akcije, ručne naloge, prava, izolaciju i poništavanje pri grešci. Probni zapisi su poništeni.
+
 ### 2026-12-29 — Pravila za neriješene stavke izvoda
 Pojedinačna i grupna obrada koriste istu primjenu pravila. U lokalnoj PostgreSQL transakciji provjereni su učenje, grupna obrada, ponovljeni klik, novi uvoz, očuvanje ručnog konta, prava, zaključavanja i poništavanje izmjene pri grešci audita. Probni zapisi su poništeni.
 

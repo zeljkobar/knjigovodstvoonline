@@ -5,12 +5,12 @@ import { AccountSearchSelect } from "@/components/AccountSearchSelect";
 import Link from "next/link";
 import {
   deleteBankStatement,
-  postReadyBankStatements,
   postSelectedBankStatements,
   reapplyBankStatementRules,
   reopenPostedBankStatement,
   updateBankStatementLines
 } from "./actions";
+import { StatementPostingForm } from "./StatementPostingForm";
 import { BankStatementImportForm } from "./BankStatementImportForm";
 import { BankStatementPartnerInput } from "@/components/BankStatementPartnerInput";
 import { cbcgAccountParts } from "@/lib/cbcg-browser-bridge";
@@ -690,26 +690,14 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                     <p className="empty-state">Nema uvezenih izvoda za aktivnu firmu i godinu.</p>
                   </>
                 ) : (
-                  <form action={postSelectedBankStatements}>
-                    <div className="section-title-row">
+                  <StatementPostingForm key={activeCompany.id + activeYear.id} companyId={activeCompany.id}
+                    yearId={activeYear.id} heading={
                       <div>
                         <h3>Pregled izvoda</h3>
                         <p>{statements.length} izvoda za {activeCompany.naziv} / {activeYear.godina}</p>
                         <p className="muted-note">Knjižiti se mogu samo izvodi sa statusom Spreman.</p>
                       </div>
-                      <div className="table-action-row statement-top-actions">
-                        <button className="primary-button compact-action" type="submit">
-                          Proknjiži izabrane
-                        </button>
-                        <button
-                          className="secondary-button compact-action"
-                          formAction={postReadyBankStatements}
-                          type="submit"
-                        >
-                          Proknjiži spremne
-                        </button>
-                      </div>
-                    </div>
+                    }>
                     <div className="responsive-table">
                       <table className="bank-table">
                         <thead>
@@ -786,7 +774,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                         </tbody>
                       </table>
                     </div>
-                  </form>
+                  </StatementPostingForm>
                 )}
               </section>
             </>

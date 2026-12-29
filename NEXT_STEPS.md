@@ -1,6 +1,7 @@
 # NEXT_STEPS.md — šta dalje raditi
 
 ### Izvodi (29.12.2026.)
+- [x] Prikazati napredak knjiženja spremnih i izabranih izvoda i spriječiti ponovni klik dok se čeka potvrda.
 - [x] Lokalno provjeriti učenje pravila na jednom izvodu, primjenu na ranije uvezene stavke i automatsku primjenu na novi uvoz.
 
 ### Bezbjednost vlasnika (28.12.2026.)

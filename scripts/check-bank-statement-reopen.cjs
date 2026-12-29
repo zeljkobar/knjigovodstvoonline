@@ -36,7 +36,7 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
   invoice[kind]=await tx[kif?'kifEntry':'kufEntry'].create({data:{...scope,[kif?'kif_book_id':'kuf_book_id']:book.id,[kif?'kupac_id':'dobavljac_id']:partner.id,redni_broj:1,[kif?'internal_kif_number':'internal_kuf_number']:kind+'1',[kif?'customer_invoice_number':'supplier_invoice_number']:'INV1',invoice_date:date('2026-06-01'),...(!kif?{receipt_date:date('2026-06-01')}:{}),total_base:'200',total_gross:'200'}});
  }
  let user=admin,context={firmaId:company.id,poslovnaGodinaId:year.id},failAudit=false;
- const base={'@/lib/prisma':{prisma:transactionProxy(tx)},'@/lib/auth':{getCurrentUser:async()=>user,isDirectFiscalTenantUser:()=>false,requireAnyRole:async roles=>{if(!roles.includes(user.rola))throw Error('ROLE');return user;}},'@/lib/work-context':{readWorkContext:async()=>context},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url);}},'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)}};
+ const base={'@/lib/prisma':{prisma:transactionProxy(tx)},'@/lib/auth':{getCurrentUser:async()=>user,isDirectFiscalTenantUser:()=>false,requireAnyRole:async roles=>{if(!roles.includes(user.rola))throw Error('ROLE');return user;}},'@/lib/work-context':{readWorkContext:async()=>context},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url);}},'next/link':{__esModule:true,default:({children,href,className})=>React.createElement('a',{href,className},children)}};
  const audit=sourceLoader(base)('src/lib/audit.ts');
  const load=sourceLoader({...base,'@/lib/audit':{...audit,auditLogInTransaction:async(t,input,...args)=>{if(failAudit&&['reopen_statement','sync_draft_statement','post_statement','update_lines','reapply_posting_rules'].includes(input.akcija))throw Error('AUDIT_FAILURE');return audit.auditLogInTransaction(t,input,...args);}}});
  const service=load('src/lib/bank-statement-service.ts'),life=load('src/lib/bank-statement-lifecycle.ts'),journals=load('src/app/agencija/nalozi/actions.ts');
@@ -108,6 +108,39 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
  const balance=async code=>{const sum=await tx.stavkaNaloga.aggregate({where:{konto_id:accounts[code].id,nalog:{...scope,status:'POSTED',is_deleted:false}},_sum:{duguje:true,potrazuje:true}});return Math.round(Number(sum._sum.duguje||0)*100)-Math.round(Number(sum._sum.potrazuje||0)*100);};
  const status=kind=>tx[kind==='KIF'?'kifEntry':'kufEntry'].findUniqueOrThrow({where:{id:invoice[kind].id}}).then(e=>e.payment_status);
  const first=await make(1,80,30);const second=await make(2,20,10);
+ const route=load('src/app/api/izvodi/knjizenje/route.ts');
+ const postBatch=(data,origin='http://localhost')=>route.POST(new Request('http://localhost/api/izvodi/knjizenje',{
+  method:'POST',headers:{origin,'content-type':'application/json'},
+  body:JSON.stringify({companyId:company.id,yearId:year.id,mode:'ready',...data})
+ }));
+ const events=async data=>{
+  const response=await postBatch(data);
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('content-type'),/ndjson/);
+  return (await response.text()).trim().split('\n').map(line=>JSON.parse(line));
+ };
+ assert.equal((await postBatch({},'https://other.invalid')).status,403);
+ assert.equal((await postBatch({companyId:other.id})).status,409);
+ assert.equal((await postBatch({yearId:randomUUID()})).status,409);
+ assert.equal((await postBatch({mode:'selected',ids:['invalid']})).status,400);
+ user=worker;assert.equal((await postBatch({})).status,409);user=admin;
+ await tx.$executeRawUnsafe('SAVEPOINT stream_test');
+ const chosen={mode:'selected',ids:[first.statement.id,first.statement.id]};
+ assert.deepEqual(await events({mode:'selected',ids:[]}),[{message:'izvod_nije_izabran'}]);
+ failAudit=true;
+ assert.deepEqual(await events(chosen),[{processed:0,total:1},{message:'knjizenje_greska'}]);
+ failAudit=false;
+ assert.equal(await balance('2410'),0);
+ assert.deepEqual(await events({}),[{processed:0,total:2},{processed:1,total:2},{processed:2,total:2},
+  {message:'izvodi_proknjizeni',statementId:first.statement.id}]);
+ assert.deepEqual(await events({}),[{message:'nema_spremnih_izvoda'}]);
+ assert.equal(await balance('2410'),6000);
+ await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT stream_test');
+ assert.deepEqual(await events(chosen),[{processed:0,total:1},{processed:1,total:1},
+  {message:'izvodi_proknjizeni',statementId:first.statement.id}]);
+ assert.equal(await balance('2410'),5000);
+ await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT stream_test');
+ console.log('PASS posting progress: ready and selected, duplicates, rollback, origin, rights and active scope.');
  assert.equal(await status('KIF'),'UNPAID');assert.equal(await status('KUF'),'UNPAID');
  for(const item of[first,second])assert.match(await reply(service.postSelectedBankStatements,{statement_id:item.statement.id}),/izvodi_proknjizeni/);
  const before=await tx.bankStatement.findUniqueOrThrow({where:{id:first.statement.id}}),journalId=before.journal_id;
@@ -121,6 +154,7 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
  await assert.rejects(()=>life.reopenBankStatement({userId:admin.id,agencyId:foreignAgency.id},{statementId:first.statement.id}),/izvod_greska/);
  context={firmaId:other.id,poslovnaGodinaId:year.id};assert.match(await reply(service.reopenPostedBankStatement,{statement_id:first.statement.id}),/izvod_greska/);context={firmaId:company.id,poslovnaGodinaId:year.id};
  await tx.korisnikFirma.create({data:{korisnik_id:worker.id,firma_id:company.id}});
+ user=worker;await assert.rejects(postBatch({}),/prava/);user=admin;
  for(const akcija of['post','update'])await tx.korisnikPravo.create({data:{agencija_id:agency.id,firma_id:company.id,korisnik_id:worker.id,modul:'izvodi',akcija,dozvoljeno:akcija==='post'}});
  user=worker;assert.match(await reply(service.reopenPostedBankStatement,{statement_id:first.statement.id}),/prava/);user=admin;
  await tx.poslovnaGodina.update({where:{id:year.id},data:{zakljucena:true}});assert.match(await reply(service.reopenPostedBankStatement,{statement_id:first.statement.id}),/godina_zakljucena/);await tx.poslovnaGodina.update({where:{id:year.id},data:{zakljucena:false}});
