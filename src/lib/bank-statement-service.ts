@@ -1,3 +1,5 @@
+import { postingBatchSize, type PostingBatch, type PostingIssue } from "./bank-posting-batch";
+import { manualBankMessages } from "./bank-manual-journal-input";
 import { journalTypeScope } from "./journal-type-scope";
 import { requireAutomation, AutomationDenied } from "./automation-access";
 import { requireAccountingAgency } from "./accounting-restriction";
@@ -17,6 +19,7 @@ import { getCompanyMailConfigs } from "@/lib/company-mail-settings";
 import { getMailImportAttachments, mailReference, MailError } from "@/lib/imap-mail";
 import { requirePermissionForUser } from "@/lib/permissions";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { auditLog, auditLogInTransaction } from "@/lib/audit";
@@ -3614,9 +3617,25 @@ export async function deleteBankPostingRule(formData: FormData) {
   redirect("/agencija/izvodi/pravila?poruka=pravilo_obrisano");
 }
 
+class PostingLineError extends BankStatementError {
+  constructor(code: string, readonly line: number) { super(code); }
+}
+
 type PostingContext = Awaited<ReturnType<typeof getActiveContext>>;
-type PostingResult = { message: string; statementId?: string };
-type PostingProgress = (processed: number, total: number) => void;
+export const postingMessages: Record<string, string> = {
+  izvodi_prekinuti: "Dio izvoda je proknjižen. Provjerite pregled prije nastavka.",
+  izvodi_isteklo_vrijeme: "Isteklo je vrijeme za knjiženje grupe. Osvježite pregled i nastavite sa preostalim izvodima.",
+  izvodi_sukob: "Druga obrada je promijenila podatke. Osvježite pregled i provjerite statuse.",
+  ...manualBankMessages,
+  izvod_promet_greska: "Promet ili stanje ne odgovaraju stavkama izvoda.",
+  izvod_bez_konta: "Nedostaje konto banke.",
+  izvod_stavke: "Stavka nije uparena i sačuvana za knjiženje.",
+  partner_obavezan: "Nedostaje obavezni partner za izabrano konto.",
+  izvod_konto_banke: "Konto banke zahtijeva partnera. Provjerite podešavanje banke.",
+  partner_nedostupan: "Partner nije dostupan aktivnoj firmi.",
+  vrsta_izvoda_ne_postoji: "Nije podešena aktivna vrsta naloga za izvode.",
+  knjizenje_greska: "Grupa nije potvrđena. Provjerite stanje prije nastavka."
+};
 
 function readyStatementsForPosting(agencyId: string, companyId: string, yearId: string) {
   return prisma.bankStatement.findMany({
@@ -3644,60 +3663,82 @@ function readyStatementsForPosting(agencyId: string, companyId: string, yearId: 
 export async function postSelectedBankStatements(formData: FormData, scheduled?: ScheduledBankContext) {
   const run = async () => {
     const context = await getActiveContext("post", scheduled);
-    const result = await executeSelectedBankStatements(context, formData.getAll("statement_id").map(String), {
-      scheduled, versions: value(formData, "statement_version") ? formData : undefined
-    });
-    if (Array.isArray(result)) return result;
-    redirectStatements(result.message, result.statementId);
+    const ids = [...new Set(formData.getAll("statement_id").map(String))];
+    const versions = value(formData, "statement_version") ? formData : undefined;
+    if (!ids.length) redirectStatements("izvod_nije_izabran");
+    if (scheduled) return (await postGroup(context, ids, scheduled, versions)).postedIds;
+    return postFromForm(context, ids, versions);
   };
   return scheduled ? withPartnerAgency(scheduled.agencyId, run) : run();
 }
 
 export async function postReadyBankStatements() {
-  const result = await executeSelectedBankStatements(await getActiveContext("post"), null);
-  if (!Array.isArray(result)) redirectStatements(result.message, result.statementId);
+  const context = await getActiveContext("post");
+  const ids = await readyIds(context);
+  return postFromForm(context, ids, undefined, true);
 }
 
-// Check the page context before starting the response, including when another tab changed the active company.
-export async function prepareBankStatementPosting(companyId: string, yearId: string, selected: string[] | null) {
+async function readyIds({user, firma, poslovnaGodina}: PostingContext) {
+  if (!user.agencija_id || !firma || !poslovnaGodina) return [];
+  return (await readyStatementsForPosting(user.agencija_id, firma.id, poslovnaGodina.id)).map(row => row.id);
+}
+
+// The server-action fallback and single-statement editor keep their existing redirects.
+async function postFromForm(context: PostingContext, ids: string[], versions?: FormData, ready = false): Promise<never> {
+  let first: string | undefined;
+  let issue: GroupResult["issues"][number] | undefined;
+  for (let offset = 0; offset < ids.length; offset += postingBatchSize) {
+    const batch = await postGroup(context, ids.slice(offset, offset + postingBatchSize), undefined, versions);
+    first ??= batch.postedIds[0];
+    issue ??= batch.issues[0];
+    if (batch.stopCode) redirectStatements(first ? "izvodi_prekinuti" : batch.stopCode);
+  }
+  if (first) redirectStatements(issue ? "izvodi_proknjizeni_dio_za_provjeru" : "izvodi_proknjizeni", first);
+  if (ready && issue?.code === "izvod_promet_greska") redirectStatements("izvodi_za_provjeru");
+  if (issue?.code) redirectStatements(issue.code, issue.id);
+  redirectStatements("nema_spremnih_izvoda");
+}
+
+export async function prepareBankStatementPosting(companyId: string, yearId: string) {
   const context = await getActiveContext("post");
   if (!context.user.agencija_id || context.firma?.id !== companyId || context.poslovnaGodina?.id !== yearId) {
     return null;
   }
-  return async (report: PostingProgress) => {
-    const result = await executeSelectedBankStatements(context, selected, { report });
-    if (Array.isArray(result)) throw new Error("Unexpected scheduled posting");
-    return result;
+  return {
+    readyIds: () => readyIds(context),
+    async post(ids: string[]): Promise<PostingBatch> {
+      const { postedIds, issues, stopCode } = await postGroup(context, ids);
+      return {
+        posted: postedIds.length, issues,
+        ...(stopCode ? { stopped: postingMessages[stopCode] ?? postingMessages.knjizenje_greska } : {})
+      };
+    }
   };
 }
 
-async function executeSelectedBankStatements(
-  { user, firma, poslovnaGodina }: PostingContext,
-  selected: string[] | null,
-  { scheduled, versions, report }: {
-    scheduled?: ScheduledBankContext; versions?: FormData; report?: PostingProgress;
-  } = {}
-): Promise<PostingResult | string[]> {
-  const empty = { message: selected === null ? "nema_spremnih_izvoda" : "izvod_nije_izabran" };
-  if (!user.agencija_id || !firma || !poslovnaGodina) return empty;
-  if (poslovnaGodina.zakljucena) return { message: "godina_zakljucena" };
-  const statementIds = selected ?? (await readyStatementsForPosting(user.agencija_id, firma.id, poslovnaGodina.id)).map(row => row.id);
-  if (!statementIds.length) return empty;
-  report?.(0, statementIds.length);
+type GroupResult = { postedIds: string[]; issues: (PostingIssue & {code?: string})[]; stopCode?: string };
 
-  const postedIds: string[] = [];
-  const skippedInvalidIds: string[] = [];
-  let failedStatementId: string | undefined;
+async function postGroup(
+  { user, firma, poslovnaGodina }: PostingContext, statementIds: string[],
+  scheduled?: ScheduledBankContext, versions?: FormData
+): Promise<GroupResult> {
+  const stop = (stopCode: string): GroupResult => ({postedIds: [], issues: [], stopCode});
+  if (!user.agencija_id || !firma || !poslovnaGodina) return stop("prava");
+  if (poslovnaGodina.zakljucena) return stop("godina_zakljucena");
+  if (!statementIds.length || statementIds.length > postingBatchSize) throw Error("Invalid group size");
   const agencijaId = user.agencija_id;
   const firmaId = firma.id;
   const poslovnaGodinaId = poslovnaGodina.id;
   const poslovnaGodinaValue = poslovnaGodina.godina;
 
-  const failure = await prisma.$transaction(async (tx) => {
+  const requestHeaders = scheduled ? null : await headers();
+  const run = () => prisma.$transaction(async (tx): Promise<GroupResult> => {
+    const postedIds: string[] = [];
+    const issues: GroupResult["issues"] = [];
     await tx.$queryRaw`SELECT id FROM firme WHERE id=${firmaId}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${poslovnaGodinaId}::uuid FOR UPDATE`;
     const currentYear = await tx.poslovnaGodina.findFirst({ where: { id: poslovnaGodinaId, firma_id: firmaId, zakljucena: false, firma: { agencija_id: agencijaId, aktivan: true, is_deleted: false } } });
-    if (!currentYear) throw new Error("Godina je zaključana ili firma nije dostupna.");
+    if (!currentYear) throw new BankStatementError("godina_zakljucena");
     await assertBankStatementAccess(tx, { userId: user.id, agencyId: agencijaId }, firmaId, ["post"]);
     const defaultJournalType = await tx.vrstaNaloga.findFirst({
       where: {
@@ -3712,50 +3753,71 @@ async function executeSelectedBankStatements(
     });
 
     if (!defaultJournalType) {
-      throw new Error("vrsta_izvoda_ne_postoji");
+      throw new BankStatementError("vrsta_izvoda_ne_postoji");
     }
 
-    for (const [index, statementId] of statementIds.entries()) {
-      // The previous item has finished, including any intentionally skipped rows.
-      if (index) report?.(index, statementIds.length);
-      failedStatementId = statementId;
-      await tx.$queryRaw`SELECT id FROM bank_statements WHERE id=${statementId}::uuid FOR UPDATE`;
+    const defaultType = defaultJournalType;
+    const {datum_od: yearStart, datum_do: yearEnd} = currentYear;
+    // A business validation failure rolls back just this statement, including its journal and settlements.
+    // Infrastructure, rights and audit failures abort the transaction for the whole group.
+    for (const statementId of statementIds) {
+      await tx.$queryRaw`SELECT id FROM bank_statements WHERE id=${statementId}::uuid AND agencija_id=${agencijaId}::uuid AND firma_id=${firmaId}::uuid AND poslovna_godina_id=${poslovnaGodinaId}::uuid FOR UPDATE`;
       const statement = await tx.bankStatement.findFirst({
         where: {
           id: statementId,
           agencija_id: agencijaId,
           firma_id: firmaId,
           poslovna_godina_id: poslovnaGodinaId,
-          status: bankStatementStatuses.ready,
           is_deleted: false
         },
         include: {
-          bank_account_konto: true,
           lines: {
             orderBy: {
               line_number: "asc"
             }
           }
         }
-      }) as Prisma.BankStatementGetPayload<{
-        include: {
-          bank_account_konto: true;
-          lines: true;
-        };
-      }> | null;
-
-      if (!statement || (scheduled && statement.journal_id)) {
+      });
+      if (!statement || statement.status !== bankStatementStatuses.ready || (scheduled && statement.journal_id)) {
+        issues.push({ id: statementId, number: statement?.statement_number ?? null, kind: "skipped",
+          reason: statement?.status === "POSTED" ? "Već je proknjižen." : "Izvod više nije spreman ili nije dostupan." });
         continue;
       }
+      await tx.$executeRaw`SAVEPOINT posting_item`;
+      try {
+        await postOne(statement);
+        postedIds.push(statement.id);
+      } catch (error) {
+        if (scheduled || !(error instanceof BankStatementError) || error.message === "prava" || error.message === "godina_zakljucena") throw error;
+        await tx.$executeRaw`ROLLBACK TO SAVEPOINT posting_item`;
+        const code = error.message;
+        issues.push({ id: statement.id, number: statement.statement_number, code,
+          kind: code === "izvod_promet_greska" ? "skipped" : "error",
+          reason: error instanceof PostingLineError ? `Stavka ${error.line} · ${postingMessages[code]}`
+            : code === "izvod_promet_greska" ? bankStatementAmountBlockers(statement)[0] ?? postingMessages[code]
+            : postingMessages[code] ?? "Izvod nije prošao provjere knjiženja." });
+      }
+      await tx.$executeRaw`RELEASE SAVEPOINT posting_item`;
+    }
+    if (!scheduled && postedIds.length) {
+      await auditLogInTransaction(tx, {
+        korisnikId: user.id, agencijaId, firmaId, modul: "agencija.izvodi", akcija: "post", tipEntiteta: "BankStatement",
+        novaVrijednost: { ids: postedIds, skippedInvalidIds: issues.filter(i => i.code === "izvod_promet_greska").map(i => i.id) }
+      }, {
+        ipAddress: requestHeaders?.get("x-forwarded-for")?.split(",")[0]?.trim() || requestHeaders?.get("x-real-ip"),
+        userAgent: requestHeaders?.get("user-agent")
+      });
+    }
+    return {postedIds, issues};
 
+    async function postOne(statement: Prisma.BankStatementGetPayload<{include: {lines: true}}>) {
       if (statement.journal_mode === "MANUAL") {
         // A manually reviewed ledger is authoritative. Never regenerate it
         // from parsed rows, including after reopen or from a batch action.
         await postManualBankJournalInTransaction(tx, { userId: user.id, agencyId: agencijaId, companyId: firmaId, yearId: poslovnaGodinaId }, statement.id, versions);
-        postedIds.push(statement.id);
-        continue;
+        return;
       }
-      if (!statement.bank_account_konto_id) continue;
+      if (!statement.bank_account_konto_id) throw new BankStatementError("izvod_bez_konta");
 
       if (statement.journal_id) await tx.$queryRaw`SELECT id FROM nalozi WHERE id=${statement.journal_id}::uuid FOR UPDATE`;
       const draftJournal = statement.journal_id ? await assertBankJournalOwnership(tx, statement) : null;
@@ -3765,60 +3827,55 @@ async function executeSelectedBankStatements(
         ? await tx.vrstaNaloga.findFirstOrThrow({
             where: { id: draftJournal.vrsta_naloga_id, ...journalTypeScope(agencijaId, firmaId) }
           })
-        : bankSetting?.journal_type ?? defaultJournalType;
-
-      const openingBalance = Math.round(Number(statement.opening_balance) * 100);
-      const totalInflow = Math.round(Number(statement.total_inflow) * 100);
-      const totalOutflow = Math.round(Number(statement.total_outflow) * 100);
-      const closingBalance = Math.round(Number(statement.closing_balance) * 100);
+        : bankSetting?.journal_type ?? defaultType;
 
       if (bankStatementAmountBlockers(statement).length > 0) {
-        if (selected === null && !scheduled) {
-          skippedInvalidIds.push(statement.id);
-          continue;
-        }
         throw new BankStatementError("izvod_promet_greska");
       }
 
-      if (openingBalance + totalInflow - totalOutflow !== closingBalance) {
-        continue;
-      }
+      const totalInflow = decimalToCents(statement.total_inflow);
+      const totalOutflow = decimalToCents(statement.total_outflow);
 
       const activeLines = statement.lines.filter(
         (line) => line.posting_status !== lineStatuses.ignored
       );
 
-      if (
-        activeLines.length === 0 ||
-        activeLines.some(
-          (line) =>
-            line.posting_status !== lineStatuses.ready ||
-            (line.direction === "INFLOW" ? !line.credit_account_id : !line.debit_account_id)
-        )
-      ) {
-        continue;
+      for (const line of activeLines) {
+        if (!(line.direction === "INFLOW" ? line.credit_account_id : line.debit_account_id)) {
+          throw new PostingLineError("konto_nevalidno", line.line_number);
+        }
+        if (line.posting_status !== lineStatuses.ready) throw new PostingLineError("izvod_stavke", line.line_number);
       }
 
       const periods = await tx.$queryRaw<{status: string}[]>`SELECT status FROM pdv_periodi WHERE firma_id=${firmaId}::uuid AND datum_od<=${statement.statement_date} AND datum_do>=${statement.statement_date} FOR UPDATE`;
       if (periods.some(p => p.status === "LOCKED")) throw new BankStatementError("pdv_period_zakljucan");
-      if (statement.statement_date < currentYear.datum_od || statement.statement_date > currentYear.datum_do) throw new Error("Datum izvoda je van poslovne godine.");
-      const lineInflow = activeLines.reduce((sum, line) => sum + Math.round(Number(line.inflow_amount) * 100), 0);
-      const lineOutflow = activeLines.reduce((sum, line) => sum + Math.round(Number(line.outflow_amount) * 100), 0);
-      if (lineInflow !== totalInflow || lineOutflow !== totalOutflow) throw new Error("Zbir stavki ne odgovara ukupnom prometu izvoda.");
+      if (statement.statement_date < yearStart || statement.statement_date > yearEnd) throw new BankStatementError("nalog_datum");
       const accountIds = [...new Set([statement.bank_account_konto_id, ...activeLines.map(line => line.direction === "INFLOW" ? line.credit_account_id! : line.debit_account_id!)])];
       const validAccounts = await tx.firmaKonto.findMany({ where: { id: { in: accountIds }, firma_id: firmaId, aktivan: true, tip_konta: "analiticko", override_type: { not: "DEACTIVATED" } } });
-      if (validAccounts.length !== accountIds.length) throw new Error("Konto nije aktivno ili ne pripada firmi.");
+      if (validAccounts.length !== accountIds.length) throw new BankStatementError("konto_nevalidno");
       if (validAccounts.some(account => account.koristi_radnu_jedinicu)) {
-        if (!statement.poslovna_jedinica_id || !await tx.poslovnaJedinica.findFirst({ where: { id: statement.poslovna_jedinica_id, firma_id: firmaId, agencija_id: agencijaId, aktivna: true, is_deleted: false } })) throw new Error("Poslovna jedinica je obavezna.");
+        if (!statement.poslovna_jedinica_id || !await tx.poslovnaJedinica.findFirst({ where: { id: statement.poslovna_jedinica_id, firma_id: firmaId, agencija_id: agencijaId, aktivna: true, is_deleted: false } })) throw new BankStatementError("poslovna_jedinica_obavezna");
       }
-      if (validAccounts.find(account => account.id === statement.bank_account_konto_id)?.analitika_obavezna) throw new Error("Konto banke zahtijeva partnera; potrebna je ručna provjera.");
+      if (validAccounts.find(account => account.id === statement.bank_account_konto_id)?.analitika_obavezna) throw new BankStatementError("izvod_konto_banke");
+      const byId = new Map(validAccounts.map(account => [account.id, account]));
       for (const line of activeLines) {
-        if (line.partner_id && !await tx.komitent.findFirst({ where: { id: line.partner_id, OR: [{ scope: "GLOBAL", agencija_id: null, firma_id: null }, { scope: "AGENCY", agencija_id: agencijaId, firma_id: null }, { scope: "COMPANY", agencija_id: agencijaId, firma_id: firmaId }] } })) throw new Error("Partner nije dostupan ovoj firmi.");
+        const id = line.direction === "INFLOW" ? line.credit_account_id : line.debit_account_id;
+        const account = id && byId.get(id);
+        if (!account) throw new BankStatementError("konto_nevalidno");
+        if (account.analitika_obavezna && !line.partner_id) throw new PostingLineError("partner_obavezan", line.line_number);
       }
+      const partnerIds = [...new Set(activeLines.flatMap(line => line.partner_id ? [line.partner_id] : []))];
+      if (partnerIds.length && await tx.komitent.count({ where: {
+        id: { in: partnerIds }, aktivan: true, OR: [
+          { scope: "GLOBAL", agencija_id: null, firma_id: null },
+          { scope: "AGENCY", agencija_id: agencijaId, firma_id: null },
+          { scope: "COMPANY", agencija_id: agencijaId, firma_id: firmaId }
+        ]
+      } }) !== partnerIds.length) throw new BankStatementError("partner_nedostupan");
       const broj = draftJournal?.broj ?? parseStatementJournalNumber(statement.statement_number);
 
       if (!broj) {
-        throw new Error("izvod_broj_naloga_greska");
+        throw new BankStatementError("izvod_broj_naloga_greska");
       }
 
       const existingJournal = await tx.nalog.findFirst({
@@ -3836,7 +3893,7 @@ async function executeSelectedBankStatements(
       });
 
       if (existingJournal) {
-        throw new Error("izvod_broj_naloga_zauzet");
+        throw new BankStatementError("izvod_broj_naloga_zauzet");
       }
 
       const sifra = formatJournalCode(journalType.prefiks, poslovnaGodinaValue, broj);
@@ -3875,95 +3932,78 @@ async function executeSelectedBankStatements(
       });
 
       const settlementProposals = await bankSettlementProposals(tx, {agencyId:agencijaId,companyId:firmaId,yearId:poslovnaGodinaId,userId:user.id}, statement.id);
+      const rows: Prisma.StavkaNalogaCreateManyInput[] = [];
       let lineNumber = 1;
 
       if (totalInflow > 0) {
-        await tx.stavkaNaloga.create({
-          data: {
-            nalog_id: nalog.id,
-            konto_id: statement.bank_account_konto_id,
-            poslovna_jedinica_id: statement.poslovna_jedinica_id,
-            duguje: centsToDecimal(totalInflow),
-            potrazuje: "0.00",
-            opis: `Ukupan priliv po izvodu ${statement.statement_number}`,
-            broj_dokumenta: statement.statement_number,
-            datum_dokumenta: statement.statement_date,
-            datum_valute: statement.statement_date,
-            redni_broj: lineNumber,
-            created_by: user.id,
-            updated_by: user.id
-          }
+        rows.push({
+          nalog_id: nalog.id,
+          konto_id: statement.bank_account_konto_id,
+          poslovna_jedinica_id: statement.poslovna_jedinica_id,
+          duguje: centsToDecimal(totalInflow),
+          potrazuje: "0.00",
+          opis: `Ukupan priliv po izvodu ${statement.statement_number}`,
+          broj_dokumenta: statement.statement_number,
+          datum_dokumenta: statement.statement_date,
+          datum_valute: statement.statement_date,
+          redni_broj: lineNumber,
+          created_by: user.id,
+          updated_by: user.id
         });
         lineNumber += 1;
       }
 
       if (totalOutflow > 0) {
-        await tx.stavkaNaloga.create({
-          data: {
-            nalog_id: nalog.id,
-            konto_id: statement.bank_account_konto_id,
-            poslovna_jedinica_id: statement.poslovna_jedinica_id,
-            duguje: "0.00",
-            potrazuje: centsToDecimal(totalOutflow),
-            opis: `Ukupan odliv po izvodu ${statement.statement_number}`,
-            broj_dokumenta: statement.statement_number,
-            datum_dokumenta: statement.statement_date,
-            datum_valute: statement.statement_date,
-            redni_broj: lineNumber,
-            created_by: user.id,
-            updated_by: user.id
-          }
+        rows.push({
+          nalog_id: nalog.id,
+          konto_id: statement.bank_account_konto_id,
+          poslovna_jedinica_id: statement.poslovna_jedinica_id,
+          duguje: "0.00",
+          potrazuje: centsToDecimal(totalOutflow),
+          opis: `Ukupan odliv po izvodu ${statement.statement_number}`,
+          broj_dokumenta: statement.statement_number,
+          datum_dokumenta: statement.statement_date,
+          datum_valute: statement.statement_date,
+          redni_broj: lineNumber,
+          created_by: user.id,
+          updated_by: user.id
         });
         lineNumber += 1;
       }
 
       for (const line of activeLines) {
         const amount =
-          Math.round(Number(line.inflow_amount) * 100) ||
-          Math.round(Number(line.outflow_amount) * 100);
+          decimalToCents(line.inflow_amount) || decimalToCents(line.outflow_amount);
         const accountId =
           line.direction === "INFLOW" ? line.credit_account_id : line.debit_account_id;
 
         if (!accountId) {
-          throw new Error("konto_nevalidno");
+          throw new BankStatementError("konto_nevalidno");
         }
 
-        const account = await tx.firmaKonto.findFirst({
-          where: {
-            id: accountId
-          },
-          select: {
-            id: true,
-            analitika_obavezna: true
-          }
-        });
-
-        if (account?.analitika_obavezna && !line.partner_id) {
-          throw new Error("partner_obavezan");
-        }
-
-        await tx.stavkaNaloga.create({
-          data: {
-            nalog_id: nalog.id,
-            konto_id: accountId,
-            poslovna_jedinica_id: statement.poslovna_jedinica_id,
-            komitent_id: account?.analitika_obavezna ? line.partner_id : null,
-            duguje: line.direction === "OUTFLOW" ? centsToDecimal(amount) : "0.00",
-            potrazuje: line.direction === "INFLOW" ? centsToDecimal(amount) : "0.00",
-            opis: line.description,
-            broj_dokumenta: settlementProposals.find(p=>p.lineId===line.id)?.document ?? statement.statement_number,
-            datum_dokumenta: line.posting_date,
-            datum_valute: line.value_date,
-            redni_broj: lineNumber,
-            created_by: user.id,
-            updated_by: user.id
-          }
+        const account = byId.get(accountId);
+        if (!account) throw new BankStatementError("konto_nevalidno");
+        rows.push({
+          nalog_id: nalog.id,
+          konto_id: accountId,
+          poslovna_jedinica_id: statement.poslovna_jedinica_id,
+          komitent_id: account.analitika_obavezna ? line.partner_id : null,
+          duguje: line.direction === "OUTFLOW" ? centsToDecimal(amount) : "0.00",
+          potrazuje: line.direction === "INFLOW" ? centsToDecimal(amount) : "0.00",
+          opis: line.description,
+          broj_dokumenta: settlementProposals.find(p=>p.lineId===line.id)?.document ?? statement.statement_number,
+          datum_dokumenta: line.posting_date,
+          datum_valute: line.value_date,
+          redni_broj: lineNumber,
+          created_by: user.id,
+          updated_by: user.id
         });
         lineNumber += 1;
       }
 
+      await tx.stavkaNaloga.createMany({data: rows});
       const totals = await tx.stavkaNaloga.aggregate({ where: { nalog_id: nalog.id }, _sum: { duguje: true, potrazuje: true } });
-      if (decimalToCents(totals._sum.duguje) !== decimalToCents(totals._sum.potrazuje)) throw new Error("Nalog izvoda nije izbalansiran.");
+      if (decimalToCents(totals._sum.duguje) !== decimalToCents(totals._sum.potrazuje)) throw new BankStatementError("nalog_nije_balansiran");
       await tx.bankStatement.update({
         where: {
           id: statement.id
@@ -3980,43 +4020,30 @@ async function executeSelectedBankStatements(
       await refreshBankPaymentStatuses(tx, statement.id, user.id);
       if (scheduled) await scheduledContext(scheduled);
       await auditLogInTransaction(tx, { korisnikId: user.id, agencijaId, firmaId, modul: "agencija.izvodi", akcija: scheduled ? "AUTO_POST" : "post_statement", tipEntiteta: "BankStatement", entitetId: statement.id, staraVrijednost: draftJournal ?? undefined, novaVrijednost: { journalId: nalog.id, reused: Boolean(draftJournal) }, napomena: scheduled ? "Automatska dnevna obrada" : null });
-      postedIds.push(statement.id);
     }
-    report?.(statementIds.length, statementIds.length);
-  }, { isolationLevel: "Serializable", timeout: 30000 }).catch((error): PostingResult => {
+  }, { isolationLevel: "Serializable", timeout: 30000 });
+
+  // Only a confirmed serialization rollback is safe to retry. Each attempt
+  // acquires fresh locks, rechecks permissions/status and starts with empty counters.
+  const attempt = (retries: number): Promise<GroupResult> => run().catch(async error => {
     if (scheduled) throw error;
-    if (error instanceof BankStatementError) return { message: error.message, statementId: failedStatementId };
-    if (error instanceof Error && ["partner_obavezan", "izvod_broj_naloga_greska", "izvod_broj_naloga_zauzet"].includes(error.message)) {
-      return { message: error.message };
+    if (error instanceof BankStatementError) return stop(error.message);
+    if (error?.code === "P2028") return stop("izvodi_isteklo_vrijeme");
+    if (error?.code === "P2034" || (error?.code === "P2010" && error.meta?.code === "40001")) {
+      if (!retries) return stop("izvodi_sukob");
+      await new Promise(resolve => setTimeout(resolve, retries === 2 ? 80 : 240));
+      return attempt(retries - 1);
     }
-    return { message: "knjizenje_greska" };
+    return stop("knjizenje_greska");
   });
-
-  if (failure) return failure;
-  if (scheduled) return postedIds;
-
-  if (postedIds.length === 0) {
-    return { message: skippedInvalidIds.length ? "izvodi_za_provjeru" : "nema_spremnih_izvoda" };
+  const result = await attempt(2);
+  if (!scheduled && result.postedIds.length) {
+    revalidatePath("/agencija/izvodi");
+    revalidatePath("/agencija/nalozi", "layout");
+    revalidatePath("/agencija/racuni", "layout");
+    revalidatePath("/agencija/izvjestaji", "layout");
   }
-
-  await auditLog({
-    korisnikId: user.id,
-    agencijaId: user.agencija_id,
-    firmaId: firma.id,
-    modul: "agencija.izvodi",
-    akcija: "post",
-    tipEntiteta: "BankStatement",
-    novaVrijednost: {
-      ids: postedIds,
-      skippedInvalidIds
-    }
-  });
-
-  revalidatePath("/agencija/izvodi");
-  revalidatePath("/agencija/nalozi", "layout");
-  revalidatePath("/agencija/racuni", "layout");
-  revalidatePath("/agencija/izvjestaji", "layout");
-  return { message: skippedInvalidIds.length ? "izvodi_proknjizeni_dio_za_provjeru" : "izvodi_proknjizeni", statementId: postedIds[0] };
+  return result;
 }
 
 // Each request processes one message. The browser queue keeps large batches bounded

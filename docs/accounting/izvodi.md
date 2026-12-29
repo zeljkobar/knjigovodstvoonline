@@ -90,16 +90,28 @@ Istorijski READY zapis sa neispravnim iznosima prikazuje se **Za provjeru** uz
 tačne razlike; čitanje ne mijenja bazu. **Proknjiži spremne** preskače takve
 zapise i knjiži ispravne, uz poruku o preskočenima. Kada su svi sporni, nema
 knjiženja. Direktno odabrani neispravan izvod blokira se i otvara njegov detalj.
-Ostale provjere (prava/scope, konta/partner, godina/PDV, ravnoteža, zavisnosti i
-audit) ostaju obavezne i njihova greška poništava grupnu transakciju. Pogrešno
-parsiran iznos ne prepravlja se automatski prema očekivanom saldu: provjeriti
-originalni izvod i tek zatim kontrolisano ponoviti uvoz neproknjiženog dokumenta.
+Pogrešno parsiran iznos ne prepravlja se automatski prema očekivanom saldu.
+Provjeriti originalni izvod i tek zatim kontrolisano ponoviti uvoz neproknjiženog dokumenta.
 
-**Proknjiži spremne** i **Proknjiži izabrane** zaključavaju oba dugmeta i izbor
-čim se pokrene obrada. Traka prikazuje broj obrađenih izvoda u grupi, uključujući
-preskočene. Na 100% aplikacija još čeka potvrdu transakcije. Konačna poruka
-prikazuje ishod knjiženja. Ako se veza prekine prije potvrde, izaberite
-**Osvježi pregled** i provjerite statuse prije novog pokušaja.
+**Proknjiži spremne** uzima spisak spremnih izvoda iz aktivne firme i godine
+na početku obrade. **Proknjiži izabrane** uzima označene izvode. Obje akcije
+zaključavaju dugmad i izbor. Ostavite stranicu otvorenu dok obrada traje.
+Preglednik šalje po najviše 10 izvoda. Za svaku grupu sistem ponovo provjerava
+pristup, firmu, godinu, period i stanje dokumenata. Svaka grupa ima zasebnu
+transakciju i rok od 30 sekundi. Brojač i procenat prate samo potvrđena knjiženja.
+
+Svaka aktivna stavka automatskog predloga mora biti uparena i sačuvana sa
+odgovarajućim kontom. Partner je obavezan ako konto traži analitiku po partneru.
+Uparena provizija na kontu bez tog zahtjeva može se knjižiti bez partnera.
+Za ručno uređen nalog provjeravaju se sačuvane stavke tog naloga.
+
+Greška provjere pojedinačnog izvoda poništava njegove izmjene unutar grupe.
+Ostali ispravni izvodi mogu se knjižiti. Izvještaj razdvaja proknjižene,
+preskočene i izvode sa greškom, uz razlog i vezu do dostupnog izvoda.
+Kod gubitka prava, zatvaranja godine ili tehničke greške zaustavlja se dalja
+obrada. Samo potvrđen sukob transakcija automatski se ponavlja do dva puta.
+Ako se prekine veza, izaberite **Osvježi pregled** da provjerite posljednju
+grupu. Ponovni klik na **Proknjiži spremne** izostavlja već proknjižene izvode.
 
 ## Ručni konačni nalog — 2026-11-01
 

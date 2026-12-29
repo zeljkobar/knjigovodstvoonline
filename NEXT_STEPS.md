@@ -1,6 +1,7 @@
 # NEXT_STEPS.md — šta dalje raditi
 
 ### Izvodi (29.12.2026.)
+- [x] Uvesti potvrđivanje po 10 izvoda, pojedinačne razloge grešaka, nastavak i zbirni izvještaj. Provjeriti 1.000 izvoda u zasebnoj lokalnoj bazi.
 - [x] Prikazati napredak knjiženja spremnih i izabranih izvoda i spriječiti ponovni klik dok se čeka potvrda.
 - [x] Lokalno provjeriti učenje pravila na jednom izvodu, primjenu na ranije uvezene stavke i automatsku primjenu na novi uvoz.
 

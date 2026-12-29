@@ -1,3 +1,4 @@
+import { postingMessages } from "@/lib/bank-statement-service";
 import { invoiceSettlementPaid, settlementCents } from "@/lib/settlements";
 import { bankSettlementProposals } from "@/lib/bank-settlements";
 import { effectiveBankSetting } from "@/lib/posting-template";
@@ -35,9 +36,10 @@ type IzvodiPageProps = {
 
 const messages: Record<string, string> = {
   ...manualBankMessages,
+  ...postingMessages,
   izvod_promet_greska: "Zbir ili smjer stavki ne odgovara zaglavlju izvoda. Provjerite prikazane razlike i originalni fajl; izvod nije knjižen.",
   izvodi_za_provjeru: "Preostali izvodi imaju neusaglašene stavke i zahtijevaju provjeru. Nijesu knjiženi.",
-  izvodi_proknjizeni_dio_za_provjeru: "Ispravni izvodi su proknjiženi. Izvodi sa neusaglašenim stavkama nijesu knjiženi i u pregledu su označeni Za provjeru.",
+  izvodi_proknjizeni_dio_za_provjeru: "Dio izvoda je proknjižen. Provjerite preostale izvode.",
   izvod_nacrt: "Izvod i nalog su vraćeni u nacrt. Ispravite predlog naloga, sačuvajte ga i ponovo proknjižite izvod.",
   pdv_period_zakljucan: "PDV period je zaključan. Izvod nije moguće rasknjižiti ili mijenjati.",
   prava: "Nemate pravo za ovu akciju.",
@@ -318,7 +320,11 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
               status: true,
               journal_mode: true,
               parse_notes: true,
-              lines: { select: { line_number: true, direction: true, posting_status: true, inflow_amount: true, outflow_amount: true } },
+              bank_account_konto_id: true,
+              lines: { select: {
+                line_number: true, direction: true, posting_status: true, inflow_amount: true, outflow_amount: true,
+                partner_id: true, debit_account_id: true, credit_account_id: true
+              } },
               company_bank_account: {
                 select: {
                   naziv_banke: true,
@@ -362,6 +368,23 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
   }
 
 
+  const activeAccounts = new Map(companyOverrides
+    .filter(account => account.aktivan && account.tip_konta === "analiticko" && account.override_type !== "DEACTIVATED")
+    .map(account => [account.id, account]));
+  function mappingIssues(statement: Pick<(typeof statements)[number], "status" | "journal_mode" | "bank_account_konto_id" | "lines">) {
+    if (statement.status !== "READY" || statement.journal_mode === "MANUAL") return [];
+    const issues = statement.lines.flatMap(line => {
+      const id = line.direction === "INFLOW" ? line.credit_account_id : line.debit_account_id;
+      const account = id ? activeAccounts.get(id) : null;
+      return bankStatementLineBlockers({
+        lineNumber: line.line_number, ignored: line.posting_status === "IGNORED", postingStatus: line.posting_status,
+        accountCode: account?.sifra ?? null, accountRequiresPartner: Boolean(account?.analitika_obavezna), partnerId: line.partner_id
+      });
+    });
+    const bank = statement.bank_account_konto_id && activeAccounts.get(statement.bank_account_konto_id);
+    if (!bank || bank.analitika_obavezna) issues.push("Provjerite konto banke.");
+    return issues;
+  }
   const accountOptions = mergeCompanyAccountPlan(baseAccounts, companyOverrides).filter(
     (account) => account.aktivan && account.tip_konta === "analiticko"
   );
@@ -467,7 +490,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
   const canEditSelected = Boolean(selectedStatement && canUpdate
     && !manualJournal && effectiveStatementStatus(selectedStatement) !== "POSTED" && (!isLegacyDraft(selectedStatement) || canPost));
   const selectedBalanceOk = selectedStatement ? statementBalanceOk(selectedStatement) : false;
-  const selectedReady = selectedStatement ? manualJournal ? manualLedgerBalanced(selectedStatement.journal?.stavke ?? []) : bankStatementAmountsReady(selectedStatement) : false;
+  const selectedReady = selectedStatement ? manualJournal ? manualLedgerBalanced(selectedStatement.journal?.stavke ?? []) : bankStatementAmountsReady(selectedStatement) && !mappingIssues(selectedStatement).length : false;
   const selectedStatementCanBeDeleted = selectedStatement
     ? effectiveStatementStatus(selectedStatement) !== "POSTED" && !statementHasValidJournal(selectedStatement)
     : false;
@@ -718,9 +741,10 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                         </thead>
                         <tbody>
                           {statements.map((statement) => {
-                            const effectiveStatus = effectiveStatementStatus(statement);
+                            const mapping = mappingIssues(statement);
+                            const effectiveStatus = mapping.length ? "NEEDS_REVIEW" : effectiveStatementStatus(statement);
                             const amountBlockers = effectiveStatus === "POSTED" ? [] : bankStatementAmountBlockers(statement);
-                            const parseNotes = amountBlockers.length
+                            const parseNotes = mapping.length || amountBlockers.length
                               ? statement.parse_notes?.replace("Sve stavke su mapirane pravilima; izvod je spreman za knjiženje.", "").replace(/\s*\|\s*$/, "").trim()
                               : statement.parse_notes;
 
@@ -743,11 +767,11 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                 <td data-label="Datum">{displayDate(statement.statement_date)}</td>
                                 <td data-label="Status">
                                   <span className={`status-pill status-${effectiveStatus.toLowerCase()}`}>
-                                    {effectiveStatementStatusLabel(statement)}
+                                    {mapping.length ? statusLabels.NEEDS_REVIEW : effectiveStatementStatusLabel(statement)}
                                   </span>
                                   {parseNotes ? <small>{parseNotes}</small> : null}
                                   {statement.journal_mode === "MANUAL" ? <small>Ručno uređen nalog</small> : null}
-                                  {amountBlockers.map(issue => <small className="control-issue" key={issue}>{issue}</small>)}
+                                  {[...mapping, ...amountBlockers].map(issue => <small className="control-issue" key={issue}>{issue}</small>)}
                                 </td>
                                 <td data-label="Prethodno" className="bank-amount">{money(Number(statement.opening_balance))}</td>
                                 <td data-label="Odliv" className="bank-amount">{money(Number(statement.total_outflow))}</td>

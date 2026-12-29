@@ -116,7 +116,6 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
           },
           select: {
             id: true,
-            godina: true,
             zakljucena: true
           }
         })
@@ -277,8 +276,8 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
               <strong className="metric-text">{activeCompany.naziv}</strong>
             </div>
             <div className="metric">
-              <span>Godina</span>
-              <strong>{activeYear.godina}</strong>
+              <span>Broj naloga</span>
+              <strong>{ukupnoNaloga.toLocaleString("sr-Latn")}</strong>
             </div>
             <div className="metric">
               <span>Promet naloga</span>

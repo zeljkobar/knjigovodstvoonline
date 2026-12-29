@@ -6,13 +6,16 @@ import { invoiceSettlementPaid } from "./settlements";
 export async function bankSettlementProposals(tx:Prisma.TransactionClient,scope:SettlementScope,statementId:string) {
  const statement=await tx.bankStatement.findFirst({where:{id:statementId,agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,is_deleted:false},include:{lines:{include:{allocations:true}},journal:{include:{stavke:true}}}});
  if(!statement)return [];
+ const partners = [...new Set(statement.lines.flatMap(line =>
+   line.posting_status !== "IGNORED" && !line.allocations.length && line.partner_id ? [line.partner_id] : []))];
+ if (!partners.length) return [];
  const date=settlementDate(statement.statement_date);
  try { await settlementAccess(tx,scope); } catch(error) {
   if(error instanceof Error && /Nemate pravo|nije dodijeljena|Kontekst nije dostupan/.test(error.message))return [];
   throw error;
  }
  const year=await tx.poslovnaGodina.findUniqueOrThrow({where:{id:scope.yearId}});
- const ledger=await loadSettlementLedger(tx,scope,settlementDate(year.datum_do));
+ const ledger=await loadSettlementLedger(tx,scope,settlementDate(year.datum_do),undefined,undefined,false,partners);
  if(ledger.legacyErrors.length)return [];
  const result:Array<{lineId:string;targetId:string;document:string;documentDate:string|null;dueDate:string|null;cents:number;effectiveDate:string;reason:string}>=[];
  const used=new Set<string>();
@@ -47,7 +50,7 @@ export async function postBankSettlements(tx:Prisma.TransactionClient,scope:Sett
  const year=await tx.poslovnaGodina.findUniqueOrThrow({where:{id:scope.yearId}});
  const cutoff=settlementDate(year.datum_do);
  const legacy=await legacySettlementPairs(tx,scope,date,statementId);
- if(!legacy.errors.length) await importLegacySettlements(tx,scope,date,statementId);
+ if(legacy.result.length && !legacy.errors.length) await importLegacySettlements(tx,scope,date,statementId);
  const proposals=await bankSettlementProposals(tx,scope,statementId);
  for(const p of proposals){
    const line=statement.lines.find(l=>l.id===p.lineId)!;
@@ -82,7 +85,8 @@ export async function postBankSettlements(tx:Prisma.TransactionClient,scope:Sett
   }
  }
  // Refresh only the invoice rows touched by this statement's partner set.
- const partnerIds=statement.lines.map(l=>l.partner_id).filter((id):id is string=>Boolean(id));
+ const partnerIds=[...new Set(statement.lines.map(l=>l.partner_id).filter((id):id is string=>Boolean(id)))];
+ if (!partnerIds.length) return;
  for(const type of ["KIF","KUF"] as const){
   const where={firma_id:scope.companyId,agencija_id:scope.agencyId,is_deleted:false,...(type==="KIF"?{kupac_id:{in:partnerIds}}:{dobavljac_id:{in:partnerIds}})};
   const entries=type==="KIF"?await tx.kifEntry.findMany({where}):await tx.kufEntry.findMany({where});

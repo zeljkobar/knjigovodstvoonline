@@ -1,7 +1,8 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
-### 2026-12-29 — Napredak knjiženja izvoda
-- Lokalno obje grupne akcije u pregledu izvoda odmah zaključavaju dugmad i izbor. Traka i procenat prate broj obrađenih izvoda. Po završetku obrade čeka se potvrda transakcije. Ako veza pukne prije potvrde, korisnik dobija link za provjeru stanja.
+### 2026-12-29 — Grupno knjiženje izvoda
+- Lokalno se spremni i izabrani izvodi knjiže po najviše 10 u zasebnim transakcijama. Brojač napreduje po potvrdi baze. Izvještaj prikazuje proknjižene, preskočene i greške sa vezama za ispravku. Ponovni klik izostavlja ranije proknjižene izvode.
+- Provjeravaju se uparivanje, konta i obavezni partneri. Provizije na kontima bez obavezne analitike ostaju dozvoljene bez partnera. Nema migracije.
 
 ### 2026-12-29 — Grupna primjena pravila izvoda
 - Lokalno je na stranici Obrada stavki dostupna ponovna primjena pravila za aktivnu firmu i godinu. Prikazuju se broj provjerenih, riješenih i preostalih stavki i razlozi preskakanja izvoda. Pri uvozu bez kontra računa koristi se i partner iz odgovarajućeg pravila.

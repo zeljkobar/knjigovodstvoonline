@@ -1,5 +1,8 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-29 — Knjiženje spremnih i izabranih izvoda u grupama
+Knjiženje potvrđuje po 10 izvoda i prikazuje napredak tek nakon potvrde grupe. Provjerava sve stavke i obaveznog partnera prema kontu. Greška pojedinačnog izvoda ostavlja taj izvod neproknjiženim, a greška baze ili evidencije poništava tekuću grupu. Na izolovanom lokalnom PostgreSQL-u 1.000 izvoda sa 4.000 stavki prošlo je kroz 100 grupa za 59,1 s. Druga serija obuhvatila je ponavljanje poslije konflikta, prekid nakon 130 izvoda, izostavljenog obaveznog partnera i razliku od jednog centa. Poslije ispravke samo dva izvoda potvrđeno je 1.000 uravnoteženih naloga i 1.000 pojedinačnih zapisa u evidenciji bez duplikata. U Chromiumu su sa simuliranim odgovorima provjereni napredak, dvoklik, Enter, prekid veze i prikaz rezultata.
+
 ### 2026-12-29 — Napredak grupnog knjiženja izvoda
 Pregled izvoda prima broj obrađenih izvoda tokom postojeće grupne transakcije. Lokalno su provjereni dvoklik, Enter, prekid veze i čekanje potvrde u Chromiumu sa simuliranim odgovorima. PostgreSQL provjere obuhvatile su obje akcije, ručne naloge, prava, izolaciju i poništavanje pri grešci. Probni zapisi su poništeni.
 

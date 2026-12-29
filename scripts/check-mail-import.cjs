@@ -48,6 +48,7 @@ let verified = false;
       const mocks = {
         'server-only': {},
         'next/cache': { revalidatePath() {}, unstable_cache: callback => callback },
+        'next/headers': { headers: async () => new Headers() },
         'next/navigation': { redirect(url) { throw new Error('REDIRECT:' + url); } },
         '@/lib/prisma': { prisma: proxy },
         'pdfjs-dist/legacy/build/pdf.worker.mjs': {},

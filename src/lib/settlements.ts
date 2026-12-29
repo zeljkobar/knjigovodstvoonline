@@ -20,14 +20,17 @@ export async function settlementAccess(tx: Prisma.TransactionClient, scope: Sett
   }
   return year;
 }
-export async function loadSettlementLedger(tx: Prisma.TransactionClient, scope: SettlementScope, cutoff: string, accountId?: string, partnerId?: string, omitLegacy = false) {
+export async function loadSettlementLedger(tx: Prisma.TransactionClient, scope: SettlementScope, cutoff: string, accountId?: string, partnerId?: string, omitLegacy = false, bankPartners?: string[]) {
   if(!validSettlementDate(cutoff)) throw Error("Neispravan datum presjeka.");
   const year = await settlementAccess(tx, scope);
   const end = new Date(cutoff+"T00:00:00Z");
   if(end < year.datum_od || end > year.datum_do) throw Error("Datum mora pripadati izabranoj poslovnoj godini.");
   const filter: Prisma.StavkaNalogaWhereInput = { komitent_id: partnerId || {not:null}, ...(accountId ? {konto_id:accountId}:{}), firma_konto:{firma_id:scope.companyId,analitika_obavezna:true, OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]} };
-  const direct = await tx.stavkaNaloga.findMany({where:{...filter,nalog:{...posted,agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,datum:{lte:end}}},include:includeLine});
   const carry = await tx.prenosOtvorenihStavki.findMany({where:{agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,nalog:{...posted,datum:{lte:end}},izvorna_stavka:filter},include:{izvorna_stavka:{include:includeLine}}});
+  // A bank proposal can only match a partner on this statement. For opening
+  // balances keep the full ledger so the carry reconciliation remains global.
+  if (bankPartners && !carry.length) filter.komitent_id = {in: bankPartners};
+  const direct = await tx.stavkaNaloga.findMany({where:{...filter,nalog:{...posted,agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,datum:{lte:end}}},include:includeLine});
   const mappedJournals = new Set(carry.map(c=>c.nalog_id));
   if(carry.length){
     const opening=new Map<string,number>(), detail=new Map<string,number>();

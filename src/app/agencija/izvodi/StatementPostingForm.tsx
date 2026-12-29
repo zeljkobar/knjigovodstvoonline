@@ -1,67 +1,87 @@
 "use client";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { postingBatchSize, type PostingBatch, type PostingIssue } from "@/lib/bank-posting-batch";
 import { postReadyBankStatements, postSelectedBankStatements } from "./actions";
 
-type Progress = { processed: number; total: number };
+type Progress = { posted: number; total: number; issues: PostingIssue[] };
 type Mode = "ready" | "selected";
 
 export function StatementPostingForm({ companyId, yearId, heading, children }: {
   companyId: string; yearId: string; heading: ReactNode; children: ReactNode;
 }) {
-  const submitting = useRef(false);
+  const router = useRouter();
+  const active = useRef<AbortController | null>(null);
+  const [refreshing, startRefresh] = useTransition();
   const [mode, setMode] = useState<Mode | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [warning, setWarning] = useState("");
-  const locked = mode !== null;
-  const busy = locked && !warning;
+  const locked = mode !== null || refreshing;
+  const busy = mode !== null && !warning;
+  const skipped = progress?.issues.filter(issue => issue.kind === "skipped").length ?? 0;
+  const errors = (progress?.issues.length ?? 0) - skipped;
+  useEffect(() => () => active.current?.abort(), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current) return;
+    if (active.current || locked) return;
+    const form = event.currentTarget;
     const button = (event.nativeEvent as SubmitEvent).submitter;
     const choice = button?.dataset.mode === "ready" ? "ready" : "selected";
-    const ids = choice === "selected" ? new FormData(event.currentTarget).getAll("statement_id") : [];
-    if (choice === "selected" && !ids.length) {
+    const selected = [...new Set(new FormData(form).getAll("statement_id").map(String))];
+    if (choice === "selected" && !selected.length) {
       setWarning("Izaberite bar jedan izvod za knjiženje.");
       return;
     }
-    submitting.current = true;
+
+    const controller = new AbortController();
+    active.current = controller;
     setWarning("");
+    setProgress(null);
     setMode(choice);
-    try {
+    async function request(ids?: string[]) {
       const response = await fetch("/api/izvodi/knjizenje", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyId, yearId, mode: choice, ids })
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: controller.signal,
+        body: JSON.stringify({ companyId, yearId, mode: ids ? "batch" : "plan", ids })
       });
-      if (response.redirected || [400, 401, 403, 409, 413, 415].includes(response.status)) {
-        setWarning(response.status === 409 ? "Promijenjena je aktivna firma ili godina. Osvježite pregled."
-          : "Knjiženje nije pokrenuto. Provjerite prijavu i prava za knjiženje.");
-        return;
+      if (response.redirected || [401, 403, 409].includes(response.status)) {
+        setWarning(response.status === 409 ? "Promijenjena je aktivna firma ili godina."
+          : "Obrada je zaustavljena. Provjerite prijavu i prava za knjiženje.");
+        return null;
       }
-      if (!response.ok || !response.body) throw new Error("Missing posting response");
-      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-      let buffer = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const lines = (buffer + value).split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          const update = JSON.parse(line);
-          if (update.message) {
-            const params = new URLSearchParams({ poruka: update.message });
-            if (update.statementId) params.set("izvod", update.statementId);
-            window.location.replace(`/agencija/izvodi?${params}`);
-            return;
-          }
-          if (update.total) setProgress({ processed: update.processed, total: update.total });
-        }
-      }
-    } catch {
-      // A lost response does not say whether the transaction committed.
+      if (!response.ok) throw Error();
+      return response.json();
     }
-    setWarning("Nema potvrde o ishodu knjiženja. Provjerite stanje izvoda prije novog pokušaja.");
+
+    try {
+      // Take one snapshot. Each new request checks the session and scope again.
+      const plan = choice === "ready" ? await request() : { ids: selected };
+      if (plan === null) return;
+      const ids: string[] = plan.ids;
+      let current: Progress = { posted: 0, total: ids.length, issues: [] };
+      setProgress(current);
+      for (let offset = 0; offset < ids.length; offset += postingBatchSize) {
+        const group = ids.slice(offset, offset + postingBatchSize);
+        const result: PostingBatch | null = await request(group);
+        if (result === null) return;
+        if (result.stopped) {
+          setWarning(result.stopped);
+          return;
+        }
+        if (result.posted + result.issues.length !== group.length) throw Error();
+        current = { ...current, posted: current.posted + result.posted, issues: current.issues.concat(result.issues) };
+        setProgress(current);
+      }
+      form.reset();
+      active.current = null;
+      setMode(null);
+      startRefresh(() => router.refresh());
+    } catch {
+      if (!controller.signal.aborted) {
+        setWarning("Nema potvrde za posljednji zahtjev. Osvježite pregled prije nastavka.");
+      }
+    }
   }
 
   return <form action={postSelectedBankStatements} onSubmit={submit} data-accounting-write="">
@@ -77,16 +97,27 @@ export function StatementPostingForm({ companyId, yearId, heading, children }: {
         </button>
       </div>
     </div>
-    {warning ? <p role="alert" className="status-banner error">{warning}{" "}
+    {warning && <p role="alert" className="status-banner error">{warning}{" "}
       {locked && <a href="/agencija/izvodi">Osvježi pregled</a>}
-    </p> : busy && <div className="statement-posting-progress">
+    </p>}
+    {(progress || busy) && <div className="statement-posting-progress">
       <div role="status" aria-atomic="true">
         <strong>{!progress ? "Pripremam izvode za knjiženje…"
-          : progress.processed === progress.total ? "Čekam potvrdu knjiženja…"
-          : `Obrađeno ${progress.processed} od ${progress.total} izvoda`}</strong>
-        {progress && <span>{Math.floor(100 * progress.processed / progress.total)}%</span>}
+          : !progress.total ? "Nema spremnih izvoda za knjiženje."
+          : busy ? `Proknjiženo ${progress.posted} od ${progress.total} izvoda`
+          : locked && warning ? "Obrada je prekinuta" : "Obrada je završena"}</strong>
+        {busy && progress && progress.total > 0 && <span>{Math.floor(100 * progress.posted / progress.total)}%</span>}
       </div>
-      <progress aria-label="Obrada izvoda" value={progress?.processed} max={progress?.total} />
+      {busy && <progress aria-label="Proknjiženi izvodi" value={progress?.posted} max={progress?.total || 1} />}
+      {progress && progress.total > 0 && <>
+        <p>Proknjiženo {progress.posted} · Preskočeno {skipped} · Sa greškom {errors}
+          {progress.posted + progress.issues.length < progress.total &&
+            ` · Bez potvrde ${progress.total - progress.posted - progress.issues.length}`}</p>
+        {progress.issues.length > 0 && <ul>{progress.issues.map(issue =>
+          <li key={issue.id}>{issue.number ? <a href={`/agencija/izvodi?izvod=${issue.id}&tab=nalog`}>Izvod {issue.number}</a> : "Izvod"}
+            {" · "}{issue.kind === "error" ? "Greška" : "Preskočen"} · {issue.reason}</li>
+        )}</ul>}
+      </>}
     </div>}
     <fieldset className="statement-posting-list" disabled={locked} aria-label="Izbor izvoda">
       {children}
