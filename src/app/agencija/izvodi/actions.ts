@@ -63,3 +63,7 @@ export async function reopenPostedBankStatement(formData: FormData) {
   await requireAccountingWrite("IZVODI", "NALOZI");
   return service.reopenPostedBankStatement(formData);
 }
+
+export async function previewBankPostingRule(form: FormData) {
+  return service.previewBankPostingRule(form);
+}

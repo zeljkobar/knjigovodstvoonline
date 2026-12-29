@@ -1,3 +1,4 @@
+import { memoryChoices, rememberLine } from "./bank-rule-write";
 import { journalTypeScope } from "./journal-type-scope";
 import { postBankSettlements } from "./bank-settlements";
 import "server-only";
@@ -136,6 +137,11 @@ export async function saveManualBankJournal(actor: ManualBankActor, form: FormDa
     const unitId = text(form, "poslovna_jedinica_id") || null;
     if (unitId && (!uuid.test(unitId) || !await tx.poslovnaJedinica.findFirst({ where: { id: unitId, firma_id: actor.companyId, agencija_id: actor.agencyId, aktivna: true, is_deleted: false } }))) fail("poslovna_jedinica_obavezna");
     const rows: Array<Prisma.StavkaNalogaCreateManyInput> = [];
+    const choices = memoryChoices(form);
+    const seen = new Map<string, string>();
+    const sources = choices.size ? await tx.bankStatementLine.findMany({ where: {
+      bank_statement_id: current.statement.id, posting_status: { not: "IGNORED" }
+    } }) : [];
     for (const line of input) {
       const acct = await account(tx, actor, line.accountCode);
       if (acct.koristi_radnu_jedinicu && !unitId) fail("poslovna_jedinica_obavezna");
@@ -143,12 +149,22 @@ export async function saveManualBankJournal(actor: ManualBankActor, form: FormDa
       if (line.partnerId && (!uuid.test(line.partnerId) || !await tx.komitent.findFirst({ where: { id: line.partnerId, aktivan: true, OR: [
         { scope: "GLOBAL" }, { scope: "AGENCY", agencija_id: actor.agencyId }, { scope: "COMPANY", agencija_id: actor.agencyId, firma_id: actor.companyId }
       ] } }))) fail("partner_obavezan");
+      const choice = line.sourceId && choices.get(line.sourceId);
+      if (choice) {
+        const source = sources.find(s => s.id === line.sourceId);
+        if (!source || input.filter(r => r.sourceId === line.sourceId).length !== 1 ||
+          (source.direction === "INFLOW" ? line.credit !== cents(source.inflow_amount) || !line.credit
+            : line.debit !== cents(source.outflow_amount) || !line.debit)) fail("pravilo_obavezno");
+        await rememberLine(tx, actor, source, choice, acct, line.partnerId, seen);
+        choices.delete(source.id);
+      }
       rows.push({ nalog_id: "", konto_id: acct.id, komitent_id: line.partnerId, poslovna_jedinica_id: unitId,
         duguje: decimal(line.debit), potrazuje: decimal(line.credit), opis: line.description,
         broj_dokumenta: line.documentNumber, datum_dokumenta: line.documentDate, datum_valute: line.dueDate,
         redni_broj: rows.length + 1, created_by: actor.userId, updated_by: actor.userId });
     }
     const before = current;
+    if (choices.size) fail("pravilo_obavezno");
     const priorAllocations = await tx.bankStatementLineAllocation.findMany({ where: { bank_statement_line: { bank_statement_id: current.statement.id } } });
     const ledger = rows.map(r => ({ konto_id: r.konto_id, komitent_id: r.komitent_id ?? null, duguje: String(r.duguje), potrazuje: String(r.potrazuje) }));
     if (text(form, "clear_allocations") === "1") {

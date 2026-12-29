@@ -40,6 +40,169 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
  const audit=sourceLoader(base)('src/lib/audit.ts');
  const load=sourceLoader({...base,'@/lib/audit':{...audit,auditLogInTransaction:async(t,input,...args)=>{if(failAudit==='group' ? input.akcija==='post' : failAudit&&['reopen_statement','sync_draft_statement','post_statement','update_lines','reapply_posting_rules'].includes(input.akcija))throw Error('AUDIT_FAILURE');return audit.auditLogInTransaction(t,input,...args);}}});
  const service=load('src/lib/bank-statement-service.ts'),life=load('src/lib/bank-statement-lifecycle.ts'),journals=load('src/app/agencija/nalozi/actions.ts');
+ await tx.$executeRawUnsafe('SAVEPOINT merchant_rules');
+ {
+  const accountNumber='530-0000000000001-10',normalized=accountNumber.replace(/\D/g,'');
+  const shared=await tx.komitent.create({data:{scope:'AGENCY',agencija_id:agency.id,naziv:'ONE test'}});
+  const card=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'2421',naziv:'Card',tip_konta:'analiticko',analitika_obavezna:false}});
+  const insert=async(number,description)=>tx.bankStatement.create({data:{...scope,
+   company_bank_account_id:bank.id,bank_account_konto_id:accounts['2410'].id,statement_number:number,
+   statement_date:date('2026-02-15'),total_outflow:'10',opening_balance:'10',closing_balance:'0',status:'READY',
+   lines:{create:[{line_number:1,posting_date:date('2026-02-15'),description,payment_code:'220',
+    counterparty_account_number:accountNumber,counterparty_account_number_normalized:normalized,
+    direction:'OUTFLOW',outflow_amount:'10',posting_status:'READY',debit_account_id:card.id}]}},include:{lines:true}});
+  const source=await insert('60','PODGORICA ONE · Šifra 220'),otherCard=await insert('61','GLOVO · Šifra 220');
+  const common={company:company.id,year:year.id,direction:'OUTFLOW',counterparty_account_number:accountNumber};
+  const baseRule={...common,scope:'FIRM',priority:10,account_code:'2421'};
+  assert.match(await reply(service.createBankPostingRule,baseRule),/pravilo_sacuvano/);
+  const specific={...common,scope:'AGENCY',priority:11,description_contains:'PODGORICA ONE',payment_code:'220',account_code:'4330',partner_id:shared.id};
+  const preview=async data=>service.previewBankPostingRule(form(data));
+  assert.match((await preview({...specific,partner_id:partner.id})).error,/zajedničkog/);
+  assert.match((await preview({...specific,company:other.id})).error,/promijenjeni/);
+  const test=(await preview(specific)).result;
+  assert.equal(test.matches,1);assert.equal(test.wins,1);assert.deepEqual(test.accounts,[['4330',1]]);
+  assert.match(test.warnings.join(' '),/2421.*prednost ima novo/);
+  assert.equal((await preview({...specific,priority:9})).result.wins,0);
+  assert.equal(await tx.bankPostingRule.count({where:{agencija_id:agency.id}}),1);
+  const save={statement_id:source.id,line_id:source.lines[0].id,line_direction:'OUTFLOW',debit_account_code:'4330',partner_id:shared.id};
+  const remember={id:save.line_id,mode:'merchant',description:'PODGORICA ONE',scope:'AGENCY'};
+  assert.match(await reply(service.updateBankStatementLines,{...save,remember_rule:JSON.stringify({...remember,description:'GLOVO'})}),/pravilo_obavezno/);
+  assert.match(await reply(service.updateBankStatementLines,{...save,remember_rule:JSON.stringify(remember)}),/stavke_sacuvane/);
+  const rules=await tx.bankPostingRule.findMany({where:{agencija_id:agency.id},orderBy:{priority:'desc'}});
+  assert.equal(rules.length,2);assert.equal(rules[0].partner_id,shared.id);assert.equal(rules[0].priority,30);
+  assert.equal(rules[1].account_code,'2421');assert.equal(rules[1].partner_id,null);
+  assert.equal(await tx.partnerBankAccount.count({where:{agencija_id:agency.id}}),0);
+  assert.equal((await tx.bankStatementLine.findUniqueOrThrow({where:{id:otherCard.lines[0].id}})).debit_account_id,card.id);
+  assert.match(await reply(service.createBankPostingRule,specific),/pravilo_sacuvano/);
+  assert.equal(await tx.bankPostingRule.count({where:{agencija_id:agency.id}}),2);
+  assert.equal((await tx.bankPostingRule.findUniqueOrThrow({where:{id:rules[0].id}})).priority,11);
+  const editor=load('src/app/agencija/izvodi/pravila/page.tsx').default;
+  const markup=renderToStaticMarkup(await editor({searchParams:Promise.resolve({pravilo:rules[0].id})}));
+  assert.match(markup,/ONE test/);assert.match(markup,/Testiraj pravilo/);
+  const manual=load('src/lib/bank-manual-journal.ts'),actor={userId:admin.id,agencyId:agency.id,companyId:company.id,yearId:year.id};
+  const id=otherCard.lines[0].id;
+  const manualForm={statement_id:otherCard.id,statement_version:otherCard.updated_at.toISOString(),journal_id:'',journal_version:'',
+   datum:'2026-02-15',opis:'Test',konto_sifra:['2410','4330'],komitent_id:['',partner.id],stavka_opis:['Bank','GLOVO · Šifra 220'],
+   broj_dokumenta:['61','61'],datum_dokumenta:['2026-02-15','2026-02-15'],datum_valute:['',''],duguje:['','10'],potrazuje:['10',''],
+   bank_source_id:['',id],remember_rule:JSON.stringify({id,mode:'merchant',scope:'FIRM',description:'GLOVO'})};
+  await assert.rejects(()=>manual.saveManualBankJournal(actor,form({...manualForm,bank_source_id:['',save.line_id]})),/pravilo_obavezno/);
+  await assert.rejects(()=>manual.saveManualBankJournal(actor,form({...manualForm,duguje:['','9']})),/pravilo_obavezno/);
+  await manual.saveManualBankJournal(actor,form(manualForm));
+  const merchantRule=await tx.bankPostingRule.findFirstOrThrow({where:{agencija_id:agency.id,description_contains:'GLOVO'}});
+  assert.equal(merchantRule.partner_id,partner.id);assert.equal(merchantRule.account_code,'4330');
+  assert.equal(await tx.partnerBankAccount.count({where:{agencija_id:agency.id}}),0);
+  const noRule=await insert('62','VIBER');
+  assert.match(await reply(service.updateBankStatementLines,{...save,statement_id:noRule.id,line_id:noRule.lines[0].id}),/stavke_sacuvane/);
+  assert.equal(await tx.bankPostingRule.count({where:{agencija_id:agency.id}}),3);
+  const view=load('src/app/agencija/izvodi/page.tsx').default;
+  const details=renderToStaticMarkup(await view({searchParams:Promise.resolve({izvod:source.id,tab:'nalog'})}));
+  assert.match(details,/Zašto ovaj izbor/);
+  assert.match(details,/Ručni izbor konta ili partnera/);
+  assert.match(details,/prioritet 11/);
+  const whole=await insert('63','Miscellaneous');
+  const changeAll={...save,statement_id:whole.id,line_id:whole.lines[0].id,
+   remember_rule:JSON.stringify({id:whole.lines[0].id,mode:'account',description:'',scope:'FIRM'})};
+  failAudit=true;
+  await assert.rejects(()=>service.updateBankStatementLines(form(changeAll)),/AUDIT_FAILURE/);
+  failAudit=false;
+  const general=()=>tx.bankPostingRule.findUniqueOrThrow({where:{id:rules[1].id}});
+  assert.equal((await general()).account_code,'2421');
+  assert.match(await reply(service.updateBankStatementLines,changeAll),/stavke_sacuvane/);
+  assert.equal((await general()).account_code,'4330');
+  assert.equal((await general()).partner_id,shared.id);
+  assert.equal(await tx.bankPostingRule.count({where:{agencija_id:agency.id}}),3);
+  assert.equal((await tx.bankPostingRule.findUniqueOrThrow({where:{id:rules[0].id}})).priority,11);
+  const custom=await insert('64','Podgorica KIOSK · Šifra 220');
+  const customId=custom.lines[0].id;
+  await tx.bankStatementLine.update({where:{id:customId},data:{reference_number:'REF-412-01'}});
+  const filters={account:false,description:true,payment:false,reference:true,direction:false};
+  const picked={id:customId,mode:'custom',scope:'FIRM',conditions:filters,description:'KIOSK',reference:'REF-412'};
+  const saveCustom=patch=>reply(service.updateBankStatementLines,{...save,statement_id:custom.id,line_id:customId,
+   remember_rule:JSON.stringify({...picked,...patch})});
+  for(const patch of [{reference:'999'}, {description:'GLOVO'}, {conditions:{...filters,account:'false'}},
+   {conditions:{...filters,payment:undefined}}, {conditions:{...filters,description:false,reference:false}}]){
+   assert.match(await saveCustom(patch),/pravilo_obavezno/);
+  }
+  assert.equal((await tx.bankStatementLine.findUniqueOrThrow({where:{id:customId}})).debit_account_id,card.id);
+  assert.equal(await tx.bankPostingRule.count({where:{agencija_id:agency.id}}),3);
+  const probe={company:company.id,year:year.id,scope:'FIRM',direction:'BOTH',description_contains:'KIOSK',
+   reference_contains:'REF-412',priority:30,account_code:'4330',partner_id:shared.id};
+  const check=(await preview(probe)).result;
+  assert.equal(check.matches,1);assert.equal(check.wins,1);
+  assert.match(await saveCustom({}),/stavke_sacuvane/);
+  const stored=await tx.bankPostingRule.findFirstOrThrow({where:{agencija_id:agency.id,description_contains:'KIOSK'}});
+  assert.equal(stored.direction,'BOTH');assert.equal(stored.counterparty_account_number_normalized,null);
+  assert.equal(stored.reference_contains,'REF-412');assert.equal(stored.payment_code,null);
+  assert.equal(stored.priority,30);assert.equal(stored.partner_id,shared.id);
+  const html=renderToStaticMarkup(await editor({searchParams:Promise.resolve({pravilo:stored.id})}));
+  assert.match(html,/value="BOTH" selected/);
+  const xmlLine=(benefit,ref)=>'<stmttrn><dtposted>2026-02-16</dtposted><benefit>'+benefit+
+   '</benefit><trnamt>10.00</trnamt><purpose>Bar Kiosk</purpose><purposecode>221</purposecode>'+
+   '<payeeaccountinfo><acctid>540-54321-98</acctid></payeeaccountinfo><payeerefnumber>'+ref+'</payeerefnumber></stmttrn>';
+  const xml='<stmtrs><acctid>530-12345-67</acctid><stmtnumber>65</stmtnumber><ledgerbal><balamt>100.00</balamt></ledgerbal>'+
+   '<availbal><dtasof>2026-02-16</dtasof><balamt>90.00</balamt></availbal>'+xmlLine('credit','REF-412-02')+
+   xmlLine('debit','REF-412-03')+xmlLine('debit','REF-999')+'</stmtrs>';
+  assert.match(await reply(service.importBankStatement,{company_bank_account_id:bank.id,statement_number:'65',
+   statement_date:'2026-02-16',opening_balance:'100,00',closing_balance:'90,00',raw_text:xml}),/izvod_uvezen/);
+  const imported=await tx.bankStatement.findFirstOrThrow({where:{...scope,statement_number:'65'},
+   include:{lines:{orderBy:{line_number:'asc'}}}});
+  assert.equal(imported.lines.length,3);
+  assert.equal(imported.lines[0].credit_account_id,accounts['4330'].id);
+  assert.equal(imported.lines[1].debit_account_id,accounts['4330'].id);
+  assert.equal(imported.lines[1].partner_id,shared.id);
+  assert.equal(imported.lines[2].debit_account_id,null);
+  assert.equal((await preview(probe)).result.wins,3);
+  assert.equal((await preview({...probe,direction:'INFLOW'})).result.wins,1);
+  // Cross the preview's 1,000-row cursor boundary with an actual XML import.
+  const manyXml=xml.replace('>65<','>67<').replace('90.00','100.00')
+   .replace(/<stmttrn>[\s\S]*<\/stmttrn>/,Array.from({length:1000},(_,i)=>
+    xmlLine(i%2?'credit':'debit','REF-412-'+(1000+i))).join(''));
+  assert.match(await reply(service.importBankStatement,{company_bank_account_id:bank.id,statement_number:'67',
+   statement_date:'2026-02-16',opening_balance:'100,00',closing_balance:'100,00',raw_text:manyXml}),/izvod_uvezen/);
+  const many=await tx.bankStatement.findFirstOrThrow({where:{...scope,statement_number:'67'}});
+  const matched={bank_statement_id:many.id,partner_id:shared.id,posting_status:'READY'};
+  assert.equal(await tx.bankStatementLine.count({where:{...matched,credit_account_id:accounts['4330'].id}}),500);
+  assert.equal(await tx.bankStatementLine.count({where:{...matched,debit_account_id:accounts['4330'].id}}),500);
+  const large=(await preview(probe)).result;
+  assert.equal(large.matches,1003);assert.equal(large.wins,1003);
+  assert.deepEqual(large.accounts,[['4330',1003]]);
+  assert.equal((await preview({...probe,direction:'OUTFLOW',priority:29})).result.wins,0);
+  assert.equal((await preview({...probe,direction:'OUTFLOW'})).result.wins,502);
+  console.log('PASS 1000 XML rows, 500 per direction, 1003 simulated matches, narrower direction and priority.');
+  const fromJournal=await insert('66','KIOSK');
+  const fromId=fromJournal.lines[0].id;
+  const manualChoice={...picked,id:fromId,description:'',reference:'',conditions:{...filters,
+   account:true,payment:true,direction:true,description:false,reference:false}};
+  const changeJournal=choice=>manual.saveManualBankJournal(actor,form({...manualForm,statement_id:fromJournal.id,
+   statement_version:fromJournal.updated_at.toISOString(),bank_source_id:['',fromId],stavka_opis:['Bank','KIOSK'],
+   remember_rule:JSON.stringify(choice)}));
+  await assert.rejects(()=>changeJournal({...picked,id:fromId}),/pravilo_obavezno/);
+  await assert.rejects(()=>changeJournal({...manualChoice,scope:'AGENCY'}),/pravilo_partner/);
+  await changeJournal(manualChoice);
+  const manualRule=await tx.bankPostingRule.findFirstOrThrow({where:{agencija_id:agency.id,firma_id:company.id,
+   payment_code:'220',description_contains:null,counterparty_account_number_normalized:normalized}});
+  assert.equal(manualRule.partner_id,partner.id);assert.equal(manualRule.reference_contains,null);
+  assert.equal(manualRule.priority,20);assert.equal(manualRule.direction,'OUTFLOW');
+  const pair=await insert('68','PROBA jedan');
+  const second=await tx.bankStatementLine.create({data:{bank_statement_id:pair.id,line_number:2,
+   posting_date:pair.statement_date,direction:'OUTFLOW',description:'PROBA dva',payment_code:'221',
+   outflow_amount:'10',posting_status:'READY',debit_account_id:card.id}});
+  await tx.bankStatement.update({where:{id:pair.id},data:{total_outflow:'20',opening_balance:'20'}});
+  const ids=[pair.lines[0].id,second.id];
+  const savePair=codes=>reply(service.updateBankStatementLines,{statement_id:pair.id,line_id:ids,
+   line_direction:['OUTFLOW','OUTFLOW'],debit_account_code:codes,partner_id:[partner.id,partner.id],
+   remember_rule:ids.map(id=>JSON.stringify({...picked,id,description:'PROBA',conditions:{...filters,reference:false,direction:true}}))});
+  const countPair=()=>tx.bankPostingRule.count({where:{agencija_id:agency.id,description_contains:'PROBA'}});
+  assert.match(await savePair(['4330','2021']),/pravilo_sukob/);
+  assert.equal(await countPair(),0);
+  assert.equal(await tx.bankStatementLine.count({where:{id:{in:ids},debit_account_id:card.id}}),2);
+  assert.match(await savePair(['4330','4330']),/stavke_sacuvane/);
+  assert.equal(await countPair(),1);
+  console.log('PASS conflicting selections rolled back together, identical rules saved once.');
+  console.log('PASS individual conditions, missing/forged values, manual journal, private partner, both directions, XML and simulation.');
+  console.log('PASS preview and overlap, scope, merchant and manual learning, one-off, partner isolation, same card, source identity and amounts.');
+ }
+ await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT merchant_rules');
  await tx.$executeRawUnsafe('SAVEPOINT rule_queue');
  {
   const importOne=async number=>{
@@ -67,7 +230,8 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
    skipped.push(line.id);
   }
   assert.match(await reply(service.updateBankStatementLines,{
-   statement_id:source.id,line_id:source.lines[0].id,line_direction:'OUTFLOW',partner_id:partner.id,debit_account_code:'4330'
+   statement_id:source.id,line_id:source.lines[0].id,
+   remember_rule:JSON.stringify({id:source.lines[0].id,mode:'merchant',scope:'FIRM',description:'trgovcu ABC'}),line_direction:'OUTFLOW',partner_id:partner.id,debit_account_code:'4330'
   }),/stavke_sacuvane/);
   const actions=load('src/app/agencija/izvodi/actions.ts');
   const batch=()=>actions.reapplyPendingBankRules(company.id,year.id);
@@ -232,7 +396,8 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
  assert.match(await reply(service.updateBankStatementLines,compact),/stavke_sacuvane/);
  assert.equal((await tx.bankStatementLine.findUniqueOrThrow({where:{id:cbcgLines[0].id}})).partner_id,partner.id);
  assert.deepEqual(await tx.bankStatementLine.findUniqueOrThrow({where:{id:cbcgLines[1].id}}),cbcgLines[1]);
- assert.equal((await tx.partnerBankAccount.findFirstOrThrow({where:{agencija_id:agency.id,firma_id:company.id,normalized_account_number:'5301910913'}})).partner_id,partner.id);
+ assert.equal(await tx.partnerBankAccount.count({where:{agencija_id:agency.id,normalized_account_number:'5301910913'}}),0);
+ assert.equal(await tx.bankPostingRule.count({where:{agencija_id:agency.id,counterparty_account_number_normalized:'5301910913'}}),0);
  assert.match(await reply(service.updateBankStatementLines,compact),/izvod_promijenjen/);
  html=renderToStaticMarkup(await page({searchParams:Promise.resolve({izvod:cbcgStatement.id})}));assert.doesNotMatch(html,/>CBCG<\/button>/);
  await tx.bankStatementLine.update({where:{id:cbcgLines[0].id},data:{partner_id:null,posting_status:'NEEDS_REVIEW'}});

@@ -1,3 +1,4 @@
+import { ruleReasons } from "@/lib/bank-rule-display";
 import Link from "next/link";
 import {
   displayDate,
@@ -78,6 +79,7 @@ export default async function ObradaIzvodaPage() {
     }
   });
 
+  const reasons = await ruleReasons(user.agencija_id, firma.id, lines);
   return (
     <div className="admin-stack">
       <header className="admin-header">
@@ -125,6 +127,7 @@ export default async function ObradaIzvodaPage() {
                       <td data-label="Datum">{displayDate(line.posting_date)}</td>
                       <td data-label="Opis">
                         <strong>{line.description}</strong>
+                        <details className="bank-rule-reason"><summary>Zašto ovaj izbor?</summary>{reasons.get(line.id)}</details>
                         <small>
                           {line.counterparty_account_number ?? "-"}
                           {line.payment_code ? ` · šifra ${line.payment_code}` : ""}

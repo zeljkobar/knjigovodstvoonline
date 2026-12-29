@@ -1,6 +1,9 @@
 import { parseScaledInteger, scaledToDecimal } from "./inventory-calculation";
 
 export const manualBankMessages: Record<string, string> = {
+  pravilo_obavezno: "Provjerite uslove pravila i vezu sa izvornom stavkom. Promjene nijesu sačuvane.",
+  pravilo_partner: "Za sve firme izaberite zajedničkog partnera ili sačuvajte pravilo samo za aktivnu firmu.",
+  pravilo_sukob: "Dva izbora za iste uslove imaju različita konta ili partnere. Izaberite preciznije uslove.",
   prava: "Potrebna su prava za pregled/izmjenu naloga i izvoda ove firme.",
   godina_zakljucena: "Poslovna godina je zaključana.",
   pdv_period_zakljucan: "PDV period je zaključan.",
@@ -40,6 +43,7 @@ export function manualDate(text: string) {
 }
 
 export type ManualBankLine = {
+  sourceId?: string;
   accountCode: string; partnerId: string | null; description: string;
   documentNumber: string | null; documentDate: Date | null; dueDate: Date | null;
   debit: bigint; credit: bigint;
@@ -50,6 +54,8 @@ export function parseManualBankLines(form: FormData): ManualBankLine[] {
   const values = keys.map(key => form.getAll(key).map(v => String(v).trim()));
   const count = Math.max(...values.map(v => v.length));
   if (count > 3000 || values.some(v => v.length !== count)) throw new Error("stavke_nevalidne");
+  const sources = form.getAll("bank_source_id");
+  if (sources.length && sources.length !== count) throw new Error("stavke_nevalidne");
   const lines: ManualBankLine[] = [];
   for (let i = 0; i < count; i++) {
     const [accountCode, partner, description, document, docDate, dueDate, debitText, creditText] = values.map(v => v[i]);
@@ -67,7 +73,7 @@ export function parseManualBankLines(form: FormData): ManualBankLine[] {
     const documentDate = manualDate(docDate), dateDue = manualDate(dueDate);
     if (!accountCode || accountCode.length > 64 || description.length > 4000 || (document?.length ?? 0) > 255 || debit === null || credit === null || documentDate === undefined || dateDue === undefined) throw new Error("stavke_nevalidne");
     if ((debit === BigInt(0)) === (credit === BigInt(0))) throw new Error("stavka_iznos");
-    lines.push({ accountCode, partnerId: partner || null, description, documentNumber: document || null, documentDate, dueDate: dateDue, debit, credit });
+    lines.push({ sourceId: String(sources[i] ?? "") || undefined, accountCode, partnerId: partner || null, description, documentNumber: document || null, documentDate, dueDate: dateDue, debit, credit });
   }
   if (!lines.length) throw new Error("stavke_obavezne");
   return lines;

@@ -5,6 +5,7 @@ import {
   bankStatementAmountBlockers,
   bankStatementAmountsReady,
   bestBankStatementRuleForLine,
+  memoryFields, bankStatementRuleMatchesLine, rulesOverlap,
   type BankStatementRuleMatchInput
 } from "../src/lib/bank-statement-rules";
 
@@ -83,7 +84,7 @@ test("pravilo po žiro računu ne zavisi od rednog broja, opisa ili šifre plać
   assert.equal(matched?.id, "bank-account");
 });
 
-test("pravilo firme ima prednost nad agencijskim pravilom", () => {
+test("veći prioritet agencije ima prednost nad pravilom firme", () => {
   const matched = bestBankStatementRuleForLine(
     [
       rule({
@@ -109,7 +110,7 @@ test("pravilo firme ima prednost nad agencijskim pravilom", () => {
     "firma-1"
   );
 
-  assert.equal(matched?.id, "firm");
+  assert.equal(matched?.id, "agency");
 });
 
 test("analitičko konto bez partnera jasno blokira knjiženje", () => {
@@ -150,4 +151,58 @@ test("neanalitičko konto može biti spremno bez partnera", () => {
     }),
     []
   );
+});
+
+test("ONE koristi precizno pravilo, drugi trgovci zadržavaju karticu", () => {
+  const base = rule({ id: "card", firma_id: "firma-1", counterparty_account_number_normalized: "530", times_used: 242 });
+  const one = { ...base, id: "ONE", firma_id: null, description_contains: "PODGORICA ONE", payment_code: "220", times_used: 1 };
+  const line = { description: "podgorica ONE · Šifra 220", normalizedAccountNumber: "530", paymentCode: "220" };
+  const choose = (rules: TestRule[], input = line) => bestBankStatementRuleForLine(rules, "OUTFLOW", input, "firma-1")?.id;
+  assert.equal(choose([one, base]), "ONE");
+  assert.equal(choose([base, { ...one, priority: 11 }]), "ONE");
+  assert.equal(choose([one, base], { ...line, description: "PODGORICA GLOVO" }), "card");
+  assert.equal(choose([one, base], { ...line, paymentCode: "221" }), "card");
+  assert.equal(choose([one, { ...base, priority: 11 }]), "card");
+  assert.equal(choose([{ ...one, times_used: 999 }, { ...one, id: "local", firma_id: "firma-1" }]), "local");
+  assert.equal(choose([{ ...one, inherited: true, priority: 999 }, base]), "card");
+  assert.equal(choose([{ ...one, times_used: 2, id: "often" }, one]), "often");
+});
+
+test("pojedinačni izbor uslova provjerava sve 32 kombinacije i podudaranje pri uvozu", () => {
+  const source = { direction: "OUTFLOW", account: "530", description: "Podgorica ONE", code: "220", reference: "RF-37/26" };
+  for (let mask = 0; mask < 32; mask++) {
+    const conditions = { account: !!(mask & 1), description: !!(mask & 2), payment: !!(mask & 4),
+      reference: !!(mask & 8), direction: !!(mask & 16) };
+    const { fields, error } = memoryFields(source, { id: "one", mode: "custom", scope: "FIRM",
+      conditions, description: "one", reference: "rf-37" });
+    if (!(mask & 15)) {
+      assert.ok(error);
+      assert.equal(fields, undefined);
+      continue;
+    }
+    assert.ok(fields);
+    const mapped = rule({ id: "one", direction: fields.direction,
+      counterparty_account_number_normalized: fields.account || null, description_contains: fields.description || null,
+      payment_code: fields.payment || null, reference_contains: fields.reference || null });
+    const original = { normalizedAccountNumber: "530", description: "ONE", paymentCode: "220", referenceNumber: "RF-37/27" };
+    assert.equal(fields.priority, 10 + 10 * [conditions.description, conditions.payment, conditions.reference].filter(Boolean).length);
+    assert.equal(bankStatementRuleMatchesLine(mapped, "OUTFLOW", original), true);
+    assert.equal(bankStatementRuleMatchesLine(mapped, "INFLOW", original), !conditions.direction);
+    for (const [key, selected] of Object.entries({ normalizedAccountNumber: conditions.account,
+      description: conditions.description, paymentCode: conditions.payment, referenceNumber: conditions.reference })) {
+      assert.equal(bankStatementRuleMatchesLine(mapped, "OUTFLOW", { ...original, [key]: "999" }), !selected, mask + " " + key);
+    }
+  }
+});
+
+test("smjer sužava pravilo pri istom prioritetu, a oba smjera se preklapaju sa svakim pojedinačnim", () => {
+  const broad = rule({ id: "oba", direction: "BOTH", reference_contains: "ONE", times_used: 20 });
+  const debit = { ...broad, id: "odliv", direction: "OUTFLOW", times_used: 0 };
+  const credit = { ...debit, id: "priliv", direction: "INFLOW" };
+  const line = { description: "", normalizedAccountNumber: null, referenceNumber: "one" };
+  assert.ok(rulesOverlap(broad, debit) && rulesOverlap(credit, broad));
+  assert.equal(rulesOverlap(credit, debit), false);
+  assert.equal(bestBankStatementRuleForLine([broad, debit], "OUTFLOW", line, "firma-1")?.id, debit.id);
+  assert.equal(bestBankStatementRuleForLine([broad, debit], "INFLOW", line, "firma-1")?.id, broad.id);
+  assert.equal(bankStatementRuleMatchesLine(broad, "INVALID", line), false);
 });

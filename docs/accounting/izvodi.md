@@ -43,11 +43,10 @@ stavke, import sesiju, kontrole, povezivanje sa fakturama i generiše jedan nalo
     `datum; opis; žiro račun; odliv; priliv` i običan tekst,
   - automatski predlog komitenta po normalizovanom žiro računu,
   - ručno podešavanje partnera i duguje/potražuje konta u preview-u naloga,
-  - pravila knjiženja po žiro računu, opisu, šifri plaćanja, pozivu na broj i
-    prioritetu; specifična pravila imaju prednost nad fallback pravilom po
-    računu,
-  - pravila mogu biti zajednička za agenciju ili specifična za firmu; pri
-    konfliktu firm-specific pravilo ima prednost,
+  - pravila knjiženja po smjeru, žiro računu, opisu, šifri plaćanja i pozivu
+    na broj mogu zadati konto i partnera za aktivnu firmu ili cijelu agenciju,
+  - između pravila firme i agencije odlučuje prvo veći prioritet, zatim
+    preciznost uslova, pa prednost firme i broj upotreba,
   - pravila čuvaju šifru konta (`account_code`), pa se zajedničko pravilo može
     primijeniti na drugu firmu automatskim povezivanjem na `firma_konta`,
   - postojeći neproknjiženi izvod može ručno ponovo primijeniti trenutno važeća
@@ -56,9 +55,9 @@ stavke, import sesiju, kontrole, povezivanje sa fakturama i generiše jedan nalo
     razloga zbog kojih izvod još nije spreman za knjiženje,
   - izmjena zajedničkog pravila može se sačuvati kao override za aktivnu firmu,
     bez mijenjanja zajedničkog šablona,
-  - ručno povezivanje partnera pamti žiro račun kao agencijski zajednički račun
-    za globalne i agencijske komitente. Za privatne komitente pravilo ostaje
-    u njihovoj firmi i ne prepisuje zajedničko pravilo,
+  - promjena partnera na stavci ne upisuje automatski zajednički kartični
+    račun u registar partnera. Privatni partner može se zadati samo u pravilu
+    njegove firme,
   - prenos između dva bankovna računa iste firme prepoznaje se kao interni prenos
     i koristi konto banke drugog računa iz podešavanja izvoda,
   - ignorisanje stavki,
@@ -171,8 +170,8 @@ Jedan dostupan partner po tačnom PIB-u ulazi u izbor; kod više korisnik bira,
 a za novog se otvara popunjen modal koji korisnik provjerava i čuva. Zatim u
 Stavkama potvrđuje **Poveži partnera**, odnosno u Predlogu bira **Sačuvaj predlog
 naloga**. Potvrda koristi postojeće scope/prava/godina/PDV/version/audit provjere.
-Ostali redovi i postojeće konto se ne prepisuju. Postojeće učenje bankovnog
-računa primjenjuje se pri čuvanju kontiranog reda. Pretraga sama ne knjiži,
+Ostali redovi i postojeće konto se ne prepisuju. Korisnik pri čuvanju
+kontiranog reda odlučuje da li želi zapamtiti pravilo. Pretraga sama ne knjiži,
 ne zaobilazi zaključavanja i ne arhivira CBCG fajl/rezultat. Nema migracije ni
 promjene `.env`; korisnički upisi koriste postojeće tabele partnera i izvoda.
 
@@ -331,18 +330,42 @@ REFERENCE_CONTAINS
 PRIORITY
 ```
 
-Korisnik može iz preview-a ručno riješenu stavku zapamtiti kao fallback pravilo
-po žiro računu, a na stranici pravila može ručno dodati preciznije pravilo koje
-ima veći prioritet (npr. isti žiro račun + opis sadrži `ATM`).
+Pri izmjeni konta ili partnera u izvodu ili u ručnom nalogu izvoda iz **Pregleda
+naloga** korisnik bira šta da se zapamti za svaki izmijenjeni red.
 
-Automatski naučeno fallback pravilo po žiro računu ne čuva redni broj stavke iz
-bankarskog opisa, opis ni šifru plaćanja. Ti dodatni uslovi postoje samo na
-preciznom pravilu koje korisnik namjerno podesi na stranici pravila.
+- **Samo ova stavka** je početni izbor. Pravila ostaju ista.
+- **Izaberi uslove** omogućava zaseban izbor žiro računa, opisa, šifre
+  plaćanja, poziva na broj i smjera. Početno su označeni dostupni račun,
+  opis, šifra i smjer. Poziv na broj se uključuje po potrebi. Za opis i poziv
+  može se izdvojiti dio izvornog teksta. Za podudaranje su potrebni svi
+  označeni uslovi, bez razlikovanja velikih i malih slova u tekstu.
+  Bez oznake smjera pravilo važi i za prilive i za odlive (`BOTH`).
+  Neophodan je makar jedan uslov osim smjera. Nedostupna polja se ne mogu
+  uključiti. Sistem provjerava da li uslovi odgovaraju izvornoj stavci i
+  pri čuvanju. Svaka promjena izbora zahtijeva novu provjeru prije potvrde.
+- **Ovog trgovca** koristi smjer, izabrani dio izvornog opisa i, kad postoje,
+  kontra žiro račun i šifru plaćanja. Na primjer, odliv sa opisom
+  `PODGORICA ONE` i šifrom `220` može dobiti 4330, dok za ostala plaćanja
+  karticom ostaje opšte pravilo 2421.
+- **Cijeli žiro račun u ovom smjeru** pamti konto i eventualnog partnera za
+  sve transakcije s istim kontra računom i smjerom. Mogu postojati jača pravila.
+- Za Lovćen `M02` bez kontra računa može se izričito zapamtiti samo smjer
+  i šifra plaćanja, bez partnera i naziva prodavnice.
 
-Izuzetak su Lovćen kartične stavke sa šifrom `M02`, koje nemaju kontra žiro
-račun. Kada se takva stavka ručno kontira, automatski naučeno pravilo koristi
-samo smjer i šifru `M02`; ne veže se za naziv prodavnice, opis ni partnera. Tako
-se isto konto primjenjuje na svaku buduću `M02` stavku u obuhvatu pravila.
+Pravilo se podrazumijevano pamti za aktivnu firmu. Korisnik može izabrati sve
+firme agencije. Isti uslovi u istom obuhvatu ažuriraju postojeće pravilo.
+Suprotne odluke za isti ključ u jednom čuvanju se odbijaju. Stavka, pravilo
+i evidencija izmjena čuvaju se u istoj transakciji. U ručnom nalogu pamćenje
+zahtijeva pouzdanu vezu sa izvornom stavkom. Za postojeće redove bez direktne
+veze opis, smjer i iznos moraju dati jednoznačno podudaranje. Zbirni redovi
+banke ne uče pravila.
+
+Prije potvrde pregled prikazuje preklapanja, prednost i rezultat simulacije
+za aktivnu firmu i godinu, čak i za pravilo cijele agencije. Simulacija koristi
+postojeće stavke kao uzorak za novi uvoz, bez izmjene izvoda. Interni prenosi
+imaju poseban tretman. **Zašto ovaj izbor?** prikazuje sačuvan razlog iz
+evidencije uvoza, ponovne primjene ili ručne odluke. Za stare stavke bez
+zapisa prikazuje se samo procjena prema današnjim pravilima.
 
 Automatska pravila se primjenjuju pri uvozu. Za ranije uvezen, neproknjižen
 izvod korisnik može izabrati `Ponovo primijeni pravila`. Ta radnja obrađuje samo
@@ -359,10 +382,14 @@ Knjiženje se pokreće posebno. Pri novom uvozu pravilo može dati partnera i
 kada izvod ne sadrži kontra račun. Ako više trgovaca koristi isti račun,
 u pravilo treba uključiti i prepoznatljivi dio opisa.
 
-Zajednička pravila agencije služe kao šablon za sve firme. Ako konkretna firma
-ima drugačiji tretman istog žiro računa ili istog opisa, na stranici pravila se
-ispravi postojeće pravilo i sačuva kao “samo aktivna firma”; tada firm-specific
-pravilo preuzima prioritet bez dupliranja zajedničkog pravila.
+Predloženi prioritet počinje od 10 i raste za 10 za svaki popunjeni dodatni
+uslov (opis, šifra plaćanja i poziv na broj). Moguća je ručna izmjena.
+Veći broj ima prednost. Pri jednakom prioritetu sabiraju se bodovi za uslove
+(opis 30, šifra 25, račun 20, poziv 20). Ograničenje na jedan smjer dodaje
+jedan bod, pa inače jednako pravilo za odliv ima prednost nad pravilom za oba smjera. Kod daljeg izjednačenja prednost ima
+pravilo firme, potom češće korišćeno pravilo, a na kraju odlučuje stabilan
+redosljed uslova i identifikatora. Naslijeđeni šabloni dolaze poslije pravila
+firme i agencije. Postojeći prioriteti se ne preračunavaju prilikom čitanja.
 
 ## Tabele
 Implementirane su:

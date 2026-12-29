@@ -1,14 +1,17 @@
 import { effectiveBankRules } from "@/lib/posting-template";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
 import Link from "next/link";
-import { createBankPostingRule, deleteBankPostingRule } from "../actions";
+import { RuleEditor } from "./RuleEditor";
+import { manualBankMessages } from "@/lib/bank-manual-journal-input";
+import { deleteBankPostingRule } from "../actions";
 import { displayDate, getIzvodiContext, MissingContext } from "../_shared";
 import { mergeCompanyAccountPlan } from "@/lib/account-plan";
 import { prisma } from "@/lib/prisma";
 
 const directionLabels: Record<string, string> = {
   INFLOW: "Priliv",
-  OUTFLOW: "Odliv"
+  OUTFLOW: "Odliv",
+  BOTH: "Priliv i odliv"
 };
 
 type PravilaIzvodaPageProps = {
@@ -19,6 +22,7 @@ type PravilaIzvodaPageProps = {
 };
 
 const messages: Record<string, string> = {
+  ...manualBankMessages,
   godina_zakljucena: "Poslovna godina je zaključana.",
   pravilo_obavezno: "Pravilo nije pronađeno ili nije moguće izmijeniti ga.",
   pravilo_obrisano: "Pravilo je obrisano.",
@@ -71,6 +75,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
         },
         partner: {
           select: {
+            id: true, scope: true,
             naziv: true,
             pib: true
           }
@@ -147,6 +152,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
   const accountOptions = mergeCompanyAccountPlan(baseAccounts, companyOverrides).filter(
     (account) => account.aktivan && account.tip_konta === "analiticko"
   );
+  const partner = rules.find(rule => rule.id === selectedRuleId)?.partner;
   const editingSharedRule = Boolean(selectedRule && !selectedRule.firma_id);
   const selectedAccountCode = selectedRule?.account_code ?? selectedRule?.account.sifra ?? "";
 
@@ -155,7 +161,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
       <header className="admin-header">
         <div>
           <h2>Pravila knjiženja</h2>
-          <p>Zapamćena pravila po kontra žiro računu za automatsko popunjavanje konta.</p>
+          <p>Pravila za automatski izbor konta i partnera pri uvozu izvoda.</p>
         </div>
       </header>
 
@@ -169,7 +175,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
             <p>
               {editingSharedRule
                 ? "Izmjena zajedničkog pravila se podrazumijevano čuva kao pravilo za aktivnu firmu."
-                : "Precizna pravila imaju veći prioritet od običnog pravila po žiro računu."}
+                : "Veći broj ima prednost. Pri jednakom prioritetu odlučuje preciznost, zatim pravilo firme i broj upotreba."}
             </p>
           </div>
           {selectedRule ? (
@@ -179,11 +185,13 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
           ) : null}
         </div>
 
-        <form action={createBankPostingRule} className="admin-form bank-rule">
+        <RuleEditor key={selectedRuleId ?? "new"} company={firma.id} year={godina.id}
+          priority={selectedRule?.priority} editing={Boolean(selectedRule)}
+          partner={partner ? { ...partner, label: partner.naziv } : null}>
           <input name="rule_id" type="hidden" value={selectedRule?.id ?? ""} />
           <label>
             <span>Primjena</span>
-            <select name="scope" defaultValue={selectedRule && !selectedRule.firma_id ? "FIRM" : selectedRule?.firma_id ? "FIRM" : "AGENCY"}>
+            <select name="scope" defaultValue="FIRM">
               <option value="AGENCY">Sve firme agencije</option>
               <option value="FIRM">Samo aktivna firma</option>
             </select>
@@ -193,6 +201,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
             <select name="direction" required defaultValue={selectedRule?.direction ?? "OUTFLOW"}>
               <option value="OUTFLOW">Odliv</option>
               <option value="INFLOW">Priliv</option>
+              <option value="BOTH">Priliv i odliv</option>
             </select>
           </label>
           <label>
@@ -224,10 +233,6 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
             />
           </label>
           <label>
-            <span>Prioritet</span>
-            <input defaultValue={selectedRule?.priority ?? 10} min="0" name="priority" step="1" type="number" />
-          </label>
-          <label className="full-span">
             <span>Konto</span>
             <AccountSearchSelect name="account_code" required defaultValue={selectedAccountCode}>
               <option value="">Izaberite konto</option>
@@ -238,17 +243,14 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
               ))}
             </AccountSearchSelect>
           </label>
-          <button className="primary-button" type="submit">
-            {selectedRule ? "Sačuvaj izmjenu" : "Sačuvaj pravilo"}
-          </button>
-        </form>
+        </RuleEditor>
       </section>
 
       <section className="admin-panel">
         <div className="section-title-row">
           <div>
             <h3>Aktivna pravila</h3>
-            <p>Pravila se primjenjuju po prioritetu, pa zatim po konkretnosti uslova.</p>
+            <p>Svi popunjeni uslovi moraju odgovarati istoj stavci. Šablon se koristi ako nema odgovarajućeg pravila firme ili agencije.</p>
           </div>
           <Link className="secondary-button compact-button" href="/agencija/izvodi/obrada">
             Obradi stavke
@@ -256,7 +258,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
         </div>
 
         {rules.length === 0 ? (
-          <p className="empty-state">Još nema zapamćenih pravila. Sačuvajte predlog naloga za stavku izvoda.</p>
+          <p className="empty-state">Još nema zapamćenih pravila. Pri čuvanju stavke izaberite pamćenje pravila ili dodajte pravilo iznad.</p>
         ) : (
           <div className="responsive-table">
             <table className="bank-table">

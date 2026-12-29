@@ -1,5 +1,10 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-29 — Pravila za izvode i ručne naloge
+- U prozoru za pamćenje postoji pojedinačan izbor žiro računa, opisa, šifre plaćanja, poziva i smjera. Isključeni smjer obuhvata i prilive i odlive. Provjera i upis koriste iste uslove iz izvorne stavke.
+- Lokalno su uvedeni predlog prioriteta, rangiranje, izbor partnera, upozorenja o preklapanju, simulacija i obrazloženje izbora. Izvod i ručni nalog izvoda nude pamćenje po trgovcu ili kontra računu. Početni izbor je samo jedna stavka.
+- Postojeće tabele i evidencija izmjena pokrivaju cijeli postupak. Nema nove migracije. Detalji su u `docs/accounting/izvodi.md`.
+
 ### 2026-12-29 — Grupno knjiženje izvoda
 - Lokalno se spremni i izabrani izvodi knjiže po najviše 10 u zasebnim transakcijama. Brojač napreduje po potvrdi baze. Izvještaj prikazuje proknjižene, preskočene i greške sa vezama za ispravku. Ponovni klik izostavlja ranije proknjižene izvode.
 - Provjeravaju se uparivanje, konta i obavezni partneri. Provizije na kontima bez obavezne analitike ostaju dozvoljene bez partnera. Nema migracije.

@@ -18,7 +18,7 @@ export const postedBankAllocationWhere: Prisma.BankStatementLineAllocationWhereI
 
 export async function assertBankStatementAccess(
   tx: Prisma.TransactionClient, actor: BankStatementActor, companyId: string,
-  actions: Array<"update" | "post">, journalAction?: "update"
+  actions: Array<"update" | "post" | "manage" | "view">, journalAction?: "update"
 ) {
   const user = await tx.korisnik.findFirst({ where: {
     id: actor.userId, agencija_id: actor.agencyId, aktivan: true, is_deleted: false,

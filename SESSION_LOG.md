@@ -1,5 +1,10 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-29 — Pamćenje pravila iz izvoda i Pregleda naloga
+Dodat je izbor pet uslova po izmijenjenom redu. Provjerene su 32 kombinacije, izbor oba smjera, podudaranje dijela opisa i poziva, odbijanje nevažećih podataka i sukoba, te jedno čuvanje ponovljenog pravila. U izolovanom PostgreSQL-u uvezeno je 500 priliva i 500 odliva iz jednog XML-a. Simulacija je uključila i tri ranije podudarne stavke. U Chromiumu su provjereni Enter, Escape, F8, promjena izbora poslije pregleda i čuvanje na oba ekrana uz simulirane odgovore servera.
+
+Lokalno su povezani izbor konta i partnera, potvrda obuhvata, simulacija i prikaz razloga odluke. Provjereni su odvojeno ONE i ostala kartična plaćanja, granice firme i agencije, ručna izmjena, zaključavanja i poništavanje cijelog upisa pri grešci u evidenciji. U privremenom PostgreSQL-u prošle su dvije serije po 1.000 izvoda, uključujući nastavak nakon ispravke dvije neispravne stavke. U Chromiumu su provjerene komponente sa simuliranim serverskim odgovorima. Bez migracije ili objave.
+
 ### 2026-12-29 — Knjiženje spremnih i izabranih izvoda u grupama
 Knjiženje potvrđuje po 10 izvoda i prikazuje napredak tek nakon potvrde grupe. Provjerava sve stavke i obaveznog partnera prema kontu. Greška pojedinačnog izvoda ostavlja taj izvod neproknjiženim, a greška baze ili evidencije poništava tekuću grupu. Na izolovanom lokalnom PostgreSQL-u 1.000 izvoda sa 4.000 stavki prošlo je kroz 100 grupa za 59,1 s. Druga serija obuhvatila je ponavljanje poslije konflikta, prekid nakon 130 izvoda, izostavljenog obaveznog partnera i razliku od jednog centa. Poslije ispravke samo dva izvoda potvrđeno je 1.000 uravnoteženih naloga i 1.000 pojedinačnih zapisa u evidenciji bez duplikata. U Chromiumu su sa simuliranim odgovorima provjereni napredak, dvoklik, Enter, prekid veze i prikaz rezultata.
 

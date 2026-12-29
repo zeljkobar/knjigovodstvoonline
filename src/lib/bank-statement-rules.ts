@@ -56,6 +56,8 @@ export type BankStatementRuleMatchInput = {
   payment_code: string | null;
   priority: number;
   times_used: number;
+  id?: string;
+  inherited?: boolean;
 };
 
 export type BankStatementLineMatchInput = {
@@ -121,7 +123,8 @@ export function bankStatementRuleMatchesLine(
   direction: string,
   line: BankStatementLineMatchInput
 ) {
-  if (rule.direction !== direction || !rule.auto_apply) {
+  if (!rule.auto_apply || (direction !== "INFLOW" && direction !== "OUTFLOW") ||
+      (rule.direction !== "BOTH" && rule.direction !== direction)) {
     return false;
   }
 
@@ -139,44 +142,124 @@ export function bankStatementRuleMatchesLine(
   );
 }
 
-function ruleSpecificity(rule: BankStatementRuleMatchInput) {
+export function suggestedPriority(description: string, code: string, reference: string) {
+  return 10 + 10 * [description, code, reference].filter(v => v.trim()).length;
+}
+
+export function ruleSpecificity(rule: BankStatementRuleMatchInput) {
   return (
     (rule.counterparty_account_number_normalized ? 20 : 0) +
     (rule.description_contains ? 30 : 0) +
     (rule.payment_code ? 25 : 0) +
-    (rule.reference_contains ? 20 : 0)
+    (rule.reference_contains ? 20 : 0) +
+    (rule.direction === "BOTH" ? 0 : 1)
   );
 }
 
-export function bestBankStatementRuleForLine<T extends BankStatementRuleMatchInput>(
-  rules: T[],
-  direction: string,
-  line: BankStatementLineMatchInput,
-  firmaId: string
+function ruleRank(rule: BankStatementRuleMatchInput, company: string) {
+  return [Number(!rule.inherited), rule.priority, ruleSpecificity(rule), Number(rule.firma_id === company), rule.times_used];
+}
+
+export function compareRules(a: BankStatementRuleMatchInput, b: BankStatementRuleMatchInput, company: string) {
+  const left = ruleRank(a, company), right = ruleRank(b, company);
+  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return right[i] - left[i];
+  // A preview has no database ID yet. Resolve equivalent ranks by the conditions first.
+  const conditions = (r: BankStatementRuleMatchInput) => JSON.stringify([r.counterparty_account_number_normalized,
+    r.description_contains?.toLowerCase(), r.payment_code, r.reference_contains?.toLowerCase()]);
+  return conditions(a).localeCompare(conditions(b), "sr-Latn") || (a.id ?? "").localeCompare(b.id ?? "");
+}
+
+export function ruleAdvantage(winner: BankStatementRuleMatchInput, other: BankStatementRuleMatchInput | undefined, company: string) {
+  if (!other) return "Jedino podudaranje";
+  const right = ruleRank(other, company);
+  const index = ruleRank(winner, company).findIndex((v, i) => v !== right[i]);
+  return ["Prednost nad šablonom", "Veći prioritet", "Precizniji uslovi", "Prednost firme", "Više upotreba"][index] ?? "Isti rang, stalni redosljed uslova i ID-a";
+}
+
+export function rankedRules<T extends BankStatementRuleMatchInput>(
+  rules: T[], direction: string, line: BankStatementLineMatchInput, firmaId: string
 ) {
-  return rules
-    .filter((rule) => bankStatementRuleMatchesLine(rule, direction, line))
-    .sort((left, right) => {
-      const scopeDiff = Number(right.firma_id === firmaId) - Number(left.firma_id === firmaId);
+  return rules.filter(rule => bankStatementRuleMatchesLine(rule, direction, line))
+    .sort((a, b) => compareRules(a, b, firmaId));
+}
 
-      if (scopeDiff !== 0) {
-        return scopeDiff;
-      }
+export function bestBankStatementRuleForLine<T extends BankStatementRuleMatchInput>(
+  rules: T[], direction: string, line: BankStatementLineMatchInput, firmaId: string
+) {
+  return rankedRules(rules, direction, line, firmaId)[0] ?? null;
+}
 
-      const priorityDiff = right.priority - left.priority;
+export type RuleSource = {
+  description: string;
+  counterparty_account_number_normalized: string | null;
+  reference_number: string | null;
+  payment_code: string | null;
+};
 
-      if (priorityDiff !== 0) {
-        return priorityDiff;
-      }
+export function matchInput(line: RuleSource) {
+  return { description: line.description, normalizedAccountNumber: line.counterparty_account_number_normalized,
+    referenceNumber: line.reference_number, paymentCode: line.payment_code };
+}
 
-      const specificityDiff = ruleSpecificity(right) - ruleSpecificity(left);
+export function ruleSummary(rule: BankStatementRuleMatchInput & { account_code: string | null }) {
+  return [rule.inherited ? "Šablon" : rule.firma_id ? "Firma" : "Agencija",
+    rule.direction === "BOTH" ? "Oba smjera" : rule.direction === "INFLOW" ? "Priliv" : "Odliv",
+    rule.counterparty_account_number_normalized, rule.description_contains && "opis „" + rule.description_contains + "“",
+    rule.payment_code && "šifra " + rule.payment_code, rule.reference_contains && "poziv „" + rule.reference_contains + "“",
+    "prioritet " + rule.priority, rule.account_code && "konto " + rule.account_code].filter(Boolean).join(" · ");
+}
 
-      if (specificityDiff !== 0) {
-        return specificityDiff;
-      }
+export function rulesOverlap(a: BankStatementRuleMatchInput, b: BankStatementRuleMatchInput) {
+  // Different substrings can occur together. Only equality constraints can exclude overlap.
+  return (a.direction === b.direction || a.direction === "BOTH" || b.direction === "BOTH") && (!a.counterparty_account_number_normalized ||
+    !b.counterparty_account_number_normalized || a.counterparty_account_number_normalized === b.counterparty_account_number_normalized)
+    && (!a.payment_code || !b.payment_code || bankPaymentCodesMatch(a.payment_code, b.payment_code));
+}
 
-      return right.times_used - left.times_used;
-    })[0] ?? null;
+export type RulePromptLine = {
+  id: string; number: number; description: string; account: string; code: string;
+  initialAccount: string; initialPartner: string; direction: string; reference: string;
+};
+
+export type RuleConditions = {
+  account: boolean; description: boolean; payment: boolean; reference: boolean; direction: boolean;
+};
+
+export type RememberRule = {
+  id: string; mode: "merchant" | "account" | "payment" | "custom"; scope: "FIRM" | "AGENCY"; description: string;
+  conditions?: RuleConditions; reference?: string;
+};
+
+// The preview uses the displayed source. Saving repeats the same checks on the locked statement.
+export function memoryFields(row: Pick<RulePromptLine, "direction" | "description" | "account" | "code" | "reference">,
+  choice: RememberRule) {
+  const custom = choice.mode === "custom";
+  const check = choice.conditions;
+  if (custom && (!check || [check.direction, check.account, check.description, check.payment, check.reference]
+    .some(flag => typeof flag !== "boolean"))) return { error: "Provjerite izbor uslova." };
+  const useAccount = custom ? check?.account : choice.mode === "account" || choice.mode === "merchant" && !!row.account;
+  const useDescription = custom ? check?.description : choice.mode === "merchant";
+  const usePayment = custom ? check?.payment : choice.mode !== "account" && !!row.code;
+  const useReference = custom && check?.reference;
+  const description = useDescription ? choice.description.trim() : "";
+  const reference = useReference && typeof choice.reference === "string" ? choice.reference.trim() : "";
+  if (useDescription && (!description || !containsText(row.description, description)))
+    return { error: "Unesite dio izvornog opisa." };
+  if (useReference && (!reference || !containsText(row.reference, reference)))
+    return { error: "Unesite dio izvornog poziva na broj." };
+  if ((useAccount && !row.account) || (usePayment && !row.code) ||
+      (choice.mode === "payment" && (row.account || row.code !== "M02")))
+    return { error: "Izabrani podatak nije dostupan na stavci." };
+  if (!useAccount && !useDescription && !usePayment && !useReference)
+    return { error: "Izaberite žiro račun, opis, šifru plaćanja ili poziv na broj." };
+  const payment = usePayment ? row.code : "";
+  return { fields: { direction: custom && !check?.direction ? "BOTH" : row.direction,
+    account: useAccount ? row.account : "", description, payment, reference,
+    priority: suggestedPriority(description, payment, reference) } };
+}
+
+export function merchantText(description: string) {
+  return description.split("·")[0].trim().replace(/^\d+\s*-\s*/, "").trim();
 }
 
 export function bankStatementLineBlockers(line: BankStatementLineReadinessInput) {
@@ -199,4 +282,11 @@ export function bankStatementLineBlockers(line: BankStatementLineReadinessInput)
   }
 
   return blockers;
+}
+
+export function describeChoice(ranked: (BankStatementRuleMatchInput & { account_code: string | null; requires_review: boolean })[], company: string) {
+  const [first, second] = ranked;
+  if (!first) return "Nema podudarnog pravila";
+  return [ruleSummary(first), ruleAdvantage(first, second, company),
+    second && "ispred " + ruleSummary(second), first.requires_review && "za provjeru"].filter(Boolean).join(" · ");
 }

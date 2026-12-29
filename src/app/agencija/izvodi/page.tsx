@@ -1,3 +1,5 @@
+import { StatementRuleForm } from "@/components/BankRuleMemory";
+import { promptLine, ruleReasons } from "@/lib/bank-rule-display";
 import { postingMessages } from "@/lib/bank-statement-service";
 import { invoiceSettlementPaid, settlementCents } from "@/lib/settlements";
 import { bankSettlementProposals } from "@/lib/bank-settlements";
@@ -483,6 +485,10 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
 
   const canPost = Boolean(activeCompany && activeYear && !activeYear.zakljucena && await hasPermission(user, { firmaId: activeCompany.id, modul: "izvodi", akcija: "post" }));
   const canUpdate = Boolean(activeCompany && activeYear && !activeYear.zakljucena && await hasPermission(user, { firmaId: activeCompany.id, modul: "izvodi", akcija: "update" }));
+  const reasons = selectedStatement && activeCompany && user.agencija_id
+    ? await ruleReasons(user.agencija_id, activeCompany.id, selectedStatement.lines) : new Map<string, string>();
+  const canRemember = selectedStatement && activeCompany && canUpdate &&
+    await hasPermission(user, { firmaId: activeCompany.id, modul: "izvodi", akcija: "manage" });
   const canEditJournal = Boolean(selectedStatement && canUpdate && effectiveStatementStatus(selectedStatement) !== "POSTED"
     && await hasPermission(user, { firmaId: activeCompany!.id, modul: "nalozi", akcija: "view" })
     && await hasPermission(user, { firmaId: activeCompany!.id, modul: "nalozi", akcija: "update" }));
@@ -922,6 +928,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                             <td data-label="Datum">{displayDate(line.posting_date)}</td>
                             <td data-label="Opis">
                               <strong>{line.description}</strong>
+                              <details className="bank-rule-reason"><summary>Zašto ovaj izbor?</summary>{reasons.get(line.id)}</details>
                               {line.raw_text ? <small>{line.raw_text}</small> : null}
                             </td>
                             <td data-label="Šifra">{line.payment_code ?? "-"}</td>
@@ -934,7 +941,8 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                 </>
                               ) : (
                                 canEditSelected && selectedStatement.bank_account_konto_id && cbcgAccountParts(line.counterparty_account_number ?? "") ? (
-                                  <form action={updateBankStatementLines}>
+                                  <StatementRuleForm action={updateBankStatementLines}
+                                    context={canRemember ? { company: activeCompany.id, year: activeYear.id, lines: [promptLine(line)] } : undefined}>
                                     <input name="statement_id" type="hidden" value={selectedStatement.id} />
                                     <input name="statement_version" type="hidden" value={selectedStatement.updated_at.toISOString()} />
                                     <input name="line_id" type="hidden" value={line.id} />
@@ -944,7 +952,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                     <input name="allocation_target" type="hidden" value={line.allocations[0] ? `${line.allocations[0].document_type}:${line.allocations[0].kif_entry_id ?? line.allocations[0].kuf_entry_id ?? ""}` : ""} />
                                     {line.posting_status === "IGNORED" ? <input name="ignored_line_id" type="hidden" value={line.id} /> : null}
                                     <BankStatementPartnerInput key={`${line.id}:${selectedStatement.updated_at.toISOString()}`} account={line.counterparty_account_number} compact disabled={false} initialPartner={null} />
-                                  </form>
+                                  </StatementRuleForm>
                                 ) : "-"
                               )}
                             </td>
@@ -994,7 +1002,9 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                   </form> : null}
                 </div>
               ) : (
-                <form action={updateBankStatementLines}>
+                <StatementRuleForm action={updateBankStatementLines}
+                  context={canRemember ? { company: activeCompany.id, year: activeYear.id,
+                    lines: selectedStatement.lines.map(promptLine) } : undefined}>
                   <input name="statement_version" type="hidden" value={selectedStatement.updated_at.toISOString()} />
                   <input name="statement_id" type="hidden" value={selectedStatement.id} />
                   <div className="responsive-table statement-preview-table">
@@ -1070,6 +1080,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                               <td data-label="Stavka" className="statement-col-number">{line.line_number}</td>
                               <td data-label="Opis" className="statement-col-description">
                                 <strong>{line.description}</strong>
+                              <details className="bank-rule-reason"><summary>Zašto ovaj izbor?</summary>{reasons.get(line.id)}</details>
                                 {settlementProposals.filter(p=>p.lineId===line.id).map(p=><small key={p.lineId}>Predlog: račun {p.document} · {money(p.cents/100)} · {p.reason} · datum zatvaranja {p.effectiveDate}. Povezuje se pri knjiženju.</small>)}
                                 <small>
                                   {line.direction === "INFLOW" ? "Priliv" : "Odliv"} ·{" "}
@@ -1196,7 +1207,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                   >
                     Sačuvaj predlog naloga
                   </button>
-                </form>
+                </StatementRuleForm>
               )}
             </section>
           ) : null}

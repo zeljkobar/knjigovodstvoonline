@@ -1,5 +1,6 @@
 "use client";
 
+import { useRuleMemory, type MemoryContext } from "./BankRuleMemory";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { JournalEntryForm } from "./JournalEntryForm";
@@ -7,6 +8,7 @@ import { JournalShortcuts } from "@/app/agencija/nalozi/JournalShortcuts";
 import { JournalLinesEditor, type JournalLineInitialValue } from "./JournalLinesEditor";
 
 type Props = {
+  memory?: MemoryContext;
   statementId: string; statementVersion: string; journalId: string; journalVersion: string;
   date: string; description: string; unitId: string;
   units: Array<{ id: string; sifra: string; naziv: string }>;
@@ -19,6 +21,7 @@ type Props = {
 };
 
 export function ManualBankJournalForm(props: Props) {
+  const { ask, dialog } = useRuleMemory(props.memory);
   const router = useRouter();
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -41,9 +44,11 @@ export function ManualBankJournalForm(props: Props) {
   </>;
   return <>
     <JournalEntryForm action={save} requiredAnalyticsAccounts={props.accounts.filter(a => a.analitika_obavezna).map(a => a.sifra)}
-      onValidatedSubmit={event => {
+      onValidatedSubmit={async event => {
         event.preventDefault();
-        void save(new FormData(event.currentTarget));
+        const form = event.currentTarget;
+        const data = new FormData(form);
+        if (!saving && await ask(form, data, true)) await save(data);
       }}>
       {versions}
       <fieldset disabled={saving} className="manual-bank-fields" onChange={() => setDirty(true)}>
@@ -57,7 +62,7 @@ export function ManualBankJournalForm(props: Props) {
         </div>
         <JournalShortcuts canPost={props.canPost} />
         <JournalLinesEditor accounts={props.accounts} datalistId="manual-bank-accounts" initialLines={props.initialLines}
-          allowRemoveRows onActivity={() => setDirty(true)} />
+          bankSources allowRemoveRows onActivity={() => setDirty(true)} />
         {props.allocations.length ? <div className="status-banner">
           <p>Postojeća povezivanja sa fakturama zadržavaju se ako im odgovaraju partneri, konta i iznosi sačuvanog naloga.</p>
           <ul>{props.allocations.map(a => <li key={a.id}>{a.label}</li>)}</ul>
@@ -68,6 +73,7 @@ export function ManualBankJournalForm(props: Props) {
         <button type="submit" className="primary-button">{saving ? "Čuvam..." : "Sačuvaj nalog (F8)"}</button>
       </fieldset>
     </JournalEntryForm>
+    {dialog}
     {props.canPost && props.journalId && props.manualSaved ? <form action={props.postAction} data-journal-post-form="true" onSubmit={event => {
       if (dirty || saving) { event.preventDefault(); setError("Prvo sačuvajte izmjene naloga (F8), pa ga proknjižite (F9)."); }
     }}>

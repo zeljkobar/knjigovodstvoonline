@@ -13,6 +13,7 @@ type AccountOption = {
 };
 
 export type JournalLineInitialValue = {
+  bankSourceId?: string;
   accountCode?: string;
   documentDate?: string;
   documentDueDate?: string;
@@ -31,6 +32,7 @@ type JournalLinesEditorProps = {
   initialLines?: JournalLineInitialValue[];
   minimumRows?: number;
   allowRemoveRows?: boolean;
+  bankSources?: boolean;
   onActivity?: () => void;
 };
 
@@ -72,6 +74,7 @@ export function JournalLinesEditor({
   initialLines = [],
   minimumRows = 5,
   allowRemoveRows = false,
+  bankSources = false,
   onActivity
 }: JournalLinesEditorProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -353,7 +356,9 @@ export function JournalLinesEditor({
 
               return (
                 <tr data-journal-row={index} key={index}>
-                  <td data-label="Stavka">{visibleIndex + 1}</td>
+                  <td data-label="Stavka">{visibleIndex + 1}
+                    {bankSources && <input type="hidden" name="bank_source_id" value={initialLine?.bankSourceId ?? ""} />}
+                  </td>
                   <td data-label="Konto">
                     <input
                       autoComplete="off"
