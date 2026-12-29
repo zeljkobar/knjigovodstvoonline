@@ -1,5 +1,8 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-29 — Grupna primjena pravila izvoda
+- Lokalno je na stranici Obrada stavki dostupna ponovna primjena pravila za aktivnu firmu i godinu. Prikazuju se broj provjerenih, riješenih i preostalih stavki i razlozi preskakanja izvoda. Pri uvozu bez kontra računa koristi se i partner iz odgovarajućeg pravila.
+
 ### 2026-12-28 — Bezbjednost naloga vlasnika
 - Lokalno pripremljen pristup stranici i radnjama u produkcijskom režimu za jedinog vlasnika platforme s aktivnom 2FA. Odjava drugih sesija traži novi kod iz aplikacije Authenticator. Dobrovoljna aktivacija za agencije ostaje lokalna.
 - [Obavještenja vlasnika](docs/architecture.md#bezbjednosna-obavještenja-vlasnika) podrazumijevano ostaju u panelu. Za email su potrebni izričito uključenje slanja i podešen primalac. Produkcijska provjera prije objave potvrdila je aktivnu 2FA i osnovna SMTP podešavanja. Slanje ovih upozorenja nije uključeno, a red je prazan. Nema novih migracija.

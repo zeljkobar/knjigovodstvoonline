@@ -5,7 +5,7 @@ import { withPartnerAgency } from "./agency-partner-context";
 import { statementIdentity } from "@/lib/bank-statement-identity";
 import { invoiceSettlementPaid } from "@/lib/settlements";
 import { postBankSettlements, bankSettlementProposals } from "@/lib/bank-settlements";
-import { BankStatementError, assertBankStatementAccess, assertBankJournalOwnership, lockBankStatement, refreshBankInvoicePayment, refreshBankPaymentStatuses, reopenBankStatement, syncLegacyBankStatementDraft } from "@/lib/bank-statement-lifecycle";
+import { type BankStatementActor, BankStatementError, assertBankStatementAccess, assertBankJournalOwnership, lockBankStatement, refreshBankInvoicePayment, refreshBankPaymentStatuses, reopenBankStatement, syncLegacyBankStatementDraft } from "@/lib/bank-statement-lifecycle";
 import { effectiveBankRules, effectiveBankSetting } from "@/lib/posting-template";
 import "server-only";
 import { classifyMailAttachment } from "./mail-document-policy";
@@ -2308,9 +2308,8 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
         : null;
       const partnerId = ownTransferAccount
         ? null
-        : line.normalizedAccountNumber
-          ? partnerByAccount.get(line.normalizedAccountNumber) ?? rule?.partner_id ?? null
-          : null;
+        : (line.normalizedAccountNumber ? partnerByAccount.get(line.normalizedAccountNumber) : null)
+          ?? rule?.partner_id ?? null;
       const ruleAccountId = ownTransferAccount?.id ?? ruleAccount?.id ?? null;
       const ruleAccountRequiresPartner = Boolean(ruleAccount?.analitika_obavezna);
       const ruleReady = Boolean(
@@ -2964,6 +2963,180 @@ export async function updateBankStatementLines(formData: FormData) {
   redirectStatements("stavke_sacuvane", statement.id);
 }
 
+async function applyRulesToStatement(
+  actor: BankStatementActor,
+  scope: { id: string; firma_id: string; poslovna_godina_id: string; updated_at: Date },
+  rules: Awaited<ReturnType<typeof effectiveBankRules>>,
+  batch: boolean
+) {
+  return prisma.$transaction(async (tx) => {
+    const current = await lockBankStatement(tx, actor, scope, ["update"], true);
+    const { statement } = current;
+    if (statement.journal_mode === "MANUAL") throw new BankStatementError("izvod_rucni_nalog");
+    if (statement.updated_at.getTime() !== scope.updated_at.getTime() || (batch && statement.status === "POSTED")) {
+      throw new BankStatementError("izvod_promijenjen");
+    }
+    if (!batch) await syncLegacyBankStatementDraft(tx, actor, current);
+
+    // Read only after locking, so a saved manual selection cannot be overwritten.
+    const account = { select: { id: true, analitika_obavezna: true } };
+    const lines = await tx.bankStatementLine.findMany({
+      where: { bank_statement_id: statement.id, posting_status: lineStatuses.needsReview },
+      include: { debit_account: account, credit_account: account },
+      orderBy: { line_number: "asc" }
+    });
+    let applied = 0;
+
+    for (const line of lines) {
+      const rule = bestBankStatementRuleForLine(
+        rules,
+        line.direction,
+        {
+          description: line.description,
+          normalizedAccountNumber: line.counterparty_account_number_normalized,
+          referenceNumber: line.reference_number,
+          paymentCode: line.payment_code
+        },
+        scope.firma_id
+      );
+
+      if (!rule || rule.requires_review) {
+        continue;
+      }
+
+      const currentAccount = line.direction === "INFLOW" ? line.credit_account : line.debit_account;
+      const resolvedRuleAccount = currentAccount
+        ? null
+        : await resolveCompanyAccount(tx, scope.firma_id, rule.account_code ?? rule.account.sifra);
+      const selectedAccount = currentAccount ?? resolvedRuleAccount;
+      const partnerId = line.partner_id ?? rule.partner_id ?? null;
+
+      if (!selectedAccount || (selectedAccount.analitika_obavezna && !partnerId)) {
+        continue;
+      }
+
+      await tx.bankStatementLine.update({
+        where: {
+          id: line.id
+        },
+        data: {
+          partner_id: partnerId,
+          debit_account_id: line.direction === "OUTFLOW" ? selectedAccount.id : null,
+          credit_account_id: line.direction === "INFLOW" ? selectedAccount.id : null,
+          match_status: partnerId ? lineStatuses.matchedPartner : lineStatuses.unmatched,
+          posting_status: lineStatuses.ready,
+          confidence_score: 95,
+          updated_by: actor.userId
+        }
+      });
+
+      if (!rule.inherited) await tx.bankPostingRule.update({
+        where: {
+          id: rule.id
+        },
+        data: {
+          times_used: {
+            increment: 1
+          },
+          last_used_at: new Date(),
+          updated_by: actor.userId
+        }
+      });
+
+      applied += 1;
+    }
+
+    if (batch && !applied) return { checked: lines.length, applied };
+
+    const lineStates = await tx.bankStatementLine.findMany({
+      where: {
+        bank_statement_id: statement.id
+      },
+      select: { line_number: true, posting_status: true, direction: true, inflow_amount: true, outflow_amount: true }
+    });
+    const balanceOk =
+      decimalToCents(statement.opening_balance) +
+        decimalToCents(statement.total_inflow) -
+        decimalToCents(statement.total_outflow) ===
+      decimalToCents(statement.closing_balance);
+    const allLinesReady = bankStatementAmountsReady({ ...statement, lines: lineStates });
+
+    await tx.bankStatement.update({
+      where: {
+        id: statement.id
+      },
+      data: {
+        status: balanceOk
+          ? allLinesReady
+            ? bankStatementStatuses.ready
+            : bankStatementStatuses.needsReview
+          : bankStatementStatuses.imported,
+        updated_by: actor.userId
+      }
+    });
+
+    await auditLogInTransaction(tx, {
+      korisnikId: actor.userId, agencijaId: actor.agencyId, firmaId: scope.firma_id, modul: "agencija.izvodi",
+      akcija: "reapply_posting_rules", tipEntiteta: "BankStatement", entitetId: statement.id,
+      novaVrijednost: { applied_lines: applied }
+    });
+    return { checked: lines.length, applied };
+  }, { timeout: 30000 });
+}
+
+export async function reapplyPendingBankRules(companyId: string, yearId: string) {
+  const { user, firma, poslovnaGodina } = await getActiveContext("update");
+  if (!user.agencija_id || !firma || !poslovnaGodina || companyId !== firma.id || yearId !== poslovnaGodina.id) {
+    redirectStatements("izvod_greska");
+  }
+  if (poslovnaGodina.zakljucena) redirectStatements("godina_zakljucena");
+
+  const actor = { userId: user.id, agencyId: user.agencija_id };
+  const [statements, rules] = await Promise.all([
+    prisma.bankStatement.findMany({
+      where: {
+        agencija_id: actor.agencyId, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id,
+        is_deleted: false, status: { not: bankStatementStatuses.posted },
+        lines: { some: { posting_status: lineStatuses.needsReview } }
+      },
+      select: { id: true, firma_id: true, poslovna_godina_id: true, updated_at: true, journal_mode: true },
+      orderBy: [{ statement_date: "asc" }, { id: "asc" }]
+    }),
+    effectiveBankRules(prisma, actor.agencyId, firma.id)
+  ]);
+
+  // Keep locks short even when the queue spans many months. Each statement
+  // commits its lines, rule usage, readiness and audit together.
+  const result = { statements: 0, checked: 0, applied: 0, locked: 0, manual: 0, changed: 0, interrupted: false };
+  for (const statement of statements) {
+    if (statement.journal_mode === "MANUAL") {
+      result.manual++;
+      continue;
+    }
+    try {
+      const counts = await applyRulesToStatement(actor, statement, rules, true);
+      result.statements++;
+      result.checked += counts.checked;
+      result.applied += counts.applied;
+    } catch (error) {
+      if (error instanceof BankStatementError) {
+        if (error.message === "pdv_period_zakljucan") { result.locked++; continue; }
+        if (error.message === "izvod_rucni_nalog") { result.manual++; continue; }
+        if (error.message === "izvod_promijenjen" || error.message === "izvod_greska") { result.changed++; continue; }
+        if (error.message === "prava" || error.message === "godina_zakljucena") {
+          revalidatePath("/agencija/izvodi", "layout");
+          redirectStatements(error.message);
+        }
+      }
+      result.interrupted = true;
+      break;
+    }
+  }
+  revalidatePath("/agencija/izvodi");
+  revalidatePath("/agencija/izvodi/obrada");
+  return result;
+}
+
 export async function reapplyBankStatementRules(formData: FormData) {
   const { user, firma, poslovnaGodina } = await getActiveContext("update");
   const statementId = value(formData, "statement_id");
@@ -2989,29 +3162,7 @@ export async function reapplyBankStatementRules(formData: FormData) {
         { status: bankStatementStatuses.posted, journal: { is: { status: "DRAFT", is_deleted: false } } }
       ]
     },
-    include: {
-      lines: {
-        orderBy: {
-          line_number: "asc"
-        },
-        include: {
-          debit_account: {
-            select: {
-              id: true,
-              sifra: true,
-              analitika_obavezna: true
-            }
-          },
-          credit_account: {
-            select: {
-              id: true,
-              sifra: true,
-              analitika_obavezna: true
-            }
-          }
-        }
-      }
-    }
+    select: { id: true, firma_id: true, poslovna_godina_id: true, updated_at: true }
   });
 
   if (!statement) {
@@ -3020,112 +3171,9 @@ export async function reapplyBankStatementRules(formData: FormData) {
 
   const rules = await effectiveBankRules(prisma, agencijaId, firma.id);
 
-  const appliedCount = await prisma.$transaction(async (tx) => {
-    const current = await lockBankStatement(tx, { userId: user.id, agencyId: agencijaId }, {
-      id: statement.id, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id
-    }, ["update"], true);
-    if (current.statement.journal_mode === "MANUAL") throw new BankStatementError("izvod_rucni_nalog");
-    if (current.statement.updated_at.getTime() !== statement.updated_at.getTime()) throw new BankStatementError("izvod_promijenjen");
-    await syncLegacyBankStatementDraft(tx, { userId: user.id, agencyId: agencijaId }, current);
-    let applied = 0;
-
-    for (const line of statement.lines) {
-      if (line.posting_status !== lineStatuses.needsReview) {
-        continue;
-      }
-
-      const rule = bestBankStatementRuleForLine(
-        rules,
-        line.direction,
-        {
-          description: line.description,
-          normalizedAccountNumber: line.counterparty_account_number_normalized,
-          referenceNumber: line.reference_number,
-          paymentCode: line.payment_code
-        },
-        firma.id
-      );
-
-      if (!rule || rule.requires_review) {
-        continue;
-      }
-
-      const currentAccount = line.direction === "INFLOW" ? line.credit_account : line.debit_account;
-      const resolvedRuleAccount = currentAccount
-        ? null
-        : await resolveCompanyAccount(tx, firma.id, rule.account_code ?? rule.account.sifra);
-      const selectedAccount = currentAccount ?? resolvedRuleAccount;
-      const partnerId = line.partner_id ?? rule.partner_id ?? null;
-
-      if (!selectedAccount || (selectedAccount.analitika_obavezna && !partnerId)) {
-        continue;
-      }
-
-      await tx.bankStatementLine.update({
-        where: {
-          id: line.id
-        },
-        data: {
-          partner_id: partnerId,
-          debit_account_id: line.direction === "OUTFLOW" ? selectedAccount.id : null,
-          credit_account_id: line.direction === "INFLOW" ? selectedAccount.id : null,
-          match_status: partnerId ? lineStatuses.matchedPartner : lineStatuses.unmatched,
-          posting_status: lineStatuses.ready,
-          confidence_score: 95,
-          updated_by: user.id
-        }
-      });
-
-      if (!rule.inherited) await tx.bankPostingRule.update({
-        where: {
-          id: rule.id
-        },
-        data: {
-          times_used: {
-            increment: 1
-          },
-          last_used_at: new Date(),
-          updated_by: user.id
-        }
-      });
-
-      applied += 1;
-    }
-
-    const lineStates = await tx.bankStatementLine.findMany({
-      where: {
-        bank_statement_id: statement.id
-      },
-      select: { line_number: true, posting_status: true, direction: true, inflow_amount: true, outflow_amount: true }
-    });
-    const balanceOk =
-      decimalToCents(statement.opening_balance) +
-        decimalToCents(statement.total_inflow) -
-        decimalToCents(statement.total_outflow) ===
-      decimalToCents(statement.closing_balance);
-    const allLinesReady = bankStatementAmountsReady({ ...statement, lines: lineStates });
-
-    await tx.bankStatement.update({
-      where: {
-        id: statement.id
-      },
-      data: {
-        status: balanceOk
-          ? allLinesReady
-            ? bankStatementStatuses.ready
-            : bankStatementStatuses.needsReview
-          : bankStatementStatuses.imported,
-        updated_by: user.id
-      }
-    });
-
-    await auditLogInTransaction(tx, {
-      korisnikId: user.id, agencijaId, firmaId: firma.id, modul: "agencija.izvodi",
-      akcija: "reapply_posting_rules", tipEntiteta: "BankStatement", entitetId: statement.id,
-      novaVrijednost: { applied_lines: applied }
-    });
-    return applied;
-  }).catch(error => {
+  const { applied: appliedCount } = await applyRulesToStatement(
+    { userId: user.id, agencyId: agencijaId }, statement, rules, false
+  ).catch(error => {
     if (error instanceof BankStatementError) redirectStatements(error.message, statement.id);
     throw error;
   });

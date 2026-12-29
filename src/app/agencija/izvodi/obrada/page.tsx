@@ -7,6 +7,8 @@ import {
   money
 } from "../_shared";
 import { prisma } from "@/lib/prisma";
+import { hasPermission } from "@/lib/permissions";
+import { ReviewQueueHeader } from "./ReviewQueueHeader";
 
 export default async function ObradaIzvodaPage() {
   const { user, firma, godina } = await getIzvodiContext();
@@ -15,6 +17,9 @@ export default async function ObradaIzvodaPage() {
     return <MissingContext title="Obrada stavki" />;
   }
 
+  const canUpdate = !godina.zakljucena && await hasPermission(user, {
+    firmaId: firma.id, modul: "izvodi", akcija: "update"
+  });
   const lines = await prisma.bankStatementLine.findMany({
     where: {
       posting_status: {
@@ -83,12 +88,8 @@ export default async function ObradaIzvodaPage() {
       </header>
 
       <section className="admin-panel">
-        <div className="section-title-row">
-          <div>
-            <h3>Stavke za provjeru</h3>
-            <p>{lines.length} stavki čeka izbor partnera, konta ili ignorisanje.</p>
-          </div>
-        </div>
+        <ReviewQueueHeader key={firma.id + godina.id} companyId={firma.id} yearId={godina.id}
+          count={lines.length} canUpdate={canUpdate} />
 
         {lines.length === 0 ? (
           <p className="empty-state">Nema stavki izvoda za obradu.</p>
@@ -142,7 +143,7 @@ export default async function ObradaIzvodaPage() {
                       <td data-label="Konto">{account ? `${account.sifra} - ${account.naziv}` : "-"}</td>
                       <td data-label="Odliv" className="bank-amount">{money(Number(line.outflow_amount))}</td>
                       <td data-label="Priliv" className="bank-amount">{money(Number(line.inflow_amount))}</td>
-                      <td data-label="Status">{lineStatusLabels[line.posting_status] ?? line.posting_status}</td>
+                      <td data-label="Status"><span className="status-pill">{lineStatusLabels[line.posting_status] ?? line.posting_status}</span></td>
                       <td data-label="Akcija">
                         <Link
                           className="secondary-button compact-button"

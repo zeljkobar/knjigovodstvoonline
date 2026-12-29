@@ -17,6 +17,12 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
  const other=await tx.firma.create({data:{agencija_id:foreignAgency.id,naziv:'Other firm'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:company.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+ const pkg=await tx.pretplataPaket.create({data:{created_by:admin.id,sifra:randomUUID(),naziv:'Test',mjesecna_cijena:'29',godisnja_cijena:'290'}});
+ await tx.agencijaPretplata.create({data:{
+  agencija_id:agency.id,paket:pkg.naziv,paket_id:pkg.id,created_by:admin.id,vrsta:'REDOVNA',period:'MJESECNI',
+  redovna_cijena:'29',ugovorena_cijena:'29',pocinje_at:new Date(Date.now()-864000000),
+  istice_at:new Date(Date.now()+1728000000),cijene_sa_pdv:false,status:'AKTIVNA'
+ }});
  const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
  const partner=await tx.komitent.create({data:{scope:'COMPANY', agencija_id:agency.id,firma_id:company.id,naziv:'Partner'}});
  const type=await tx.vrstaNaloga.findFirst({where:{sifra:'BANK_STATEMENT',aktivan:true}})||await tx.vrstaNaloga.create({data:{sifra:'BANK_STATEMENT',naziv:'Izvodi',prefiks:'IZV',sistemska:true}});
@@ -32,8 +38,67 @@ async function reply(action,data){try{await action(form(data));throw Error('Expe
  let user=admin,context={firmaId:company.id,poslovnaGodinaId:year.id},failAudit=false;
  const base={'@/lib/prisma':{prisma:transactionProxy(tx)},'@/lib/auth':{getCurrentUser:async()=>user,isDirectFiscalTenantUser:()=>false,requireAnyRole:async roles=>{if(!roles.includes(user.rola))throw Error('ROLE');return user;}},'@/lib/work-context':{readWorkContext:async()=>context},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url);}},'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)}};
  const audit=sourceLoader(base)('src/lib/audit.ts');
- const load=sourceLoader({...base,'@/lib/audit':{...audit,auditLogInTransaction:async(t,input,...args)=>{if(failAudit&&['reopen_statement','sync_draft_statement','post_statement','update_lines'].includes(input.akcija))throw Error('AUDIT_FAILURE');return audit.auditLogInTransaction(t,input,...args);}}});
+ const load=sourceLoader({...base,'@/lib/audit':{...audit,auditLogInTransaction:async(t,input,...args)=>{if(failAudit&&['reopen_statement','sync_draft_statement','post_statement','update_lines','reapply_posting_rules'].includes(input.akcija))throw Error('AUDIT_FAILURE');return audit.auditLogInTransaction(t,input,...args);}}});
  const service=load('src/lib/bank-statement-service.ts'),life=load('src/lib/bank-statement-lifecycle.ts'),journals=load('src/app/agencija/nalozi/actions.ts');
+ await tx.$executeRawUnsafe('SAVEPOINT rule_queue');
+ {
+  const importOne=async number=>{
+   const day='2026-05-'+number;
+   assert.match(await reply(service.importBankStatement,{
+    company_bank_account_id:bank.id,statement_number:number,statement_date:day,
+    opening_balance:'100,00',closing_balance:'90,00',raw_text:day+' Plaćanje trgovcu ABC 10,00'
+   }),/izvod_uvezen/);
+   return tx.bankStatement.findFirstOrThrow({where:{...scope,statement_number:String(number)},include:{lines:true}});
+  };
+  const source=await importOne(10), one=await importOne(11), two=await importOne(12);
+  const skipped=[];
+  for(const [index,changes] of [{status:'POSTED'},{journal_mode:'MANUAL'},{is_deleted:true},{statement_date:date('2026-04-01')}].entries()){
+   const row=await importOne(13+index);
+   await tx.bankStatement.update({where:{id:row.id},data:changes});
+   skipped.push(row.lines[0].id);
+  }
+  await tx.pdvPeriod.create({data:{...scope,mjesec:4,datum_od:date('2026-04-01'),datum_do:date('2026-04-30'),status:'LOCKED'}});
+  await tx.bankStatementLine.update({where:{id:two.lines[0].id},data:{debit_account_id:accounts['2021'].id}});
+  for(const [i,status] of ['READY','IGNORED','NEEDS_REVIEW'].entries()){
+   const line=await tx.bankStatementLine.create({data:{
+    bank_statement_id:two.id,line_number:i+2,posting_date:two.statement_date,direction:'OUTFLOW',
+    description:i===2?'Other merchant':source.lines[0].description,posting_status:status
+   }});
+   skipped.push(line.id);
+  }
+  assert.match(await reply(service.updateBankStatementLines,{
+   statement_id:source.id,line_id:source.lines[0].id,line_direction:'OUTFLOW',partner_id:partner.id,debit_account_code:'4330'
+  }),/stavke_sacuvane/);
+  const actions=load('src/app/agencija/izvodi/actions.ts');
+  const batch=()=>actions.reapplyPendingBankRules(company.id,year.id);
+  await assert.rejects(service.reapplyPendingBankRules(other.id,year.id),/izvod_greska/);
+  user=worker;
+  await assert.rejects(batch(),/prava|izvod_greska/);
+  user=admin;
+  const queue=load('src/app/agencija/izvodi/obrada/page.tsx').default;
+  assert.match(renderToStaticMarkup(await queue()),/Ponovo primijeni pravila na sve stavke/);
+  await tx.poslovnaGodina.update({where:{id:year.id},data:{zakljucena:true}});
+  await assert.rejects(batch(),/godina_zakljucena/);
+  assert.doesNotMatch(renderToStaticMarkup(await queue()),/Ponovo primijeni/);
+  await tx.poslovnaGodina.update({where:{id:year.id},data:{zakljucena:false}});
+  failAudit=true;
+  assert.equal((await batch()).interrupted,true);
+  assert.equal((await tx.bankStatementLine.findUniqueOrThrow({where:{id:one.lines[0].id}})).posting_status,'NEEDS_REVIEW');
+  failAudit=false;
+  assert.deepEqual(await batch(),{statements:2,checked:3,applied:2,manual:1,locked:1,changed:0,interrupted:false});
+  const read=id=>tx.bankStatementLine.findUniqueOrThrow({where:{id}});
+  assert.equal((await read(one.lines[0].id)).partner_id,partner.id);
+  assert.equal((await read(two.lines[0].id)).debit_account_id,accounts['2021'].id);
+  assert.equal((await tx.bankStatement.findUniqueOrThrow({where:{id:one.id}})).status,'READY');
+  assert.equal((await tx.bankStatement.findUniqueOrThrow({where:{id:two.id}})).status,'NEEDS_REVIEW');
+  for(const id of skipped) assert.equal((await read(id)).partner_id,null);
+  assert.equal((await batch()).applied,0);
+  const future=await importOne(17);
+  assert.equal(future.lines[0].partner_id,partner.id);
+  assert.equal(future.status,'READY');
+  console.log('PASS learned rule, pending statement queue, scope, locks, manual accounts, repeat and future import.');
+ }
+ await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT rule_queue');
  const make=async(number,inflow,outflow)=>{
   const statement=await tx.bankStatement.create({data:{...scope,company_bank_account_id:bank.id,bank_account_konto_id:accounts['2410'].id,statement_number:String(number),statement_date:date('2026-06-20'),status:'READY',total_inflow:String(inflow),total_outflow:String(outflow),closing_balance:String(inflow-outflow),lines:{create:[{line_number:1,posting_date:date('2026-06-20'),description:'Customer payment',direction:'INFLOW',inflow_amount:String(inflow),credit_account_id:accounts['2020'].id,partner_id:partner.id,posting_status:'READY'},{line_number:2,posting_date:date('2026-06-20'),description:'Supplier payment',direction:'OUTFLOW',outflow_amount:String(outflow),debit_account_id:accounts['4330'].id,partner_id:partner.id,posting_status:'READY'}]}}});
   const lines=await tx.bankStatementLine.findMany({where:{bank_statement_id:statement.id},orderBy:{line_number:'asc'}});

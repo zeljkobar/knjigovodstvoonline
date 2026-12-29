@@ -332,6 +332,15 @@ stavke koje su još `NEEDS_REVIEW`, ne prepisuje ručno izabrano konto i može
 dopuniti konto ili partnera iz trenutno najboljeg pravila. Proknjiženi izvodi se
 ne mijenjaju ovim postupkom.
 
+Na stranici **Izvodi → Obrada stavki** dugme **Ponovo primijeni pravila na sve stavke**
+provjerava neriješene stavke svih neproknjiženih izvoda aktivne firme i godine.
+Zadržava postojeći izbor konta i partnera, preskače ručne naloge i zaključane
+PDV periode. Svaki izvod se obrađuje u zasebnoj transakciji sa provjerom
+prava i evidencijom izmjena. Ako se obrada prekine, moguće je ponoviti postupak.
+Knjiženje se pokreće posebno. Pri novom uvozu pravilo može dati partnera i
+kada izvod ne sadrži kontra račun. Ako više trgovaca koristi isti račun,
+u pravilo treba uključiti i prepoznatljivi dio opisa.
+
 Zajednička pravila agencije služe kao šablon za sve firme. Ako konkretna firma
 ima drugačiji tretman istog žiro računa ili istog opisa, na stranici pravila se
 ispravi postojeće pravilo i sačuva kao “samo aktivna firma”; tada firm-specific

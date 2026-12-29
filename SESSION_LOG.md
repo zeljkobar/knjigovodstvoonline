@@ -1,5 +1,8 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-29 — Pravila za neriješene stavke izvoda
+Pojedinačna i grupna obrada koriste istu primjenu pravila. U lokalnoj PostgreSQL transakciji provjereni su učenje, grupna obrada, ponovljeni klik, novi uvoz, očuvanje ručnog konta, prava, zaključavanja i poništavanje izmjene pri grešci audita. Probni zapisi su poništeni.
+
 ### 2026-12-28 — Bezbjednost vlasnika u produkcijskom režimu
 Lokalno su omogućeni stranica vlasnika i evidencija upozorenja. U dvije izdvojene baze provjereni su prijava, oporavak, promjena lozinke, potvrda odjave drugih sesija, izolacija agencija i simulirana SMTP isporuka. Na serveru su samo pročitani statusi podešavanja i zbirni brojevi. Nije bilo slanja poruka, izmjena produkcije ni objave.
 

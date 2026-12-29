@@ -19,6 +19,11 @@ export async function reapplyBankStatementRules(formData: FormData) {
   return service.reapplyBankStatementRules(formData);
 }
 
+export async function reapplyPendingBankRules(companyId: string, yearId: string) {
+  await requireAccountingWrite("IZVODI");
+  return service.reapplyPendingBankRules(companyId, yearId);
+}
+
 export async function deleteBankStatement(formData: FormData) {
   await requireAccountingWrite("IZVODI");
   return service.deleteBankStatement(formData);

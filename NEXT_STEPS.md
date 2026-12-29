@@ -1,5 +1,8 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Izvodi (29.12.2026.)
+- [x] Lokalno provjeriti učenje pravila na jednom izvodu, primjenu na ranije uvezene stavke i automatsku primjenu na novi uvoz.
+
 ### Bezbjednost vlasnika (28.12.2026.)
 - [x] Lokalno provjeriti meni, stranicu i zaštitu radnji u produkcijskom režimu te pregledati ostala razvojna ograničenja. Provjeriti serverske postavke bez slanja poruke.
 - [ ] Za objavu pripremiti potpis zbog izmjene src/instrumentation.ts. Poslije objave provjeriti stranicu vlasnika i uz dogovorenu adresu posebno uključiti slanje bezbjednosnih upozorenja.
