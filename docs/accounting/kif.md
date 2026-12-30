@@ -11,6 +11,25 @@ jedan KIF zapis.
 
 > Naziv „KIR” se NE koristi — KIF za izlazne, KUF za ulazne.
 
+## Fakture klijenata sa portala
+
+U **Pregled KIF** uz otvorenu knjigu izaberite **Preuzmi fakture**.
+Broj na linku je broj kandidata za mjesec, zajednički svim vrstama KIF-a za taj mjesec.
+Ako još nema knjige, prvo otvorite odgovarajući mjesec u **Novi KIF**.
+U odjeljku **Preuzmi fiskalizovane račune** provjerite izbor i pritisnite **Preuzmi označene u KIF**.
+
+- **Ima svoj nalog** zadržava postojeći nalog i njegov stvarni status, uključujući nacrt.
+- **Čeka knjiženje kroz KIF** znači da će se nakon prenosa račun knjižiti kroz **Proknjiži KIF** ili **Dodaj na nalog**.
+  Za robu se koristi sačuvana nabavna vrijednost originalnog izlaza sa lagera. Nema novog kretanja robe.
+- **Prenesena u KIF** potvrđuje vezu s knjigom. Status knjiženja provjerava se na nalogu.
+
+Ručni prenos obuhvata i ranije uredno fiskalizovane redovne OFFICE fakture firmi agencije.
+Za fakture bez naloga potrebni su potvrda produkcione fiskalizacije, poreske stavke i važeći kupac.
+Posebni tokovi za avanse, storna, POS i samostalnu fiskalizaciju ostaju odvojeni.
+Mogući duplikat ili neispravna stavka zaustavlja cijeli izbor. Potrebno je provjeriti
+broj, IKOF, kupca i postojeće naloge prije ponavljanja. Prenos ne šalje račun na fiskalizaciju.
+Knjiga sa povezanom fakturom zaštićena je od brisanja.
+
 ## Veze (obavezno)
 Svaki zapis vezan za: `agencija_id`, `firma_id`, `poslovna_godina_id`,
 `partner_id` (kupac), i `PDV period` ako je firma u PDV sistemu.

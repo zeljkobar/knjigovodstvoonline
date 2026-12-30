@@ -1,3 +1,5 @@
+import { buildOutgoingInvoicePostingLines, outgoingInvoicePostingScope } from "./outgoing-invoice";
+import { decimalToScaled } from "./inventory-calculation";
 import { journalTypeScope } from "./journal-type-scope";
 import { effectiveDefaultAccounts, effectiveInvoiceType } from "@/lib/posting-template";
 import "server-only";
@@ -969,6 +971,8 @@ export async function postInvoiceBookInContext(
           },
           select: {
             id: true,
+            source_id: true,
+            source_type: true,
             internal_kif_number: true,
             customer_invoice_number: true,
             entry_kind: true,
@@ -1174,6 +1178,25 @@ export async function postInvoiceBookInContext(
       ])
     );
 
+    // Portal issuance has already moved stock. Only book the historical cost,
+    // and only for entries that have no source journal.
+    const officeIds = unpostedEntries.flatMap(entry =>
+      entry.source_type === "OUTGOING_INVOICE" && entry.source_id ? [entry.source_id] : []);
+    const costs = officeIds.length ? await tx.prometZaliha.groupBy({
+      by: ["dokument_id"],
+      where: {
+        agencija_id: user.agencija_id!, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id,
+        tip_dokumenta: outgoingInvoicePostingScope.documentType, smjer: "OUT", dokument_id: { in: officeIds }
+      },
+      _sum: { nabavna_vrijednost: true }
+    }) : [];
+    const costByInvoice = new Map(costs.map(row => [row.dokument_id,
+      decimalToScaled(row._sum.nabavna_vrijednost?.toString() ?? "0", 2)]));
+    const costRules = costs.length ? await effectiveDefaultAccounts(tx, {
+      where: { firma_id: firma.id, dokument_tip: outgoingInvoicePostingScope.documentType,
+        podvrsta: outgoingInvoicePostingScope.subtype, namjena: { in: ["INVOICE_COGS", "INVOICE_INVENTORY"] } }
+    }) : [];
+
     for (const entry of unpostedEntries) {
       const entryLines: Array<PostingLineInput & { isRevenueLine: boolean }> = [];
       const documentNumber =
@@ -1255,6 +1278,22 @@ export async function postInvoiceBookInContext(
             field.code.startsWith("OSNOVICA_") ||
             field.code.startsWith("OSLOBODJENO_")
         });
+      }
+
+      const cost = entry.source_type === "OUTGOING_INVOICE" && entry.source_id && costByInvoice.get(entry.source_id);
+      if (cost) {
+        const costLines = buildOutgoingInvoicePostingLines({ settings: costRules, lines: [], gross: BigInt(0), cogs: cost });
+        if (!costLines || costLines.length !== 2 || costLines[0].direction === costLines[1].direction) {
+          return { ok: false as const, reason: "knjizenje_sema",
+            detail: `${entry.internal_kif_number} · Provjerite konta nabavne vrijednosti i zaliha za izlazne fakture.` };
+        }
+        for (const line of costLines) {
+          entryLines.push({
+            accountCode: line.code, direction: line.direction, amountCents: Number(line.amount),
+            partnerId: entry.kupac_id, documentNumber, documentDate: entry.invoice_date,
+            dueDate: entry.due_date, businessUnitId: entry.poslovna_jedinica_id, isRevenueLine: false
+          });
+        }
       }
 
       const entryTotals = postingLineTotals(entryLines);

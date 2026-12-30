@@ -1,3 +1,4 @@
+import { pendingKifInvoices } from "@/lib/office-kif";
 import { countedFirms, countedUsers } from "@/lib/agency-capacity";
 import { podgoricaBusinessDate } from "@/lib/subscription-policy";
 import styles from "./dashboard.module.css";
@@ -164,20 +165,7 @@ export default async function AgencijaPage() {
       }
     : null;
   const invoiceWhere: Prisma.FiskalniIzlazniRacunWhereInput | null = activeCompany && activeYear
-    ? {
-        agencija_id: user.agencija_id,
-        firma_id: activeCompany.id,
-        poslovna_godina_id: activeYear.id,
-        status: "WAITING_KIF",
-        kif_status: "WAITING_KIF",
-        kif_entry_id: null,
-        nalog_id: { not: null },
-        is_deleted: false,
-        OR: [
-          { fiskalizacija_rezim: "SUMMA", fiscal_status: "Fiscalized" },
-          { fiskalizacija_rezim: "EXTERNAL_OR_NONE", fiscal_status: "NOT_REQUIRED" }
-        ]
-      }
+    ? pendingKifInvoices({ agencija_id: user.agencija_id, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id })
     : null;
 
   const [draftJournals, draftJournalCount] =

@@ -1,5 +1,9 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-29 — Preuzimanje faktura klijenata u KIF
+- Pregled KIF prikazuje broj faktura koje čekaju prenos za mjesec i link do izbora. Agencija može preuzeti i ranije fiskalizovane redovne OFFICE fakture bez naloga sa portala. Nove dobijaju status „Čeka KIF“. Stari zapisi ostaju neizmijenjeni do potvrde prenosa.
+- Račun sa svojim nalogom zadržava vezu. Ostali čekaju knjiženje preko knjige. Ručni prenos radi nezavisno od opcije za noćni SEP. Lokalno provjereno bez migracije i objave.
+
 ### 2026-12-29 — Pravila za izvode i ručne naloge
 - U prozoru za pamćenje postoji pojedinačan izbor žiro računa, opisa, šifre plaćanja, poziva i smjera. Isključeni smjer obuhvata i prilive i odlive. Provjera i upis koriste iste uslove iz izvorne stavke.
 - Lokalno su uvedeni predlog prioriteta, rangiranje, izbor partnera, upozorenja o preklapanju, simulacija i obrazloženje izbora. Izvod i ručni nalog izvoda nude pamćenje po trgovcu ili kontra računu. Početni izbor je samo jedna stavka.

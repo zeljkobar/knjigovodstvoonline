@@ -1,3 +1,4 @@
+import { pendingKifInvoices } from "@/lib/office-kif";
 import { effectiveDefaultAccounts, effectiveInvoiceType, effectivePdvSettings } from "@/lib/posting-template";
 import Link from "next/link";
 import {
@@ -268,13 +269,7 @@ export default async function ZavrsniRacunKontrolePage() {
       }
     }),
     prisma.fiskalniIzlazniRacun.count({
-      where: {
-        ...activeRecordScope,
-        status: "WAITING_KIF",
-        kif_status: "WAITING_KIF",
-        kif_entry_id: null,
-        is_deleted: false
-      }
+      where: pendingKifInvoices(activeRecordScope)
     }),
     prisma.bankStatement.count({
       where: {

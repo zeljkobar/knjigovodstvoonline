@@ -1,3 +1,4 @@
+import { officeWithoutJournal } from "@/lib/office-kif";
 import { moduleDenied } from "@/lib/module-access";
 import { accountingPaused, canStartSale } from "@/lib/fiscal-sale-subscription";
 import { hasPermission } from "@/lib/permissions";
@@ -6,7 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OutgoingInvoiceLinesEditor } from "@/components/OutgoingInvoiceLinesEditor";
 import { itemPriceTypes } from "@/lib/inventory";
-import { isAccountingInvoice, isOrdinaryInvoice, outgoingInvoiceStatusLabel } from "@/lib/outgoing-invoice";
+import { isAccountingInvoice, isOrdinaryInvoice, agencyInvoiceLabel } from "@/lib/outgoing-invoice";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 import { getInventoryContext, InventoryAccessDenied, MissingInventoryContext } from "../../_shared";
@@ -27,6 +28,11 @@ export default async function OutgoingInvoiceDetailPage({ params, searchParams }
     prisma.pdvStopa.findMany({ where: { agencija_id: context.user.agencija_id!, aktivna: true }, orderBy: [{ redosljed: "asc" }, { procenat: "asc" }], select: { id: true, naziv: true, procenat: true } })
   ]);
   if (!invoice) notFound();
+  const waitingForKif = !invoice.nalog_id && !invoice.kif_entry_id && !!await prisma.fiskalniIzlazniRacun.findFirst({
+    where: { ...officeWithoutJournal({ agencija_id: context.user.agencija_id!, firma_id: context.firma.id }),
+      id: invoice.id, poslovna_godina_id: work.poslovnaGodinaId },
+    select: { id: true }
+  });
   const postingContext = await getInventoryContext("post", true);
   const canAccount = postingContext.allowed && await hasPermission(context.user,{firmaId:context.firma.id,modul:"nalozi",akcija:"create"});
   const editContext = await getInventoryContext("update", true);
@@ -35,7 +41,7 @@ export default async function OutgoingInvoiceDetailPage({ params, searchParams }
   const isCorrection = invoice.document_type === "OFFICE_STORNO";
   const deleteContext = await getInventoryContext("delete");
   const canDelete = invoice.document_type === "INVOICE" && deleteContext.allowed && invoice.status === "DRAFT" && !invoice.poslovna_godina.zakljucena && ["DRAFT", "NOT_REQUIRED", "FiscalizationFailed"].includes(invoice.fiscal_status) && (invoice.fiscal_status === "FiscalizationFailed" || !invoice.last_fiscal_attempt_at) && !invoice.nalog_id && !invoice.kif_entry_id;
-  const fiscalizedDraft = invoice.document_type === "INVOICE" && invoice.fiscal_status === "Fiscalized" &&
+  const fiscalizedDraft = !waitingForKif && invoice.document_type === "INVOICE" && invoice.fiscal_status === "Fiscalized" &&
     (invoice.status === "DRAFT" || (invoice.status === "FINALIZED" && ["SUBSCRIPTION_DEFERRED", "ACCOUNTING_PENDING"].includes(invoice.kif_status)));
   const scope = { agencijaId: context.user.agencija_id!, firmaId: context.firma.id };
   const summa = invoice.fiskalizacija_rezim === "SUMMA";
@@ -70,7 +76,8 @@ export default async function OutgoingInvoiceDetailPage({ params, searchParams }
     const prices = item.cijene; const chosen = prices.find((price) => price.komitent_id === invoice.kupac_id && (!price.magacin_id || price.magacin_id === invoice.magacin_id)) ?? prices.find((price) => price.magacin_id === invoice.magacin_id) ?? prices.find((price) => price.tip === itemPriceTypes.promotional) ?? prices.find((price) => price.tip === itemPriceTypes.retail) ?? prices.find((price) => price.tip === itemPriceTypes.wholesale) ?? prices[0];
     return { id: item.id, code: item.sifra, name: item.naziv, unit: item.jedinica_mjere.oznaka, vat: context.firma!.pdv_obveznik ? Number(item.pdv_stopa!.procenat.toString()) : 0, service: item.usluga, netPrice: chosen?.cijena_bez_pdv.toString() ?? "", grossPrice: chosen?.cijena_sa_pdv.toString() ?? "" };
   });
-  return <div className="admin-stack outgoing-invoice-page"><header className="admin-header"><div><p className="eyebrow">Robno / Prodaja / Izlazne fakture</p><h2>{invoice.document_type === "ADVANCE_SETTLEMENT" ? "Umanjenje avansa · " : invoice.vrsta_racuna === "ADVANCE" ? "Avans · " : ""}{invoice.interni_broj}</h2><p className="muted-text">{invoice.kupac.naziv} · {invoice.datum_racuna.toLocaleDateString("sr-Latn-ME")}</p></div><div className="header-actions"><span className="status-pill">{reversed ? "Stornirana" : isCorrection ? "Storno faktura" : outgoingInvoiceStatusLabel(invoice.status, invoice.fiscal_status)}</span>{invoice.status==="FINALIZED"&&["Fiscalized","StornoCreated"].includes(invoice.fiscal_status)?<><Link className="secondary-button" prefetch={false} href={`/agencija/pos/promet/racun/${invoice.id}/pdf`}>Preuzmi PDF</Link><Link className="secondary-button" href={`/agencija/fiskalna-dostava?iz=robno&racun=${invoice.id}`}>Pošalji mejlom</Link></>:null}<Link className="secondary-button" href={`/stampa/robno/izlazne-fakture/${invoice.id}`} target="_blank">Štampa</Link><Link className="secondary-button" href={invoice.vrsta_racuna === "ADVANCE" ? "/agencija/robno/avansni-racuni" : "/agencija/robno/izlazne-fakture"}>Nazad</Link></div></header>
+  return <div className="admin-stack outgoing-invoice-page"><header className="admin-header"><div><p className="eyebrow">Robno / Prodaja / Izlazne fakture</p><h2>{invoice.document_type === "ADVANCE_SETTLEMENT" ? "Umanjenje avansa · " : invoice.vrsta_racuna === "ADVANCE" ? "Avans · " : ""}{invoice.interni_broj}</h2><p className="muted-text">{invoice.kupac.naziv} · {invoice.datum_racuna.toLocaleDateString("sr-Latn-ME")}</p></div><div className="header-actions"><span className="status-pill">{reversed ? "Stornirana" : isCorrection ? "Storno faktura" : agencyInvoiceLabel(invoice, waitingForKif)}</span>{["FINALIZED", "WAITING_KIF", "POSTED"].includes(invoice.status)&&["Fiscalized","StornoCreated"].includes(invoice.fiscal_status)?<><Link className="secondary-button" prefetch={false} href={`/agencija/pos/promet/racun/${invoice.id}/pdf`}>Preuzmi PDF</Link><Link className="secondary-button" href={`/agencija/fiskalna-dostava?iz=robno&racun=${invoice.id}`}>Pošalji mejlom</Link></>:null}<Link className="secondary-button" href={`/stampa/robno/izlazne-fakture/${invoice.id}`} target="_blank">Štampa</Link><Link className="secondary-button" href={invoice.vrsta_racuna === "ADVANCE" ? "/agencija/robno/avansni-racuni" : "/agencija/robno/izlazne-fakture"}>Nazad</Link></div></header>
+    {waitingForKif && <p className="admin-message">Račun je fiskalizovan. Preuzmite ga u <Link href="/agencija/racuni/pregled-kif">KIF knjizi za mjesec izdavanja</Link> i proknjižite kroz zajednički nalog.</p>}
     {stornoContext.allowed && invoice.vrsta_racuna !== "ADVANCE" && !invoice.avansni_racun_id && invoice.document_type === "INVOICE" && invoice.fiscal_status === "Fiscalized" ? <section className="admin-panel"><Link className="table-button table-button-danger" href={`/agencija/robno/izlazne-fakture/${invoice.id}/storno`}>{invoice.corrective_invoices.length ? "Otvori / nastavi storno" : "Storniraj fakturu"}</Link>{reversed ? <p>Za ovu fakturu postoji potvrđen fiskalni storno. Original i njegove računovodstvene evidencije ostaju sačuvani.</p> : null}</section> : null}
     {isCorrection && invoice.original_invoice ? <section className="admin-panel"><h3>Storno fakture {invoice.original_invoice.broj_racuna}</h3><p>{invoice.correction_reason}</p><Link className="table-link" href={`/agencija/robno/izlazne-fakture/${invoice.original_invoice.id}/storno`}>Status i nastavak storna</Link></section> : null}
     {poruka ? <p className="admin-message">{poruka === "pretplata" ? (fiscalizedDraft ? "Fiskalni rezultat je sačuvan. Knjiženje čeka obnovu pretplate agencije." : "Provjerite pretplatu i dostupnost Naloga i KIF-a za ovu firmu.") :

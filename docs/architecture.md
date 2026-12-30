@@ -455,8 +455,11 @@ vlasniku izabranog sertifikata poslije konačnog neuspjeha ima odvojene
 pokušaje na istom dnevnom zapisu. Prekid nakon prihvatanja SMTP poruke a prije
 upisa potvrde može dovesti do ponovne isporuke sa istim Message-ID.
 
-Opcija office_bez_naloga omogućava samo jednoznačan OFFICE izvor FINALIZED
-sa NOT_REQUIRED, bez postojećeg knjiženja, nakon zaključavanja i provjere firme,
+Ručni prenos redovnih produkcionih OFFICE faktura agencijskih firmi u KIF koristi
+`src/lib/office-kif.ts`. Uključuje WAITING_KIF bez naloga i ranije FINALIZED sa
+NOT_REQUIRED ili ACCOUNTING_PENDING. Izbor se ponovo provjerava pod zaključavanjem.
+Opcija office_bez_naloga kontroliše samo SEP automatiku za WAITING_KIF bez naloga
+i ranije FINALIZED sa NOT_REQUIRED. Automatika provjerava podudaranje firme,
 godine, PDV perioda, IKOF-a, broja, kupca, datuma i iznosa. Veza sa KIF redom,
 poreske stavke i audit nastaju zajedno. KIF_RULES knjiži red kroz zajednički
 nalog knjige. WAITING_KIF sa sopstvenim nalogom ostaje u SOURCE_DOCUMENT toku.

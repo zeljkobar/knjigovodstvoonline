@@ -152,6 +152,29 @@ const date=s=>new Date(s+'T00:00:00Z');
   const opt=await tx.sepAutomatikaPodesavanje.update({where:{id:config.id},data:{office_bez_naloga:true,updated_at:date('2026-06-23')}});
   r=await automation.processSepAutomationCompany(opt,'2026-06-25');assert.equal(r.uvezeno,0);assert.match(r.greske[0],/iznos/);
   await tx.fiskalniIzlazniRacun.update({where:{id:source.id},data:{ukupno_sa_pdv:121}});
+  // A manual transfer must remain manual even if the scheduler runs before posting.
+  await tx.$executeRawUnsafe('SAVEPOINT office_manual');
+  const manualKif=sourceLoader({...mocks,
+    'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url);}},'next/cache':{revalidatePath(){}},
+    '@/lib/auth':{...mocks['@/lib/auth'],requireAnyRole:async()=>user},
+    '@/lib/permissions':{hasPermission:async()=>true,requirePermissionForUser:async()=>{}},
+    '@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})}
+  })('src/app/agencija/racuni/actions.ts');
+  const selection=new FormData();
+  selection.set('kif_book_id',(await tx.kifBook.findFirstOrThrow({where:{firma_id:firm.id,racun_vrsta_id:type.id}})).id);
+  selection.set('fiscal_invoice_id',source.id);
+  await assert.rejects(manualKif.importFiscalInvoicesToKif(selection),/REDIRECT:.*kif_fiskalni_preuzeti/);
+  r=await automation.processSepAutomationCompany(opt,'2026-06-25');
+  assert.deepEqual(r.greske,[]);assert.equal(r.duplikati,4);assert.equal(r.uvezeno,0);assert.equal(r.proknjizeno,0);
+  assert.equal(await tx.kifEntry.count({where:{firma_id:firm.id,source_id:source.id,posting_status:'UNPOSTED',sep_automation:false}}),1);
+  await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT office_manual');
+  await tx.fiskalniIzlazniRacun.update({where:{id:source.id},data:{status:'WAITING_KIF',kif_status:'WAITING_KIF'}});
+  r=await automation.processSepAutomationCompany(opt,'2026-06-25');
+  assert.deepEqual(r.greske,[]);assert.equal(r.uvezeno,1);assert.equal(r.proknjizeno,1);
+  await assert.rejects(manualKif.importFiscalInvoicesToKif(selection),/REDIRECT:.*kif_fiskalni_greska/);
+  assert.equal(await tx.kifEntry.count({where:{firma_id:firm.id,source_id:source.id}}),1);
+  await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT office_manual');
+  console.log('PASS manual → SEP and SEP → manual, no duplicate or automatic posting of a manual row');
   transient=true;await tick(26,'02:00');transient=false;await tick(26,'02:15');await tick(26,'06:01');
   const ok=await job(26);assert.equal(ok.status,'DONE',JSON.stringify(ok.rezultat));assert.equal(ok.pokusaji,2);
   assert.equal(ok.rezultat.uvezeno,1);assert.equal(ok.rezultat.proknjizeno,1);assert.equal(warnings.length,3);

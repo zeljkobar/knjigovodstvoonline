@@ -130,5 +130,15 @@ export function calculateOutgoingInvoiceLineFromGross(input: {
 
 export function outgoingInvoiceStatusLabel(status: string, fiscalStatus?: string) {
   if (status === "DRAFT" && fiscalStatus === "Fiscalized") return "Fiskalizovana · Neproknjižena";
-  return ({ DRAFT: "Nacrt", WAITING_KIF: "Čeka KIF", POSTED: "Prenesena u KIF", CANCELLED: "Stornirana" } as Record<string, string>)[status] ?? status;
+  return ({ DRAFT: "Nacrt", FINALIZED: "Završena", WAITING_KIF: "Čeka KIF", POSTED: "Prenesena u KIF", CANCELLED: "Stornirana" } as Record<string, string>)[status] ?? status;
+}
+
+export function agencyInvoiceLabel(invoice: {
+  status: string; fiscal_status: string; kif_status: string; kif_entry_id: string | null;
+}, waitingForKif: boolean) {
+  if (invoice.kif_entry_id && invoice.kif_status === "IMPORTED") return "Prenesena u KIF";
+  if (waitingForKif) return "Čeka KIF";
+  if (invoice.status === "FINALIZED" && invoice.kif_status === "SUBSCRIPTION_DEFERRED") return "Odloženo zbog pretplate";
+  if (invoice.status === "FINALIZED" && invoice.kif_status === "ACCOUNTING_PENDING") return "Čeka knjiženje";
+  return outgoingInvoiceStatusLabel(invoice.status, invoice.fiscal_status);
 }

@@ -1,3 +1,5 @@
+import { portalKifLabels } from "@/lib/office-kif";
+import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import {
   requireDirectPortalContext
@@ -47,6 +49,9 @@ export default async function PortalInvoicesPage({
   const advances = params.avansi === "1";
   filters.invoiceKind = advances ? "ADVANCE" : "NORMAL";
   const result = await loadDirectPortalInvoiceList(context, filters);
+  const kifLabels = await portalKifLabels(prisma, {
+    agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: context.year.id
+  }, result.invoices);
   const canCreate =
     hasDirectPortalPermission(context.permissionKeys, {
       modul: "robno",
@@ -151,6 +156,7 @@ export default async function PortalInvoicesPage({
                           invoice.fiscal_status
                         ] ?? "Status nije dostupan"}
                       </span>
+                      {kifLabels.has(invoice.id) && <small>{kifLabels.get(invoice.id)}</small>}
                     </td>
                     <td>
                       <Link

@@ -1275,11 +1275,22 @@ async function finalizeFiscalOnlyInvoice(input: {
         invoice.firma.dozvoli_negativan_lager,
       userId: context.userId
     });
+    // The portal finalizes the sale, while the agency can book it in the monthly KIF.
+    // Classify by the actual tenant even before subscription enforcement is enabled.
+    const ordinary = invoice.sales_channel === "OFFICE" && invoice.document_type === "INVOICE" &&
+      isOrdinaryInvoice(invoice) && !invoice.original_invoice_id && invoice.iznos_avansa.isZero() &&
+      invoice.fiscal_environment === "Production";
+    const required = ordinary
+      ? !(await tx.agencija.findUniqueOrThrow({ where: { id: context.agencijaId },
+          select: { is_fiscal_direct_container: true } })).is_fiscal_direct_container
+      : await needsAccounting(tx, context.agencijaId, "FISCAL_ONLY");
+    const accounting = await saleAccountingState(tx, context, required);
+    const queue = ordinary && accounting === "ACCOUNTING_PENDING";
     await tx.fiskalniIzlazniRacun.update({
       where: { id: invoice.id },
       data: {
-        status: "FINALIZED",
-        kif_status: await saleAccountingState(tx, context, await needsAccounting(tx, context.agencijaId, "FISCAL_ONLY")),
+        status: queue ? "WAITING_KIF" : "FINALIZED",
+        kif_status: queue ? "WAITING_KIF" : accounting,
         updated_by: context.userId
       }
     });

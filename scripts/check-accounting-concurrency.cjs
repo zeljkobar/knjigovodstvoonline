@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS PostgreSQL test runner. */
 // Two real PostgreSQL connections/transactions: never emulate concurrency with mocks.
 require('@next/env').loadEnvConfig(process.cwd(),false,{info(){},error(){}});
 const assert=require('node:assert/strict');
@@ -57,11 +58,34 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
  assert.equal(await db.stavkaNaloga.count({where:{nalog_id:saved.journal_id}}),3);
  assert.equal(await db.nalog.count({where:{izvorni_dokument_id:book.id}}),1);
  console.log('PASS concurrent KIF posting: one journal, three lines, one linked entry');
+ // Two tabs try to take the same older portal invoice, then post the shared book.
+ const source=await db.fiskalniIzlazniRacun.create({data:{...scope,broj:2,interni_broj:'IF-2',kupac_id:partner.id,
+   broj_racuna:'bu/2/2026/device',official_invoice_number:'bu/2/2026/device',datum_racuna:new Date('2026-06-16'),
+   datum_prometa:new Date('2026-06-16'),iic:randomUUID().replaceAll('-','').toUpperCase(),jikr:randomUUID(),
+   fiscal_api_invoice_id:randomUUID(),fiscal_environment:'Production',fiscal_status:'Fiscalized',
+   status:'FINALIZED',kif_status:'NOT_REQUIRED',fiskalizacija_rezim:'SUMMA',
+   ukupno_osnovica:100,ukupno_izlazni_pdv:21,ukupno_sa_pdv:121,
+   poreske_stavke:{create:{vat_rate_code:'R21',vat_rate_name:'21%',vat_rate_percent:21,tax_base:100,output_vat_amount:21,total_with_vat:121}}
+ }});
+ const take=()=>response(invoices.importFiscalInvoicesToKif,{kif_book_id:book.id,fiscal_invoice_id:source.id});
+ const transfers=await Promise.all([take(),take()]);
+ assert.equal(transfers.filter(r=>r.includes('kif_fiskalni_preuzeti')).length,1,JSON.stringify(transfers));
+ assert.equal(await db.kifEntry.count({where:{...scope,source_id:source.id}}),1);
+ assert.equal(await db.auditLog.count({where:{entitet_id:source.id,akcija:'import_fiscal_invoice'}}),1);
+ const append=()=>response(invoices.postInvoiceBook,{dokument_tip:'KIF',book_id:book.id});
+ const attempts=await Promise.all([append(),append()]);
+ assert.equal(attempts.filter(r=>r.includes('knjizenje_nema')).length,1,JSON.stringify(attempts));
+ const imported=await db.kifEntry.findFirstOrThrow({where:{...scope,source_id:source.id}});
+ assert.equal(imported.journal_id,saved.journal_id);
+ assert.equal(await db.stavkaNaloga.count({where:{nalog_id:saved.journal_id}}),6);
+ assert.equal(await db.nalog.count({where:{izvorni_dokument_id:book.id}}),1);
+ console.log('PASS concurrent OFFICE transfer and book append: one entry, one audit, one shared journal');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
  try{
   if(agency) await db.$transaction(async tx=>{
    // Delete only records belonging to this freshly created fixture, even on failure.
    if(firm){
+    await tx.fiskalniIzlazniRacun.deleteMany({where:{firma_id:firm.id}});
     await tx.kifEntryTaxLine.deleteMany({where:{kif_entry:{firma_id:firm.id}}});
     await tx.kifEntry.deleteMany({where:{firma_id:firm.id}});
     await tx.kifBook.deleteMany({where:{firma_id:firm.id}});

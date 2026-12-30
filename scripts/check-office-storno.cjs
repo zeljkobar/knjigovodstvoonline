@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS PostgreSQL test runner. */
 // Real PostgreSQL transactions with rollback; Fiscal API is entirely simulated.
 require('@next/env').loadEnvConfig(process.cwd(), false, { info() {}, error() {} });
 const fs = require('node:fs'), path = require('node:path'), Module = require('node:module');
@@ -160,6 +161,7 @@ const rollback = new Error('ROLLBACK_OFFICE_STORNO');
     if (id === 'next/navigation') return { redirect(url) { throw new Error('REDIRECT:'+url); } };
     if (id === '@/lib/accounting-write') return load('src/lib/accounting-write.ts');
     if (id === '@/lib/fiscal-sale-subscription') return load('src/lib/fiscal-sale-subscription.ts');
+    if (id === '@/lib/office-kif') return load('src/lib/office-kif.ts');
     if (id === '@/lib/account-plan') return load('src/lib/account-plan.ts');
     return {};
   };

@@ -1,3 +1,4 @@
+import { portalKifLabels } from "@/lib/office-kif";
 import { InvoiceAdvancePanel } from "@/components/InvoiceAdvancePanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,7 +49,7 @@ const messages: Record<string, string> = {
   izmijenjena: "Nacrt je u međuvremenu izmijenjen. Pregledajte ga ponovo.",
   fiskalizacija_u_toku:
     "Fiskalizacija je već pokrenuta. Ne pravite novi dokument.",
-  fiskalizovana: "Faktura je uspješno fiskalizovana i završena bez KIF-a i naloga.",
+  fiskalizovana: "Faktura je uspješno fiskalizovana.",
   podesavanje: "Fiskalna konfiguracija trenutno nije spremna. Kontaktirajte podršku."
 };
 
@@ -170,6 +171,9 @@ export default async function PortalInvoiceEditorPage({
         Date.now() - invoice.last_fiscal_attempt_at.getTime() < 2 * 60 * 1000
     );
   const finalized = invoice.fiscal_status === "Fiscalized";
+  const kifLabel = (await portalKifLabels(prisma, {
+    agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: context.year.id
+  }, [invoice])).get(invoice.id);
   const liveEnvironment =
     context.firma.fiscalCompanyLink?.fiscal_environment === "Production"
       ? "Production"
@@ -232,7 +236,7 @@ export default async function PortalInvoiceEditorPage({
     <div className="admin-stack outgoing-invoice-page">
       <header className="admin-header">
         <div>
-          <p className="eyebrow">Bezgotovinske fakture / Nacrt</p>
+          <p className="eyebrow">Bezgotovinske fakture{invoice.status === "DRAFT" ? " / Nacrt" : ""}</p>
           <h2>{invoice.vrsta_racuna === "ADVANCE" ? "Avans · " : ""}{invoice.interni_broj}</h2>
           <p className="muted-text">
             {invoice.kupac.naziv} · {invoice.datum_racuna.toLocaleDateString("sr-Latn-ME")}
@@ -243,6 +247,7 @@ export default async function PortalInvoiceEditorPage({
             {portalFiscalStatusFilterLabels[invoice.fiscal_status] ??
               invoice.fiscal_status}
           </span>
+          {kifLabel && <span className="status-pill">{kifLabel}</span>}
           <Link
             className="secondary-button"
             href={`/stampa/portal/racuni/${invoice.id}`}
@@ -491,7 +496,8 @@ export default async function PortalInvoiceEditorPage({
         <section className="admin-panel">
           <h3>Faktura je završena</h3>
           <p>
-            Fiskalizovana je bez KIF-a i naloga. Dostupni su detalj i A4 štampa.
+            {kifLabel === "Čeka KIF" ? "Agencija može da preuzme fakturu u KIF za mjesec izdavanja. " : ""}
+            Dostupni su fiskalni detalj i A4 štampa.
           </p>
           <div className="form-actions">
             <Link className="primary-button" href={`/portal/racuni/${invoice.id}`}>Otvori fiskalni detalj</Link><Link className="secondary-button" href={`/portal/racuni/${invoice.id}/pdf`} prefetch={false}>Preuzmi PDF</Link><Link className="secondary-button" href={`/portal/dostava?racun=${invoice.id}`}>Pošalji mejlom</Link>

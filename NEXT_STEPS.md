@@ -1,5 +1,9 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### KIF i fakture klijenata (29.12.2026.)
+- [x] Lokalno provjeriti preuzimanje starih i novih OFFICE faktura, zaštitu od duplikata, istovremeni prenos, knjiženje troška robe i odnos sa SEP automatikom.
+- [ ] Poslije objave provjeriti prikaz ranije fiskalizovane fakture u odgovarajućem mjesecu. Prenos i knjiženje ostaju odluka korisnika.
+
 ### Izvodi (29.12.2026.)
 - [x] Uvesti pojedinačni izbor uslova pri čuvanju izvoda i naloga izvoda iz Pregleda naloga. Provjeriti oba smjera, sukobe i uvoz 1.000 XML stavki.
 - [x] Lokalno provjeriti redosljed pravila, predlog prioriteta, partnera, preklapanja, simulaciju i prikaz razloga. Uvesti izbor pamćenja iz izvoda i ručnog naloga izvoda.

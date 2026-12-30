@@ -1,5 +1,8 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-29 — Fakture sa portala i mjesečna KIF knjiga
+Uvedeni su prikaz „Čeka KIF“, ručni izbor u mjesečnoj knjizi i zaštita prenesenih dokumenata od brisanja knjige. Lokalne provjere sa simuliranim fiskalnim servisom obuhvatile su stare i nove dokumente, odbijanje cijelog neispravnog izbora, zaključavanja, postojeće naloge, robu, usluge, oba redosljeda sa SEP-om i dva paralelna zahtjeva. Provjeren je HTML pregleda i unosa KIF-a. Zbirni test baze stao je na brojaču probnih admin poruka iz prethodnih testova. Ta provjera je zasebno prošla u čistoj bazi. Bez produkcionih izmjena.
+
 ### 2026-12-29 — Pamćenje pravila iz izvoda i Pregleda naloga
 Dodat je izbor pet uslova po izmijenjenom redu. Provjerene su 32 kombinacije, izbor oba smjera, podudaranje dijela opisa i poziva, odbijanje nevažećih podataka i sukoba, te jedno čuvanje ponovljenog pravila. U izolovanom PostgreSQL-u uvezeno je 500 priliva i 500 odliva iz jednog XML-a. Simulacija je uključila i tri ranije podudarne stavke. U Chromiumu su provjereni Enter, Escape, F8, promjena izbora poslije pregleda i čuvanje na oba ekrana uz simulirane odgovore servera.
 

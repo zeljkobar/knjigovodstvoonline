@@ -49,6 +49,7 @@ const loadService = require('../tests/helpers/source-loader.cjs').sourceLoader({
   '@/lib/auth': { getCurrentUser: async () => ({ agencija_id: 'agency', rola: 'admin_agencije' }) }
 });
 const mocks = {
+  '@/lib/work-context': { readWorkContext: async () => ({ firmaId: 'firm' }) },
   '@/lib/prisma': { prisma },
   '@/lib/auth': { requireRole: async (required) => {
     assert.equal(required, 'admin_agencije'); return { id: 'admin', agencija_id: 'agency' };

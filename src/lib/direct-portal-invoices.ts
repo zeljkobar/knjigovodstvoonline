@@ -284,6 +284,8 @@ export async function loadDirectPortalInvoiceList(
       fiscal_status: true,
       fiscal_environment: true,
       status: true,
+      kif_status: true,
+      kif_entry_id: true,
       iic: true,
       jikr: true,
       qr_code_data: true,
@@ -413,6 +415,7 @@ export function portalFiscalStatusTone(status: string) {
 }
 
 export function isFinalPortalFiscalDocument(invoice: {
+  sales_channel: string;
   status: string;
   fiscal_status: string;
   iic: string | null;
@@ -420,7 +423,7 @@ export function isFinalPortalFiscalDocument(invoice: {
   qr_code_data: string | null;
 }) {
   return (
-    invoice.status === "FINALIZED" &&
+    (invoice.status === "FINALIZED" || (invoice.sales_channel === "OFFICE" && ["WAITING_KIF", "POSTED"].includes(invoice.status))) &&
     ["Fiscalized", "StornoCreated"].includes(invoice.fiscal_status) &&
     Boolean(invoice.iic && invoice.jikr && invoice.qr_code_data)
   );

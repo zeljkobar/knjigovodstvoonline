@@ -1,3 +1,4 @@
+import { pendingKifInvoices } from "@/lib/office-kif";
 import { loadInvoiceJournalStatuses, invoiceBookPostingLabel } from "@/lib/invoice-posting-status";
 import Link from "next/link";
 import { invoicePostingDocumentTypes } from "@/lib/account-plan";
@@ -56,6 +57,8 @@ type PregledKifPageProps = {
 
 const poruke: Record<string, string> = {
   kif_kontekst: "Izaberite firmu i poslovnu godinu u gornjoj traci.",
+  kif_knjiga_faktura: "Knjiga sadrži povezanu izlaznu fakturu i ne može se obrisati.",
+  kif_pdv_zakljucan: "PDV period knjige je zaključan.",
   kif_knjiga_obrisana: "KIF knjiga je obrisana.",
   kif_knjiga_greska: "KIF knjiga nije pronađena ili nije moguće brisanje.",
   kif_knjiga_nije_rasknjizena: "KIF knjiga mora biti rasknjižena prije brisanja.",
@@ -146,7 +149,7 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
           },
           select: {
             id: true,
-            godina: true
+            godina: true, zakljucena: true
           }
         })
       : null;
@@ -192,13 +195,29 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
                 total_output_vat: true,
                 total_gross: true,
                 journal_id: true,
-                posting_status: true
+                source_type: true, posting_status: true
               }
             }
           }
         })
       : [];
 
+  const pendingByMonth = new Map<number, number>();
+  const lockedMonths = new Set<number>();
+  if (activeCompany && activeYear) {
+    const scope = { agencija_id: user.agencija_id, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id };
+    const [pending, locked] = await Promise.all([
+      prisma.fiskalniIzlazniRacun.groupBy({
+        by: ["datum_racuna"], where: pendingKifInvoices(scope), _count: { _all: true }
+      }),
+      prisma.pdvPeriod.findMany({ where: { ...scope, status: "LOCKED" }, select: { mjesec: true } })
+    ]);
+    for (const row of pending) {
+      const month = row.datum_racuna.getUTCMonth() + 1;
+      pendingByMonth.set(month, (pendingByMonth.get(month) ?? 0) + row._count._all);
+    }
+    for (const row of locked) lockedMonths.add(row.mjesec);
+  }
   const journalStatusesById = await loadInvoiceJournalStatuses(kifBooks.flatMap(book => book.entries), user.agencija_id);
 
   const linkedKifBookIds =
@@ -353,11 +372,13 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
                         }
                       );
                       const statusLabel = invoiceBookPostingLabel(book.entries, journalStatusesById);
+                      const open = book.status === "OPEN" && !activeYear.zakljucena && !lockedMonths.has(book.mjesec);
+                      const pending = pendingByMonth.get(book.mjesec) ?? 0;
                       const canDeleteBook =
-                        book.status === "OPEN" &&
+                        open &&
                         !linkedKifBookIds.has(book.id) &&
                         book.entries.every(
-                          (entry) => !entry.journal_id && entry.posting_status === "UNPOSTED"
+                          (entry) => entry.source_type !== "OUTGOING_INVOICE" && !entry.journal_id && entry.posting_status === "UNPOSTED"
                         );
 
                       return (
@@ -380,6 +401,11 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
                               <Link className="table-button" href={`/agencija/racuni/pregled-kif/${book.id}`}>
                                 Otvori
                               </Link>
+                              {open && pending > 0 && (
+                                <Link className="table-button" href={`/agencija/racuni/kif/${book.id}#preuzmi-fakture`}>
+                                  Preuzmi fakture ({pending})
+                                </Link>
+                              )}
                               {canDeleteBook ? (
                                 <form action={deleteKifBook}>
                                   <input type="hidden" name="kif_book_id" value={book.id} />

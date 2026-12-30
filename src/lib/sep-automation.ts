@@ -188,7 +188,7 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         const originals = await prisma.fiskalniIzlazniRacun.findMany({
           where: { agencija_id: config.agencija_id, firma_id: firm.id, is_deleted: false,
             iic: { in: newInvoices.flatMap(i => [i.iic, i.iic.toLowerCase()]) } },
-          select: { id: true, iic: true, broj_racuna: true, interni_broj: true, sales_channel: true, kif_status: true }
+          select: { id: true, iic: true, broj_racuna: true, interni_broj: true, sales_channel: true, kif_status: true, nalog_id: true, status: true }
         });
         const byIic = new Map(originals.map(item => [item.iic?.toUpperCase(), item]));
         for (const invoice of newInvoices) {
@@ -196,10 +196,12 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
           const original = byIic.get(invoice.iic);
           if (original) {
             let message: string | null = "Račun postoji kao izvorni dokument. Provjerite njegov nalog i prenos u KIF.";
-            if (original.sales_channel === "OFFICE" && original.kif_status === "NOT_REQUIRED") {
+            if (original.sales_channel === "OFFICE" && !original.nalog_id &&
+                ((original.status === "FINALIZED" && original.kif_status === "NOT_REQUIRED") ||
+                 (original.status === "WAITING_KIF" && original.kif_status === "WAITING_KIF"))) {
               message = config.office_bez_naloga
                 ? await transferSepOffice(config, execution, book.id, original.id, invoice, () => authorize(execution))
-                : "OFFICE račun postoji kao izvorni dokument bez obaveznog prenosa u KIF. Provjerite opciju za OFFICE u SEP podešavanjima.";
+                : "Preuzmite OFFICE račun ručno u KIF ili uključite prenos OFFICE računa bez naloga u SEP podešavanjima.";
             }
             if (!message) result.uvezeno++;
             else if (result.greske.length < 100) result.greske.push(`${original.interni_broj} · ${original.broj_racuna} — ${message}`);

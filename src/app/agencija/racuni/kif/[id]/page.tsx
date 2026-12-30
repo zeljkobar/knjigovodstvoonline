@@ -1,3 +1,4 @@
+import { pendingKifInvoices } from "@/lib/office-kif";
 import { effectiveInvoiceType } from "@/lib/posting-template";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
 import { loadInvoiceJournalStatuses, invoiceBookPostingLabel, invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
@@ -63,8 +64,9 @@ const poruke: Record<string, string> = {
   kif_fiskalni_preuzeti: "Izabrani fiskalizovani računi su preuzeti u KIF.",
   kif_fiskalni_izbor: "Izaberite najmanje jedan fiskalizovani račun za preuzimanje.",
   kif_fiskalni_mjesec: "Fiskalizovani račun mora pripadati mjesecu ove KIF knjige.",
-  kif_fiskalni_pdv: "PDV stopa fiskalizovanog računa nije aktivna u knjigovodstvu.",
-  kif_fiskalni_duplikat: "Izabrani fiskalizovani račun već postoji u KIF-u.",
+  kif_fiskalni_pdv: "Provjerite aktivne PDV stope i zbirove poreskih stavki na izabranim računima.",
+  kif_fiskalni_nalog: "Provjerite vezu fakture sa izvornim nalogom. Izbor nije prenesen.",
+  kif_fiskalni_duplikat: "Mogući duplikat. Provjerite IKOF, broj računa i postojeće naloge. Izbor nije prenesen.",
   kif_fiskalni_pretplata: "Preuzimanje fiskalnih računa u KIF čeka obnovu pretplate agencije.",
   kif_fiskalni_period: "PDV period ove KIF knjige je zaključan.",
   kif_fiskalni_greska: "Računi nijesu preuzeti. Osvježite stranicu i provjerite njihov fiskalni status.",
@@ -418,24 +420,13 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
   const monthEnd = new Date(Date.UTC(activeYear.godina, kifBook.mjesec, 1));
   const pendingFiscalInvoices = await prisma.fiskalniIzlazniRacun.findMany({
     where: {
-      agencija_id: user.agencija_id,
-      firma_id: activeCompany.id,
-      poslovna_godina_id: activeYear.id,
-      status: "WAITING_KIF",
-      kif_status: "WAITING_KIF",
-      kif_entry_id: null,
-      nalog_id: { not: null },
-      OR: [
-        { fiskalizacija_rezim: "SUMMA", fiscal_status: "Fiscalized" },
-        { fiskalizacija_rezim: "EXTERNAL_OR_NONE", fiscal_status: "NOT_REQUIRED" }
-      ],
-      is_deleted: false,
+      ...pendingKifInvoices({ agencija_id: user.agencija_id, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id }),
       datum_racuna: { gte: monthStart, lt: monthEnd }
     },
     orderBy: [{ datum_racuna: "asc" }, { broj_racuna: "asc" }],
     select: {
-      id: true, broj_racuna: true, datum_racuna: true, ukupno_osnovica: true,
-      ukupno_izlazni_pdv: true, ukupno_sa_pdv: true, jikr: true, created_by: true,
+      id: true, nalog_id: true, interni_broj: true, broj_racuna: true, datum_racuna: true, ukupno_osnovica: true,
+      ukupno_izlazni_pdv: true, ukupno_sa_pdv: true, jikr: true, fiscal_status: true,
       kupac: { select: { naziv: true, pib: true } }
     }
   });
@@ -869,7 +860,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
         </div>
       </section>
 
-      <section className="admin-panel">
+      <section className="admin-panel" id="preuzmi-fakture">
         <div className="panel-header">
           <div>
             <h3>Preuzmi fiskalizovane račune</h3>
@@ -882,20 +873,27 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
           <form action={importFiscalInvoicesToKif}>
             <input type="hidden" name="kif_book_id" value={kifBook.id} />
             <div className="table-wrap"><table>
-              <thead><tr><th>Preuzmi</th><th>Račun / datum</th><th>Kupac</th><th className="amount">Osnovica</th><th className="amount">PDV</th><th className="amount">Ukupno</th><th>Fiskalizacija</th></tr></thead>
+              <thead><tr><th>Preuzmi</th><th>Račun / datum</th><th>Kupac</th><th className="amount">Osnovica</th><th className="amount">PDV</th><th className="amount">Ukupno</th><th>Knjiženje</th><th>Fiskalizacija</th></tr></thead>
               <tbody>{pendingFiscalInvoices.map((invoice) => (
                 <tr key={invoice.id}>
                   <td data-label="Preuzmi"><input aria-label={`Preuzmi ${invoice.broj_racuna}`} defaultChecked disabled={isLocked}
                     name="fiscal_invoice_id" type="checkbox" value={invoice.id} /></td>
-                  <td data-label="Račun / datum"><strong>{invoice.broj_racuna}</strong><small>{displayDate(invoice.datum_racuna)}</small></td>
+                  <td data-label="Račun / datum"><strong>{invoice.broj_racuna}</strong><small>{invoice.interni_broj} · {displayDate(invoice.datum_racuna)}</small></td>
                   <td data-label="Kupac">{invoice.kupac.naziv}<small>{invoice.kupac.pib ?? ""}</small></td>
                   <td className="amount" data-label="Osnovica">{decimalText(invoice.ukupno_osnovica)}</td>
                   <td className="amount" data-label="PDV">{decimalText(invoice.ukupno_izlazni_pdv)}</td>
                   <td className="amount" data-label="Ukupno">{decimalText(invoice.ukupno_sa_pdv)}</td>
-                  <td data-label="Fiskalizacija"><span className="status-pill status-pill--success">Fiskalizovan</span><small>{invoice.jikr ? `JIKR: ${invoice.jikr}` : "JIKR sačuvan u izvoru"}</small></td>
+                  <td data-label="Knjiženje">{invoice.nalog_id ? "Ima svoj nalog" : "Čeka knjiženje kroz KIF"}</td>
+                  <td data-label="Fiskalizacija">
+                    {invoice.fiscal_status === "Fiscalized" ? (
+                      <><span className="status-pill status-pill--success">Fiskalizovan</span>
+                        {invoice.jikr && <small>JIKR: {invoice.jikr}</small>}</>
+                    ) : "Drugi sistem / nije potrebna"}
+                  </td>
                 </tr>
               ))}</tbody>
             </table></div>
+            <p className="muted-text">Računi sa svojim nalogom zadržavaju taj nalog. Račune bez naloga nakon prenosa proknjižite kroz zajednički nalog KIF knjige.</p>
             <div className="form-actions"><button className="primary-button" disabled={isLocked} type="submit">Preuzmi označene u KIF</button></div>
           </form>
         ) : (
