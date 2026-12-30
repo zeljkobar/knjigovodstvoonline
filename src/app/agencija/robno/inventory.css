@@ -166,7 +166,7 @@
   .inventory-office .table-wrap input.calculation-table-input { width: 87px; padding-inline: 6px; min-height: 32px; }
   .inventory-office .table-wrap input.calculation-table-input.compact { width: 64px; }
   .inventory-office .outgoing-invoice-lines :is(td, th):nth-child(n + 4) { text-align: right; white-space: nowrap; }
-  .inventory-office .outgoing-invoice-lines select { min-width: 220px; max-width: 330px; }
+  .inventory-office .outgoing-invoice-lines input[data-item-search] { min-width: 220px; max-width: 330px; }
   .inventory-office .outgoing-invoice-lines input[data-invoice-cell] { min-width: 78px; max-width: 120px; }
   .inventory-office .outgoing-invoice-lines tbody td { border-bottom: 1px solid var(--line); }
   .inventory-office :is(.invoice-live-totals, .invoice-summary-grid) { gap: 10px 24px; flex-direction: row; }

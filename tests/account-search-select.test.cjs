@@ -4,8 +4,36 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { sourceLoader } = require('./helpers/source-loader.cjs');
-const { AccountSearchSelect } = sourceLoader()('src/components/AccountSearchSelect.tsx');
+const { AccountSearchSelect, itemMatches } = sourceLoader()('src/components/AccountSearchSelect.tsx');
 const option = (value, label) => React.createElement('option', { value, key: value }, label);
+
+test('Artikal se traži po šifri i dijelovima više riječi, nezavisno od redosljeda i kvačica', () => {
+  const choices = [
+    { value: '', label: 'Izaberi po šifri ili nazivu' },
+    { value: 'a', label: '000001 · Polucrni hljeb' },
+    { value: 'b', label: '000002 · LUK CRNI HOLANDSKI' },
+    { value: 'c', label: '000003 · Čaj od đumbira' },
+    { value: 'd', label: '000004 · LUK CRNI', disabled: true }
+  ];
+  const ids = filter => itemMatches(choices, filter, '').map(item => item.value);
+  assert.deepEqual(ids('Crn'), ['b', 'a']);
+  assert.deepEqual(ids('  hol   LUK '), ['b']);
+  assert.deepEqual(ids('000002'), ['b']);
+  assert.deepEqual(ids('2'), ['b']);
+  assert.deepEqual(ids('andsk'), ['b']);
+  assert.deepEqual(ids('caj djum'), ['c']);
+  assert.deepEqual(ids('šifri'), []);
+  assert.deepEqual(ids('luk hljeb'), []);
+});
+
+test('Tačna šifra i postojeći izbor imaju prednost i poslije prvih 80 rezultata', () => {
+  const choices = Array.from({ length: 100 }, (_, i) => ({ value: String(i), label: 'A' + i + ' · Roba 2 kg' }));
+  choices.push({ value: 'padded', label: '000002 · Papir' }, { value: 'exact', label: '2 · Olovka' });
+  const result = itemMatches(choices, '2', '');
+  assert.equal(result.length, 80);
+  assert.deepEqual(result.slice(0, 2).map(item => item.value), ['exact', 'padded']);
+  assert.equal(itemMatches(choices, '', '99')[0].value, '99');
+});
 
 test('account search displays code/name and retains original ID/code form contract', () => {
   for (const key of ['2710', 'company:fixture-id']) {

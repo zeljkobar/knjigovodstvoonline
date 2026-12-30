@@ -7997,7 +7997,7 @@ td small {
 .quick-partner-checkbox input {
   width: auto;
 }
-.outgoing-invoice-lines select {
+.outgoing-invoice-lines input[data-item-search] {
   min-width: 280px;
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode, type SelectHTMLAttributes } from "react";
+import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode, type SelectHTMLAttributes } from "react";
 
 type Props = Omit<SelectHTMLAttributes<HTMLSelectElement>, "multiple" | "size"> & { searchKind?: "account" | "item"; onConfirm?: () => void };
 type Choice = { value: string; label: string; disabled: boolean };
@@ -17,13 +17,39 @@ export function accountChoices(children: ReactNode): Choice[] {
   });
 }
 
+const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+export function itemMatches(choices: Choice[], filter: string, current: string) {
+  const query = normalize(filter).trim().replace(/đ/g, "dj");
+  const terms = query.split(/\s+/);
+  const exact: Choice[] = [], unpadded: Choice[] = [], prefixes: Choice[] = [], other: Choice[] = [];
+  for (const choice of choices) {
+    if (choice.disabled) continue;
+    if (!query) {
+      // Enter on a previously filled row must keep its item, even below the list limit.
+      if (choice.value === current) exact.push(choice);
+      else if (other.length < 80) other.push(choice);
+      continue;
+    }
+    if (!choice.value) continue;
+    const label = normalize(choice.label).replace(/đ/g, "dj");
+    if (!terms.every(term => label.includes(term))) continue;
+    const code = label.split(" · ", 1)[0];
+    if (code === query) exact.push(choice);
+    else if (/^\d+$/.test(query) && code.replace(/^0+(?=\d)/, "") === query) unpadded.push(choice);
+    else if (prefixes.length < 80 && terms.every(term => label.startsWith(term) || label.includes(" " + term))) prefixes.push(choice);
+    else if (other.length < 80) other.push(choice);
+  }
+  return exact.concat(unpadded, prefixes, other).slice(0, 80);
+}
+
 // Keep a real select as the form value/event source: callers may submit IDs or codes.
 export function AccountSearchSelect({ children, value, defaultValue, required, disabled, id, className, onChange, searchKind = "account", onConfirm, ...props }: Props) {
   const isItem = searchKind === "item";
   const listId = useId();
   const selectRef = useRef<HTMLSelectElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const choices = accountChoices(children);
+  const choices = useMemo(() => accountChoices(children), [children]);
   const initial = String(value ?? defaultValue ?? choices[0]?.value ?? "");
   const [selected, setSelected] = useState(initial);
   const current = value === undefined ? selected : String(value);
@@ -34,8 +60,11 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
   const [active, setActive] = useState(0);
   const [position, setPosition] = useState({ left: 0, top: 0, width: 0 });
   const display = labelFor(current);
-  const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const matches = choices.filter(choice => !choice.disabled && normalize(choice.label).includes(normalize(filter))).slice(0, 80);
+  const matches = useMemo(() => {
+    if (isItem) return itemMatches(choices, filter, current);
+    const search = normalize(filter);
+    return choices.filter(choice => !choice.disabled && normalize(choice.label).includes(search)).slice(0, 80);
+  }, [isItem, choices, filter, current]);
   useEffect(() => { setQuery(display); inputRef.current?.setCustomValidity(""); }, [display]);
   useEffect(() => {
     const form = selectRef.current?.form;
@@ -75,15 +104,19 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
       aria-activedescendant={open && matches[active] ? `${listId}-${active}` : undefined}
       aria-label={props["aria-label"]} aria-describedby={props["aria-describedby"]}
       required={required} disabled={disabled} value={query}
-      onFocus={event => { event.currentTarget.select(); setFilter(""); setActive(0); setOpen(true); }}
+      onFocus={event => { event.currentTarget.select(); setFilter(isItem && query !== display ? query : ""); setActive(0); setOpen(true); }}
+      onClick={() => {
+        if (isItem && !open) { setFilter(query === display ? "" : query); setActive(0); setOpen(true); }
+      }}
       onBlur={event => {
         setOpen(false);
+        if (isItem && event.currentTarget.value === display) return;
         const match = choices.find(item => !item.disabled && (item.value === event.currentTarget.value || item.label === event.currentTarget.value));
         if (match) choose(match);
       }}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || event.defaultPrevented) return;
-        if (event.key === "Enter" && event.repeat) {
+        if (event.key === "Enter" && (event.repeat || (isItem && (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey)))) {
           event.preventDefault();
           return;
         }
@@ -95,6 +128,8 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
           if (matches[active]) { choose(matches[active]); if (matches[active].value) onConfirm?.(); }
         } else if (event.key === "Enter" && onConfirm && current && query === display) {
           event.preventDefault(); event.stopPropagation(); onConfirm();
+        } else if (event.key === "Enter" && isItem && onConfirm) {
+          event.preventDefault(); event.stopPropagation(); setOpen(true);
         } else if (event.key === "Escape" && open) {
           event.preventDefault(); event.stopPropagation(); setOpen(false); setQuery(display); inputRef.current?.setCustomValidity("");
         }

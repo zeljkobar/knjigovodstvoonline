@@ -1,5 +1,8 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-30 — Pretraga artikala u izlaznoj fakturi
+- U agenciji i na portalu može se kucati šifra ili dio bilo koje riječi naziva. Više riječi može se unijeti bilo kojim redom. Enter potvrđuje izbor i prelazi na količinu, a Escape vraća prikaz izabranog artikla.
+
 ### 2026-12-30 — Automatsko knjiženje i KIF po firmi
 - Administrator agencije u KIF/KUF → Podešavanja bira automatsko knjiženje i prenos u odabranu vrstu KIF knjige. Obje opcije počinju isključene. Firme → Podešavanja prikazuje izbor i vezu za izmjenu.
 - Poslije potvrđene produkcijske fiskalizacije redovne OFFICE fakture agencije, šema izlazne fakture daje jedan nalog. Knjiženje koristi provjere F9. Prenos koristi isti nalog i mjesečnu knjigu po datumu računa. Bez knjiženja nalog ostaje nacrt. Bez prenosa račun čeka KIF.

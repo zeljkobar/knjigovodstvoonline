@@ -47,7 +47,7 @@ test("Samo prazan posljednji red iza već unesenog artikla može ostati bez izbo
     const html = renderToStaticMarkup(createElement(OutgoingInvoiceLinesEditor, {
       items: [], initialLines, groups: [], units: [], vatRates: []
     }));
-    return [...html.matchAll(/<select\b[^>]*>/g)].map(([tag]) => tag.includes("required"));
+    return [...html.matchAll(/<input\b[^>]*data-item-search="true"[^>]*>/g)].map(([tag]) => tag.includes("required"));
   }
   assert.deepEqual(required([]), [true]);
   assert.deepEqual(required([filled, empty]), [true, false]);

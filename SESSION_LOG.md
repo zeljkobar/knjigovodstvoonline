@@ -1,5 +1,8 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-30 — Izbor artikla u fakturi
+Uvedeno polje za pretragu na stavkama fakture. U Chromiumu na širinama 1440 i 390 px sa 103 probna artikla provjereni su šifra, više riječi, kvačice, izbor mišem i tastaturom, količina, obračun, novi red, nevažeći unos i F8. Bez upisa fakture ili izmjene baze.
+
 ### 2026-12-30 — Fiskalizovane fakture agencije
 Dodata su dva izbora po firmi. Provjerene su sve kombinacije na PostgreSQL 17 preko simuliranog fiskalnog servisa, sa uključenom i isključenom kontrolom pretplate. Pet istovremenih zahtjeva za završetak istog računa dalo je jedan proknjižen nalog i jednu stavku KIF-a. Provjerene su zatvorene i višestruke knjige, nedostupna konta, zaključani periodi, prava, prenos sa istim nalogom i nastavak bez novog fiskalnog zahtjeva. Lokalni validator panela prihvatio je SQL migracije 168. Bez objave ili stvarne fiskalizacije.
 
