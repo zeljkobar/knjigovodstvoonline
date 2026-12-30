@@ -1,3 +1,4 @@
+import { auditLogInTransaction } from "./audit";
 import "server-only";
 import { decimalToScaled } from "./inventory-calculation";
 import { normalizeFiscalInvoiceNumber } from "./invoice-number";
@@ -97,4 +98,38 @@ export function fiscalTaxLines(x: FiskalniIzlazniRacun & { poreske_stavke: Fiska
   }
   return lines.length && base === BigInt(0) && vat === BigInt(0) &&
     cents(x.ukupno_osnovica) + cents(x.ukupno_izlazni_pdv) === cents(x.ukupno_sa_pdv) ? lines : null;
+}
+
+// Both manual import and immediate transfer must retain the invoice's original journal.
+export async function insertFiscalKifEntry(tx: Prisma.TransactionClient, invoice: FiskalniIzlazniRacun,
+  taxLines: NonNullable<ReturnType<typeof fiscalTaxLines>>, iic: string | null, bookId: string,
+  year: number, redniBroj: number, userId: string) {
+  const { agencija_id, firma_id, poslovna_godina_id } = invoice;
+  const scope = { agencija_id, firma_id, poslovna_godina_id };
+  const entry = await tx.kifEntry.create({ data: {
+    kif_book_id: bookId, ...scope, kupac_id: invoice.kupac_id, poslovna_jedinica_id: invoice.poslovna_jedinica_id, redni_broj: redniBroj,
+    internal_kif_number: `KIF-${year}-${String(redniBroj).padStart(4, "0")}`,
+    customer_invoice_number: invoice.broj_racuna, invoice_date: invoice.datum_racuna,
+    fiscal_iic: iic, fiscal_source_url: invoice.qr_code_data,
+    due_date: invoice.datum_valute, vat_transaction_type: invoice.vat_transaction_type,
+    is_export: invoice.vat_transaction_type === "EXPORT", currency: invoice.valuta,
+    exchange_rate: invoice.kurs, total_base: invoice.ukupno_osnovica,
+    total_output_vat: invoice.ukupno_izlazni_pdv, total_gross: invoice.ukupno_sa_pdv,
+    posting_status: invoice.nalog_id ? "POSTED" : "UNPOSTED",
+    posting_mode: invoice.nalog_id ? "SOURCE_DOCUMENT" : "KIF_RULES",
+    source_type: "OUTGOING_INVOICE", source_id: invoice.id, journal_id: invoice.nalog_id,
+    note: `Preuzeto iz fiskalnog računa ${invoice.broj_racuna}`,
+    created_by: userId, updated_by: userId, tax_lines: { createMany: { data: taxLines } }
+  }, select: { id: true } });
+  await tx.fiskalniIzlazniRacun.update({ where: { ...scope, id: invoice.id, AND: [{ kif_entry_id: null, nalog_id: invoice.nalog_id }] },
+    data: { status: "POSTED", kif_status: "IMPORTED", kif_entry_id: entry.id, updated_by: userId } });
+  const item = { invoiceId: invoice.id, invoiceNumber: invoice.broj_racuna, kifEntryId: entry.id };
+  await auditLogInTransaction(tx, {
+    korisnikId: userId, agencijaId: scope.agencija_id, firmaId: scope.firma_id, modul: "agencija.racuni.kif",
+    akcija: "import_fiscal_invoice", tipEntiteta: "FiskalniIzlazniRacun", entitetId: invoice.id,
+    staraVrijednost: { status: invoice.status, kif_status: invoice.kif_status },
+    novaVrijednost: { ...item, kif_status: "IMPORTED", bookId,
+      journalId: invoice.nalog_id, postingMode: invoice.nalog_id ? "SOURCE_DOCUMENT" : "KIF_RULES" }
+  });
+  return entry.id;
 }

@@ -49,7 +49,8 @@ export async function approveCompanyAgencyTransfer(tx: Prisma.TransactionClient,
       await tx.$executeRawUnsafe(`UPDATE "${table}" SET "agencija_id" = $1::uuid WHERE "firma_id" = $2::uuid`, target.id, company.id);
     }
 
-    await tx.firma.update({ where: { id: company.id }, data: { agencija_id: target.id, updated_by: adminId } });
+    await tx.firma.update({ where: { id: company.id }, data: { agencija_id: target.id,
+      fiskalno_auto_knjizenje: false, fiskalni_kif_vrsta_id: null, updated_by: adminId } });
     const userIds = company.korisnici.map((item) => item.korisnik_id);
     if (userIds.length) {
       await tx.korisnik.updateMany({ where: { id: { in: userIds }, agencija_id: request.source_agencija_id }, data: { agencija_id: target.id, rola: "klijent", updated_by: adminId } });

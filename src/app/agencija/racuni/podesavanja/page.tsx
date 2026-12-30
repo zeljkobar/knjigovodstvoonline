@@ -5,6 +5,7 @@ import { AccountSearchSelect } from "@/components/AccountSearchSelect";
 import Link from "next/link";
 import {
   createInvoiceBookType,
+  saveFiscalAutomation,
   importInvoiceSettingsFromCompany,
   saveImportPostingScheme,
   saveInvoicePostingRules,
@@ -33,6 +34,8 @@ type RacuniPodesavanjaPageProps = {
 };
 
 const poruke: Record<string, string> = {
+  automatika_sacuvana: "Podešavanja za fiskalizovane račune su sačuvana.",
+  kif_vrsta: "Za automatski prenos izaberite aktivnu vrstu KIF knjige ove firme.",
   vrsta_sacuvana: "Vrsta knjige je sačuvana.",
   vrsta_kontekst: "Izaberite aktivnu firmu.",
   vrsta_tip: "Izaberite KIF ili KUF.",
@@ -96,7 +99,7 @@ export default async function RacuniPodesavanjaPage({
               })
         },
         select: {
-          id: true
+          id: true, naziv: true, fiskalno_auto_knjizenje: true, fiskalni_kif_vrsta_id: true
         }
       })
     : null;
@@ -260,6 +263,7 @@ export default async function RacuniPodesavanjaPage({
       ])
     : [[], [], [], [], [], []];
 
+  const kifTypes = ownInvoiceTypes.filter(type => type.dokument_tip === "KIF");
   const invoiceTypes = await Promise.all(ownInvoiceTypes.map(async type => await effectiveInvoiceType(prisma, activeCompany!.id, type.id) ?? type));
   const accounts = mergeCompanyAccountPlan(baseAccounts, companyOverrides).filter(
     (account) => account.aktivan
@@ -370,6 +374,33 @@ export default async function RacuniPodesavanjaPage({
         </section>
       ) : (
         <>
+          <section id="fiskalna-automatika" className="admin-panel">
+            <h3>Fiskalizovani računi · {activeCompany.naziv}</h3>
+            <p className="muted-text">Važi za redovne izlazne fakture koje agencija fiskalizuje u produkciji.
+              Račune sa portala klijenta agencija i dalje može pregledati prije knjiženja.</p>
+            <form key={`${activeCompany.id}:${activeCompany.fiskalno_auto_knjizenje}:${activeCompany.fiskalni_kif_vrsta_id}`} action={saveFiscalAutomation} className="admin-form">
+              <input type="hidden" name="firma_id" value={activeCompany.id} />
+              <label className="checkbox-card form-wide">
+                <input type="checkbox" name="knjizenje" defaultChecked={activeCompany.fiskalno_auto_knjizenje} />
+                Automatski proknjiži nalog nakon uspješne fiskalizacije
+              </label>
+              <label className="checkbox-card form-wide">
+                <input type="checkbox" name="prenos" defaultChecked={!!activeCompany.fiskalni_kif_vrsta_id} />
+                Automatski prenesi fiskalizovani račun u KIF
+              </label>
+              <label>Vrsta KIF knjige
+                <select name="kif_vrsta_id" defaultValue={activeCompany.fiskalni_kif_vrsta_id ?? (kifTypes.length === 1 ? kifTypes[0].id : "")}>
+                  <option value="">Izaberite vrstu</option>
+                  {kifTypes.map(type => <option key={type.id} value={type.id}>{type.sifra} · {type.naziv}</option>)}
+                </select>
+              </label>
+              {!kifTypes.length || (activeCompany.fiskalni_kif_vrsta_id && !kifTypes.some(type => type.id === activeCompany.fiskalni_kif_vrsta_id))
+                ? <p className="admin-hint form-wide">Izaberite aktivnu vrstu ili dodajte novu KIF vrstu ispod.</p> : null}
+              <p className="admin-hint form-wide">Nalog koristi šemu izlazne fakture ove firme. Ako je knjiženje isključeno,
+                nalog ostaje u nacrtu. Prenos koristi isti nalog i otvara knjigu za mjesec računa ako još ne postoji.</p>
+              <div className="form-actions form-wide"><button className="primary-button" type="submit">Sačuvaj podešavanja fiskalizovanih računa</button></div>
+            </form>
+          </section>
           <section className="admin-form-section">
             <div className="panel-header">
               <h3>Nova vrsta KIF/KUF</h3>

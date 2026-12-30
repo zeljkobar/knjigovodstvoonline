@@ -1,5 +1,11 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-30 — Automatsko knjiženje i KIF po firmi
+- Administrator agencije u KIF/KUF → Podešavanja bira automatsko knjiženje i prenos u odabranu vrstu KIF knjige. Obje opcije počinju isključene. Firme → Podešavanja prikazuje izbor i vezu za izmjenu.
+- Poslije potvrđene produkcijske fiskalizacije redovne OFFICE fakture agencije, šema izlazne fakture daje jedan nalog. Knjiženje koristi provjere F9. Prenos koristi isti nalog i mjesečnu knjigu po datumu računa. Bez knjiženja nalog ostaje nacrt. Bez prenosa račun čeka KIF.
+- Lokalna greška poništava izmjene knjiženja, KIF-a i lagera u toj transakciji. Fiskalna potvrda ostaje sačuvana. Nakon ispravke koristi se „Završi knjiženje“. Portal klijenta, avansi, POS i storno zadržavaju dosadašnji postupak.
+- Lokalno provjereno na PostgreSQL 17. Migracija 168 dodaje dvije kolone firmi. Produkcija nije mijenjana.
+
 ### 2026-12-30 — Provjera i ponavljanje fiskalizacije OFFICE računa
 - Agencija i portal nude provjeru postojećeg računa. Sačuvani uspješan odgovor omogućava završetak bez novog slanja. Za redovan račun plaćen preko banke ponavljanje traži potvrđen prekid TLS veze prije slanja, isti IKOF i posebnu potvrdu korisnika.
 - Lokalno provjereno u oba projekta. Nema migracije. Prije objave sajta treba objaviti odgovarajući Fiscal API.

@@ -13,7 +13,9 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { accountOverrideTypes } from "@/lib/account-plan";
-import { auditLog } from "@/lib/audit";
+import { auditLogInTransaction } from "@/lib/audit";
+import { AccountingReadOnly } from "@/lib/accounting-restriction";
+import { prepareFiscalAutomation, completeFiscalAutomation, PostingError } from "@/lib/fiscal-invoice-automation";
 import { inventoryModule } from "@/lib/inventory";
 import { decimalToScaled, scaledToDecimal } from "@/lib/inventory-calculation";
 import {
@@ -209,8 +211,6 @@ async function resolveAccount(
   });
 }
 
-class PostingError extends Error {}
-
 export async function finalizeOutgoingInvoice(formData: FormData) {
   const id = text(formData.get("faktura_id"));
   const firmaId = text(formData.get("firma_id"));
@@ -227,7 +227,11 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
     detail(id,"avans_knjizen");
   }
   // The sale owns the stock movement. Journal and KIF writes still require accounting access.
+  let confirmedFiscalInvoice = false;
   const result = await fiscalPrisma.$transaction(async (tx) => {
+    // Serialize monthly numbering with manual KIF import. No fiscal API calls in this transaction.
+    await tx.$queryRaw`SELECT id FROM firme WHERE id=${firmaId}::uuid AND agencija_id=${ctx.user.agencija_id}::uuid FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${ctx.year.id}::uuid AND firma_id=${firmaId}::uuid FOR UPDATE`;
     await tx.$executeRaw(
       Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`outgoing-invoice:${id}`}))`
     );
@@ -263,6 +267,7 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
       return { ok: false as const, reason: "fiskalizacija_obavezna" };
     }
     if (invoice.fiskalizacija_rezim === outgoingInvoiceFiscalModes.summa) {
+      confirmedFiscalInvoice = true;
       if (invoice.kif_status === "NOT_REQUIRED" || invoice.pos_kif_membership) return { ok: false as const, reason: "povezan" };
     }
     const blocked = await recoveryBlock(tx, serviceContext(ctx), invoice);
@@ -270,6 +275,7 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
     if (!invoice.stavke.length) {
       return { ok: false as const, reason: "stavke" };
     }
+    const plan = await prepareFiscalAutomation(tx, invoice, ctx.user);
     const goods = invoice.stavke.filter((line) => !line.usluga);
     if (goods.length && invoice.status !== "FINALIZED" &&
         (!invoice.magacin || invoice.magacin.agencija_id !== ctx.user.agencija_id ||
@@ -505,8 +511,10 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
         created_by: ctx.user.id
       }))
     });
-    await tx.fiskalniIzlazniRacun.update({
-      where: { id: invoice.id },
+    const saved = await tx.fiskalniIzlazniRacun.update({
+      where: { id: invoice.id, firma_id: firmaId, agencija_id: ctx.user.agencija_id!,
+        poslovna_godina_id: ctx.year.id, AND: [{ nalog_id: null, kif_entry_id: null }] },
+      include: { poreske_stavke: true },
       data: {
         status: outgoingInvoiceStatuses.waitingKif,
         kif_status: "WAITING_KIF",
@@ -516,24 +524,33 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
         updated_by: ctx.user.id
       }
     });
-    return { ok: true as const, journal: journal.sifra };
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }).catch((error: unknown) => {
+    const kifEntryId = plan ? await completeFiscalAutomation(tx, plan, ctx.user, saved) : null;
+    const completed = { ok: true as const, journal: journal.sifra, posted: !!plan?.post, kifEntryId };
+    await auditLogInTransaction(tx, {
+      korisnikId: ctx.user.id, agencijaId: ctx.user.agencija_id, firmaId, modul: inventoryModule,
+      akcija: "finalize_outgoing_invoice", tipEntiteta: "FiskalniIzlazniRacun", entitetId: id,
+      novaVrijednost: completed
+    });
+    return completed;
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 }).catch((error: unknown) => {
     if (error instanceof PostingError) return { ok: false as const, reason: error.message };
+    if (error instanceof AccountingReadOnly) return { ok: false as const, reason: "pretplata" };
+    if (error instanceof Error && "code" in error && ["P2034", "P2002", "P2025", "P2028"].includes(String(error.code)))
+      return { ok: false as const, reason: "auto_provjera" };
+    if (confirmedFiscalInvoice) {
+      // The external confirmation is durable. Do not show a failed sale or expose SQL details.
+      console.error("outgoing_invoice_accounting_failed", id, error instanceof Error ? error.name : "unknown");
+      return { ok: false as const, reason: "auto_obrada" };
+    }
     throw error;
   });
 
+  revalidatePath("/agencija/robno/izlazne-fakture", "layout");
   if (!result.ok) detail(id, result.reason);
-  await auditLog({
-    korisnikId: ctx.user.id,
-    agencijaId: ctx.user.agencija_id,
-    firmaId,
-    modul: inventoryModule,
-    akcija: "finalize_outgoing_invoice",
-    tipEntiteta: "FiskalniIzlazniRacun",
-    entitetId: id,
-    novaVrijednost: result
-  });
-  revalidatePath(`/agencija/robno/izlazne-fakture/${id}`);
+  revalidatePath("/agencija/nalozi", "layout");
+  revalidatePath("/agencija/racuni", "layout");
+  if (result.posted) revalidatePath("/agencija/izvjestaji", "layout");
+  revalidatePath("/agencija");
   detail(id, `zavrsena:${result.journal}`);
 }
 

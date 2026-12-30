@@ -5,6 +5,7 @@
   "scripts": {
     "test:sep": "node --test tests/sep.test.cjs",
     "test:sep-db": "node scripts/check-sep.cjs",
+    "test:office-auto": "node scripts/check-fiscal-licenses.cjs --office-auto",
     "test:office-kif": "node scripts/check-fiscal-licenses.cjs --office-kif",
     "test:financial-xml": "tsc -p tests/tsconfig.financial-xml.json && node --test .test-build/tests/financial-report-xml.test.js",
     "dev": "next dev",

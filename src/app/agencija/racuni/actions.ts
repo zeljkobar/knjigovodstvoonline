@@ -2,7 +2,7 @@
 
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
-import { fiscalTaxLines, officeConflict, pendingKifInvoices } from "@/lib/office-kif";
+import { fiscalTaxLines, insertFiscalKifEntry, officeConflict, pendingKifInvoices } from "@/lib/office-kif";
 import { accountingPaused } from "@/lib/fiscal-sale-subscription";
 import { DokumentaError, linkKufDocument, lockDocumentKufTarget, uuidPattern } from "@/lib/dokumentacija";
 import { deleteKufEntryInTransaction, KufDeletionError } from "@/lib/kuf-entry-deletion";
@@ -341,6 +341,48 @@ function redirectInvoicePosting(
 
 function lastDayOfMonth(year: number, month: number) {
   return new Date(Date.UTC(year, month, 0));
+}
+
+export async function saveFiscalAutomation(formData: FormData) {
+  await requireAccountingWrite("IZLAZNI_RACUNI", "NALOZI");
+  const user = await requireRole("admin_agencije");
+  const { firmaId } = await readWorkContext();
+  const path = "/agencija/racuni/podesavanja";
+  if (!firmaId || !user.agencija_id || firmaId !== value(formData, "firma_id") ||
+      !await hasPermission(user, { firmaId, modul: "izlazni_racuni", akcija: "manage" }))
+    redirect(path + "?poruka=prava");
+
+  const scope = { agencija_id: user.agencija_id, firma_id: firmaId };
+  const knjizenje = formData.get("knjizenje") === "on";
+  const prenos = formData.get("prenos") === "on";
+  const kif_vrsta_id = prenos ? value(formData, "kif_vrsta_id") : null;
+  if (((knjizenje || prenos) && !await hasPermission(user, { firmaId, modul: "nalozi", akcija: "create" })) ||
+      (knjizenje && !await hasPermission(user, { firmaId, modul: "nalozi", akcija: "post" })) ||
+      (prenos && !await hasPermission(user, { firmaId, modul: "izlazni_racuni", akcija: "create" })))
+    redirect(path + "?poruka=prava");
+
+  const result = await prisma.$transaction(async tx => {
+    const company = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM firme WHERE id=${firmaId}::uuid
+      AND agencija_id=${scope.agencija_id}::uuid AND aktivan AND NOT is_deleted FOR UPDATE`;
+    if (!company.length) return "prava";
+    if (prenos && (!kif_vrsta_id || !uuidPattern.test(kif_vrsta_id) ||
+      !await tx.racunVrsta.findFirst({ where: { ...scope, id: kif_vrsta_id, dokument_tip: "KIF", aktivna: true } })))
+      return "kif_vrsta";
+    const where = { id: firmaId, agencija_id: scope.agencija_id, aktivan: true, is_deleted: false };
+    const select = { fiskalno_auto_knjizenje: true, fiskalni_kif_vrsta_id: true };
+    const previous = await tx.firma.findFirstOrThrow({ where, select });
+    const saved = await tx.firma.update({ where, select, data: {
+      fiskalno_auto_knjizenje: knjizenje, fiskalni_kif_vrsta_id: kif_vrsta_id, updated_by: user.id
+    } });
+    await auditLogInTransaction(tx, { korisnikId: user.id, agencijaId: scope.agencija_id, firmaId,
+      modul: "agencija.racuni.kif", akcija: "save_fiscal_automation", tipEntiteta: "Firma",
+      entitetId: firmaId, staraVrijednost: previous, novaVrijednost: saved });
+    return "automatika_sacuvana";
+  });
+  revalidatePath(path);
+  revalidatePath("/agencija/firme/podesavanja");
+  revalidatePath("/agencija/robno/izlazne-fakture", "layout");
+  redirect(path + "?poruka=" + result);
 }
 
 export async function createInvoiceBookType(formData: FormData) {
@@ -4137,33 +4179,7 @@ export async function importFiscalInvoicesToKif(formData: FormData) {
 
     // Validate the entire selection before writing any entry.
     for(const {invoice,taxLines,iic} of prepared) {
-      const redniBroj = nextNumber++;
-      const entry = await tx.kifEntry.create({ data: {
-        kif_book_id: kifBook.id, agencija_id: user.agencija_id!, firma_id: firma.id,
-        poslovna_godina_id: poslovnaGodina.id, kupac_id: invoice.kupac_id, poslovna_jedinica_id: invoice.poslovna_jedinica_id, redni_broj: redniBroj,
-        internal_kif_number: `KIF-${poslovnaGodina.godina}-${String(redniBroj).padStart(4, "0")}`,
-        customer_invoice_number: invoice.broj_racuna, invoice_date: invoice.datum_racuna,
-        fiscal_iic: iic, fiscal_source_url: invoice.qr_code_data,
-        due_date: invoice.datum_valute, vat_transaction_type: invoice.vat_transaction_type,
-        is_export: invoice.vat_transaction_type === "EXPORT", currency: invoice.valuta,
-        exchange_rate: invoice.kurs, total_base: invoice.ukupno_osnovica,
-        total_output_vat: invoice.ukupno_izlazni_pdv, total_gross: invoice.ukupno_sa_pdv,
-        posting_status: invoice.nalog_id ? "POSTED" : "UNPOSTED",
-        posting_mode: invoice.nalog_id ? "SOURCE_DOCUMENT" : "KIF_RULES",
-        source_type: "OUTGOING_INVOICE", source_id: invoice.id, journal_id: invoice.nalog_id,
-        note: `Preuzeto iz fiskalnog računa ${invoice.broj_racuna}`,
-        created_by: user.id, updated_by: user.id, tax_lines: { createMany: { data: taxLines } }
-      }, select: { id: true } });
-      await tx.fiskalniIzlazniRacun.update({ where: { ...scope, id: invoice.id, AND: [{ kif_entry_id: null, nalog_id: invoice.nalog_id }] },
-        data: { status: "POSTED", kif_status: "IMPORTED", kif_entry_id: entry.id, updated_by: user.id } });
-      const item = { invoiceId: invoice.id, invoiceNumber: invoice.broj_racuna, kifEntryId: entry.id };
-      await auditLogInTransaction(tx, {
-        korisnikId: user.id, agencijaId: user.agencija_id, firmaId: firma.id, modul: "agencija.racuni.kif",
-        akcija: "import_fiscal_invoice", tipEntiteta: "FiskalniIzlazniRacun", entitetId: invoice.id,
-        staraVrijednost: { status: invoice.status, kif_status: invoice.kif_status },
-        novaVrijednost: { ...item, kif_status: "IMPORTED", bookId: kifBook.id,
-          journalId: invoice.nalog_id, postingMode: invoice.nalog_id ? "SOURCE_DOCUMENT" : "KIF_RULES" }
-      });
+      await insertFiscalKifEntry(tx, invoice, taxLines, iic, kifBook.id, poslovnaGodina.godina, nextNumber++, user.id);
     }
     return { ok: true as const };
   }, { timeout: 30000 }).catch((error: unknown) => {

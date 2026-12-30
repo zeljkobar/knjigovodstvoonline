@@ -383,6 +383,8 @@ model Firma {
   web_sajt                      String?
   napomena                      String?
   pdv_obveznik                  Boolean                         @default(false)
+  fiskalno_auto_knjizenje       Boolean                         @default(false)
+  fiskalni_kif_vrsta_id         String?                         @db.Uuid
   dozvoli_negativan_lager       Boolean                         @default(false)
   aktivan                       Boolean                         @default(true)
   is_deleted                    Boolean                         @default(false)

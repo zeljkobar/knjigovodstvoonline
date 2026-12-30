@@ -43,7 +43,8 @@ const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cj
  if(!await tx.vrstaNaloga.findFirst({where:{sifra:'OUTGOING_INVOICE',sistemska:true}})) await tx.vrstaNaloga.create({data:{sifra:'OUTGOING_INVOICE',naziv:'Izlazni računi',prefiks:'IR',sistemska:true}});
  const accounts={};for(const [code,label,analytic] of [['2020','Buyer',true],['4300','Advance',false],['4301','Changed advance',false],['4700','VAT',false],['6000','Revenue',false],['5000','Cost',false],['1300','Stock',false]]) accounts[code]=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:code,naziv:label,tip_konta:'analiticko',analitika_obavezna:analytic}});
  class Redirect extends Error {constructor(url){super(url);this.url=url}}
- const actionLoad=sourceLoader({'@/lib/prisma':{prisma:proxy},'@/lib/fiscal-admin-api':{fiscalAdminApi:fiscal,FiscalAdminApiError:ApiError},'next/headers':{headers:async()=>new Map()},'next/navigation':{redirect:url=>{throw new Redirect(url)}},'next/cache':{revalidatePath(){}},'@/lib/auth':{requireAnyRole:async()=>user,getCurrentUser:async()=>user},'@/lib/permissions':{requirePermissionForUser:async()=>{},hasPermission:async()=>true},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'@/app/agencija/robno/_shared':{getInventoryContext:async()=>({allowed:true,firma:firm,user})}});
+ const denied=new Set();
+ const actionLoad=sourceLoader({'@/lib/prisma':{prisma:proxy},'@/lib/fiscal-admin-api':{fiscalAdminApi:fiscal,FiscalAdminApiError:ApiError},'next/headers':{headers:async()=>new Map()},'next/navigation':{redirect:url=>{throw new Redirect(url)}},'next/cache':{revalidatePath(){}},'@/lib/auth':{requireRole:async role=>{assert.equal(user.rola,role);return user},requireAnyRole:async()=>user,getCurrentUser:async()=>user},'@/lib/permissions':{requirePermissionForUser:async()=>{},hasPermission:async(_,check)=>!denied.has(check.modul+':'+check.akcija)},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'@/app/agencija/robno/_shared':{getInventoryContext:async()=>({allowed:true,firma:firm,user})}});
  const salesActions=actionLoad('src/app/agencija/robno/izlazne-fakture/actions.ts'),kifActions=actionLoad('src/app/agencija/racuni/actions.ts');
  async function finish(id,expected='zavrsena'){const f=new FormData();f.set('faktura_id',id);f.set('firma_id',firm.id);await assert.rejects(salesActions.finalizeOutgoingInvoice(f),e=>e instanceof Redirect&&e.url.includes(expected));if(expected==='zavrsena')return withJournal(id)}
  async function withJournal(id){const invoice=await tx.fiskalniIzlazniRacun.findUniqueOrThrow({where:{id}});return {...invoice,nalog:await tx.nalog.findUniqueOrThrow({where:{id:invoice.nalog_id},include:{stavke:true}})}}
@@ -110,6 +111,12 @@ const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cj
  const pkg=await tx.pretplataPaket.create({data:{created_by:admin.id,sifra:randomUUID(),naziv:'Test',mjesecna_cijena:'29',godisnja_cijena:'290'}});
  const sub=await tx.agencijaPretplata.create({data:{agencija_id:agency.id,paket:pkg.naziv,paket_id:pkg.id,created_by:admin.id,vrsta:'REDOVNA',period:'MJESECNI',redovna_cijena:'29',ugovorena_cijena:'29',pocinje_at:new Date('2026-10-01'),istice_at:new Date('2026-10-14'),cijene_sa_pdv:false,status:'AKTIVNA'}});
  assert.equal(await access.accountingPaused(tx,agency.id),false);
+ if(process.argv.includes('--office-auto')){
+   await require('../tests/helpers/office-auto.cjs')({tx,agency,firm,year,user,book,bookType,ctx,options,
+     unit,vat,stock,draft,fiscal,svc,actionLoad,importKif,finish,proxy,salesActions,Redirect,denied,
+     withJournal,accounts,counts:()=>[creates,sends]});
+   throw rollback;
+ }
  if(process.argv.includes('--office-retry')){
    await require('../tests/helpers/office-retry.cjs')({tx,firm,ctx,options,unit,vat,draft,remote,fiscal,svc,actionLoad,
      proxy,user,year,salesActions,Redirect,ApiError,counts:()=>[creates,sends]});

@@ -1,5 +1,9 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Automatsko knjiženje fiskalizovanih računa (30.12.2026.)
+- [x] Lokalno provjeriti četiri kombinacije, sačuvanu fiskalnu potvrdu poslije greške, istovremene zahtjeve, prava, zaključavanja i statuse u KIF-u.
+- [ ] Pri objavi Knjigovodstva primijeniti migraciju 168. Za svaku odabranu firmu provjeriti šemu izlaznih faktura i vrstu KIF knjige prije uključivanja automatike.
+
 ### Oporavak fiskalizacije (30.12.2026.)
 - [x] Lokalno provjeriti stari zapis TLS prekida, oporavak sačuvanog JIKR-a, zaštitu od istovremenih zahtjeva i oba prikaza fakture.
 - [ ] Nakon odobrenja objaviti prvo Fiscal API pa Knjigovodstvo. Provjeriti status postojećeg računa. Ponovno slanje potvrđuje korisnik.

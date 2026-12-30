@@ -1,5 +1,8 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-30 — Fiskalizovane fakture agencije
+Dodata su dva izbora po firmi. Provjerene su sve kombinacije na PostgreSQL 17 preko simuliranog fiskalnog servisa, sa uključenom i isključenom kontrolom pretplate. Pet istovremenih zahtjeva za završetak istog računa dalo je jedan proknjižen nalog i jednu stavku KIF-a. Provjerene su zatvorene i višestruke knjige, nedostupna konta, zaključani periodi, prava, prenos sa istim nalogom i nastavak bez novog fiskalnog zahtjeva. Lokalni validator panela prihvatio je SQL migracije 168. Bez objave ili stvarne fiskalizacije.
+
 ### 2026-12-30 — Prekid TLS veze pri slanju računa
 Dodata je provjera arhive i posebno potvrđivanje ponavljanja na istom OFFICE računu. PostgreSQL i simulirani transport potvrdili su jedno ponavljanje pri osam istovremenih zahtjeva, oporavak iz arhive bez slanja, blokiranje nepoznatog ishoda i zaštitu firme, iznosa i fiskalnog profila. Provjereni su i prikazi u agenciji i na portalu, lokalno knjiženje i KIF. Bez slanja stvarnog računa i bez objave.
 

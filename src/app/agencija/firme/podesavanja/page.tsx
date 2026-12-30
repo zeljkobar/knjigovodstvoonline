@@ -18,6 +18,7 @@ export default async function PodesavanjaFirmePage() {
     where: { id: work.firmaId, agencija_id: user.agencija_id, is_deleted: false, aktivan: true },
     select: {
       id: true, naziv: true, pib: true, email: true, pdv_obveznik: true, dozvoli_negativan_lager: true,
+      fiskalno_auto_knjizenje: true, fiskalni_kif_vrsta_id: true,
       bankovni_racuni: {
         where: { agencija_id: user.agencija_id, is_deleted: false, aktivan: true },
         orderBy: [{ glavni: "desc" }, { naziv_banke: "asc" }], take: 1,
@@ -89,10 +90,13 @@ export default async function PodesavanjaFirmePage() {
         <dl className={styles.values}>
           <Setting label="Aktivne lokalne stavke kontnog plana">{firma._count.konta}</Setting>
           <Setting label="Lokalne postavke podrazumijevanih konta">{firma._count.podrazumijevanaKonta}</Setting>
+          <Setting label="Knjiženje fiskalizovanih računa">{firma.fiskalno_auto_knjizenje ? "Automatsko" : "Ručno"}</Setting>
+          <Setting label="Prenos fiskalizovanih računa u KIF">{firma.fiskalni_kif_vrsta_id ? "Automatski" : "Ručni"}</Setting>
           <Setting label="Šablon knjiženja agencije">{template ? template.firma_id === firma.id ? "Ova firma je šablon" : "Odabran — pregledajte naslijeđene postavke u modulu" : "Nije odabran"}</Setting>
         </dl><p>Brojevi označavaju lokalne zapise; potpunost i naslijeđena konta provjerite u šemama odgovarajućeg modula.</p>
         <div className={styles.actions}><EditLink href="/agencija/firme/kontni-plan">Kontni plan firme</EditLink>
           <EditLink href="/agencija/podesavanja/podrazumijevana-konta">Podrazumijevana konta</EditLink>
+          <EditLink href="/agencija/racuni/podesavanja#fiskalna-automatika">Fiskalizovani računi i KIF</EditLink>
           <EditLink href="/agencija/racuni/podesavanja">KIF/KUF šeme</EditLink>
           <EditLink href="/agencija/robno/podesavanja">Robne šeme</EditLink></div>
       </section>

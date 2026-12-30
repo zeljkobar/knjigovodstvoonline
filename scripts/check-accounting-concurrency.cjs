@@ -7,7 +7,7 @@ const {PrismaClient}=require('@prisma/client');
 const {sourceLoader}=require('../tests/helpers/source-loader.cjs');
 if(!process.env.TEST_DATABASE_URL||!/_test(?:_|$)/i.test(new URL(process.env.TEST_DATABASE_URL).pathname)) throw new Error('Concurrency tests require isolated TEST_DATABASE_URL with _test in its name.');
 const db=new PrismaClient({datasources:{db:{url:process.env.TEST_DATABASE_URL}}});
-let agency,firm,user,year,type,partner;
+let agency,firm,user,year,type,partner,unit;
 const form=data=>{const f=new FormData();Object.entries(data).forEach(([k,v])=>f.set(k,String(v)));return f;};
 async function response(fn,data){try{await fn(form(data));throw new Error('Missing redirect');}catch(e){if(!e.message.startsWith('REDIRECT:'))throw e;return e.message;}}
 (async()=>{
@@ -80,6 +80,38 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
  assert.equal(await db.stavkaNaloga.count({where:{nalog_id:saved.journal_id}}),6);
  assert.equal(await db.nalog.count({where:{izvorni_dokument_id:book.id}}),1);
  console.log('PASS concurrent OFFICE transfer and book append: one entry, one audit, one shared journal');
+
+ // Concurrent local completion of an already confirmed invoice must never call the issuer.
+ const {finalizeOutgoingInvoice}=load('src/app/agencija/robno/izlazne-fakture/actions.ts');
+ if(!await db.vrstaNaloga.findUnique({where:{sifra:'OUTGOING_INVOICE'}}))
+   await db.vrstaNaloga.create({data:{sifra:'OUTGOING_INVOICE',naziv:'QA invoice',prefiks:'IR',agencija_id:agency.id}});
+ await db.firma.update({where:{id:firm.id},data:{fiskalno_auto_knjizenje:true,fiskalni_kif_vrsta_id:kind.id}});
+ for(const [namjena,sifra_konta,smjer] of [['INVOICE_CUSTOMER','2010','D'],['INVOICE_REVENUE','6000','P'],['INVOICE_OUTPUT_VAT','2600','P']])
+   await db.firmaPodrazumijevanoKonto.create({data:{firma_id:firm.id,dokument_tip:'OUTGOING_INVOICE',podvrsta:'GENERAL',namjena,pdv_stopa_sifra:'GENERAL',sifra_konta,smjer}});
+ unit=await db.jedinicaMjere.create({data:{sifra:randomUUID(),naziv:'QA',oznaka:'kom'}});
+ const item=await db.artikal.create({data:{agencija_id:agency.id,firma_id:firm.id,sifra:'S',naziv:'QA',
+   jedinica_mjere_id:unit.id,pdv_stopa_id:rate.id,usluga:true,prati_zalihe:false}});
+ const confirmed=await db.fiskalniIzlazniRacun.create({data:{...scope,broj:3,interni_broj:'IF-3',kupac_id:partner.id,
+   broj_racuna:'bu/3/2026/device',official_invoice_number:'bu/3/2026/device',datum_racuna:new Date('2026-06-17'),
+   datum_prometa:new Date('2026-06-17'),iic:randomUUID().replaceAll('-','').toUpperCase(),jikr:randomUUID(),
+   fiscal_api_invoice_id:randomUUID(),fiscal_environment:'Production',fiscal_status:'Fiscalized',created_by:user.id,
+   status:'DRAFT',kif_status:'ACCOUNTING_PENDING',fiskalizacija_rezim:'SUMMA',
+   ukupno_osnovica:100,ukupno_izlazni_pdv:21,ukupno_sa_pdv:121,
+   stavke:{create:{redni_broj:1,artikal_id:item.id,sifra_artikla:'S',naziv_artikla:'QA',jedinica_mjere:'kom',usluga:true,
+     kolicina:1,jedinicna_cijena_bez_pdv:100,osnovica:100,pdv_stopa_id:rate.id,pdv_stopa_sifra:'R21',
+     pdv_stopa_naziv:'21%',pdv_stopa_procenat:21,pdv_iznos:21,jedinicna_cijena_sa_pdv:121,ukupno_sa_pdv:121}}
+ }});
+ const results=await Promise.all(Array.from({length:5},()=>response(finalizeOutgoingInvoice,{firma_id:firm.id,faktura_id:confirmed.id})));
+ assert.equal(results.filter(r=>r.includes('poruka=zavrsena')).length,1,JSON.stringify(results));
+ const rows=await db.nalog.findMany({where:{...scope,izvorni_dokument_id:confirmed.id}});
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].status,'POSTED');
+ const entries=await db.kifEntry.findMany({where:{...scope,source_id:confirmed.id}});
+ assert.equal(entries.length,1);
+ assert.equal(entries[0].journal_id,rows[0].id);
+ assert.equal(await db.auditLog.count({where:{entitet_id:rows[0].id,akcija:'post'}}),1);
+ assert.equal(await db.auditLog.count({where:{entitet_id:confirmed.id,akcija:'import_fiscal_invoice'}}),1);
+ console.log('PASS five simultaneous completions: one posted invoice journal, one KIF row, one audit per action');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
  try{
   if(agency) await db.$transaction(async tx=>{
@@ -93,6 +125,9 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
     await tx.racunVrsta.deleteMany({where:{firma_id:firm.id}});
     await tx.stavkaNaloga.deleteMany({where:{nalog:{firma_id:firm.id}}});
     await tx.nalog.deleteMany({where:{firma_id:firm.id}});
+    await tx.artikal.deleteMany({where:{firma_id:firm.id}});
+    if(unit) await tx.jedinicaMjere.delete({where:{id:unit.id}});
+    await tx.firmaPodrazumijevanoKonto.deleteMany({where:{firma_id:firm.id}});
     await tx.firmaKonto.deleteMany({where:{firma_id:firm.id}});
     await tx.komitent.deleteMany({where:{firma_id:firm.id}});
     await tx.poslovnaGodina.deleteMany({where:{firma_id:firm.id}});

@@ -490,6 +490,7 @@ export async function purgeCompanyData(
   );
 
   // Vrste računa kaskadno brišu svoja pravila kontiranja.
+  // Izbor fiskalni_kif_vrsta_id pripada samo ovoj firmi i uklanja se sa njenim redom ispod.
   await izvrsi(
     "racun_vrste",
     Prisma.sql`DELETE FROM racun_vrste WHERE firma_id = ${firmaId}::uuid`

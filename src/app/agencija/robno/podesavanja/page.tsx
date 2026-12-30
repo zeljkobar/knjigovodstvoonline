@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { advanceInvoicePostingScope } from "@/lib/advance-invoice-posting";
 import { supplierReturnFields, supplierReturnScope } from "@/lib/supplier-return";
 import { saveSupplierReturnSettings } from "./actions";
@@ -90,6 +91,7 @@ export default async function InventorySettingsPage({ searchParams }: PageProps)
           <h2>Podešavanja</h2>
           <p className="muted-text">Konta za kalkulacije, povrate i ostale robne dokumente.</p>
         </div>
+        <Link className="secondary-button" href="/agencija/racuni/podesavanja#fiskalna-automatika">Fiskalizovani računi i KIF</Link>
       </header>
 
       {poruka ? <p className="admin-message">{messages[poruka] ?? poruka}</p> : null}
