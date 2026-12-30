@@ -1,3 +1,5 @@
+import { FiscalRetryControls } from "@/components/FiscalRetryControls";
+import { fiscalRetryState } from "@/lib/fiscal-retry";
 import { portalKifLabels } from "@/lib/office-kif";
 import { InvoiceAdvancePanel } from "@/components/InvoiceAdvancePanel";
 import Link from "next/link";
@@ -70,9 +72,9 @@ export default async function PortalInvoiceEditorPage({
   searchParams
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ poruka?: string; avans_poruka?: string }>;
+  searchParams: Promise<{ poruka?: string; avans_poruka?: string; razmjena?: string }>;
 }) {
-  const [{ id }, { poruka, avans_poruka }] = await Promise.all([params, searchParams]);
+  const [{ id }, { poruka, avans_poruka, razmjena }] = await Promise.all([params, searchParams]);
   const context = await requireDirectPortalContext(
     viewPermissions,
     `/portal/fakture/${id}`,
@@ -164,12 +166,8 @@ export default async function PortalInvoiceEditorPage({
     ["DRAFT", "NOT_REQUIRED"].includes(
       invoice.fiscal_status
     );
-  const pending =
-    invoice.fiscal_status === "FiscalizationPending" &&
-    Boolean(
-      invoice.last_fiscal_attempt_at &&
-        Date.now() - invoice.last_fiscal_attempt_at.getTime() < 2 * 60 * 1000
-    );
+  const recovery = fiscalRetryState(invoice, razmjena);
+  const pending = recovery.busy;
   const finalized = invoice.fiscal_status === "Fiscalized";
   const kifLabel = (await portalKifLabels(prisma, {
     agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: context.year.id
@@ -244,7 +242,7 @@ export default async function PortalInvoiceEditorPage({
         </div>
         <div className="header-actions">
           <span className={`status-pill ${portalFiscalStatusTone(invoice.fiscal_status)}`}>
-            {portalFiscalStatusFilterLabels[invoice.fiscal_status] ??
+            {recovery.label ?? portalFiscalStatusFilterLabels[invoice.fiscal_status] ??
               invoice.fiscal_status}
           </span>
           {kifLabel && <span className="status-pill">{kifLabel}</span>}
@@ -262,13 +260,20 @@ export default async function PortalInvoiceEditorPage({
         </div>
       </header>
 
-      {poruka ? (
+    {recovery.review && <p role="status" className="status-banner warning">
+      {invoice.fiscal_error_code === "INTERNAL_SERVER_ERROR" || !invoice.fiscal_error_message
+        ? "Ishod fiskalizacije nije potvrđen. Provjerite status ovog računa prije novog pokušaja."
+        : invoice.fiscal_error_message}
+      {invoice.correlation_id && !recovery.retryId ? " ID za podršku " + invoice.correlation_id : ""}
+    </p>}
+    {poruka && poruka !== "provjereno" && !(recovery.review && poruka === "fiskalizacija_greska") ? (
         <p
           className={`status-banner ${
             poruka === "fiskalizovana" ? "success" : "error"
           }`}
         >
-          {poruka === "fiskalizacija_greska"
+          {poruka === "fiskalizacija_greska" && invoice.fiscal_error_code === "FISCAL_READY_TO_SUBMIT"
+            ? invoice.fiscal_error_message : poruka === "fiskalizacija_greska"
             ? `Fiskalizacija nije završena. Dokument je sačuvan.${
                 invoice.correlation_id
                   ? ` ID za podršku: ${invoice.correlation_id}`
@@ -464,7 +469,7 @@ export default async function PortalInvoiceEditorPage({
                 Pregledao/la sam kupca, datume, sve stavke, PDV i ukupan iznos.
               </span>
             </label>
-            {environment === "Production" ? (
+            {recovery.review ? null : environment === "Production" ? (
               <p className="status-banner error">
                 Ovo je produkcijsko slanje. Poslije potvrde dokument dobija JIKR i ne može se uređivati.
               </p>
@@ -479,6 +484,11 @@ export default async function PortalInvoiceEditorPage({
                 blokirana; obratite se podršci i navedite ID dokumenta {invoice.id}.
               </p>
             ) : null}
+            {recovery.review ? <>
+              <input type="hidden" name="confirmation" value={environment === "Production" ? "CONFIRM_PRODUCTION" : "CONFIRM_TEST"} />
+              <FiscalRetryControls retryId={recovery.retryId} environment={environment}
+                disabled={!canPost || !invoice.stavke.length || context.readiness.blocksChanges || environmentMismatch} />
+            </> : (
             <div className="form-actions">
               <button
                 className="primary-button"
@@ -490,6 +500,7 @@ export default async function PortalInvoiceEditorPage({
                 {pending ? "Fiskalizacija u toku…" : environment === "Production" ? "Potvrdi i fiskalizuj u produkciji" : "Potvrdi i fiskalizuj u testu"}
               </button>
             </div>
+            )}
           </form>
         </section>
       ) : (

@@ -81,11 +81,11 @@ function officeFixture(remoteExists, invoiceType = 'NORMAL') {
     fiscalizationAttempt: { findFirst: async () => ({ attempt_number: 1 }), create: async q => q.data, update: async q => q.data }, $executeRaw: async () => {} };
   db.$transaction = async fn => typeof fn === 'function' ? fn(db) : Promise.all(fn);
   const api = { FiscalAdminApiError: ApiError, fiscalAdminApi: {
-    getCompany: async () => ({ data: { isActive: true, environment: 'Production' } }), getReadiness: async () => ({ data: { isReady: true } }),
+    getCompany: async () => ({ data: { id: 'company', tin: firm.pib, isActive: true, environment: 'Production' } }), getReadiness: async () => ({ data: { isReady: true } }),
     listBusinessUnits: async () => ({ data: [{ id: 'unit', isActive: true }] }), listDevices: async () => ({ data: [{ id: 'device', isActive: true, businessUnitId: 'unit' }] }),
     listOperators: async () => ({ data: [{ id: 'operator', isActive: true }] }),
-    getInvoice: async () => ({ data: { id: 'existing', status: 'FiscalizationFailed', buyer: { identificationType: 'Tin', identificationNumber: slovak.pib, country: 'MNE' } } }),
-    createInvoice: async (payload, key) => { creates.push({ payload, key }); return { data: { id: 'new-mock', status: 'ReadyForFiscalization', buyer: payload.buyer } }; },
+    getInvoice: async () => ({ data: { id: 'existing', companyId: 'company', totalGrossAmount: 500, status: 'FiscalizationFailed', buyer: { identificationType: 'Tin', identificationNumber: slovak.pib, country: 'MNE' } } }),
+    createInvoice: async (payload, key) => { creates.push({ payload, key }); return { data: { id: 'new-mock', companyId: 'company', totalGrossAmount: 500, status: 'ReadyForFiscalization', buyer: payload.buyer } }; },
     fiscalizeInvoice: async () => { submits.push('simulated-only'); throw new ApiError('SIMULATED_STOP', 'No real transport'); }
   } };
   const load = sourceLoader({ '@/lib/prisma': { prisma: db }, '@/lib/audit': { auditLog: async x => audits.push(x) },

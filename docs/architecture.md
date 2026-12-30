@@ -194,6 +194,13 @@ Promjena izbora odmah prikazuje spisak i linkove, bez upisa poslovnih podataka.
 - **Mejl:** nodemailer. **Excel:** xlsx. **PDF čitanje:** pdfjs-dist.
 - Fiskalizacija ide preko zasebnog Summa Fiscal API-ja; ovaj sajt koristi samo
   serverske klijente i ne implementira PU XML/potpis u Next.js aplikaciji.
+- Za postojeći OFFICE račun sa nepoznatim ishodom provjera čita isti udaljeni
+  dokument. Poziv `POST /api/v1/fiscal/invoices/{id}/check-fiscalization` može
+  obnoviti sačuvani JIKR. Ne šalje račun Poreskoj upravi. Samo provjereni prekid
+  TLS veze prije slanja redovnog bankovnog računa omogućava novi pokušaj.
+  Korisnik posebno potvrđuje ponavljanje. API provjerava identitet razmjene
+  pod zaključavanjem prije slanja. Broj, vrijeme izdavanja, IKOF, sadržaj
+  računa i ključ za kreiranje ostaju isti. Nejasan ishod blokira novo slanje.
 - SEP preuzimanje je nezavisno od fiskalizacije: `/agencija/podesavanja/sep` podešava lični
   sertifikat, a `/agencija/racuni/sep` preuzima Excel. Servis koristi lični
   sertifikat administratora agencije, direktni mTLS prema `sep.tax.gov.me` i

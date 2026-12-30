@@ -137,6 +137,7 @@ export async function fiscalizePortalOutgoingInvoice(formData: FormData) {
       options: { accountingMode: "FISCAL_ONLY", partnerAccess: "DIRECT" }
     });
     revalidateInvoice(invoiceId);
+    if (result.status === "reviewed") detail(invoiceId, "provjereno&razmjena=" + encodeURIComponent(result.retryExchangeId));
     if (result.status === "pending") {
       detail(invoiceId, "fiskalizacija_u_toku");
     }

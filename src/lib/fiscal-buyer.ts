@@ -83,8 +83,8 @@ export function fiscalBuyer(partner: Partner | null | undefined): FiscalBuyerPay
     town: partner.grad ?? null, country, taxIdentificationCode: text(partner.pdv_broj) || null };
 }
 
-export function ensureFiscalBuyerSnapshot(remote: { status: string; buyer?: { identificationType?: string; identificationNumber?: string; country?: string | null } | null }, expected: FiscalBuyerPayload | null) {
-  if (!["ReadyForFiscalization", "FiscalizationFailed"].includes(remote.status)) return;
+export function ensureFiscalBuyerSnapshot(remote: { status: string; buyer?: { identificationType?: string; identificationNumber?: string; country?: string | null } | null }, expected: FiscalBuyerPayload | null, retry = false) {
+  if (!["ReadyForFiscalization", "FiscalizationFailed"].includes(remote.status) && !(retry && remote.status === "FiscalizationPending")) return;
   const actual = remote.buyer;
   if ((actual == null && expected == null) || (actual && expected &&
       actual.identificationType?.toLowerCase() === expected.identificationType.toLowerCase() &&

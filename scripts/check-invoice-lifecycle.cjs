@@ -41,7 +41,7 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
    listOperators:async()=>({data:[{id:randomUUID(),isActive:true,environment:'Test'}]}),
    createInvoice:async(payload,key)=>{
     creates++;assert.equal(payload.companyId,remoteCompany);assert.equal(payload.items[0].quantity,2);assert.equal(payload.items[0].unitPrice,60.5);assert.equal(payload.payments[0].amount,121);assert.ok(key);
-    const invoice={id:randomUUID(),companyId:remoteCompany,status:'Draft',invoiceNumber:'TEST-1',totalGrossAmount:121};remotes.set(invoice.id,invoice);return {data:{...invoice}};
+    const invoice={id:randomUUID(),companyId:remoteCompany,buyer:payload.buyer,status:'ReadyForFiscalization',invoiceNumber:'TEST-1',totalGrossAmount:121};remotes.set(invoice.id,invoice);return {data:{...invoice}};
    },
    getInvoice:async id=>{assert.ok(remotes.has(id));return {data:{...remotes.get(id)}};},
    fiscalizeInvoice:async(id,confirmation)=>{

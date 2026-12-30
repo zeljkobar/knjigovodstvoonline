@@ -1,5 +1,8 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-30 — Prekid TLS veze pri slanju računa
+Dodata je provjera arhive i posebno potvrđivanje ponavljanja na istom OFFICE računu. PostgreSQL i simulirani transport potvrdili su jedno ponavljanje pri osam istovremenih zahtjeva, oporavak iz arhive bez slanja, blokiranje nepoznatog ishoda i zaštitu firme, iznosa i fiskalnog profila. Provjereni su i prikazi u agenciji i na portalu, lokalno knjiženje i KIF. Bez slanja stvarnog računa i bez objave.
+
 ### 2026-12-29 — Fakture sa portala i mjesečna KIF knjiga
 Uvedeni su prikaz „Čeka KIF“, ručni izbor u mjesečnoj knjizi i zaštita prenesenih dokumenata od brisanja knjige. Lokalne provjere sa simuliranim fiskalnim servisom obuhvatile su stare i nove dokumente, odbijanje cijelog neispravnog izbora, zaključavanja, postojeće naloge, robu, usluge, oba redosljeda sa SEP-om i dva paralelna zahtjeva. Provjeren je HTML pregleda i unosa KIF-a. Zbirni test baze stao je na brojaču probnih admin poruka iz prethodnih testova. Ta provjera je zasebno prošla u čistoj bazi. Bez produkcionih izmjena.
 

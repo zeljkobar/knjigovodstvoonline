@@ -50,6 +50,7 @@ export type OutgoingInvoiceMutationResult = {
 };
 
 export type OutgoingInvoiceFiscalizationResult =
+  | { status: "reviewed"; invoiceId: string; retryExchangeId: string }
   | {
       status: "fiscalized";
       invoiceId: string;
@@ -993,9 +994,11 @@ async function claimFiscalization(input: {
         invoiceUpdatedAt: current.updated_at
       });
     }
+    if (input.expectedUpdatedAt && input.expectedUpdatedAt !== current.updated_at.toISOString())
+      throw new OutgoingInvoiceServiceError("stale_potvrda");
     const staleBefore = new Date(Date.now() - staleFiscalAttemptMs);
     if (
-      current.fiscal_status === "FiscalizationPending" &&
+      current.fiscal_status === "FiscalizationPending" && !current.fiscal_error_code &&
       current.last_fiscal_attempt_at &&
       current.last_fiscal_attempt_at >= staleBefore
     ) {
@@ -1043,7 +1046,7 @@ async function claimFiscalization(input: {
     return {
       kind: "claimed" as const,
       invoice: { ...current, idempotency_key: baseKey, issued_at: issuedAt },
-      attemptKey
+      attemptKey, attemptNumber
     };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
@@ -1315,13 +1318,17 @@ async function recoverFiscalOnlyFinalization(input: {
   }
 }
 
-async function recordFiscalFailure(input: {
+async function recordUnconfirmedAttempt(input: {
   context: OutgoingInvoiceServiceContext;
   invoiceId: string;
   attemptKey: string;
   remoteInvoiceId: string | null;
   correlationId: string | null;
   error: FiscalAdminApiError;
+  attemptNumber: number;
+  pending: boolean;
+  retryExchangeId?: string;
+  iic?: string;
   startedAt: number;
 }) {
   await prisma.$transaction([
@@ -1329,11 +1336,13 @@ async function recordFiscalFailure(input: {
       where: {
         id: input.invoiceId,
         ...invoiceScope(input.context),
-        fiscal_status: { not: "Fiscalized" }
+        fiscal_status: "FiscalizationPending",
+        fiskalni_pokusaji: { none: { attempt_number: { gt: input.attemptNumber } } }
       },
       data: {
         fiscal_api_invoice_id: input.remoteInvoiceId,
-        fiscal_status: "FiscalizationFailed",
+        fiscal_status: input.pending ? "FiscalizationPending" : "FiscalizationFailed",
+        ...(input.iic ? { iic: input.iic } : {}),
         fiscal_error_code: input.error.code,
         fiscal_error_message: input.error.message,
         correlation_id: input.correlationId,
@@ -1344,7 +1353,7 @@ async function recordFiscalFailure(input: {
     prisma.fiscalizationAttempt.update({
       where: { idempotency_key: input.attemptKey },
       data: {
-        status: "FAILED",
+        status: input.pending ? "UNCONFIRMED" : "FAILED",
         fiscal_api_invoice_id: input.remoteInvoiceId,
         error_code: input.error.code,
         error_message: input.error.message,
@@ -1356,10 +1365,11 @@ async function recordFiscalFailure(input: {
   ]);
   await auditInvoice({
     context: input.context,
-    action: "fiscalize_outgoing_invoice_failed",
+    action: input.pending ? "fiscalize_outgoing_invoice_unconfirmed" : "fiscalize_outgoing_invoice_failed",
     invoiceId: input.invoiceId,
     newValue: {
       code: input.error.code,
+      retryExchangeId: input.retryExchangeId,
       correlationId: input.correlationId,
       fiscalInvoiceId: input.remoteInvoiceId
     }
@@ -1376,9 +1386,17 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
   const confirmation = text(formData, "confirmation");
   const expectedUpdatedAt = text(formData, "expected_updated_at");
   const reviewed = text(formData, "reviewed");
+  const checking = text(formData, "fiscal_operation") === "check";
+  const retryExchangeId = text(formData, "retry_exchange_id") || undefined;
   const { firma } = await loadFirmAndYear(context);
   let invoice = await loadFiscalInvoice(context, invoiceId);
   if (!invoice) throw new OutgoingInvoiceServiceError("nije_nacrt");
+  if ((checking || retryExchangeId) && (!invoice.fiscal_api_invoice_id || !expectedUpdatedAt))
+    throw new OutgoingInvoiceServiceError("stale_potvrda");
+  if (retryExchangeId && (checking || text(formData, "confirm_retry") !== "yes" ||
+      invoice.fiscal_error_code !== "FISCAL_RETRY_READY" || !invoice.iic ||
+      invoice.fiscal_status !== "FiscalizationPending" || !invoiceSubmissionIdPattern.test(retryExchangeId)))
+    throw new OutgoingInvoiceServiceError("potvrda");
   if (options.accountingMode === "FISCAL_ONLY" && reviewed !== "yes") {
     throw new OutgoingInvoiceServiceError("potvrda");
   }
@@ -1402,7 +1420,7 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
     return { status: "fiscalized", invoiceId, existing: true };
   }
   if (
-    invoice.fiscal_status === "FiscalizationPending" &&
+    invoice.fiscal_status === "FiscalizationPending" && !invoice.fiscal_error_code &&
     invoice.last_fiscal_attempt_at &&
     invoice.last_fiscal_attempt_at >=
       new Date(Date.now() - staleFiscalAttemptMs)
@@ -1444,6 +1462,7 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
   let remoteInvoiceId = invoice.fiscal_api_invoice_id;
   let correlationId = invoice.correlation_id;
   let fiscalResultPersisted = false;
+  let awaitingConfirmation = checking || !!retryExchangeId;
   let confirmedRemoteResult: ConfirmedOutgoingFiscalResult | null = null;
 
   try {
@@ -1456,6 +1475,8 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
         fiscalAdminApi.listOperators(link.fiscal_api_company_id, actor)
       ]);
     const company = companyResponse.data;
+    if (company.id !== link.fiscal_api_company_id || company.tin !== firma.pib)
+      throw new FiscalAdminApiError("FISCAL_PROFILE_MISMATCH", "Fiskalni profil ne pripada ovoj firmi.");
     if (!company.isActive || !readiness.data.isReady) {
       throw new FiscalAdminApiError(
         "COMPANY_NOT_READY",
@@ -1496,12 +1517,14 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
       );
     }
 
-    let finalInvoice: FiscalInvoice | null = null;
+    let finalInvoice: FiscalInvoice;
     if (remoteInvoiceId) {
       const response = await fiscalAdminApi.getInvoice(remoteInvoiceId, actor);
       finalInvoice = response.data;
       correlationId = response.correlationId ?? correlationId;
     } else {
+      if (checking || retryExchangeId)
+        throw new FiscalAdminApiError("FISCAL_IDENTITY_MISMATCH", "Nedostaje veza sa prvobitnim računom.");
       const advance = await validateAdvanceForFiscalization(context, { ...invoice, fiscal_environment: environmentSnapshot });
       const payments = advancePayments(invoice, advance?.fiscal_api_invoice_id ?? undefined);
       const created = await fiscalAdminApi.createInvoice(
@@ -1564,16 +1587,69 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
       ]);
     }
 
-    if (["ReadyForFiscalization", "FiscalizationFailed"].includes(finalInvoice.status))
+    const expectedGross = decimalToScaled(invoice.ukupno_sa_pdv, 2);
+    const originalIssueTime = invoice.issued_at?.getTime();
+    const expectedIic = invoice.iic ?? finalInvoice.iic;
+    function verifyIdentity(remote: FiscalInvoice) {
+      if (!remoteInvoiceId || remote.id !== remoteInvoiceId || remote.companyId !== company.id ||
+          !Number.isFinite(remote.totalGrossAmount) || decimalToScaled(remote.totalGrossAmount, 2) !== expectedGross ||
+          (remote.issueDateTime && originalIssueTime && Math.floor(Date.parse(String(remote.issueDateTime)) / 1000) !== Math.floor(originalIssueTime / 1000)) ||
+          (expectedIic && remote.iic !== expectedIic)) {
+        throw new FiscalAdminApiError("FISCAL_IDENTITY_MISMATCH",
+          "Fiskalni račun se ne podudara sa sačuvanim dokumentom. Slanje je zaustavljeno.");
+      }
+    }
+    verifyIdentity(finalInvoice);
+    if (finalInvoice.status === "FiscalizationFailed")
       ensureFiscalBuyerSnapshot(finalInvoice, fiscalBuyer(invoice.kupac));
+    if (finalInvoice.status === "FiscalizationPending" || finalInvoice.status === "FiscalizationFailed") {
+      awaitingConfirmation = true;
+      const review = await fiscalAdminApi.checkFiscalization(remoteInvoiceId, actor);
+      correlationId = review.correlationId ?? correlationId;
+      if (review.data.invoiceId !== remoteInvoiceId || (expectedIic && review.data.iic !== expectedIic))
+        throw new FiscalAdminApiError("FISCAL_IDENTITY_MISMATCH", "Provjera ne odgovara ovom računu.");
+      if (review.data.status === "Fiscalized") {
+        finalInvoice = (await fiscalAdminApi.getInvoice(remoteInvoiceId, actor)).data;
+        verifyIdentity(finalInvoice);
+        if (finalInvoice.status !== "Fiscalized")
+          throw new FiscalAdminApiError("FISCAL_RESULT_INCOMPLETE", "Potvrda još nije dostupna.");
+      } else if (review.data.status === "FiscalizationPending" && finalInvoice.status === "FiscalizationPending" &&
+          expectedIic && !finalInvoice.jikr && review.data.retryExchangeId &&
+          invoiceSubmissionIdPattern.test(review.data.retryExchangeId)) {
+        if (!retryExchangeId) {
+          const token = review.data.retryExchangeId;
+          await recordUnconfirmedAttempt({
+            context, invoiceId, attemptKey: claim.attemptKey, remoteInvoiceId, correlationId, startedAt,
+            attemptNumber: claim.attemptNumber, pending: true, retryExchangeId: token, iic: expectedIic,
+            error: new FiscalAdminApiError("FISCAL_RETRY_READY",
+              "Veza je prekinuta prije slanja računa. Možete ponoviti fiskalizaciju sa istim IKOF-om.")
+          });
+          return { status: "reviewed", invoiceId, retryExchangeId: token };
+        }
+        if (retryExchangeId !== review.data.retryExchangeId)
+          throw new FiscalAdminApiError("FISCAL_RETRY_STALE", "Pokušaj je zastario. Ponovo provjerite status.");
+      } else {
+        throw new FiscalAdminApiError("FISCALIZATION_OUTCOME_UNKNOWN",
+          "Nema potvrđenog JIKR-a ni dokaza da je veza prekinuta prije slanja. Novo slanje je blokirano. Provjerite račun u SEP-u.");
+      }
+    }
     if (finalInvoice.status !== "Fiscalized") {
+      if (checking && finalInvoice.status === "ReadyForFiscalization" &&
+          !expectedIic && !finalInvoice.jikr && !finalInvoice.qrCodeData) {
+        awaitingConfirmation = false;
+        throw new FiscalAdminApiError("FISCAL_READY_TO_SUBMIT",
+          "Fiskalni servis je pripremio račun. Možete potvrditi prvo slanje.");
+      }
+      if (checking || (retryExchangeId ? finalInvoice.status !== "FiscalizationPending" :
+          finalInvoice.status !== "ReadyForFiscalization" || expectedIic) || finalInvoice.jikr || finalInvoice.qrCodeData)
+        throw new FiscalAdminApiError("FISCAL_SEND_BLOCKED", "Status računa ne dozvoljava ovo slanje.");
+      ensureFiscalBuyerSnapshot(finalInvoice, fiscalBuyer(invoice.kupac), !!retryExchangeId);
       const fiscalConfirmation = company.environment === "Production"
         ? `FISCALIZE_PRODUCTION:${firma.pib}:${remoteInvoiceId}`
         : `FISCALIZE_TEST:${remoteInvoiceId}`;
+      awaitingConfirmation = true;
       const submitted = await fiscalAdminApi.fiscalizeInvoice(
-        remoteInvoiceId!,
-        fiscalConfirmation,
-        actor
+        remoteInvoiceId, fiscalConfirmation, actor, retryExchangeId
       );
       correlationId = submitted.correlationId ?? correlationId;
       if (
@@ -1581,6 +1657,7 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
         submitted.data.status !== "Fiscalized" ||
         !submitted.data.jikr
       ) {
+        awaitingConfirmation = submitted.data.status !== "FiscalizationFailed";
         throw new FiscalAdminApiError(
           submitted.data.faultCode ?? "FISCALIZATION_FAILED",
           submitted.data.faultMessage ?? "Racun nije fiskalizovan.",
@@ -1589,6 +1666,10 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
       }
       const response = await fiscalAdminApi.getInvoice(remoteInvoiceId!, actor);
       finalInvoice = response.data;
+      verifyIdentity(finalInvoice);
+      if (finalInvoice.jikr !== submitted.data.jikr ||
+          (submitted.data.invoiceId && submitted.data.invoiceId !== remoteInvoiceId))
+        throw new FiscalAdminApiError("FISCAL_IDENTITY_MISMATCH", "Potvrda ne pripada ovom računu.");
       correlationId = response.correlationId ?? correlationId;
     }
     if (
@@ -1695,13 +1776,19 @@ export async function fiscalizeOutgoingInvoiceDocument(input: {
           "Fiskalizacija nije uspjela.",
           correlationId ?? undefined
         );
-    await recordFiscalFailure({
+    // A validated HTTP 400 on an initial submission precedes the PU transport.
+    // Keep the original failed-draft cancellation checks available in that case.
+    const preSendValidation = !checking && !retryExchangeId &&
+      fiscalError.status === 400 && fiscalError.code === "VALIDATION_ERROR";
+    await recordUnconfirmedAttempt({
       context,
       invoiceId,
       attemptKey: claim.attemptKey,
       remoteInvoiceId,
       correlationId: fiscalError.correlationId ?? correlationId,
       error: fiscalError,
+      attemptNumber: claim.attemptNumber,
+      pending: !!remoteInvoiceId && !preSendValidation && (awaitingConfirmation || fiscalError.code === "FISCAL_RESULT_INCOMPLETE"),
       startedAt
     });
     return {

@@ -1,5 +1,9 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Oporavak fiskalizacije (30.12.2026.)
+- [x] Lokalno provjeriti stari zapis TLS prekida, oporavak sačuvanog JIKR-a, zaštitu od istovremenih zahtjeva i oba prikaza fakture.
+- [ ] Nakon odobrenja objaviti prvo Fiscal API pa Knjigovodstvo. Provjeriti status postojećeg računa. Ponovno slanje potvrđuje korisnik.
+
 ### KIF i fakture klijenata (29.12.2026.)
 - [x] Lokalno provjeriti preuzimanje starih i novih OFFICE faktura, zaštitu od duplikata, istovremeni prenos, knjiženje troška robe i odnos sa SEP automatikom.
 - [ ] Poslije objave provjeriti prikaz ranije fiskalizovane fakture u odgovarajućem mjesecu. Prenos i knjiženje ostaju odluka korisnika.

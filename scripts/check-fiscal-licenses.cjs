@@ -110,6 +110,11 @@ const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cj
  const pkg=await tx.pretplataPaket.create({data:{created_by:admin.id,sifra:randomUUID(),naziv:'Test',mjesecna_cijena:'29',godisnja_cijena:'290'}});
  const sub=await tx.agencijaPretplata.create({data:{agencija_id:agency.id,paket:pkg.naziv,paket_id:pkg.id,created_by:admin.id,vrsta:'REDOVNA',period:'MJESECNI',redovna_cijena:'29',ugovorena_cijena:'29',pocinje_at:new Date('2026-10-01'),istice_at:new Date('2026-10-14'),cijene_sa_pdv:false,status:'AKTIVNA'}});
  assert.equal(await access.accountingPaused(tx,agency.id),false);
+ if(process.argv.includes('--office-retry')){
+   await require('../tests/helpers/office-retry.cjs')({tx,firm,ctx,options,unit,vat,draft,remote,fiscal,svc,actionLoad,
+     proxy,user,year,salesActions,Redirect,ApiError,counts:()=>[creates,sends]});
+   throw rollback;
+ }
  if(process.argv.includes('--office-kif')){
    await require('../tests/helpers/office-kif.cjs')({tx,agency,firm,year,user,book,bookType,ctx,options,
      unit,vat,stock,draft,fiscal,svc,actionLoad,importKif,finish,requests:()=>sends});

@@ -398,10 +398,17 @@ export const fiscalAdminApi = {
   createAdvanceSettlement(invoiceId: string, payload: Record<string, unknown>, key: string, actor: FiscalActor) {
     return fiscalRequest<FiscalInvoice>(`/api/v1/fiscal/invoices/${invoiceId}/advance-settlements`, actor, { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify(fiscalInvoicePayload(payload)) });
   },
-  fiscalizeInvoice(invoiceId: string, confirmation: string, actor: FiscalActor) {
+  checkFiscalization(invoiceId: string, actor: FiscalActor) {
+    return fiscalRequest<{ invoiceId: string; status: string; iic?: string | null; retryExchangeId?: string | null }>(
+      `/api/v1/fiscal/invoices/${invoiceId}/check-fiscalization`, actor, { method: "POST" }, 60_000
+    );
+  },
+  fiscalizeInvoice(invoiceId: string, confirmation: string, actor: FiscalActor, retryExchangeId?: string) {
     return fiscalRequest<FiscalInvoiceSubmission>(`/api/v1/fiscal/invoices/${invoiceId}/fiscalize`, actor, {
       method: "POST",
-      body: JSON.stringify({ confirmation })
+      body: JSON.stringify(retryExchangeId
+        ? { confirmation: "RETRY:" + retryExchangeId + ":" + confirmation, retryExchangeId }
+        : { confirmation })
     }, 60_000);
   },
   registerInitialTestCashDeposit(cashAmount: number, changeDateTime: string, actor: FiscalActor) {

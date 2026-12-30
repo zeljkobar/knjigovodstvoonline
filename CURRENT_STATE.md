@@ -1,5 +1,9 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-30 — Provjera i ponavljanje fiskalizacije OFFICE računa
+- Agencija i portal nude provjeru postojećeg računa. Sačuvani uspješan odgovor omogućava završetak bez novog slanja. Za redovan račun plaćen preko banke ponavljanje traži potvrđen prekid TLS veze prije slanja, isti IKOF i posebnu potvrdu korisnika.
+- Lokalno provjereno u oba projekta. Nema migracije. Prije objave sajta treba objaviti odgovarajući Fiscal API.
+
 ### 2026-12-29 — Preuzimanje faktura klijenata u KIF
 - Pregled KIF prikazuje broj faktura koje čekaju prenos za mjesec i link do izbora. Agencija može preuzeti i ranije fiskalizovane redovne OFFICE fakture bez naloga sa portala. Nove dobijaju status „Čeka KIF“. Stari zapisi ostaju neizmijenjeni do potvrde prenosa.
 - Račun sa svojim nalogom zadržava vezu. Ostali čekaju knjiženje preko knjige. Ručni prenos radi nezavisno od opcije za noćni SEP. Lokalno provjereno bez migracije i objave.

@@ -162,6 +162,7 @@ export async function fiscalizeOutgoingInvoice(formData: FormData) {
       formData,
       options: { accountingMode: "CONFIGURED", partnerAccess: "AGENCY" }
     });
+    if (result.status === "reviewed") detail(id, "provjereno&razmjena=" + encodeURIComponent(result.retryExchangeId));
     if (result.status === "pending") detail(id, "fiskalizacija_u_toku");
     if (result.status === "failed") detail(id, "fiskalizacija_greska");
   } catch (error) {
