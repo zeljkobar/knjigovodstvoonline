@@ -1,5 +1,9 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Zatvaranja pri brisanju knjige (01.01.2027.)
+- [x] Prikazati broj veza prije potvrde, poništiti zatvaranja zajedničkog naloga i sačuvati ostale raspodjele i posebne naloge faktura.
+- [ ] Poslije objave otvoriti potvrdu za KIF i KUF sa povezanim uplatama, provjeriti brojeve i odustati bez brisanja.
+
 ### Povratak faktura nakon brisanja KIF-a (31.12.2026.)
 - [x] Vratiti redovne fiskalizovane fakture u Čeka KIF i obrisati samo zajednički nalog knjige. Pri ponovnom prenosu sačuvati posebne naloge faktura i spriječiti dvostruko knjiženje.
 - [ ] Poslije objave provjeriti spisak naloga u potvrdi i odustati bez brisanja stvarne knjige.

@@ -1,5 +1,11 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2027-01-01 — Uplate pri brisanju cijelog KIF-a i KUF-a
+- Prošlo je 611 testova i svih 63 provjere sa bazom u testnom okruženju. Ciljane provjere ponovljene su i uz uključenu kontrolu pretplate. Za provjeru podijeljenih uplata test bira analitičku stavku kupca ili dobavljača.
+- Odvojene transakcije potvrdile su odbijanje stare potvrde nakon novog zatvaranja, samo jedno brisanje pri dvostrukom zahtjevu i ponovno otvaranje povezanog knjižnog odobrenja.
+- U privremenoj PostgreSQL bazi provjerena je podijeljena uplata, ručno i automatsko zatvaranje, starija raspodjela, prava, promjena veza nakon pregleda i povrat pri grešci završnog audita. Izvod i nalog ostali su isti. Ponovni uvoz fakture sa zasebnim nalogom sačuvao je plaćanje bez dvostrukog zatvaranja.
+- U Chromiumu provjeren dijalog za obje knjige na širinama 390 i 1440 px uz simulirane serverske odgovore. Test nacrta na portalu koristi poslovnu godinu po Podgorici i u satu prelaska na novu godinu.
+
 ### 2026-12-31 — Fiskalizovane fakture pri brisanju cijelog KIF-a
 - U jednoj transakciji provjeravaju se vlasništvo i veze svih naloga, vraćaju fakture u Čeka KIF i čuva snimak prethodnih veza. Obrisani zapisi oslobađaju jedinstvenu vezu ka fakturi i ne blokiraju ponovni uvoz.
 - Brisanje obuhvata samo nalog same knjige. Veza fakture i njenog naloga, datum i korisnik knjiženja ostaju nepromijenjeni. Na izolovanoj bazi provjereni su poseban nalog u nacrtu, proknjiženi nalog u mješovitoj knjizi, zatvaranje stavki, zastarjela potvrda i greška audita. Ponovno knjiženje uključilo je samo dvije fakture bez naloga, bez dodatnog fiskalnog zahtjeva ili skidanja robe.

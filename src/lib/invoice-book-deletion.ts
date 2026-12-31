@@ -3,8 +3,10 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { auditLogInTransaction } from "./audit";
 import { decimalToScaled } from "./inventory-calculation";
+import { journalSettlementLinks } from "./journal-reopen";
 import { officeKifEligibility } from "./office-kif";
 import { hasPermission } from "./permissions";
+import { invoiceSettlementTotals, refreshSettlementInvoices, settlementAccess } from "./settlements";
 
 type Tx = Prisma.TransactionClient;
 type Scope = { agencija_id: string; firma_id: string; poslovna_godina_id: string };
@@ -19,6 +21,8 @@ export type BookDeletionPreview = {
   number: string; count: number; gross: string; revision: string;
   journal: JournalPreview | null;
   fiscalCount: number;
+  settlementCount: number;
+  allocationCount: number;
   preservedJournals: (JournalPreview & { invoiceNumber: string })[];
 };
 export class BookDeletionError extends Error {}
@@ -78,10 +82,6 @@ async function loadBook(tx: Tx, { scope, bookId, kind }: Request) {
     if (!fiscal && (e.posting_mode !== kind + "_RULES" || e.source_id ||
         ["OUTGOING_INVOICE", "POS_KIF_BATCH", "FIXED_ASSET_SALE", "SUPPLIER_RETURN", "CALCULATION"].includes(e.source_type))) {
       fail(`Račun ${number} potiče iz drugog dokumenta. Provjerite izvorni dokument prije brisanja knjige.`);
-    }
-    const pazar = "entry_kind" in e && e.entry_kind === "PAZAR" && e.payment_status === "PAID";
-    if (e._count.bankStatementAllocations || (!pazar && e.payment_status !== "UNPAID")) {
-      fail(`Račun ${number} ima plaćanje ili raspodjelu na izvodu. Prvo provjerite uplatu i zatvaranje stavki.`);
     }
   }
   return book;
@@ -204,13 +204,72 @@ async function loadJournals(tx: Tx, { scope, bookId, kind, user }: Request, book
     fail("Nalog ima vezu sa drugom knjigom ili poslovnim dokumentom. Brisanje je zaustavljeno.");
   }
   const line = { nalog_id: { in: journalIds } };
-  if (await tx.zatvaranjeStavki.count({ where: { is_deleted: false, OR: [{ duguje_stavka: line }, { potrazuje_stavka: line }] } })) {
-    fail("Nalog ima zatvorene stavke. Prvo provjerite veze u Nalozi → Zatvaranje stavki.");
-  }
   if (await tx.prenosOtvorenihStavki.count({ where: { izvorna_stavka: line } })) {
     fail("Stavke naloga su prenesene u početno stanje. Brisanje nije dozvoljeno.");
   }
   return result;
+}
+
+async function paymentPlan(tx: Tx, { scope, user, kind }: Request, book: Book,
+  { journal, preservedJournals }: Awaited<ReturnType<typeof loadJournals>>) {
+  const actor = { agencyId: scope.agencija_id, companyId: scope.firma_id, yearId: scope.poslovna_godina_id, userId: user.id };
+  const links = journal ? (await journalSettlementLinks(tx, actor, journal.id)).links : [];
+  if (journal) {
+    const line = { nalog_id: journal.id };
+    const count = await tx.zatvaranjeStavki.count({ where: { is_deleted: false,
+      OR: [{ duguje_stavka: line }, { potrazuje_stavka: line }] } });
+    if (count !== links.length || links.some(l => l.poslovna_godina_id !== actor.yearId ||
+      l.other.nalog.poslovna_godina_id !== actor.yearId)) {
+      fail("Zatvaranje nije potpuno ili pripada drugoj poslovnoj godini. Provjerite veze stavki.");
+    }
+  }
+  if (links.length) {
+    for (const akcija of ["view", "update"] as const) {
+      if (!await hasPermission(user, { firmaId: actor.companyId, modul: "nalozi", akcija }, tx))
+        fail("Za poništavanje zatvaranja potrebno je pravo pregleda i izmjene naloga.");
+    }
+    await settlementAccess(tx, actor, true);
+    const kept = new Set(preservedJournals.map(x => x.journal.id));
+    if (links.some(l => kept.has(l.other.nalog_id)))
+      fail("Isto zatvaranje povezuje nalog knjige i nalog fakture koji ostaje. Prvo provjerite tu vezu u Zatvaranju stavki.");
+  }
+
+  // An allocation can be a draft proposal, a legacy payment or the source of
+  // an existing closure. Only unlink allocations belonging to removed entries.
+  const allocated = book.entries.filter(e => e._count.bankStatementAllocations);
+  const ids = allocated.map(e => e.id);
+  const allocations = ids.length ? await tx.bankStatementLineAllocation.findMany({
+    where: { ...scope, document_type: kind, bank_statement_line: { bank_statement: scope },
+      ...(kind === "KIF" ? { kif_entry_id: { in: ids }, kuf_entry_id: null } : { kuf_entry_id: { in: ids }, kif_entry_id: null }) },
+    include: { bank_statement_line: { select: { bank_statement_id: true,
+      bank_statement: { select: { statement_date: true, status: true, journal_id: true } } } } },
+    orderBy: { id: "asc" }
+  }) : [];
+  if (allocations.length !== allocated.reduce((n, e) => n + e._count.bankStatementAllocations, 0))
+    fail("Raspodjela nije u izabranoj firmi i godini ili ne odgovara računu.");
+  const keepEntries = allocated.filter(e => e.posting_mode === "SOURCE_DOCUMENT").map(e => e.id);
+  const keep = new Set(keepEntries);
+  const release = allocations.filter(a => !keep.has(a.kif_entry_id ?? ""));
+  if (release.length) {
+    for (const akcija of ["view", "update"] as const) {
+      if (!await hasPermission(user, { firmaId: actor.companyId, modul: "izvodi", akcija }, tx))
+        fail("Za uklanjanje raspodjele potrebno je pravo pregleda i izmjene izvoda.");
+    }
+    const refs = await tx.zatvaranjeStavki.findMany({ where: { ...scope, is_deleted: false,
+      izvor_ref: { in: release.map(a => a.id) } }, select: { id: true } });
+    const removing = new Set(links.map(l => l.id));
+    if (refs.some(r => !removing.has(r.id))) fail("Raspodjela ima aktivno zatvaranje na drugom nalogu.");
+  }
+  const paid = book.entries.filter(e => e.payment_status !== "UNPAID" &&
+    !("entry_kind" in e && e.entry_kind === "PAZAR" && e.payment_status === "PAID"));
+  const totals = await invoiceSettlementTotals(tx, paid);
+  for (const e of paid) {
+    if (!totals.get(e)) {
+      const number = "internal_kif_number" in e ? e.internal_kif_number : e.internal_kuf_number;
+      fail(`Račun ${number} ima plaćanje bez odgovarajuće veze. Prvo provjerite uplatu i zatvaranje stavki.`);
+    }
+  }
+  return { links, allocations, release, keepEntries, actor };
 }
 
 export async function processBookDeletion(tx: Tx, request: Request, confirmation?: {
@@ -225,9 +284,13 @@ export async function processBookDeletion(tx: Tx, request: Request, confirmation
   }
   const book = await loadBook(tx, request);
   const invoices = await loadInvoices(tx, scope, book, !!confirmation);
-  const { journal, preservedJournals } = await loadJournals(tx, request, book, invoices, !!confirmation);
+  const journals = await loadJournals(tx, request, book, invoices, !!confirmation);
+  const { journal, preservedJournals } = journals;
+  const { links, allocations, release, keepEntries, actor } = await paymentPlan(tx, request, book, journals);
   const dates = ["kif_date" in book ? book.kif_date : book.kuf_date];
   if (journal) dates.push(journal.datum);
+  for (const link of links) dates.push(link.datum, link.other.nalog.datum);
+  for (const a of release) dates.push(a.bank_statement_line.bank_statement.statement_date);
   for (const x of invoices) dates.push(x.datum_racuna, x.datum_prometa);
   let gross = BigInt(0);
   for (const entry of book.entries) {
@@ -241,25 +304,42 @@ export async function processBookDeletion(tx: Tx, request: Request, confirmation
   if (periods.some(p => dates.some(date => date >= p.datum_od && date <= p.datum_do))) {
     fail("PDV period je zaključan. Provjerite datume knjige, računa i naloga.");
   }
-  const snapshot = { book, journal, preservedJournals, invoices };
+  const snapshot = { book, journal, preservedJournals, invoices, links, allocations };
   const revision = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
   const describe = (j: NonNullable<typeof journal>) => ({ code: j.sifra ?? String(j.broj), status: j.status, lines: j.stavke.length });
   const preview = {
     revision, count: book.entries.length, gross: gross.toString(),
     number: "internal_kif_number" in book ? book.internal_kif_number : book.internal_kuf_number,
     journal: journal ? describe(journal) : null, fiscalCount: invoices.length,
+    settlementCount: links.length, allocationCount: release.length,
     preservedJournals: preservedJournals.map(x => ({ invoiceNumber: x.invoiceNumber, ...describe(x.journal) }))
   };
   if (!confirmation) return preview;
-  if (revision !== confirmation.revision) fail("Knjiga ili nalog su izmijenjeni. Zatvorite prozor i ponovo provjerite podatke.");
+  if (revision !== confirmation.revision) fail("Podaci o knjizi, nalogu ili uplatama su izmijenjeni. Zatvorite prozor i ponovo provjerite podatke.");
   const reason = confirmation.reason.trim();
   if (!reason || reason.length > 1000) fail("Unesite razlog brisanja do 1000 znakova.");
 
   // Keep historical postings and their lines together under a deleted parent.
   // Only a book consisting entirely of unlinked drafts can release its numbers.
-  const retain = !!journal || invoices.length > 0 || book._count.entries !== book.entries.length;
+  const retain = !!journal || invoices.length > 0 || allocations.length > 0 || book._count.entries !== book.entries.length;
   const data = { is_deleted: true, deleted_at: new Date(), deleted_by: user.id, delete_reason: reason, updated_by: user.id };
   const where = { ...scope, id: bookId, is_deleted: false };
+  for (const link of links) {
+    const cancellation = { is_deleted: true, ponisteno_datum: link.datum, deleted_at: data.deleted_at, deleted_by: user.id };
+    await tx.zatvaranjeStavki.update({ where: { ...scope, id: link.id, is_deleted: false }, data: cancellation });
+    await auditLogInTransaction(tx, {
+      korisnikId: user.id, agencijaId: scope.agencija_id, firmaId: scope.firma_id,
+      modul: "agencija.nalozi", akcija: "ponisti_zatvaranje_brisanje_knjige",
+      tipEntiteta: "ZatvaranjeStavki", entitetId: link.id, staraVrijednost: link,
+      novaVrijednost: { ...cancellation, bookId, kind, reason, nalog_id: link.own.nalog_id }
+    });
+  }
+  if (release.length) {
+    const result = await tx.bankStatementLineAllocation.deleteMany({
+      where: { ...scope, id: { in: release.map(a => a.id) }, document_type: kind }
+    });
+    if (result.count !== release.length) fail("Raspodjele su izmijenjene. Ponovite provjeru.");
+  }
   if (invoices.length) {
     // Only the KIF link changes. The invoice owns its original journal and posting metadata.
     const detached = await tx.fiskalniIzlazniRacun.updateMany({
@@ -277,17 +357,20 @@ export async function processBookDeletion(tx: Tx, request: Request, confirmation
   let removed: number;
   if (kind === "KIF") {
     const entries = { ...scope, kif_book_id: bookId, is_deleted: false };
-    // Free the unique source link for reimport. Archived KIF rows must not keep a
-    // live invoice journal tied to the deleted book. The audit snapshot retains the links.
+    // Keep the journal lookup for legacy allocations until the next import.
     if (retain) {
       const separate = preservedJournals.length ? await tx.kifEntry.updateMany({
-        where: { ...entries, posting_mode: "SOURCE_DOCUMENT" },
+        where: { ...entries, posting_mode: "SOURCE_DOCUMENT", id: { notIn: keepEntries } },
         data: { ...data, source_id: null, journal_id: null }
+      }) : { count: 0 };
+      const allocated = keepEntries.length ? await tx.kifEntry.updateMany({
+        where: { ...entries, posting_mode: "SOURCE_DOCUMENT", id: { in: keepEntries } },
+        data: { ...data, source_id: null }
       }) : { count: 0 };
       const shared = await tx.kifEntry.updateMany({
         where: { ...entries, posting_mode: "KIF_RULES" }, data: { ...data, source_id: null }
       });
-      removed = separate.count + shared.count;
+      removed = separate.count + shared.count + allocated.count;
     } else {
       removed = (await tx.kifEntry.deleteMany({ where: entries })).count;
     }
@@ -300,12 +383,14 @@ export async function processBookDeletion(tx: Tx, request: Request, confirmation
     else await tx.kufBook.delete({ where });
   }
   if (removed !== preview.count) fail("Broj računa je promijenjen. Ponovite provjeru.");
+  if (links.length) await refreshSettlementInvoices(tx, actor, links.map(l => l.id));
   await auditLogInTransaction(tx, {
     korisnikId: user.id, agencijaId: scope.agencija_id, firmaId: scope.firma_id,
     modul: "agencija.racuni." + kind.toLowerCase(), akcija: "delete_book",
     tipEntiteta: kind === "KIF" ? "KifBook" : "KufBook", entitetId: bookId,
     staraVrijednost: snapshot, novaVrijednost: { reason, retained: retain, ...preview,
-      waitingKif: invoices.map(x => x.id) }
+      waitingKif: invoices.map(x => x.id), cancelledSettlements: links.map(l => l.id),
+      releasedAllocations: release.map(a => a.id) }
   });
   return preview;
 }

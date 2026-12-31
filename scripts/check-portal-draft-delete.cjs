@@ -18,7 +18,8 @@ async function check(tx) {
   const user = await tx.korisnik.create({ data: {
     agencija_id: agency.id, rola: "klijent", korisnicko_ime: randomUUID(), lozinka_hash: "disabled"
   } });
-  const yearNumber = new Date().getUTCFullYear();
+  const { podgoricaBusinessDate } = sourceLoader()("src/lib/direct-portal-policy.ts");
+  const yearNumber = podgoricaBusinessDate().getUTCFullYear();
   const date = (month, day = 1) => new Date(Date.UTC(yearNumber, month - 1, day));
   const year = await tx.poslovnaGodina.create({ data: {
     firma_id: firm.id, godina: yearNumber, datum_od: date(1), datum_do: date(12, 31)

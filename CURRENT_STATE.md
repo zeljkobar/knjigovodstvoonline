@@ -1,8 +1,12 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2027-01-01 — Zatvaranja pri brisanju cijele KIF ili KUF knjige, lokalno
+- Potvrda prikazuje broj zatvaranja i raspodjela. Brisanje oslobađa samo pripadajuće iznose i čuva izvod, njegov nalog i ostale veze. Poništenja, brisanje i audit su u jednoj transakciji.
+- Posebni nalozi faktura zadržavaju zatvaranja. Ponovno preuzimanje fakture u KIF prenosi raspodjele i obnavlja status plaćanja. Pravila za brisanje jednog računa ostaju ista. Nema migracija.
+
 ### 2026-12-31 — Povratak fiskalizovanih faktura u Čeka KIF, lokalno
 - Brisanje cijele KIF knjige vraća redovne fiskalizovane OFFICE fakture u red za preuzimanje i uklanja samo zajednički nalog knjige. Potvrda posebno prikazuje naloge faktura koji ostaju sačuvani. Pri ponovnom preuzimanju svaka faktura zadržava svoj nalog i njegov status, a kroz KIF se knjiže samo fakture bez sopstvenog naloga. Ponovno preuzimanje i knjiženje kroz KIF ne mijenjaju fiskalizaciju ni stanje robe.
-- Zaštite zaključanih perioda, uplata, zavisnosti i prava i dalje važe. Pojedinačno brisanje i KUF zadržavaju prethodna pravila. Nema nove migracije.
+- Zaštite zaključanih perioda, zavisnosti i prava i dalje važe. Postupak sa uplatama je dopunjen 01.01.2027. Pojedinačno brisanje i KUF zadržavaju prethodna pravila. Nema nove migracije.
 
 ### 2026-12-31 — Brisanje cijele KIF ili KUF knjige, lokalno
 - U pregledu knjiga radnja Obriši prikazuje broj računa, iznos, broj i status naloga i broj njegovih stavki. Poslije potvrde i unosa razloga jedna transakcija uklanja knjigu, račune i pripadajući nalog iz aktivnih evidencija.

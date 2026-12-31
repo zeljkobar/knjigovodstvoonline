@@ -2,6 +2,7 @@ import { auditLogInTransaction } from "./audit";
 import "server-only";
 import { decimalToScaled } from "./inventory-calculation";
 import { normalizeFiscalInvoiceNumber } from "./invoice-number";
+import { kifPaymentFields, refreshInvoicePayments } from "./settlements";
 import type { FiskalniIzlazniRacun, FiskalniIzlazniRacunPorez, PdvStopa, Prisma } from "@prisma/client";
 
 type Company = { agencija_id: string; firma_id: string };
@@ -128,7 +129,29 @@ export async function insertFiscalKifEntry(tx: Prisma.TransactionClient, invoice
     source_type: "OUTGOING_INVOICE", source_id: invoice.id, journal_id: invoice.nalog_id,
     note: `Preuzeto iz fiskalnog računa ${invoice.broj_racuna}`,
     created_by: userId, updated_by: userId, tax_lines: { createMany: { data: taxLines } }
-  }, select: { id: true } });
+  }, select: kifPaymentFields });
+  // An invoice's own journal and its settlements survive KIF deletion.
+  // Rebind any statement allocations by the original journal, never by number alone.
+  const restoredAllocations: string[] = [];
+  if (invoice.nalog_id) {
+    const prior = await tx.kifEntry.findMany({
+      where: { ...scope, is_deleted: true, posting_mode: "SOURCE_DOCUMENT", source_type: "OUTGOING_INVOICE",
+        source_id: null, journal_id: invoice.nalog_id, kupac_id: invoice.kupac_id, customer_invoice_number: invoice.broj_racuna },
+      select: { id: true, bankStatementAllocations: { select: { id: true } } }
+    });
+    for (const old of prior) {
+      const ids = old.bankStatementAllocations.map(a => a.id);
+      const moved = await tx.bankStatementLineAllocation.updateMany({
+        where: { ...scope, id: { in: ids }, kif_entry_id: old.id, document_type: "KIF", kuf_entry_id: null },
+        data: { kif_entry_id: entry.id, updated_by: userId }
+      });
+      if (moved.count !== ids.length) throw Error("Raspodjele uplate su izmijenjene. Ponovite preuzimanje fakture.");
+      restoredAllocations.push(...ids);
+      await tx.kifEntry.update({ where: { ...scope, id: old.id, is_deleted: true, journal_id: invoice.nalog_id },
+        data: { journal_id: null, updated_by: userId } });
+    }
+    await refreshInvoicePayments(tx, [entry], userId);
+  }
   await tx.fiskalniIzlazniRacun.update({ where: { ...scope, id: invoice.id, AND: [{ kif_entry_id: null, nalog_id: invoice.nalog_id }] },
     data: { status: "POSTED", kif_status: "IMPORTED", kif_entry_id: entry.id, updated_by: userId } });
   const item = { invoiceId: invoice.id, invoiceNumber: invoice.broj_racuna, kifEntryId: entry.id };
@@ -137,7 +160,7 @@ export async function insertFiscalKifEntry(tx: Prisma.TransactionClient, invoice
     akcija: "import_fiscal_invoice", tipEntiteta: "FiskalniIzlazniRacun", entitetId: invoice.id,
     staraVrijednost: { status: invoice.status, kif_status: invoice.kif_status },
     novaVrijednost: { ...item, kif_status: "IMPORTED", bookId,
-      journalId: invoice.nalog_id, postingMode: invoice.nalog_id ? "SOURCE_DOCUMENT" : "KIF_RULES" }
+      journalId: invoice.nalog_id, restoredAllocations, postingMode: invoice.nalog_id ? "SOURCE_DOCUMENT" : "KIF_RULES" }
   });
   return entry.id;
 }

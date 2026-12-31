@@ -74,7 +74,12 @@ export function BookDeleteButton({ kind, bookId, number }: { kind: "KIF" | "KUF"
               <dt>Broj stavki naloga</dt><dd>{preview.journal.lines}</dd>
             </>}
             <dt>Ukupan iznos računa</dt><dd>{formatGross(preview.gross)}</dd>
+            <dt>Zatvaranja koja će se poništiti</dt><dd>{preview.settlementCount}</dd>
+            <dt>Raspodjele na izvodima koje će se ukloniti</dt><dd>{preview.allocationCount}</dd>
           </dl>
+          {(preview.settlementCount > 0 || preview.allocationCount > 0) && (
+            <p>Povezani iznosi biće ponovo dostupni za zatvaranje. Izvodi i njihova knjiženja ostaju nepromijenjeni.</p>
+          )}
           {preview.preservedJournals.length > 0 && <>
             <strong>Nalozi faktura koji ostaju sačuvani ({preview.preservedJournals.length})</strong>
             <ul className="book-delete-journals">
@@ -83,6 +88,7 @@ export function BookDeleteButton({ kind, bookId, number }: { kind: "KIF" | "KUF"
                 <br />Faktura {j.invoiceNumber}
               </li>)}
             </ul>
+            <p>Zatvaranja i raspodjele uplata za ove naloge ostaju sačuvani.</p>
           </>}
           <p>Brisanjem uklanjate sve zapise iz knjige{preview.journal ? ` i nalog knjige ${preview.journal.code} sa svim stavkama` : ""}.</p>
           {preview.fiscalCount > 0 && <p>Izdate fakture ostaju fiskalizovane i vraćaju se u „Čeka KIF“.

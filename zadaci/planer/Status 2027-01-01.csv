@@ -1,0 +1,2 @@
+Modul,Status,Implementirano,Otvoreno,Napomena
+KIF i KUF,Lokalno,"Pregled i poništavanje zatvaranja pri brisanju knjige, oslobađanje uplata i očuvanje zasebnih naloga faktura",Provjera poslije objave,PostgreSQL i Chromium
