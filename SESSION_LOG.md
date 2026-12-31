@@ -1,5 +1,14 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-31 — Direktni SEP Excel
+Lokalno provjereni izvorni SEP Excel i simulirani odgovori sa različitim brojem računa, redosljedom, pogrešnim datumima i ponovljenim oznakama. Na izdvojenom PostgreSQL-u nepotpun izvoz je zaustavljen prije upisa. Naredni pokušaj dopunio je isti nalog sa 25 novih računa uz dva postojeća. Ponovna obrada nije dodala račune. SEP i MAPR su simulirani. Bez izmjena šeme ili produkcije.
+
+### 2026-12-30 — Rasknjižene plate
+Razdvojene su poruke za stari format obračuna i promjene mjesečne poreske istorije. Na izdvojenoj PostgreSQL bazi provjereni su ponovna obrada, pregled iznosa za dva radnika, razlika od jednog centa, zaštita od zastarjelog knjiženja, paralelni zahtjevi, brisanje uz potvrdu i poništavanje izmjena pri grešci audita. Bez izmjena produkcije ili šeme baze.
+
+### 2026-12-30 — Usklađena štampa i PDF izlazne fakture
+Štampa i izvoz dijele prikaz dokumenta. Lokalno provjereni isti HTML fakture, iznosi, QR kod, avans, storno, testna oznaka i odbijanje nepodudarnih podataka. Chromium i PDF.js potvrdili su jednu A4 stranicu za probnu fakturu i pet stranica za 64 stavke. Bez poziva produkciji, fiskalizacije ili slanja mejla.
+
 ### 2026-12-30 — Izbor artikla u fakturi
 Uvedeno polje za pretragu na stavkama fakture. U Chromiumu na širinama 1440 i 390 px sa 103 probna artikla provjereni su šifra, više riječi, kvačice, izbor mišem i tastaturom, količina, obračun, novi red, nevažeći unos i F8. Bez upisa fakture ili izmjene baze.
 
@@ -25,6 +34,9 @@ Pregled izvoda prima broj obrađenih izvoda tokom postojeće grupne transakcije.
 
 ### 2026-12-29 — Pravila za neriješene stavke izvoda
 Pojedinačna i grupna obrada koriste istu primjenu pravila. U lokalnoj PostgreSQL transakciji provjereni su učenje, grupna obrada, ponovljeni klik, novi uvoz, očuvanje ručnog konta, prava, zaključavanja i poništavanje izmjene pri grešci audita. Probni zapisi su poništeni.
+
+### 2026-12-29 — Slanje upozorenja vlasniku
+Poslije provjere SMTP prijave sa servera sačuvana je privatna kopija konfiguracije i uključeno slanje na jednu adresu. Poslije restarta provjereni su servis, SEP i HTTP 200. Potvrđen je prijem jedne direktne SMTP probe u Gmailu. Proba nije kreirala bezbjednosni događaj u aplikaciji.
 
 ### 2026-12-28 — Bezbjednost vlasnika u produkcijskom režimu
 Lokalno su omogućeni stranica vlasnika i evidencija upozorenja. U dvije izdvojene baze provjereni su prijava, oporavak, promjena lozinke, potvrda odjave drugih sesija, izolacija agencija i simulirana SMTP isporuka. Na serveru su samo pročitani statusi podešavanja i zbirni brojevi. Nije bilo slanja poruka, izmjena produkcije ni objave.

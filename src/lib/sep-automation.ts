@@ -9,7 +9,7 @@ import { decryptSepCredentials } from "./sep-secrets";
 import { downloadSepExcel, SepError } from "./sep-client";
 import { sendPendingSepWarnings } from "./sep-notification";
 import { transferSepOffice } from "./sep-office";
-import { nextSepAttempt, parseSepAutomationExcel, sepAutomationDay, sepDue, sepAutomationPeriods, sepAutomationScheduledAt } from "./sep-automation-policy";
+import { sepExportErrors, nextSepAttempt, parseSepAutomationExcel, sepAutomationDay, sepDue, sepAutomationPeriods, sepAutomationScheduledAt } from "./sep-automation-policy";
 import { invoiceExecutionUser, type InvoiceExecution } from "./invoice-execution";
 import { importInvoiceLinks, InvoiceImportError } from "./invoice-import-service";
 import { postInvoiceBookInContext } from "./invoice-book-posting";
@@ -20,6 +20,7 @@ function downloadFailure(error: SepError) {
   const reasons: Record<string, string> = {
     TIMEOUT: "SEP nije odgovorio u predviđenom roku.",
     NETWORK_ERROR: "Prekinuta je veza sa SEP-om.",
+    ...sepExportErrors,
     TLS_ERROR: "Provjerite sertifikat i sigurnu vezu sa SEP-om.",
     NOT_AUTHORIZED: "Provjerite ovlašćenje za firmu na SEP-u.",
     CERTIFICATE_NOT_REGISTERED: "Sertifikat nije registrovan na SEP-u.",

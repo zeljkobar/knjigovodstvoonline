@@ -1,5 +1,15 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-31 — Direktno preuzimanje SEP Excela
+- Ručno preuzimanje i noćna obrada poslije prve strane traže cijeli Excel ako SEP podržava direktan izvoz. Inače čitaju po 10 računa. Period ostaje isti.
+- Prije uvoza aplikacija provjerava broj redova, datume, JIKR, IKOF i podudarnost sa prvom stranom. Kad SEP vrati nepotpun broj računa u Excelu, ponovljene oznake ili nedosljedne strane, noćna obrada ponavlja preuzimanje u sljedećem slobodnom terminu do 08:00.
+
+### 2026-12-30 — Ponovna obrada rasknjiženih plata
+- U detaljima obračuna sa povezanim nacrtom dostupna je ponovna obrada postojećih stavki. Poslije pregleda razlika po radniku knjiženje zadržava isti nalog i broj. Brisanje obračuna sa nacrtom traži potvrdu, odgovarajuća prava i provjeru zavisnosti.
+
+### 2026-12-30 — Izlazna faktura u PDF-u
+- Štampa u Robnom, preuzimanje PDF-a i novi prilozi mejla koriste isti dvojezični A4 šablon za izlazne fakture. Cijena stavke je bez PDV-a. PDF provjerava potvrđene podatke Fiskalnog API-ja i prikazuje QR, IKOF i JIKR. Ranije pripremljeni prilozi se ne mijenjaju.
+
 ### 2026-12-30 — Pretraga artikala u izlaznoj fakturi
 - U agenciji i na portalu može se kucati šifra ili dio bilo koje riječi naziva. Više riječi može se unijeti bilo kojim redom. Enter potvrđuje izbor i prelazi na količinu, a Escape vraća prikaz izabranog artikla.
 
@@ -29,9 +39,9 @@
 ### 2026-12-29 — Grupna primjena pravila izvoda
 - Lokalno je na stranici Obrada stavki dostupna ponovna primjena pravila za aktivnu firmu i godinu. Prikazuju se broj provjerenih, riješenih i preostalih stavki i razlozi preskakanja izvoda. Pri uvozu bez kontra računa koristi se i partner iz odgovarajućeg pravila.
 
-### 2026-12-28 — Bezbjednost naloga vlasnika
-- Lokalno pripremljen pristup stranici i radnjama u produkcijskom režimu za jedinog vlasnika platforme s aktivnom 2FA. Odjava drugih sesija traži novi kod iz aplikacije Authenticator. Dobrovoljna aktivacija za agencije ostaje lokalna.
-- [Obavještenja vlasnika](docs/architecture.md#bezbjednosna-obavještenja-vlasnika) podrazumijevano ostaju u panelu. Za email su potrebni izričito uključenje slanja i podešen primalac. Produkcijska provjera prije objave potvrdila je aktivnu 2FA i osnovna SMTP podešavanja. Slanje ovih upozorenja nije uključeno, a red je prazan. Nema novih migracija.
+### 2026-12-29 — Bezbjednost naloga vlasnika
+- U produkciji su stranica i radnje dostupne vlasniku platforme s aktivnom 2FA. Odjava drugih sesija traži novi kod iz aplikacije Authenticator. Dobrovoljna aktivacija za agencije ostaje lokalna.
+- [Obavještenja vlasnika](docs/architecture.md#bezbjednosna-obavještenja-vlasnika) u produkciji se šalju na jednu podešenu adresu. Potvrđeni su SMTP prijava i prijem jedne direktne probne poruke sa servera u Gmail sandučetu. Automatsko slanje iz reda može se provjeriti pri sljedećem stvarnom događaju.
 
 ### 2026-12-28 — Centralna administracija
 - Lokalni prikaz platforme koristi tipografiju, forme, dugmad i tabele agencije. Fiskalna platforma ima četiri pokazatelja u redu na širokom ekranu i dvije kolone na uskom. Na telefonu se meni otvara dugmetom, a Esc ga zatvara.

@@ -6,8 +6,9 @@ import { employeeSnapshot, payrollBlockingIssuesForLine } from "@/lib/payroll-ca
 import { provisionalPayroll } from "@/lib/payroll-legislation";
 import { payrollMunicipality, findMunicipalitySurtax, savedMunicipality } from "@/lib/municipalities";
 import { payrollMinimumControls } from "@/lib/payroll-minimum-control";
+import { payrollAmounts, savedPayrollAmounts } from "@/lib/payroll-review";
 import { payrollLineResultData } from "@/lib/payroll-line-data";
-import { assertPayrollJournalAccess } from "@/lib/payroll-journal";
+import { assertPayrollJournalAccess, lockPayrollDraft, PayrollJournalError } from "@/lib/payroll-journal";
 import { requireAnyRole } from "@/lib/auth";
 import { effectivePayrollSettings } from "@/lib/posting-template";
 import {createEmploymentTermination,TerminationError} from "@/lib/create-employment-termination";
@@ -48,7 +49,7 @@ import {
 } from "@/lib/payroll-posting";
 import { getM4Data } from "@/lib/payroll-m4";
 import { prisma } from "@/lib/prisma";
-import type { PermissionAction } from "@/lib/permissions";
+import { hasPermission, type PermissionAction } from "@/lib/permissions";
 import { getPlateContext } from "./_shared";
 
 function text(value: FormDataEntryValue | null) {
@@ -562,9 +563,9 @@ function payrollEmployeeEligibilityWhere(
   };
 }
 
-async function effectiveCalculationType(calculationTypeId?: string | null) {
+async function effectiveCalculationType(calculationTypeId?: string | null, db: Prisma.TransactionClient = prisma) {
   if (calculationTypeId) {
-    return prisma.plateVrstaObracuna.findFirst({
+    return db.plateVrstaObracuna.findFirst({
       where: {
         id: calculationTypeId,
         aktivan: true
@@ -572,7 +573,7 @@ async function effectiveCalculationType(calculationTypeId?: string | null) {
     });
   }
 
-  return prisma.plateVrstaObracuna.findFirst({
+  return db.plateVrstaObracuna.findFirst({
     where: {
       sifra: "NET_WITHOUT_SENIORITY",
       aktivan: true
@@ -937,7 +938,7 @@ export async function postPayrollCalculation(formData: FormData) {
           stavke: true,
           nalog: {
             select: {
-              id: true, is_deleted: true, status: true, agencija_id: true, firma_id: true,
+              id: true, is_deleted: true, status: true, source_sync_status: true, agencija_id: true, firma_id: true,
               poslovna_godina_id: true, source_type: true, source_module: true,
               izvorni_dokument_id: true, broj: true, sifra: true, vrsta_naloga_id: true
             }
@@ -968,6 +969,10 @@ export async function postPayrollCalculation(formData: FormData) {
       }
 
       const reusableJournal = calculation.nalog && !calculation.nalog.is_deleted ? calculation.nalog : null;
+      if (reusableJournal?.source_sync_status === "PAYROLL_REVIEW" &&
+          text(formData.get("verzija_obracuna")) !== calculation.updated_at.toISOString()) {
+        throw new Error("obracun_pregled");
+      }
       if (reusableJournal) {
         await tx.$queryRaw`SELECT id FROM nalozi WHERE id=${reusableJournal.id}::uuid FOR UPDATE`;
         if (reusableJournal.source_type !== "PAYROLL" || reusableJournal.source_module !== "PLATE" || reusableJournal.agencija_id !== context.agencijaId || reusableJournal.firma_id !== context.firma.id || reusableJournal.poslovna_godina_id !== context.godina.id || reusableJournal.izvorni_dokument_id !== calculation.id) throw new Error("knjizenje_greska");
@@ -984,7 +989,7 @@ export async function postPayrollCalculation(formData: FormData) {
       for (const control of minimumControls) await tx.plateObracunRadnik.update({where:{id:control.workerId},data:{minimalac_kontrola:JSON.parse(JSON.stringify(control.result))}});
       for (const line of calculation.stavke) {
         const details = line.detalji as Record<string, unknown> | null;
-        if (details?.payrollVersion !== 2) throw new Error("obracun_porez_promijenjen");
+        if (details?.payrollVersion !== 2) throw new Error("obracun_stara_verzija");
         if ((details.monthlyProgressiveTax || line.porez_cent > 0) &&
             (!currentRate || savedMunicipality(details) !== currentRate.opstina ||
               Number(currentRate.stopa) !== Number(line.stopa_prireza))) throw new Error("prirez_nedostaje");
@@ -1241,7 +1246,7 @@ export async function postPayrollCalculation(formData: FormData) {
   } catch (error) {
     const knownMessages = new Set([
       "godina_zakljucena", "prava", "pdv_period_zakljucan",
-      "obracun_porez_promijenjen", "prirez_nedostaje", "euro_nepotvrdjen",
+      "obracun_stara_verzija", "obracun_pregled", "obracun_porez_promijenjen", "prirez_nedostaje", "euro_nepotvrdjen",
       "minimalac_provjera",
       "obracun_ne_postoji",
       "obracun_vec_proknjizen",
@@ -1609,46 +1614,50 @@ export async function deletePayrollCalculation(formData: FormData) {
     redirect("/agencija/plate/obracun?poruka=obracun_obavezan");
   }
 
-  const calculation = await getEditableCalculation(calculationId, context);
-
-  if (!calculation) {
-    redirect("/agencija/plate/obracun?poruka=obracun_zakljucan");
+  if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(calculationId)) redirect("/agencija/plate/obracun?poruka=obracun_ne_postoji");
+  const journalId = text(formData.get("nalog_id")) || null;
+  if (journalId) {
+    await requireAccountingWrite("NALOZI");
+    if (formData.get("potvrda") !== "da") redirect("/agencija/plate/obracun?poruka=obracun_potvrda");
   }
-
-  await prisma.plateObracun.update({
-    where: {
-      id: calculation.id
-    },
-    data: {
-      status: payrollStatuses.deleted,
-      is_deleted: true,
-      deleted_at: new Date(),
-      deleted_by: context.user.id,
-      delete_reason: "Obračun obrisan iz modula plata",
-      updated_by: context.user.id
-    }
-  });
-
-  await auditLog({
-    korisnikId: context.user.id,
-    agencijaId: context.agencijaId,
-    firmaId: context.firma.id,
-    modul: "plate",
-    akcija: "delete_calculation",
-    tipEntiteta: "PlateObracun",
-    entitetId: calculation.id,
-    staraVrijednost: calculation,
-    novaVrijednost: {
-      is_deleted: true,
-      status: payrollStatuses.deleted
-    }
-  });
-
+  const scope = { agencija_id: context.agencijaId, firma_id: context.firma.id, poslovna_godina_id: context.godina.id };
+  try {
+    await prisma.$transaction(async tx => {
+      if (journalId) {
+        await assertPayrollJournalAccess(tx, {userId: context.user.id, agencyId: context.agencijaId}, scope.firma_id);
+        if (!await hasPermission(context.user, {firmaId: scope.firma_id, modul: "nalozi", akcija: "delete"}, tx)) {
+          throw new PayrollJournalError("prava");
+        }
+      }
+      const { calculation, journal } = await lockPayrollDraft(tx, scope, calculationId, journalId, text(formData.get("verzija_obracuna")));
+      const deleted = {
+        is_deleted: true, deleted_at: new Date(), deleted_by: context.user.id,
+        delete_reason: "Obračun obrisan iz modula plata", updated_by: context.user.id
+      };
+      if (journal) {
+        await tx.nalog.update({where: {id: journal.id}, data: {...deleted, status: journalStatuses.deleted}});
+      }
+      await tx.plateObracun.update({where: {id: calculation.id}, data: {...deleted, status: payrollStatuses.deleted}});
+      await auditLogInTransaction(tx, {
+        korisnikId: context.user.id, agencijaId: context.agencijaId, firmaId: context.firma.id,
+        modul: "plate", akcija: "delete_calculation", tipEntiteta: "PlateObracun", entitetId: calculation.id,
+        staraVrijednost: {calculation, journal},
+        novaVrijednost: {is_deleted: true, status: payrollStatuses.deleted, journalId, journalStatus: journal ? journalStatuses.deleted : null}
+      });
+    });
+  } catch (error) {
+    if (error instanceof PayrollJournalError) redirect(`/agencija/plate/obracun?obracun=${encodeURIComponent(calculationId)}&poruka=${error.message}`);
+    throw error;
+  }
+  if (journalId) {
+    revalidatePath("/agencija/nalozi");
+    revalidatePath(`/agencija/nalozi/${journalId}`);
+  }
   revalidatePath("/agencija/plate/obracun");
   redirect("/agencija/plate/obracun?poruka=obracun_obrisan");
 }
 
-async function getEditableCalculation(calculationId: string, context: Awaited<ReturnType<typeof requirePlateActionContext>>) {
+async function getEditableCalculation(calculationId: string, context: Awaited<ReturnType<typeof requirePlateActionContext>>, allowLinked = false) {
   const calculation = await prisma.plateObracun.findFirst({
     where: {
       id: calculationId,
@@ -1659,7 +1668,7 @@ async function getEditableCalculation(calculationId: string, context: Awaited<Re
     }
   });
 
-  if (!calculation || [payrollStatuses.posted, payrollStatuses.locked].includes(calculation.status as never)) {
+  if (!calculation || calculation.locked_at || (!allowLinked && calculation.nalog_id) || [payrollStatuses.posted, payrollStatuses.locked].includes(calculation.status as never)) {
     return null;
   }
 
@@ -1784,8 +1793,8 @@ async function createCalculationWorkerWithDefaultLine({
   };
 }
 
-async function preparePayrollLines(calculationId: string, context: Awaited<ReturnType<typeof requirePlateActionContext>>) {
-  const calculation = await getEditableCalculation(calculationId, context);
+async function preparePayrollLines(calculationId: string, context: Awaited<ReturnType<typeof requirePlateActionContext>>, allowLinked = false) {
+  const calculation = await getEditableCalculation(calculationId, context, allowLinked);
 
   if (!calculation) {
     return null;
@@ -1799,7 +1808,7 @@ async function preparePayrollLines(calculationId: string, context: Awaited<Retur
     }
   });
 
-  if (existingLines > 0) {
+  if (existingLines > 0 || calculation.nalog_id) {
     return {
       calculation,
       lineCount: existingLines
@@ -1825,7 +1834,7 @@ async function preparePayrollLines(calculationId: string, context: Awaited<Retur
     };
   }
 
-  const lineCount = await prisma.$transaction(async (tx) => {
+  const prepared = await prisma.$transaction(async (tx) => {
     let count = 0;
 
     for (const employee of employees) {
@@ -1842,23 +1851,15 @@ async function preparePayrollLines(calculationId: string, context: Awaited<Retur
       }
     }
 
-    await tx.plateObracun.update({
-      where: {
-        id: calculation.id
-      },
-      data: {
-        status: payrollStatuses.draft,
-        updated_by: context.user.id
-      }
+    const updated = await tx.plateObracun.update({
+      where: {id: calculation.id},
+      data: {status: payrollStatuses.draft, updated_by: context.user.id}
     });
 
-    return count;
+    return {calculation: updated, lineCount: count};
   });
 
-  return {
-    calculation,
-    lineCount
-  };
+  return prepared;
 }
 
 export async function preparePayrollCalculation(formData: FormData) {
@@ -2420,7 +2421,7 @@ export async function calculatePayrollCalculation(formData: FormData) {
     redirect("/agencija/plate/obracun?poruka=obracun_obavezan");
   }
 
-  const prepared = await preparePayrollLines(calculationId, context);
+  const prepared = await preparePayrollLines(calculationId, context, true);
   const calculation = prepared?.calculation;
 
   if (!calculation) {
@@ -2431,6 +2432,7 @@ export async function calculatePayrollCalculation(formData: FormData) {
     redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=radnici_prazno`);
   }
 
+  if (calculation.nalog_id) await requireAccountingWrite("NALOZI");
   const lines = await prisma.plateObracunStavka.findMany({
     where: {
       obracun_id: calculation.id,
@@ -2446,6 +2448,7 @@ export async function calculatePayrollCalculation(formData: FormData) {
       id: {
         in: lines.map((line) => line.radnik_id)
       },
+      is_deleted: false,
       agencija_id: context.agencijaId,
       firma_id: context.firma.id
     }
@@ -2484,13 +2487,16 @@ export async function calculatePayrollCalculation(formData: FormData) {
 
   let minimumBlocked = false;
   await prisma.$transaction(async (tx) => {
-    const years = await tx.$queryRaw<Array<{ zakljucena: boolean }>>(
-      Prisma.sql`SELECT zakljucena FROM poslovne_godine WHERE id = ${context.godina.id}::uuid FOR UPDATE`
-    );
-    if (!years.length || years[0].zakljucena) throw new Error("godina_zakljucena");
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM plate_obracuni WHERE id = ${calculation.id}::uuid FOR UPDATE`);
-    const current = await tx.plateObracun.findUniqueOrThrow({where: {id: calculation.id}});
-    if (current.is_deleted || ["POSTED", "LOCKED"].includes(current.status)) throw new Error("obracun_zakljucan");
+    if (calculation.nalog_id) {
+      await assertPayrollJournalAccess(tx, {userId: context.user.id, agencyId: context.agencijaId}, context.firma.id);
+    }
+    const scope = {agencija_id: context.agencijaId, firma_id: context.firma.id, poslovna_godina_id: context.godina.id};
+    const {journal} = await lockPayrollDraft(tx, scope, calculation.id, calculation.nalog_id,
+      calculation.nalog_id ? text(formData.get("verzija_obracuna")) : calculation.updated_at.toISOString());
+    if (journal && (calculation.nalog_id !== text(formData.get("nalog_id")) ||
+        calculation.updated_at.toISOString() !== text(formData.get("verzija_obracuna")))) {
+      throw new PayrollJournalError("obracun_zastarjelo");
+    }
     const monthlyHistory = await postedMonthlyPayrollLines(tx, calculation);
     const municipality = await payrollMunicipality(tx, calculation);
     const supplements = new Map<string, number>();
@@ -2503,14 +2509,14 @@ export async function calculatePayrollCalculation(formData: FormData) {
           context.agencijaId,
           context.firma.id,
           existingLine.sifra_primanja_id,
-          calculation.kategorija
+          calculation.kategorija, tx
         );
-        const calculationType = await effectiveCalculationType(existingLine.vrsta_obracuna_id);
+        const calculationType = await effectiveCalculationType(existingLine.vrsta_obracuna_id, tx);
         const employee = employeesById.get(existingLine.radnik_id);
         const calculationWorker = calculationWorkersByEmployeeId.get(existingLine.radnik_id);
 
-        if (!incomeType || !calculationType || !employee) {
-          continue;
+        if (!incomeType || !calculationType || !employee || (journal && incomeType.id !== existingLine.sifra_primanja_id)) {
+          throw new PayrollJournalError("stavka_nevalidna");
         }
 
         const seniorityYears = effectiveSeniorityYears({
@@ -2541,6 +2547,11 @@ export async function calculatePayrollCalculation(formData: FormData) {
 
         appendPayrollTax(histories.get(existingLine.radnik_id)!, line);
         line.details.monthlyHistoryKey = payrollHistoryKey(monthlyHistory, existingLine.radnik_id);
+        if (journal) {
+          // Preserve the last posted basis if the user refreshes more than once.
+          const previous = journal.source_sync_status === "PAYROLL_REVIEW" ? savedPayrollAmounts(existingLine) : null;
+          line.details.beforeRefresh = previous ?? payrollAmounts(existingLine);
+        }
         lineCount += 1;
 
         await tx.plateObracunStavka.update({
@@ -2580,6 +2591,10 @@ export async function calculatePayrollCalculation(formData: FormData) {
       } });
     }
 
+    if (journal) {
+      // The old draft lines remain intact until a separate, reviewed posting replaces them.
+      await tx.nalog.update({where: {id: journal.id}, data: {source_sync_status: "PAYROLL_REVIEW", updated_by: context.user.id}});
+    }
     await tx.plateObracun.update({
       where: {
         id: calculation.id
@@ -2600,13 +2615,14 @@ export async function calculatePayrollCalculation(formData: FormData) {
       akcija: "calculate_payroll",
       tipEntiteta: "PlateObracun",
       entitetId: calculation.id,
+      staraVrijednost: journal ? {journalId: journal.id, lines: lines.map(l => ({id: l.id, ...payrollAmounts(l)}))} : undefined,
       novaVrijednost: {
-        lines: lineCount, minimumControls, doplateNeto: Object.fromEntries(supplements)
+        journalId: journal?.id ?? null, lines: lineCount, minimumControls, doplateNeto: Object.fromEntries(supplements)
       }
     });
     return lineCount;
   }, { timeout: 60000 }).catch((error: unknown) => {
-    if (error instanceof Error && ["godina_zakljucena", "obracun_zakljucan"].includes(error.message)) {
+    if (error instanceof PayrollJournalError) {
       redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=${error.message}`);
     }
     if (error instanceof Error && error.message === "prirez_nedostaje") {
@@ -2621,8 +2637,9 @@ export async function calculatePayrollCalculation(formData: FormData) {
     throw error;
   });
 
+  if (calculation.nalog_id) revalidatePath(`/agencija/nalozi/${calculation.nalog_id}`);
   revalidatePath("/agencija/plate/obracun");
-  redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=${minimumBlocked ? "minimalac_provjera" : "obracun_obradjen"}`);
+  redirect(`/agencija/plate/obracun?obracun=${calculation.id}&poruka=${minimumBlocked ? "minimalac_provjera" : calculation.nalog_id ? "obracun_pregled" : "obracun_obradjen"}`);
 }
 
 export async function savePayrollMinimumInput(formData: FormData) {

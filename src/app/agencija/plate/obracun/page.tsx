@@ -1,3 +1,4 @@
+import { reviewAmounts, reviewKeys, savedPayrollAmounts } from "@/lib/payroll-review";
 import { provisionalPayroll } from "@/lib/payroll-legislation";
 import { payrollMinimumControls } from "@/lib/payroll-minimum-control";
 import { PayrollMinimumPanel } from "./PayrollMinimumPanel";
@@ -58,7 +59,13 @@ const messages: Record<string, string> = {
   obracun_obavezan: "Izaberite obračun.",
   obracun_zakljucan: "Zaključan ili proknjižen obračun nije moguće mijenjati.",
   obracun_obrisan: "Obračun je obrisan.",
-  obracun_porez_promijenjen: "Potrebno je osvježiti mjesečni obračun poreza. Kliknite Obračunaj, pa ponovite knjiženje.",
+  obracun_stara_verzija: "Obračun je napravljen ranijom verzijom programa. Ponovite obradu i provjerite iznose prije knjiženja.",
+  obracun_porez_promijenjen: "Promijenili su se ranije knjiženi iznosi za isti mjesec. Ponovite obradu i provjerite iznose prije knjiženja.",
+  obracun_pregled: "Pregledajte nove iznose i stavke radnika. Dugme „Proknjiži“ zamijeniće stavke postojećeg nacrta naloga.",
+  obracun_zastarjelo: "Obračun je u međuvremenu izmijenjen. Provjerite trenutno stanje i ponovite radnju.",
+  obracun_potvrda: "Potvrdite brisanje obračuna i povezanog nacrta naloga.",
+  obracun_veze: "Provjerite vezu sa nalogom i drugim dokumentima. Izmjene nijesu sačuvane.",
+  plate_zavisni_obracun: "Drugi knjiženi obračun tog mjeseca koristi ovaj obračun. Prvo provjerite zavisni obračun.",
   stope_neispravne: "Provjerite važeće stope doprinosa i poreske razrede za mjesec zarade.",
   prirez_nedostaje: "Provjerite opštinu firme ili grad poslovne jedinice i važeću stopu prireza, pa ponovite obračun.",
   euro_nepotvrdjen: "Knjiženje čeka potvrdu propisa o doprinosima za Euro model. Dostupan je probni obračun.",
@@ -292,6 +299,8 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
   }
 
   const canPostPayroll = !context.godina.zakljucena && await hasPermission(context.user, { firmaId: context.firma.id, modul: "plate", akcija: "post" });
+  const canUpdatePayroll = !context.godina.zakljucena && await hasPermission(context.user, {firmaId: context.firma.id, modul: "plate", akcija: "update"});
+  const canDeletePayroll = !context.godina.zakljucena && await hasPermission(context.user, {firmaId: context.firma.id, modul: "plate", akcija: "delete"});
   const activeFirmaId = context.firma.id;
   const activeAgencijaId = context.user.agencija_id;
 
@@ -315,7 +324,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
         }
       ],
       include: {
-        nalog: { select: { status: true, is_deleted: true } },
+        nalog: { select: { status: true, is_deleted: true, sifra: true, source_sync_status: true, source_type: true, source_module: true, izvorni_dokument_id: true } },
         _count: {
           select: {
             stavke: true,
@@ -539,8 +548,24 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
   const minimumControls = selected ? await payrollMinimumControls(selected) : [];
   const blockingControlCount = controlIssues.filter((issue) => issue.level === "error").length;
   const warningControlCount = controlIssues.filter((issue) => issue.level === "warning").length;
+  const reopened = selected && !selected.locked_at && selected.nalog && !selected.nalog.is_deleted &&
+    selected.nalog.status === "DRAFT" && selected.nalog.source_type === "PAYROLL" && selected.nalog.source_module === "PLATE" &&
+    selected.nalog.izvorni_dokument_id === selected.id && ["DRAFT","CALCULATED","REVIEWED"].includes(selected.status);
+  const canRecalculate = reopened && canPostPayroll && canUpdatePayroll && lines.length > 0;
+  const canRemoveBoth = reopened && canPostPayroll && canDeletePayroll &&
+    await hasPermission(context.user, {firmaId: context.firma.id, modul: "nalozi", akcija: "delete"});
+  const needsRefresh = selected && ["CALCULATED","REVIEWED"].includes(selected.status) &&
+    lines.some(line => (line.detalji as {payrollVersion?: number} | null)?.payrollVersion !== 2);
+  const reviewing = reopened && selected.nalog?.source_sync_status === "PAYROLL_REVIEW";
+  const changes = reviewing ? lines.flatMap(line => {
+    const before = savedPayrollAmounts(line);
+    if (!before) return [];
+    return reviewKeys.filter(key => before[key] !== line[key]).map(key => ({
+      line, key, previous: before[key], current: line[key]
+    }));
+  }) : [];
   const editable = selected
-    ? !selected.nalog_id &&
+    ? canUpdatePayroll && !selected.locked_at && !selected.nalog_id &&
       ![payrollStatuses.posted, payrollStatuses.locked].includes(selected.status as never)
     : false;
   const totals = lines.reduce(
@@ -644,12 +669,13 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
               ) : (
                 calculations.map((calculation) => {
                   const canEditCalculation =
-                    !calculation.nalog_id &&
+                    canDeletePayroll && !calculation.locked_at && !calculation.nalog_id &&
                     ![payrollStatuses.posted, payrollStatuses.locked].includes(
                       calculation.status as never
                     );
                   const canPostCalculation =
-                    canPostPayroll && (!calculation.nalog || calculation.nalog.is_deleted || calculation.nalog.status === "DRAFT") &&
+                    canPostPayroll && !calculation.locked_at && calculation.nalog?.source_sync_status !== "PAYROLL_REVIEW" &&
+                    !(selected?.id === calculation.id && needsRefresh) && (!calculation.nalog || calculation.nalog.is_deleted || calculation.nalog.status === "DRAFT") &&
                     [payrollStatuses.calculated, payrollStatuses.reviewed].includes(
                       calculation.status as never
                     );
@@ -688,6 +714,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                           ) : null}
                           {canEditCalculation ? (
                             <form action={deletePayrollCalculation}>
+                              <input name="verzija_obracuna" type="hidden" value={calculation.updated_at.toISOString()} />
                               <input name="obracun_id" type="hidden" value={calculation.id} />
                               <button className="table-button table-button-danger" type="submit">
                                 Izbriši
@@ -722,11 +749,12 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                   Otvori nalog
                 </a>
               ) : null}
-              {canPostPayroll && !provisionalPayroll(selected.godina, lines) && (!selected.nalog || selected.nalog.is_deleted || selected.nalog.status === "DRAFT") &&
+              {canPostPayroll && !needsRefresh && !selected.locked_at && !provisionalPayroll(selected.godina, lines) && (!selected.nalog || selected.nalog.is_deleted || selected.nalog.status === "DRAFT") &&
               [payrollStatuses.calculated, payrollStatuses.reviewed].includes(
                 selected.status as never
               ) ? (
                 <form action={postPayrollCalculation}>
+                  <input name="verzija_obracuna" type="hidden" value={selected.updated_at.toISOString()} />
                   <input name="obracun_id" type="hidden" value={selected.id} />
                   <button className="primary-button" type="submit">
                     Proknjiži
@@ -741,11 +769,15 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                   </button>
                 </form>
               ) : null}
-              {editable ? (
+              {editable || canRecalculate ? (
                 <form action={calculatePayrollCalculation}>
+                  {reopened && <>
+                    <input name="verzija_obracuna" type="hidden" value={selected.updated_at.toISOString()} />
+                    <input name="nalog_id" type="hidden" value={selected.nalog_id!} />
+                  </>}
                   <input name="obracun_id" type="hidden" value={selected.id} />
                   <button className="primary-button" type="submit" disabled={blockingControlCount > 0}>
-                    Obradi
+                    {reopened ? "Obradi ponovo" : "Obradi"}
                   </button>
                   {minimumControls.some(c => c.result.status === "BELOW") &&
                     <button className="secondary-button" type="submit" name="doplata" value="da" disabled={blockingControlCount > 0}>
@@ -756,6 +788,13 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
             </div>
           </div>
 
+          {reopened && <p className="compact-note">
+            Nalog {selected.nalog?.sifra} je u nacrtu. {needsRefresh && "Obračun je sačuvan u staroj verziji programa. "}
+            {selected.nalog?.source_sync_status === "PAYROLL_REVIEW"
+              ? "Pregledajte iznose ispod. Knjiženjem se obnavljaju stavke istog naloga."
+              : canRecalculate ? "„Obradi ponovo“ koristi postojeće stavke radnika. Nakon provjere iznosa izaberite „Proknjiži“."
+              : "Za ponovnu obradu potrebna su prava izmjene i knjiženja plata u otvorenoj godini."}
+          </p>}
           <div className="stats-grid">
             <div className="stat-card">
               <span>Neto</span>
@@ -787,8 +826,33 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
             </div>
           </div>
 
+          {reviewing && (changes.length ? <section className="embedded-panel">
+            <h4>Promjene u odnosu na prethodno knjiženje</h4>
+            <div className="table-wrap"><table className="admin-table">
+              <thead><tr><th>Radnik</th><th>Stavka</th><th>Iznos</th><th>Ranije</th><th>Sada</th></tr></thead>
+              <tbody>{changes.map(({line, key, previous, current}) => {
+                const worker = employeesById.get(line.radnik_id);
+                return <tr key={line.id + key}>
+                  <td>{worker ? employeeName(worker) : "Radnik"}</td><td>{line.redni_broj}</td>
+                  <td>{reviewAmounts[key]}</td><td>{money(previous)}</td><td>{money(current)}</td>
+                </tr>;
+              })}</tbody>
+            </table></div>
+          </section> : lines.every(savedPayrollAmounts) && <p className="compact-note">
+            Neto, bruto, porez, prirez, doprinosi i ukupan trošak ostali su isti po stavkama.
+          </p>)}
+          {canRemoveBoth && <details className="embedded-panel">
+            <summary>Izbriši obračun i nacrt naloga</summary>
+            <form action={deletePayrollCalculation}>
+              <input name="obracun_id" type="hidden" value={selected.id} />
+              <input name="verzija_obracuna" type="hidden" value={selected.updated_at.toISOString()} />
+              <input name="nalog_id" type="hidden" value={selected.nalog_id!} />
+              <label><input type="checkbox" name="potvrda" value="da" required /> Potvrđujem brisanje obračuna {selected.broj}/{selected.godina} i nacrta {selected.nalog?.sifra}.</label>
+              <button className="table-button table-button-danger" type="submit">Potvrdi brisanje</button>
+            </form>
+          </details>}
           {provisionalPayroll(selected.godina, lines) && <p className="compact-note">{messages.euro_nepotvrdjen}</p>}
-          <PayrollMinimumPanel controls={minimumControls} calculationId={selected.id} editable={editable && !context.godina.zakljucena && await hasPermission(context.user, { firmaId: context.firma.id, modul: "plate", akcija: "update" })}/>
+          <PayrollMinimumPanel controls={minimumControls} calculationId={selected.id} editable={editable}/>
 
           <section className="embedded-panel payroll-controls-panel">
             <div className="panel-header compact-panel-header">
@@ -984,7 +1048,11 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                         </div>
                         <strong>{money(line.neto_cent || line.input_neto_cent)}</strong>
                       </div>
-                      <form className="admin-form payroll-line-form" action={updatePayrollCalculationLine}>
+                      {!editable && <p className="compact-note">
+                        {displayDate(line.datum_od)} – {displayDate(line.datum_do)} · Sati {line.ukupno_sati} / {line.fond_sati} ·
+                        Uneseni neto {money(line.input_neto_cent)} · Uneseni bruto {money(line.input_bruto_cent)}
+                      </p>}
+                      {editable && <form className="admin-form payroll-line-form" action={updatePayrollCalculationLine}>
                         <input name="obracun_id" type="hidden" value={selected.id} />
                         <input name="stavka_id" type="hidden" value={line.id} />
                         <label>
@@ -1050,7 +1118,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                           <span>Minuli rad</span>
                         </label>
                         <button type="submit" aria-keyshortcuts="F8">Sačuvaj izmjenu <kbd>F8</kbd></button>
-                      </form>
+                      </form>}
 
                       <div className="table-wrap payroll-result-table">
                         <table>

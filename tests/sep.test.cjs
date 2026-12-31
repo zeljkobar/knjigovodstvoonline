@@ -28,7 +28,7 @@ test('period validation prevents invalid/reversed/excessive ranges', () => {
   assert.equal(sepPeriod('2026-10-01', '2026-10-14').filters[0].value, '01.10.2026-14.10.2026');
   for (const [a,b] of [['2026-02-30','2026-03-01'],['2026-10-14','2026-10-01'],['2024-01-01','2026-10-14']]) assert.throws(() => sepPeriod(a,b));
 });
-function fake({ denied=false, duplicate=false, outside=false } = {}) {
+function fake({ denied=false, duplicate=false, emptySecond=false, outside=false } = {}) {
   const calls = [];
   const row = id => ({ tableRowCells: [
     { columnName:'IVS_FIC', value:`invoice-${id}`, valueDisplay:`invoice-${id}` },
@@ -42,7 +42,7 @@ function fake({ denied=false, duplicate=false, outside=false } = {}) {
     if (path === '/kickstart/login') return {};
     if (path.endsWith('getI18n')) return { locales:{ ME:{ 'INVOICES_FIS.IVS_FIC':'JIKR','INVOICES_FIS.IVS_FISCAL_DATE':'Datum fiskalizovanja','INVOICES_FIS.IVS_TOTAL_PRICE':'Ukupna cijena (€)' } } };
     if (path.endsWith('/tables')) return [{ rowCount:12, tableColumns:[{columnName:'IVS_FIC'},{columnName:'IVS_FISCAL_DATE'},{columnName:'IVS_TOTAL_PRICE'}],
-      tableRows: data.page === 1 ? Array.from({length:10},(_,i)=>row(i)) : [row(duplicate?0:10),row(11)], exportExcelFromBackend:false }];
+      tableRows: data.page === 1 ? Array.from({length:10},(_,i)=>row(i)) : emptySecond ? [] : [row(duplicate?0:10),row(11)], exportExcelFromBackend:false }];
     throw new Error('Unexpected request');
   };
   return { calls, transport };
@@ -56,13 +56,125 @@ test('full period export contains all pages and preserves numeric amounts', asyn
   for (const call of calls.filter(c=>c.path.endsWith('/tables'))) assert.equal(call.data.filterColumnDataList[0].value,'01.10.2026-14.10.2026');
   assert(calls.every(c=>!c.path.includes('register')&&!c.path.includes('Fiscal')));
 });
+function directRows(count=27) {
+  return Array.from({length:count},(_,i)=>({
+    JIKR:'12345678-1234-4123-8123-'+String(i+1).padStart(12,'0'),
+    'IKOF računa':(i+1).toString(16).padStart(32,'A'),
+    'Datum fiskalizovanja':46366.5,Status:'CORRECT',
+    'Redni broj':i+1,'Kod poslovne jedinice':'bu','ENU kod':'cr','Ukupna cijena (€)':121
+  }));
+}
+function directExcel(rows,header=Object.keys(directRows(1)[0])){
+  const book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(rows,{header}),'data');
+  return XLSX.write(book,{type:'buffer',bookType:'xlsx'});
+}
+function backend(rows,bytes){
+  const calls=[];
+  const columns=Object.keys(directRows(1)[0]).map((label,i)=>({label,columnName:['IVS_FIC','IVS_IIC','IVS_FISCAL_DATE'][i]??label}));
+  const transport=async(path,data,options)=>{
+    if(path.endsWith('/tables')){
+      calls.push(data);
+      if(data.page!==1) throw Error('unexpected page 2');
+      return [{rowCount:rows.length,exportExcelFromBackend:true,tableColumns:columns,
+        tableRows:rows.slice(0,10).map(row=>({tableRowCells:columns.map(({label,columnName})=>({
+          columnName,value:row[label],valueDisplay:label==='Datum fiskalizovanja'?'30.12.2026 12:00:00':row[label]
+        }))}))}];
+    }
+    if(path.endsWith('getI18n'))return {locales:{ME:Object.fromEntries(columns.map(c=>['INVOICES_FIS.'+c.columnName,c.label]))}};
+    if(path.endsWith('/getExcel')){
+      assert.equal(options.binary,true);calls.push(data);return bytes;
+    }
+    if(path.startsWith('/eficg/api/check') || path==='/kickstart/login')return true;
+    throw Error('unexpected SEP call');
+  };
+  return {calls,download:()=>exportSepExcel(transport,'12345678','0000000000000','2026-12-01','2026-12-30')};
+}
+test('backend export reads just page 1 and validates the complete workbook independently of row order',async()=>{
+  for(const size of [0,1,10,11,27]){
+    const rows=directRows(size),bytes=directExcel([...rows].reverse());
+    const {calls,download}=backend(rows,bytes);
+    const result=await download();
+    assert.equal(result.excel,bytes);assert.equal(result.count,size);
+    assert.deepEqual(calls.map(c=>[c.page,c.perPage]),[[1,10],[null,null]]);
+    assert.deepEqual(calls[0].filterColumnDataList,calls[1].filterColumnDataList);
+    assert.equal(calls[1].filterColumnDataList[0].value,'01.12.2026-30.12.2026');
+    assert.equal(calls[1].visibleColumnNameTranslations[0].value,'JIKR');
+    const parsed=load('src/lib/sep-automation-policy.ts').parseSepAutomationExcel(bytes,'12345678','2026-12-01','2026-12-30');
+    assert.equal(parsed.invoices.length,size);assert.deepEqual(parsed.errors,[]);
+  }
+});
+test('backend verifies required headers even when there are no invoices',async()=>{
+  const header=Object.keys(directRows(1)[0]);
+  for(const key of ['JIKR','IKOF računa','Datum fiskalizovanja','Status']){
+    for(const columns of [header.filter(c=>c!==key),[...header,key]])
+      await assert.rejects(backend([],directExcel([],columns)).download(),/MISSING_EXPORT_COLUMNS/);
+  }
+});
+test('backend checks local date boundaries even for rows the importer would skip',async()=>{
+  const rows=directRows();
+  rows[25]['Datum fiskalizovanja']='2026-11-30T23:00:00Z';
+  rows[26]['Datum fiskalizovanja']='2026-12-30T22:59:59Z';
+  rows[26].Status='OTHER';
+  assert.equal((await backend(rows,directExcel(rows)).download()).count,27);
+  rows[26]['Datum fiskalizovanja']='2026-12-30T23:00:00Z';
+  await assert.rejects(backend(rows,directExcel(rows)).download(),/SEP_FILTER_NOT_APPLIED/);
+});
+test('bad backend exports stop before import even if the first page is valid',async()=>{
+  const rows=directRows(),last={...rows[26]};
+  for(const [edit,code] of [
+    [r=>r.pop(),/EXCEL_ROW_COUNT_MISMATCH/],
+    [r=>r.push(last),/EXCEL_ROW_COUNT_MISMATCH/],
+    [r=>r[26].JIKR=r[0].JIKR,/DUPLICATE_EXCEL_ID/],
+    [r=>r[26]['IKOF računa']=r[0]['IKOF računa'].toLowerCase(),/DUPLICATE_EXCEL_ID/],
+    [r=>r[26].JIKR='',/INVALID_EXCEL_ID/],
+    [r=>r[26]['IKOF računa']='broken',/INVALID_EXCEL_ID/],
+    [r=>r[26]['Datum fiskalizovanja']='31.12.2026 01:00:00',/SEP_FILTER_NOT_APPLIED/],
+    [r=>r[26]['Datum fiskalizovanja']='bad date',/UNVERIFIED_FISCAL_DATE/],
+    [r=>r[26]['Datum fiskalizovanja']='2026-11-31T12:00:00Z',/UNVERIFIED_FISCAL_DATE/],
+    [r=>r[26]['Datum fiskalizovanja']='30.12.2026 10:15:invalid',/UNVERIFIED_FISCAL_DATE/],
+    [r=>r[0].JIKR=crypto.randomUUID(),/TABLE_CHANGED_RETRY/],
+    [r=>r[0]['IKOF računa']='B'.repeat(32),/TABLE_CHANGED_RETRY/],
+    [r=>r[26].Status='',/INVALID_EXCEL_RESPONSE/]
+  ]){
+    const copy=structuredClone(rows);edit(copy);
+    const bytes=directExcel(copy);
+    await assert.rejects(backend(rows,bytes).download(),code);
+    assert(bytes.every(b=>b===0));
+  }
+  for(const invalid of [Buffer.from('html'),Buffer.from('PKbad')])
+    await assert.rejects(backend(rows,invalid).download(),/INVALID_EXCEL_RESPONSE/);
+});
 test('denied SEP authorization never logs into company or reads invoices', async () => {
   const { calls, transport } = fake({denied:true});
   await assert.rejects(exportSepExcel(transport,'00000000','0000000000000','2026-10-01','2026-10-14'), /NOT_AUTHORIZED/);
   assert(!calls.some(c=>c.path.endsWith('/tables')||c.path==='/kickstart/login'));
 });
-test('repeated pages and ignored date filters fail instead of returning an incomplete Excel', async () => {
-  await assert.rejects(exportSepExcel(fake({duplicate:true}).transport,'00000000','0000000000000','2026-10-01','2026-10-14'), /PAGINATION_INCONSISTENT/);
+test('an inconsistent second page schedules a fresh download with the same period and 10 rows per page', async () => {
+  const {nextSepAttempt,sepAutomationPeriods}=load('src/lib/sep-automation-policy.ts');
+  const day='2026-10-15', [{from,to}]=sepAutomationPeriods(day);
+  for (const fault of [{duplicate:true},{emptySecond:true}]) {
+    const first=fake(fault), retry=fake();
+    const sessions=[first,retry];
+    const {downloadSepExcel}=sourceLoader({'@/lib/sep-transport':{
+      SepError,withSepTransport:async(e,p,k,run)=>run(sessions.shift().transport)
+    }})('src/lib/sep-client.ts');
+    const download=()=>downloadSepExcel({pfx:'AA==',password:'test',jmbg:'0000000000000'},'00000000',from,to);
+    await assert.rejects(download(),error=>{
+      assert.equal(error.step,'čitanje računa, strana 2');
+      assert.equal(error.code,'PAGINATION_INCONSISTENT');
+      assert.deepEqual(nextSepAttempt(day,new Date('2026-10-15T02:00:51Z'),error.code),new Date('2026-10-15T02:15:00Z'));
+      return true;
+    });
+    assert.equal((await download()).count,12);
+    for (const session of [first,retry]) {
+      const pages=session.calls.filter(c=>c.path.endsWith('/tables')).map(c=>c.data);
+      assert.deepEqual(pages.map(p=>p.page),[1,2]);
+      assert(pages.every(p=>p.perPage===10 && p.filterColumnDataList[0].value==='01.10.2026-14.10.2026'));
+    }
+  }
+});
+test('ignored date filters fail instead of returning an incorrect Excel', async () => {
   await assert.rejects(exportSepExcel(fake({outside:true}).transport,'00000000','0000000000000','2026-10-01','2026-10-14'), /SEP_FILTER_NOT_APPLIED/);
 });
 test('only agency administrators can obtain SEP context, with current company scoped on backend', async () => {
@@ -85,14 +197,14 @@ test('only agency administrators can obtain SEP context, with current company sc
 test('download route rejects CSRF/stale context and only audits sanitized metadata on success', async () => {
   const { NextRequest } = require('next/server');
   const context = { user:{id:'admin-1'}, agencyId:'agency-1', scope:'agency-1:admin-1', firm:{id:'firm-1',naziv:'Test',pib:'00000000'} };
-  let exports=0, audit=null, changed=false;
+  let exports=0, audit=null, changed=false, incomplete=false;
   const route=sourceLoader({
     'server-only':{}, '@/lib/app-url':{getPublicAppUrl:()=> 'http://localhost:3000'},
     '@/lib/sep-context':{getSepCompany:async expected=>{if(expected&&changed)throw new Error('CHANGED');return context;}},
     '@/lib/prisma':{prisma:{agencijaSepSertifikat:{findFirst:async()=>({id:'cert-1',updated_at:new Date(),sifrovani_podaci:'encrypted'}),count:async()=>1}}},
     '@/lib/sep-secrets':{decryptSepCredentials:()=>({pfx:'hidden',password:'hidden',jmbg:'0000000000000'})},
     '@/lib/audit':{auditLog:async input=>{audit=input;}},
-    '@/lib/sep-client':{...load('src/lib/sep-client.ts'),downloadSepExcel:async()=>{exports++;return {excel:Buffer.from('test-excel'),count:12};}},
+    '@/lib/sep-client':{...load('src/lib/sep-client.ts'),downloadSepExcel:async()=>{exports++;if(incomplete)throw new SepError('EXCEL_ROW_COUNT_MISMATCH');return {excel:Buffer.from('test-excel'),count:12};}},
   })('src/app/agencija/sep/preuzmi/route.ts');
   function request(origin='http://localhost:3000',firm='firm-1') {
     return new NextRequest('http://localhost:3000/agencija/sep/preuzmi',{method:'POST',headers:{origin,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({firma_id:firm,od:'2026-10-01',do:'2026-10-14'})});
@@ -107,6 +219,11 @@ test('download route rejects CSRF/stale context and only audits sanitized metada
   assert(!JSON.stringify(audit).includes('hidden'));
   audit=null;changed=true;
   assert.equal((await route.POST(request())).status,500);
+  assert.equal(audit,null);
+  changed=false;incomplete=true;
+  const rejected=await route.POST(request());
+  assert.equal(rejected.status,502);
+  assert.match((await rejected.json()).error,/Broj računa u Excelu/);
   assert.equal(audit,null);
 });
 

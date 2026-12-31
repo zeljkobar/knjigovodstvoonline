@@ -31,8 +31,9 @@ const date=s=>new Date(s+'T00:00:00Z');
   let count=2,maprCalls=0,sepCalls=0,postingFailure=true,replaceCertificate=false,auditFailure=false,inFlight=0,maxInFlight=0;
   const allowedPibs=new Set([firm.pib]);
   const buffers=[],order=[];
+  const jikr=i=>'11111111-2222-4333-8444-'+String(i+1).padStart(12,'0');
   const excel=(to)=>{
-    const book=XLSX.utils.book_new();const rows=Array.from({length:count},(_,i)=>({Status:'CORRECT','IKOF računa':String(i+1).padStart(32,'A'),'Datum fiskalizovanja':`${to} 12:00:00`,'Redni broj':i+1,'Kod poslovne jedinice':'bu','ENU kod':'cr','Ukupna cijena (€)':121,'Ime kupca':'Buyer fixture','PIB kupca':'87654321'}));
+    const book=XLSX.utils.book_new();const rows=Array.from({length:count},(_,i)=>({JIKR:jikr(i),Status:'CORRECT','IKOF računa':String(i+1).padStart(32,'A'),'Datum fiskalizovanja':`${to} 12:00:00`,'Redni broj':i+1,'Kod poslovne jedinice':'bu','ENU kod':'cr','Ukupna cijena (€)':121,'Ime kupca':'Buyer fixture','PIB kupca':'87654321'}));
     // A stable date for all repeated June month-to-date snapshots.
     rows.forEach(r=>r['Datum fiskalizovanja']=`${to.slice(0,7)}-12 12:00:00`);
     XLSX.utils.book_append_sheet(book,XLSX.utils.json_to_sheet(rows),'SEP');return XLSX.write(book,{type:'buffer',bookType:'xlsx'});
@@ -53,7 +54,7 @@ const date=s=>new Date(s+'T00:00:00Z');
   mocks['@/lib/audit']={auditLogInTransaction:async(t,input)=>{if(auditFailure&&input.akcija==='sep_auto_import')throw Error('SIMULATED_AUDIT_FAILURE');return realAudit(t,input);}};
   global.fetch=async(url,options)=>{
     assert.equal(url,'https://mapr.tax.gov.me/ic/api/verifyInvoice');maprCalls++;
-    const q=new URLSearchParams(options.body),iic=q.get('iic');const ordinal=Number(iic.slice(-1));
+    const q=new URLSearchParams(options.body),iic=q.get('iic');const ordinal=Number(iic.replace(/^A+/,''));
     assert.equal(q.get('dateTimeCreated'),'2026-06-12T10:00:00Z','SEP UTC timestamps must reach MAPR without fractional seconds');
     return {ok:true,json:async()=>({iic,fic:'FIC',seller:{name:'Seller',idNum:q.get('tin')},buyer:{name:'Buyer fixture',idNum:'87654321'},dateTimeCreated:'2026-06-12T12:00:00+02:00',invoiceNumber:`bu/${ordinal}/2026/cr`,sameTaxes:[{vatRate:21,priceBeforeVat:100,vatAmount:21}],totalPrice:121})};
   };
@@ -68,6 +69,48 @@ const date=s=>new Date(s+'T00:00:00Z');
   const journal=await tx.nalog.findFirstOrThrow({where:{firma_id:firm.id}});
   assert.equal(journal.status,'POSTED');assert.equal(journal.datum.toISOString().slice(0,10),'2026-06-30');
   const originalLines=await tx.stavkaNaloga.findMany({where:{nalog_id:journal.id},orderBy:{redni_broj:'asc'}});
+  // Exercise the actual downloader, parser, MAPR selection and journal together.
+  await tx.$executeRawUnsafe('SAVEPOINT direct_sep');
+  {
+    const directMocks={...mocks};
+    delete directMocks['@/lib/sep-client'];
+    let short=true,previews=0,exports=0;
+    const {SepError}=realLoad('src/lib/sep-transport.ts');
+    directMocks['@/lib/sep-transport']={SepError,withSepTransport:async(e,p,k,run)=>run(async(path,data)=>{
+      if(path.startsWith('/eficg/api/check')||path==='/kickstart/login')return true;
+      if(path.endsWith('/tables')){
+        assert.equal(data.page,1);assert.equal(data.perPage,10);previews++;
+        return [{rowCount:27,exportExcelFromBackend:true,tableColumns:[{columnName:'IVS_FIC'}],
+          tableRows:Array.from({length:10},(_,i)=>({tableRowCells:[
+            {columnName:'IVS_FIC',value:jikr(i)},{columnName:'IVS_FISCAL_DATE',valueDisplay:'12.06.2026 12:00:00'}
+          ]}))}];
+      }
+      if(path.endsWith('/getI18n'))return {locales:{ME:{'INVOICES_FIS.IVS_FIC':'JIKR'}}};
+      assert.equal(path,'/eficg/api/getExcel');assert.equal(data.filterColumnDataList[0].value,'01.06.2026-14.06.2026');
+      exports++;count=short?26:27;const bytes=excel('2026-06-14');buffers.push(bytes);return bytes;
+    })};
+    const direct=sourceLoader(directMocks)('src/lib/sep-automation.ts');
+    const processAt=time=>direct.processSepAutomationCompany(config,'2026-06-15',async()=>{},()=>new Date('2026-06-15T'+time+'Z'));
+    const incomplete=await processAt('02:00:00');
+    assert.match(incomplete.greske[0],/EXCEL_ROW_COUNT_MISMATCH/);
+    const scheduled=await tx.sepAutomatikaObrada.findFirstOrThrow({where:{firma_id:firm.id,dan:date('2026-06-15')}});
+    assert.equal(scheduled.status,'PENDING');assert.equal(scheduled.sljedeci_pokusaj.toISOString(),'2026-06-15T02:15:00.000Z');
+    assert.equal(maprCalls,2);assert.equal(await tx.kifEntry.count({where:{firma_id:firm.id}}),2);
+    short=false;
+    const recovered=await processAt('02:15:00');
+    assert.deepEqual(recovered.greske,[]);assert.equal(recovered.preuzeto,27);
+    assert.equal(recovered.duplikati,2);assert.equal(recovered.uvezeno,25);assert.equal(recovered.proknjizeno,25);
+    const replay=await processAt('03:00:00');
+    assert.equal(replay.duplikati,27);assert.equal(replay.uvezeno,0);assert.equal(replay.proknjizeno,0);
+    assert.equal(previews,3);assert.equal(exports,3);assert.equal(maprCalls,27);
+    assert.equal(await tx.kifEntry.count({where:{firma_id:firm.id,journal_id:journal.id,posting_status:'POSTED'}}),27);
+    assert.equal(await tx.nalog.count({where:{firma_id:firm.id}}),1);
+    const balance=await tx.stavkaNaloga.aggregate({where:{nalog_id:journal.id},_sum:{duguje:true,potrazuje:true}});
+    assert.equal(balance._sum.duguje.toString(),'3267');assert.equal(balance._sum.potrazuje.toString(),'3267');
+    console.log('PASS direct SEP: short workbook rejected, recovered 27 invoices, 25 new, same balanced journal, no replay duplicates');
+  }
+  await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT direct_sep');
+  maprCalls=2;
   count=3;r=await automation.processSepAutomationCompany(config,'2026-06-15');
   assert.equal(r.uvezeno,1);assert.equal(r.proknjizeno,1);assert.equal(r.duplikati,2);assert.equal(maprCalls,3);
   assert.equal(await tx.kifBook.count({where:{firma_id:firm.id}}),1);assert.equal(await tx.nalog.count({where:{firma_id:firm.id}}),1);

@@ -51,7 +51,10 @@ const poruke: Record<string, string> = {
   konto_nevalidno: "Konto ne postoji ili je deaktivirano za firmu.",
   partner_obavezan: "Za analitičko konto morate izabrati partnera.",
   plate_zavisni_obracun: "Drugi proknjiženi obračun istog mjeseca koristi ovaj obračun. Prvo vratite zavisni obračun u nacrt.",
-  obracun_porez_promijenjen: "Mjesečna poreska istorija se promijenila. Provjerite ostale obračune istog mjeseca prije ponovnog knjiženja.",
+  obracun_stara_verzija: "Obračun je sačuvan u staroj verziji programa. Otvorite obračun plata i izaberite „Obradi ponovo“.",
+  obracun_porez_promijenjen: "Promijenili su se ranije knjiženi iznosi za isti mjesec. Otvorite obračun plata i izaberite „Obradi ponovo“.",
+  obracun_pregled: "Obračun je ponovo obrađen. Otvorite obračun plata, provjerite iznose i tamo izaberite „Proknjiži“.",
+  prirez_nedostaje: "Provjerite opštinu i stopu prireza. Otvorite obračun plata i ponovite obradu.",
   obracun_vec_proknjizen: "Obračun je već proknjižen ili zaključan.",
   obracun_nije_obradjen: "Obračun mora biti obračunat prije knjiženja.",
   knjizenje_vrsta_naloga: "Provjerite vrstu naloga u šemi kontiranja plata; postojeći nalog mora zadržati svoju vrstu.",
@@ -138,6 +141,7 @@ export default async function NalogDetailPage({
       source_type: true,
       bankStatements: { where: { is_deleted: false }, select: { id: true, journal_mode: true, updated_at: true } },
       source_module: true,
+      source_sync_status: true,
       izvorni_dokument_id: true,
       poslovna_jedinica: {
         select: { sifra: true, naziv: true }
@@ -232,6 +236,9 @@ export default async function NalogDetailPage({
   const canEditBank = isBankJournal && canUpdate && await hasPermission(user, { firmaId: nalog.firma_id, modul: "izvodi", akcija: "update" });
   const canPostBank = manualBank && canPost && await hasPermission(user, { firmaId: nalog.firma_id, modul: "izvodi", akcija: "post" });
   const isPayrollJournal = nalog.source_module === "PLATE" || nalog.source_type === "PAYROLL";
+  const payrollReview = isPayrollJournal && nalog.status === "DRAFT" && nalog.source_sync_status === "PAYROLL_REVIEW";
+  const payrollHref = isPayrollJournal && nalog.izvorni_dokument_id
+    ? `/agencija/kontekst?${new URLSearchParams({ firma_id: nalog.firma_id, poslovna_godina_id: nalog.poslovna_godina_id, returnTo: `/agencija/plate/obracun?obracun=${nalog.izvorni_dokument_id}` })}` : null;
   const canReopenBank = !isBankJournal || await hasPermission(user, { firmaId: nalog.firma_id, modul: "izvodi", akcija: "post" }) && await hasPermission(user, { firmaId: nalog.firma_id, modul: "izvodi", akcija: "update" });
   const isTravelJournal = nalog.source_module === "PUTNI_NALOZI";
   const isProtectedSourceJournal = ["OSNOVNA_SREDSTVA", "SUPPLIER_RETURN"].includes(nalog.source_module ?? "") || isTravelJournal;
@@ -325,7 +332,10 @@ export default async function NalogDetailPage({
         </div>
       </header>
 
-      {message ? <p className="admin-message">{message}</p> : null}
+      {message || payrollReview ? <p className="admin-message">
+        {payrollReview ? "Nacrt prikazuje prethodne stavke. Pregledajte ponovo obrađene iznose i proknjižite ih iz obračuna plata." : message}
+        {payrollHref && <> <Link className="table-link" href={payrollHref}>Otvori obračun plata</Link></>}
+      </p> : null}
 
       <section className="metric-grid">
         <div className="metric">
@@ -466,10 +476,10 @@ export default async function NalogDetailPage({
           {canEditBank && nalog.status === "DRAFT" && !nalog.poslovna_godina.zakljucena ? <Link className="primary-button" href={`/agencija/kontekst?${new URLSearchParams({ firma_id: nalog.firma_id, poslovna_godina_id: nalog.poslovna_godina_id, returnTo: `/agencija/izvodi/${nalog.bankStatements?.[0]?.id ?? nalog.izvorni_dokument_id}/nalog` })}`}>Edituj nalog</Link> : null}
         </section>
       ) : null}
-      {isPayrollJournal && nalog.izvorni_dokument_id ? (
+      {payrollHref && !message && !payrollReview ? (
         <section className="admin-panel">
           <p>Vraćanje naloga u nacrt vraća obračun u status „Obračunat“. Ponovno knjiženje koristi isti nalog i broj.</p>
-          <Link className="secondary-button" href={`/agencija/kontekst?${new URLSearchParams({ firma_id: nalog.firma_id, poslovna_godina_id: nalog.poslovna_godina_id, returnTo: `/agencija/plate/obracun?obracun=${nalog.izvorni_dokument_id}` })}`}>Otvori obračun plata</Link>
+          <Link className="secondary-button" href={payrollHref}>Otvori obračun plata</Link>
         </section>
       ) : null}
       {!nalog.poslovna_godina.zakljucena ? (
@@ -496,7 +506,7 @@ export default async function NalogDetailPage({
                 ) : null}
               </>
             ) : null}
-            {canPost && (!isPayrollJournal || canPostPayroll) && nalog.status === journalStatuses.draft && !isProtectedSourceJournal && (!isBankJournal || canPostBank) ? (
+            {canPost && !payrollReview && (!isPayrollJournal || canPostPayroll) && nalog.status === journalStatuses.draft && !isProtectedSourceJournal && (!isBankJournal || canPostBank) ? (
               <form action={postJournal} data-journal-post-form="true">
                 <input name="nalog_id" type="hidden" value={nalog.id} />
                 {manualBank ? <>

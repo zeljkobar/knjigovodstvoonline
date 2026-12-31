@@ -95,6 +95,14 @@ instrumentation timer može zadržati staru funkciju i poslije HMR osvježavanja
 - Administrator uključuje samo odabrane firme i bira sertifikat i KIF vrstu.
 - U 04:00 počinje redna obrada. Od 1. u mjesecu do juče; prvog dana novog
   mjeseca cijeli prethodni mjesec. Excel je samo privremeni memorijski sadržaj.
+- Kada SEP na prvoj strani potvrdi direktan izvoz, preuzimamo jedan Excel za
+  cijeli period. Provjeravamo broj računa, datume fiskalizacije, jedinstvenost
+  JIKR-a i IKOF-a i podudarnost sa prvom stranom. Ako SEP ne nudi direktan
+  izvoz, čitamo po 10 računa po strani za isti period.
+- Kod nedosljednih strana, promjene spiska, pogrešnog broja redova u Excelu
+  ili ponovljenih oznaka uvoz se zaustavlja prije upisa. Noćna obrada ponavlja
+  isti period u sljedećem terminu (04:15, 05:00, 06:00, 07:00 ili 08:00 po
+  vremenu u Podgorici). Ručno preuzimanje prikazuje razlog greške.
 - IKOF + agencija + firma štite duplikate prije MAPR-a i pri upisu. Stari zapisi
   bez IKOF-a prvo se provjeravaju; nejasno poklapanje ili različit iznos traži provjeru.
 - Jedna mjesečna knjiga izabrane vrste koristi jedan nalog: automatski prvi

@@ -1,5 +1,9 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Direktni SEP Excel (31.12.2026.)
+- [x] Lokalno provjeriti direktan Excel, čitanje po 10 računa, oporavak poslije nepotpunog izvoza i dopunu istog naloga bez duplikata.
+- [ ] Poslije objave i restarta aplikacije provjeriti da li SEP za izabranu firmu nudi direktni izvoz i uporediti rezultat prve obrade sa portalom za isti period.
+
 ### Automatsko knjiženje fiskalizovanih računa (30.12.2026.)
 - [x] Lokalno provjeriti četiri kombinacije, sačuvanu fiskalnu potvrdu poslije greške, istovremene zahtjeve, prava, zaključavanja i statuse u KIF-u.
 - [ ] Pri objavi Knjigovodstva primijeniti migraciju 168. Za svaku odabranu firmu provjeriti šemu izlaznih faktura i vrstu KIF knjige prije uključivanja automatike.
@@ -21,7 +25,8 @@
 
 ### Bezbjednost vlasnika (28.12.2026.)
 - [x] Lokalno provjeriti meni, stranicu i zaštitu radnji u produkcijskom režimu te pregledati ostala razvojna ograničenja. Provjeriti serverske postavke bez slanja poruke.
-- [ ] Za objavu pripremiti potpis zbog izmjene src/instrumentation.ts. Poslije objave provjeriti stranicu vlasnika i uz dogovorenu adresu posebno uključiti slanje bezbjednosnih upozorenja.
+- [x] Objaviti potpisanu verziju i uključiti bezbjednosna upozorenja samo za dogovorenog primaoca. Potvrđen prijem direktne SMTP probe sa servera.
+- [ ] Pri sljedećem stvarnom upozorenju uporediti status isporuke u panelu vlasnika sa prijemom poruke u sandučetu.
 
 ### Centralna administracija (28.12.2026.)
 - [x] Lokalno uskladiti prikaz administracije, pretplata, fiskalizacije i sistema sa modulima agencije. Provjeriti raspored kartica i dugmadi, forme, tabele i mobilni meni.
@@ -132,7 +137,7 @@ Pregled od 21.12.2026. obuhvata **14 djelimičnih i 32 nedostajuće funkcije**. 
 - [ ] F101 (djelimično) — Provjeriti konačna pravila minimalne zarade za 2027. i prelazne slučajeve prije primjene predloženog modela.
 - [ ] F105 (nema) — Završiti unos obustava, obračun i prikaz na platnim listama.
 - [ ] F106 (nema) — Omogućiti pregled i preuzimanje arhiviranih obračuna i završnih dokumenata plata.
-- [ ] F107 (nema) — Omogućiti kontrolisano rasknjižavanje obračuna i njegovog automatskog naloga uz provjeru zavisnosti.
+- [x] F107 (lokalno provjereno) — Omogućiti kontrolisano rasknjižavanje obračuna i njegovog automatskog naloga uz provjeru zavisnosti.
 - [ ] F122 (nema) — Završiti uvoznu robnu kalkulaciju. Provjeriti troškove, lager i računovodstvene veze.
 - [ ] F123 (nema) — Dodati zasebno razduženje lagera uz zaštitu od ponavljanja već evidentirane prodaje.
 - [ ] F124 (nema) — Podržati robni povrat kupca sa kontrolom količina i vezom prema prodaji.

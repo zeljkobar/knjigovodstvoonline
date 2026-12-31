@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSepCompany } from "@/lib/sep-context";
 import { prisma } from "@/lib/prisma";
 import { decryptSepCredentials } from "@/lib/sep-secrets";
+import { sepExportErrors } from "@/lib/sep-automation-policy";
 import { downloadSepExcel, SepError, sepPeriod } from "@/lib/sep-client";
 import { auditLog } from "@/lib/audit";
 import { getPublicAppUrl } from "@/lib/app-url";
@@ -61,10 +62,10 @@ export async function POST(request: NextRequest) {
         CERTIFICATE_NOT_REGISTERED: "Sertifikat nije registrovan na SEP-u. Prvo dovršite prijavu u SEP portalu.",
         TAXPAYER_NOT_REGISTERED: "Firma nije registrovana na SEP-u.",
         LOGIN_FAILED: "SEP prijava nije uspjela. Provjerite sertifikat i njegovo važenje.",
-        TIMEOUT: "SEP nije odgovorio na vrijeme. Pokušajte manji period.",
-        TABLE_CHANGED_RETRY: "Spisak računa se promijenio tokom preuzimanja. Pokušajte ponovo.",
+        ...sepExportErrors,
+        TIMEOUT: "SEP nije odgovorio na vrijeme. Pokušajte ponovo.",
       };
-      return failure(messages[error.code] ?? "SEP nije omogućio preuzimanje. Pokušajte ponovo ili manji period.", 502);
+      return failure(messages[error.code] ?? "SEP nije omogućio preuzimanje. Pokušajte ponovo.", 502);
     }
     return failure("Preuzimanje nije uspjelo. Provjerite sačuvani pristup i serversku konfiguraciju.", 500);
   } finally {

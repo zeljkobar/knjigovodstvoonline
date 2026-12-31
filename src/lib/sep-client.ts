@@ -1,5 +1,6 @@
 import "server-only";
 import * as XLSX from "xlsx";
+import { sepFiscalTimestamp } from "./sep-automation-policy";
 import type { SepCredentials } from "./sep-secrets";
 import { SepError, withSepTransport, type SepTransport } from "./sep-transport";
 export { SepError } from "./sep-transport";
@@ -27,16 +28,62 @@ export function sepPeriod(from: string, to: string) {
 function tableResponse(value: unknown): SepTable {
   if (!Array.isArray(value) || value.length !== 1) throw new SepError("UNKNOWN_TABLE_FORMAT");
   const table = value[0] as SepTable;
-  if (!Array.isArray(table.tableRows) || !Array.isArray(table.tableColumns) || !Number.isSafeInteger(Number(table.rowCount)) || Number(table.rowCount) < 0 || Number(table.rowCount) > 10000) throw new SepError("INVALID_ROW_COUNT");
+  if (!table || !Array.isArray(table.tableRows) || !Array.isArray(table.tableColumns)) throw new SepError("UNKNOWN_TABLE_FORMAT");
+  if (!/^\d+$/.test(String(table.rowCount)) || Number(table.rowCount) > 10000) throw new SepError("INVALID_ROW_COUNT");
   if (table.tableRows.some(row => !Array.isArray(row.tableRowCells))) throw new SepError("UNKNOWN_TABLE_FORMAT");
   return table;
 }
 function rowKey(row: SepRow) {
   const key = row.tableRowCells.find(cell => cell.columnName === "IVS_FIC")?.value;
-  if (typeof key !== "string" || !key) throw new SepError("MISSING_INVOICE_ID");
-  return key;
+  if (typeof key !== "string" || !key.trim()) throw new SepError("MISSING_INVOICE_ID");
+  return key.trim().toLowerCase();
 }
 function shown(cell: SepCell | undefined) { return cell?.valueDisplayLocal ?? cell?.valueDisplay ?? cell?.value ?? ""; }
+
+// A direct export replaces pages 2..N. Check the actual workbook, including
+// rows outside the preview, before exposing it to either download or import.
+function validateSepExport(bytes: Buffer, table: SepTable, from: string, to: string) {
+  if (bytes.length < 4 || bytes.readUInt32BE(0) !== 0x504b0304) throw new SepError("INVALID_EXCEL_RESPONSE");
+  const book = XLSX.read(bytes, { type: "buffer", cellDates: false });
+  const sheet = book.Sheets[book.SheetNames[0]];
+  if (!sheet?.["!ref"] || book.SheetNames.length !== 1 || book.Workbook?.WBProps?.date1904) {
+    throw new SepError("INVALID_EXCEL_RESPONSE");
+  }
+  const range = XLSX.utils.decode_range(sheet["!ref"]);
+  if (range.e.r > 10000 || range.e.c > 255) throw new SepError("INVALID_EXCEL_RESPONSE");
+  const [header, ...rows] = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, blankrows: false });
+  if (rows.length !== Number(table.rowCount)) throw new SepError("EXCEL_ROW_COUNT_MISMATCH");
+  const [fic, iic, date, status] = ["JIKR", "IKOF računa", "Datum fiskalizovanja", "Status"].map(name => {
+    const index = header?.indexOf(name) ?? -1;
+    if (index < 0 || header.lastIndexOf(name) !== index) throw new SepError("MISSING_EXPORT_COLUMNS");
+    return index;
+  });
+  const identities = new Map<string, string>();
+  const ikofs = new Set<string>();
+  for (const row of rows) {
+    const jikr = String(row[fic] ?? "").trim().toLowerCase();
+    const ikof = String(row[iic] ?? "").trim().toUpperCase();
+    if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(jikr) || !/^[0-9A-F]{32}$/.test(ikof)) {
+      throw new SepError("INVALID_EXCEL_ID");
+    }
+    if (!String(row[status] ?? "").trim()) throw new SepError("INVALID_EXCEL_RESPONSE");
+    if (identities.has(jikr) || ikofs.has(ikof)) throw new SepError("DUPLICATE_EXCEL_ID");
+    identities.set(jikr, ikof);
+    ikofs.add(ikof);
+    let day: string;
+    try { day = sepFiscalTimestamp(row[date]).day; }
+    catch { throw new SepError("UNVERIFIED_FISCAL_DATE"); }
+    if (day < from || day > to) throw new SepError("SEP_FILTER_NOT_APPLIED");
+  }
+  // Order can differ. A changed selection with the same count must not pass.
+  for (const row of table.tableRows) {
+    const ikof = identities.get(rowKey(row));
+    const previewIic = row.tableRowCells.find(cell => cell.columnName === "IVS_IIC")?.value;
+    if (!ikof || (previewIic && ikof !== String(previewIic).trim().toUpperCase())) {
+      throw new SepError("TABLE_CHANGED_RETRY");
+    }
+  }
+}
 
 // This is the same read-only flow used by SEP's public application. No registration calls.
 export async function exportSepExcel(transport: SepTransport, pib: string, jmbg: string, from: string, to: string) {
@@ -55,8 +102,10 @@ export async function exportSepExcel(transport: SepTransport, pib: string, jmbg:
   const total = Number(table.rowCount), rows = [...table.tableRows];
   const seen = new Set(rows.map(rowKey));
   if (seen.size !== rows.length) throw new SepError("PAGINATION_INCONSISTENT");
+  const direct = table.exportExcelFromBackend === true;
+  if (rows.length > total || (total > 0 && !rows.length)) throw new SepError("PAGINATION_INCONSISTENT");
   let page = 1;
-  while (rows.length < total) {
+  while (!direct && rows.length < total) {
     const next = tableResponse(await transport("/eficg/api/tables", payload(++page)));
     if (Number(next.rowCount) !== total) throw new SepError("TABLE_CHANGED_RETRY");
     if (!next.tableRows.length) throw new SepError("PAGINATION_INCONSISTENT");
@@ -66,7 +115,7 @@ export async function exportSepExcel(transport: SepTransport, pib: string, jmbg:
       seen.add(id); rows.push(row);
     }
   }
-  if (rows.length !== total) throw new SepError("ROW_COUNT_MISMATCH");
+  if (!direct && rows.length !== total) throw new SepError("ROW_COUNT_MISMATCH");
   for (const row of rows) {
     const date = String(shown(row.tableRowCells.find(cell => cell.columnName === "IVS_FISCAL_DATE"))).slice(0, 10);
     if (!/^\d{2}\.\d{2}\.\d{4}$/.test(date)) throw new SepError("UNVERIFIED_FISCAL_DATE");
@@ -79,18 +128,19 @@ export async function exportSepExcel(transport: SepTransport, pib: string, jmbg:
   if (!columns.length) throw new SepError("MISSING_EXPORT_COLUMNS");
   const label = (name: string) => locale[`INVOICES_FIS.${name}`] ?? name;
   let excel: Buffer;
-  if (table.exportExcelFromBackend) {
+  if (direct) {
     const response = await transport("/eficg/api/getExcel", {
       ...payload(1), page: null, perPage: null,
       visibleColumnNameTranslations: columns.map(column => ({ name: column.columnName, value: label(column.columnName), exactFilter: false })),
     }, { binary: true });
-    if (!Buffer.isBuffer(response) || response[0] !== 0x50 || response[1] !== 0x4b) throw new SepError("INVALID_EXCEL_RESPONSE");
+    if (!Buffer.isBuffer(response)) throw new SepError("INVALID_EXCEL_RESPONSE");
+    try {
+      validateSepExport(response, table, from, to);
+    } catch (error) {
+      response.fill(0);
+      throw error instanceof SepError ? error : new SepError("INVALID_EXCEL_RESPONSE");
+    }
     excel = response;
-    // Validate backend export count against the filtered table before returning it.
-    const book = XLSX.read(excel, { type: "buffer" });
-    const sheet = book.Sheets[book.SheetNames[0]];
-    const exported = sheet ? XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 }) : [];
-    if (exported.length !== total + 1) throw new SepError("EXCEL_ROW_COUNT_MISMATCH");
   } else {
     const values = rows.map(row => columns.map(column => {
       const value = shown(row.tableRowCells.find(cell => cell.columnName === column.columnName));

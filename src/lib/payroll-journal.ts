@@ -1,5 +1,5 @@
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import type { PlateObracun, Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { auditLogInTransaction } from "./audit";
 import { postedMonthlyPayrollLines } from "./payroll-monthly-tax";
@@ -87,21 +87,7 @@ export async function reopenPayrollJournal(actor: PayrollJournalActor, journalId
       izvorni_nalog_id: journal.id, status: "CONFIRMED", is_deleted: false
     } })) throw new PayrollJournalError("nalog_greska");
 
-    // Later monthly calculations may have consumed the original progressive tax base.
-    const originalLines = new Set(calculation.stavke.map(line => line.id));
-    const workers = new Set(calculation.stavke.map(line => line.radnik_id));
-    const otherLines = await postedMonthlyPayrollLines(db, calculation);
-    const dependent = otherLines.some(line => {
-      if (!workers.has(line.radnik_id)) return false;
-      const key = (line.detalji as Record<string, unknown> | null)?.monthlyHistoryKey;
-      if (typeof key !== "string") return true;
-      try {
-        const rows: unknown = JSON.parse(key);
-        return !Array.isArray(rows) || rows.some(row =>
-          !Array.isArray(row) || originalLines.has(String(row[0])));
-      } catch { return true; }
-    });
-    if (dependent) throw new PayrollJournalError("plate_zavisni_obracun");
+    await assertNoDependentPayroll(db, calculation, calculation.stavke);
 
     await db.nalog.update({ where: { id: journal.id }, data: {
       status: "DRAFT", proknjizen_at: null, proknjizen_by: null,
@@ -121,4 +107,71 @@ export async function reopenPayrollJournal(actor: PayrollJournalActor, journalId
     });
     return { calculationId: calculation.id, existing: false };
   });
+}
+
+async function assertNoDependentPayroll(
+  db: Prisma.TransactionClient, calculation: PlateObracun, lines: { id: string; radnik_id: string }[]
+) {
+  // Later monthly calculations may have consumed the original progressive tax base.
+  const originalLines = new Set(lines.map(line => line.id));
+  const workers = new Set(lines.map(line => line.radnik_id));
+  const otherLines = await postedMonthlyPayrollLines(db, calculation);
+  const dependent = otherLines.some(line => {
+    if (!workers.has(line.radnik_id)) return false;
+    const key = (line.detalji as Record<string, unknown> | null)?.monthlyHistoryKey;
+    if (typeof key !== "string") return true;
+    try {
+      const rows: unknown = JSON.parse(key);
+      return !Array.isArray(rows) || rows.some(row =>
+        !Array.isArray(row) || originalLines.has(String(row[0])));
+    } catch { return true; }
+  });
+  if (dependent) throw new PayrollJournalError("plate_zavisni_obracun");
+}
+
+// Reprocessing and removal must never operate on a journal that was posted
+// again while the payroll page was open. Use the same lock order as posting.
+export async function lockPayrollDraft(
+  db: Prisma.TransactionClient,
+  scope: { agencija_id: string; firma_id: string; poslovna_godina_id: string },
+  id: string, expectedJournal: string | null, version: string
+) {
+  const years = await db.$queryRaw<{ zakljucena: boolean }[]>`
+    SELECT zakljucena FROM poslovne_godine WHERE id=${scope.poslovna_godina_id}::uuid
+    AND firma_id=${scope.firma_id}::uuid FOR UPDATE`;
+  if (!years.length || years[0].zakljucena) throw new PayrollJournalError("godina_zakljucena");
+  await db.$queryRaw`SELECT id FROM plate_obracuni WHERE id=${id}::uuid AND agencija_id=${scope.agencija_id}::uuid
+    AND firma_id=${scope.firma_id}::uuid AND poslovna_godina_id=${scope.poslovna_godina_id}::uuid FOR UPDATE`;
+  const calculation = await db.plateObracun.findFirst({where: {id, ...scope, is_deleted: false}});
+  if (!calculation || calculation.locked_at || !["DRAFT","CALCULATED","REVIEWED"].includes(calculation.status)) {
+    throw new PayrollJournalError("obracun_zakljucan");
+  }
+  if (calculation.nalog_id !== expectedJournal || calculation.updated_at.toISOString() !== version) {
+    throw new PayrollJournalError("obracun_zastarjelo");
+  }
+  let journal = null;
+  if (calculation.nalog_id) {
+    await db.$queryRaw`SELECT id FROM nalozi WHERE id=${calculation.nalog_id}::uuid AND firma_id=${scope.firma_id}::uuid FOR UPDATE`;
+    journal = await db.nalog.findFirst({where: {
+      id: calculation.nalog_id, ...scope, is_deleted: false, status: "DRAFT",
+      source_module: "PLATE", source_type: "PAYROLL", izvorni_dokument_id: id,
+      bankStatements: { none: {} }, pdvPrijave: { none: {} }, osPromjene: { none: {is_deleted:false} },
+      stavke: { none: { OR: [
+        {kuf_entry_id: {not: null}}, {zatvaranjaDuguje: {some: {}}}, {zatvaranjaPotrazuje: {some: {}}},
+        {prenosiOtvorenihStavki: {some: {}}}
+      ] } }
+    }});
+    if (!journal) throw new PayrollJournalError("obracun_veze");
+    const lines = await db.plateObracunStavka.findMany({where: {
+      obracun_id: id, agencija_id: scope.agencija_id, firma_id: scope.firma_id
+    }, select: {id:true, radnik_id:true}});
+    await assertNoDependentPayroll(db, calculation, lines);
+  }
+  const day = journal?.datum ?? calculation.datum_obracuna;
+  const periods = await db.$queryRaw<{ status:string }[]>`SELECT status FROM pdv_periodi
+    WHERE firma_id=${scope.firma_id}::uuid AND
+    (${day}::date BETWEEN datum_od AND datum_do OR ${calculation.datum_obracuna}::date BETWEEN datum_od AND datum_do)
+    FOR UPDATE`;
+  if (periods.some(p => p.status === "LOCKED")) throw new PayrollJournalError("pdv_period_zakljucan");
+  return {calculation, journal};
 }

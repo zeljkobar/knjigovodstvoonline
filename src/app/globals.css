@@ -6096,6 +6096,9 @@ td small {
 }
 
 .invoice-print-document {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+  overflow-wrap: anywhere;
   position: relative;
   width: 210mm;
   min-height: 297mm;
@@ -6131,14 +6134,14 @@ td small {
 }
 
 .invoice-print-document > *:not(.invoice-print-watermark) { position: relative; z-index: 1; }
-.invoice-print-header { display: grid; grid-template-columns: 1.35fr 0.75fr; gap: 10mm; align-items: start; border-bottom: 3px solid #3159a6; padding-bottom: 6mm; }
+.invoice-print-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 6mm; align-items: start; border-bottom: 3px solid #3159a6; padding-bottom: 6mm; }
 .invoice-print-brand { display: flex; gap: 4mm; align-items: center; }
 .invoice-print-monogram { display: grid; place-items: center; width: 17mm; height: 17mm; border-radius: 4mm; background: #3159a6; color: #fff; font-size: 15pt; font-weight: 800; }
 .invoice-print-brand h1 { margin: 0 0 1mm; font-size: 15pt; }
 .invoice-print-brand p { margin: 0.6mm 0; color: #52627d; font-size: 8pt; }
-.invoice-print-title { display: grid; gap: 1.2mm; text-align: right; }
+.invoice-print-title { min-width: 0; display: grid; gap: 1.2mm; text-align: right; }
 .invoice-print-title span { color: #3159a6; font-size: 7pt; font-weight: 800; letter-spacing: 0.1em; }
-.invoice-print-title strong { font-size: 18pt; }
+.invoice-print-title strong { font-size: 16pt; }
 .invoice-print-title small { color: #64748b; font-size: 7.5pt; }
 
 .invoice-print-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-top: 6mm; }
@@ -6155,7 +6158,7 @@ td small {
 .invoice-print-table thead { display: table-header-group; }
 .invoice-print-table tr { break-inside: avoid; }
 .invoice-print-table th { padding: 2.2mm 1.2mm; background: #3159a6; color: #fff; font-size: 5.8pt; line-height: 1.25; text-align: right; text-transform: uppercase; }
-.invoice-print-table td { padding: 2.5mm 1.5mm; border-bottom: 1px solid #dbe3ef; text-align: right; vertical-align: top; }
+.invoice-print-table td { font-size: 9pt; padding: 2.5mm 1.5mm; border-bottom: 1px solid #dbe3ef; text-align: right; vertical-align: top; }
 .invoice-print-table th:nth-child(1), .invoice-print-table td:nth-child(1) { width: 5%; text-align: center; }
 .invoice-print-table th:nth-child(2), .invoice-print-table td:nth-child(2) { width: 10%; text-align: left; }
 .invoice-print-table th:nth-child(3), .invoice-print-table td:nth-child(3) { width: 27%; text-align: left; }
@@ -6166,13 +6169,14 @@ td small {
 .invoice-print-payment, .invoice-print-totals { border: 1px solid #d4dcea; border-radius: 3mm; padding: 4mm; }
 .invoice-print-payment h3, .invoice-print-tax h3 { margin: 0 0 3mm; color: #3159a6; font-size: 9pt; }
 .invoice-print-payment > p, .invoice-print-totals p { display: flex; justify-content: space-between; gap: 4mm; margin: 0; padding: 1.4mm 0; border-bottom: 1px solid #e5eaf2; font-size: 8pt; }
+.invoice-print-totals strong { white-space: nowrap; }
 .invoice-print-totals .invoice-print-grand-total { margin-top: 2mm; padding: 3mm; border: 0; border-radius: 2mm; background: #3159a6; color: #fff; font-size: 10pt; }
 .invoice-print-note { margin-top: 3mm; font-size: 8pt; }
 .invoice-print-note span { color: #64748b; font-weight: 700; }
 .invoice-print-note p { margin: 1mm 0 0; }
 .invoice-print-tax { width: 95mm; margin-top: 5mm; break-inside: avoid; }
 .invoice-print-tax table { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
-.invoice-print-tax th, .invoice-print-tax td { padding: 1.6mm; border: 1px solid #d4dcea; text-align: right; }
+.invoice-print-tax th, .invoice-print-tax td { font-size: 8pt; padding: 1.6mm; border: 1px solid #d4dcea; text-align: right; }
 .invoice-print-tax th { background: #eef3fb; }
 
 .invoice-print-fiscal { display: flex; gap: 5mm; align-items: center; margin-top: 7mm; padding: 4mm; border: 1px dashed #94a3b8; border-radius: 3mm; break-inside: avoid; }
@@ -6186,7 +6190,16 @@ td small {
 
 @media print {
   @page { size: A4 portrait; margin: 7mm; }
-  .invoice-print-document { width: auto; min-height: auto; padding: 0; box-shadow: none; }
+  @page invoiceA4 { size: A4 portrait; margin: 12mm 13mm 14mm; }
+  .invoice-print-page { page: invoiceA4; }
+  .invoice-print-header { padding-bottom: 4mm; }
+  .invoice-print-parties, .invoice-print-bottom, .invoice-print-tax, .invoice-print-fiscal { margin-top: 4mm; }
+  .invoice-print-meta { margin: 4mm 0; }
+  .invoice-print-parties > div, .invoice-print-payment, .invoice-print-totals, .invoice-print-fiscal { padding: 3mm; }
+  .invoice-print-payment > p, .invoice-print-totals p { padding-block: 1mm; }
+  .invoice-print-footer { margin-top: 4mm; padding-top: 2mm; }
+  .invoice-print-document { width: auto; min-height: auto; padding: 0; box-shadow: none; overflow: visible; }
+  .invoice-print-header, .invoice-print-parties, .invoice-print-meta, .invoice-print-footer { break-inside: avoid; }
 }
 
 .income-signatures {

@@ -140,6 +140,53 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  // The payroll list also reposts into the same journal.
  await call(journalActions.reopenJournal,journalArgs);assert.match(await call(actions.postPayrollCalculation,args),/obracun_proknjizen/);await remainsPosted();
  assert.equal((await snapshot()).nalog_id,posted.nalog.id);
+ // A historical calculation can be refreshed even though its journal stays attached.
+ assert.match(await call(journalActions.reopenJournal,journalArgs),/nalog_nacrt/);
+ const legacy={...line.detalji};delete legacy.payrollVersion;
+ await tx.plateObracunStavka.update({where:{id:line.id},data:{detalji:legacy}});
+ const beforeRefresh=await snapshot();
+ const refresh={...args,...journalArgs,verzija_obracuna:beforeRefresh.updated_at.toISOString()};
+ assert.match(await call(actions.postPayrollCalculation,args),/obracun_stara_verzija/);
+ assert.match(await call(journalActions.postJournal,journalArgs),/obracun_stara_verzija/);
+ const renderPage=async(obracun=calc.id)=>{
+   const page=load('src/app/agencija/plate/obracun/page.tsx').default;
+   return require('react-dom/server').renderToStaticMarkup(await page({searchParams:Promise.resolve({obracun})}));
+ };
+ const legacyHtml=await renderPage();
+ assert.match(legacyHtml,/>Obradi ponovo<\/button>/);
+ assert.doesNotMatch(legacyHtml,/>Proknjiži<\/button>/);
+ assert.match(legacyHtml,/Izbriši obračun i nacrt naloga/);
+ user=worker;
+ assert.match(await call(actions.calculatePayrollCalculation,refresh),/prava/);
+ assert.match(await call(actions.deletePayrollCalculation,{...refresh,potvrda:'da'}),/prava/);
+ user=admin;
+ assert.match(await call(actions.calculatePayrollCalculation,{...refresh,verzija_obracuna:'old'}),/obracun_zastarjelo/);
+ assert.match(await call(actions.deletePayrollCalculation,refresh),/obracun_potvrda/);
+ assert.match(await call(actions.deletePayrollCalculation,{...args,verzija_obracuna:refresh.verzija_obracuna}),/obracun_zastarjelo/);
+ await tx.pdvPeriod.update({where:{id:period.id},data:{status:'LOCKED'}});
+ assert.match(await call(actions.calculatePayrollCalculation,refresh),/pdv_period_zakljucan/);
+ assert.match(await call(actions.deletePayrollCalculation,{...refresh,potvrda:'da'}),/pdv_period_zakljucan/);
+ await tx.pdvPeriod.update({where:{id:period.id},data:{status:'OPEN'}});
+ await assert.rejects(()=>call(failing.calculatePayrollCalculation,refresh),/AUDIT_FAILURE/);
+ assert.equal((await tx.plateObracunStavka.findUniqueOrThrow({where:{id:line.id}})).detalji.payrollVersion,undefined);
+ assert.match(await call(actions.calculatePayrollCalculation,refresh),/obracun_pregled/);
+ const review=await snapshot();
+ assert.equal(review.nalog.status,'DRAFT');assert.equal(review.nalog.source_sync_status,'PAYROLL_REVIEW');
+ assert.deepEqual(review.nalog.stavke,beforeRefresh.nalog.stavke);
+ assert.equal((await tx.plateObracunStavka.findUniqueOrThrow({where:{id:line.id}})).detalji.payrollVersion,2);
+ assert.match(await call(actions.postPayrollCalculation,args),/obracun_pregled/);
+ assert.match(await call(journalActions.postJournal,journalArgs),/obracun_pregled/);
+ const reviewHtml=await renderPage();
+ assert.match(reviewHtml,/>Proknjiži<\/button>/);
+ assert.match(reviewHtml,/verzija_obracuna/);
+ assert.match(reviewHtml,/ostali su isti po stavkama/);
+ assert.match(await call(actions.postPayrollCalculation,{...args,verzija_obracuna:review.updated_at.toISOString()}),/obracun_proknjizen/);
+ await remainsPosted();
+ const restored=await snapshot();
+ assert.equal(restored.nalog_id,posted.nalog.id);assert.equal(restored.nalog.sifra,posted.nalog.sifra);
+ assert.equal(restored.nalog.source_sync_status,'SYNCED');assert.equal(restored.nalog.stavke.length,posted.nalog.stavke.length);
+ assert.equal(await tx.nalog.count({where:{izvorni_dokument_id:calc.id}}),1);
+ assert.match(await call(actions.deletePayrollCalculation,{...refresh,potvrda:'da'}),/obracun_zakljucan/);
  // Two prepared supplementary drafts must not both reuse the same monthly threshold.
  async function supplement(amount) {
   assert.match(await call(actions.createPayrollCalculation,request),/obracun_dodat/);
@@ -155,7 +202,7 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  const extra=await supplement(20000),stale=await supplement(20000);
  // Legacy calculated drafts must be refreshed before posting.
  await tx.plateObracunStavka.updateMany({where:{obracun_id:extra.id},data:{detalji:{}}});
- assert.match(await call(actions.postPayrollCalculation,{obracun_id:extra.id}),/obracun_porez_promijenjen/);
+ assert.match(await call(actions.postPayrollCalculation,{obracun_id:extra.id}),/obracun_stara_verzija/);
  await call(actions.calculatePayrollCalculation,{obracun_id:extra.id});
  let extraLine=await tx.plateObracunStavka.findFirstOrThrow({where:{obracun_id:extra.id}});
  assert.equal(extraLine.porez_cent,1500);assert.equal(extraLine.prirez_cent,195);
@@ -198,6 +245,43 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  assert.equal(branchOrder.amountCent,1500);assert.equal(branchOrder.creditReference,firm.pib+'-817');
  await tx.poslovnaJedinica.update({where:{id:unit.id},data:{grad:'Bar'}});
  assert.match(await call(actions.postPayrollCalculation,branchArgs),/prirez_nedostaje/);
+ // Remove only the last independent calculation and the exact draft it created.
+ assert.match(await call(journalActions.reopenJournal,{nalog_id:stalePosted.nalog_id}),/nalog_nacrt/);
+ const last=await tx.plateObracun.findUniqueOrThrow({where:{id:stale.id}});
+ const remove={obracun_id:last.id,nalog_id:last.nalog_id,verzija_obracuna:last.updated_at.toISOString(),potvrda:'da'};
+ assert.match(await call(actions.deletePayrollCalculation,{...remove,nalog_id:posted.nalog.id}),/obracun_zastarjelo/);
+ await assert.rejects(()=>call(failing.deletePayrollCalculation,remove),/AUDIT_FAILURE/);
+ assert.equal((await tx.nalog.findUniqueOrThrow({where:{id:last.nalog_id}})).is_deleted,false);
+ assert.match(await call(actions.deletePayrollCalculation,remove),/obracun_obrisan/);
+ const removed=await tx.plateObracun.findUniqueOrThrow({where:{id:stale.id},include:{nalog:true}});
+ assert.equal(removed.is_deleted,true);assert.equal(removed.nalog.is_deleted,true);
+ assert.equal(removed.nalog.status,'DELETED');
+ assert.match(await call(actions.deletePayrollCalculation,remove),/obracun_zakljucan/);
+ assert.equal(await tx.auditLog.count({where:{entitet_id:stale.id,akcija:'delete_calculation'}}),1);
+ await remainsPosted();
+ // Two employees and a one-cent difference in a historic December calculation.
+ await tx.plateRadnik.create({data:{agencija_id:agency.id,firma_id:firm.id,ime:'Second',prezime:'Worker',jmbg:'0000000000001',opstina:'PODGORICA',datum_pocetka:date('2026-01-01'),podrazumijevana_sifra_id:income.id,podrazumijevana_vrsta_id:kind.id,bruto_iznos_cent:50000}});
+ const december={...request,mjesec:12,datum_od:'2026-12-01',datum_do:'2026-12-31',datum_obracuna:'2026-12-31'};
+ assert.match(await call(actions.createPayrollCalculation,december),/obracun_dodat/);
+ const dec=await tx.plateObracun.findFirstOrThrow({where:{...scope,mjesec:12}});
+ const decArgs={obracun_id:dec.id};
+ assert.match(await call(actions.calculatePayrollCalculation,decArgs),/obracun_obradjen/);
+ assert.match(await call(actions.postPayrollCalculation,decArgs),/obracun_proknjizen/);
+ const getDec=()=>tx.plateObracun.findUniqueOrThrow({where:{id:dec.id},include:{stavke:true,nalog:true}});
+ const first=await getDec();assert.equal(first.stavke.length,2);
+ assert.match(await call(journalActions.reopenJournal,{nalog_id:first.nalog_id}),/nalog_nacrt/);
+ const old=await getDec();
+ await tx.plateObracunStavka.update({where:{id:old.stavke.find(l=>l.radnik_id===emp.id).id},data:{detalji:{monthlyHistoryKey:'[]'},neto_cent:{decrement:1}}});
+ const correction={...decArgs,nalog_id:first.nalog_id,verzija_obracuna:old.updated_at.toISOString()};
+ assert.match(await call(actions.calculatePayrollCalculation,correction),/obracun_pregled/);
+ const fresh=await getDec();
+ const changedHtml=await renderPage(dec.id);
+ assert.match(changedHtml,/Promjene u odnosu na prethodno knjiženje/);
+ assert.match(changedHtml,/Neto<\/td><td>867,99<\/td><td>868,00/);
+ assert.match(await call(actions.postPayrollCalculation,{...decArgs,verzija_obracuna:fresh.updated_at.toISOString()}),/obracun_proknjizen/);
+ assert.equal((await getDec()).nalog_id,first.nalog_id);
+ assert.equal(await tx.nalog.count({where:{izvorni_dokument_id:dec.id}}),1);
+ console.log('PASS legacy payroll refresh, unchanged and one-cent difference review, permissions, rollback and linked draft removal');
  console.log('PASS payroll lifecycle: prepare/calculate/post, cents, reports/XML, scopes, permissions, locks, replay, atomic reopen/repost, unchanged journal number, dependency guards, audit rollback, immutable source lines');
  throw rollback;
  },{timeout:60000});}catch(e){if(e!==rollback)throw e;}finally{await db.$disconnect();}})().catch(e=>{console.error(e);process.exitCode=1;});

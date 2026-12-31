@@ -6,10 +6,11 @@ import { parseDirectPortalReportFilters,parseDirectPortalReportKind } from "./di
 import { loadBoundedFiscalExport } from "./fiscal-export-data";
 import { fiscalReportPdf } from "./fiscal-pdf";
 import { fiscalReportWorkbook } from "./fiscal-report-xlsx";
+import { invoicePrintInclude } from "@/components/OutgoingInvoicePrintDocument";
 import { fiscalInvoicePdf } from "./fiscal-invoice-pdf";
 import { auditLogInTransaction } from "./audit";
 export async function invoiceArtifact(c:DeliveryContext,id:string) {
-  const local=await prisma.fiskalniIzlazniRacun.findFirst({where:{id,agencija_id:c.user.agencija_id!,firma_id:c.firma.id,poslovna_godina_id:c.year.id,is_deleted:false,OR:[{status:"FINALIZED"},{sales_channel:"OFFICE",status:{in:["WAITING_KIF","POSTED"]}}],fiscal_status:{in:["Fiscalized","StornoCreated"]},sales_channel:{in:c.channels}},include:{firma:{include:{fiscalCompanyLink:true}}}});
+  const local=await prisma.fiskalniIzlazniRacun.findFirst({where:{id,agencija_id:c.user.agencija_id!,firma_id:c.firma.id,poslovna_godina_id:c.year.id,is_deleted:false,OR:[{status:"FINALIZED"},{sales_channel:"OFFICE",status:{in:["WAITING_KIF","POSTED"]}}],fiscal_status:{in:["Fiscalized","StornoCreated"]},sales_channel:{in:c.channels}},include:{...invoicePrintInclude,firma:{select:{fiscalCompanyLink:{select:{fiscal_api_company_id:true}}}}}});
   if(!local)throw Error("RACUN_NIJE_DOSTUPAN");
   if(!await deliveryAllowed(c,local.sales_channel==="POS"?"pos":"fiskalizacija","view"))throw Error("NEMA_PRAVA");
   const result=await fiscalInvoicePdf(local,{id:c.user.id,name:c.user.korisnicko_ime});

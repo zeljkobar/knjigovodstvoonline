@@ -69,7 +69,7 @@ test('Privremene greške prate lokalne termine i preskaču propuštene termine',
  const {nextSepAttempt}=sourceLoader()('src/lib/sep-automation-policy.ts');
  for(const [day,hour] of [['2026-12-26',3],['2026-03-29',2],['2026-10-25',3]]) {
    const at=minutes=>new Date(Date.parse(day+'T00:00:00Z')+(hour*60+minutes)*60000);
-   for(const code of ['TIMEOUT','NETWORK_ERROR','HTTP_404','HTTP_408','HTTP_429','HTTP_503','TABLE_CHANGED_RETRY']){
+   for(const code of ['TIMEOUT','NETWORK_ERROR','HTTP_404','HTTP_408','HTTP_429','HTTP_503','TABLE_CHANGED_RETRY','PAGINATION_INCONSISTENT','EXCEL_ROW_COUNT_MISMATCH','DUPLICATE_EXCEL_ID']){
      for(const [now,next] of [[0,15],[15,60],[76,120],[120,180],[194,240]])
        assert.deepEqual(nextSepAttempt(day,at(now),code),at(next));
      assert.equal(nextSepAttempt(day,at(240),code),null);
