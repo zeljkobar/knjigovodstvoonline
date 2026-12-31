@@ -6,6 +6,8 @@ import { requireAccountingWrite } from "@/lib/accounting-write";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { reopenJournalInTransaction } from "@/lib/journal-reopen";
+import { readWorkContext } from "@/lib/work-context";
 import { Prisma } from "@prisma/client";
 import { auditLog, auditLogInTransaction } from "@/lib/audit";
 import { accountOverrideTypes } from "@/lib/account-plan";
@@ -756,6 +758,7 @@ export async function reopenJournal(formData: FormData) {
     select: {
       id: true,
       firma_id: true,
+      poslovna_godina_id: true,
       status: true,
       source_module: true,
       source_type: true,
@@ -813,42 +816,27 @@ export async function reopenJournal(formData: FormData) {
   }
 
   if(await prisma.osPromjena.findFirst({where:{izvorni_nalog_id:nalog.id,status:"CONFIRMED",is_deleted:false}})) redirectJournalDetail(nalog.id,"nalog_greska");
-  const draftJournal = await prisma.$transaction(async tx=>{
-    await tx.$queryRaw(Prisma.sql`SELECT id FROM nalozi WHERE id=${nalog.id}::uuid FOR UPDATE`);
-    if(await tx.osPromjena.findFirst({where:{izvorni_nalog_id:nalog.id,status:"CONFIRMED",is_deleted:false}}))throw new Error("Nalog je izvor potvrđene promjene osnovnog sredstva.");
-    return tx.nalog.update({
-    where: {
-      id: nalog.id,
-      osPromjene:{none:{status:"CONFIRMED",is_deleted:false}}
-    },
-    data: {
-      status: journalStatuses.draft,
-      vracen_u_nacrt_at: new Date(),
-      vracen_u_nacrt_by: user.id,
-      updated_by: user.id
-    },
-    select: {
-      id: true,
-      firma_id: true,
-      status: true
+  const context = await readWorkContext();
+  if (context.firmaId !== nalog.firma_id || context.poslovnaGodinaId !== nalog.poslovna_godina_id)
+    redirectJournalDetail(nalog.id, "kontekst_naloga");
+  const scope = { userId: user.id, agencyId: user.agencija_id, companyId: nalog.firma_id, yearId: nalog.poslovna_godina_id };
+  let message: string;
+  try {
+    message = await prisma.$transaction(tx => reopenJournalInTransaction(tx, scope, {
+      journalId: nalog.id, version: value(formData, "verzija_naloga"),
+      confirmed: value(formData, "ponisti_zatvaranja") === "DA", revision: value(formData, "veze_verzija")
+    }), { timeout: 30000 });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : "";
+    if (/PDV period je zaključan/i.test(detail)) message = "pdv_period_zakljucan";
+    else if (/Nemate pravo|nije dodijeljena|Kontekst nije dostupan/.test(detail)) message = "prava";
+    else {
+      console.error("Rasknjižavanje naloga nije uspjelo", nalog.id, error instanceof Prisma.PrismaClientKnownRequestError ? error.code : "error");
+      message = "rasknjizavanje_greska";
     }
-  });
-  });
-
-  await auditLog({
-    korisnikId: user.id,
-    agencijaId: user.agencija_id,
-    firmaId: draftJournal.firma_id,
-    modul: "agencija.nalozi",
-    akcija: "reopen",
-    tipEntiteta: "Nalog",
-    entitetId: draftJournal.id,
-    novaVrijednost: draftJournal
-  });
-
-  revalidatePath("/agencija/nalozi");
-  revalidatePath("/agencija/racuni", "layout");
-  redirectJournalDetail(nalog.id, "nalog_nacrt");
+  }
+  for (const path of ["nalozi", "racuni", "izvodi", "izvjestaji"]) revalidatePath(`/agencija/${path}`, "layout");
+  redirectJournalDetail(nalog.id, message);
 }
 
 export async function deleteJournal(formData: FormData) {

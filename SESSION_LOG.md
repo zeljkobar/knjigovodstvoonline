@@ -1,5 +1,23 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-31 — KIF i KUF knjiga sa nalogom
+- Pregled i potvrda koriste iste provjere. Pri potvrdi se zaključavaju podaci i ponovo provjeravaju prava, verzija knjige i naloga, PDV periodi, vlasništvo i zavisnosti. Uklanjanje i audit su jedna transakcija. Ručni unos i uvoz ponovo provjeravaju da je knjiga otvorena.
+- Lokalno je prošlo 611 testova i 63 provjere sa bazom. Dodatno su provjereni stvarni dijalozi u Chromiumu, dva istovremena zahtjeva, izmjena iznosa dok zahtjev čeka zaključavanje i povrat svih podataka pri grešci audita.
+
+### 2026-12-31 — Brisanje pojedinačnog KIF računa
+- Zajednički dijalog za KIF i KUF. KIF čuva identifikator računa na svakoj novoj stavci. Brisanje i evidentiranje prethodnog stanja su jedna transakcija.
+- Na izolovanom PostgreSQL-u provjereni su oba KIF prikaza, jednaki brojevi i iznosi, dopuna zajedničkog naloga, posljednji račun, nacrt, PDV, prava, zaključavanje, zatvaranja, prenos i poništavanje brisanja pri grešci audita. Provjereno i postojeće brisanje KUF računa i firme.
+
+### 2026-12-31 — XSD provjera XML izvoza finansijskih iskaza
+- Test na macOS-u i Linuxu koristi xmllint, a na Windowsu PowerShell i .NET. GitHub Actions instalira libxml2-utils na Ubuntuu i zasebno pokreće XML paket na Windowsu i macOS-u.
+- Na Macu je prošlo 6/6 provjera XML-a i 611/611 testova glavnog paketa. Provjereno je da neispravan iznos pada na XSD provjeri i da nedostupan validator izaziva grešku. Prošli su TypeScript i ESLint za izmijenjeni test. Rezultate drugih sistema provjeriti poslije push-a.
+
+### 2026-12-31 — Zatvaranja po izvodima i rasknjižavanje
+- Lokalna implementacija i provjera u izdvojenom PostgreSQL-u sa 170 migracija. Automatsko povezivanje prati postavku firme pri pojedinačnom, grupnom i zakazanom knjiženju. Pregled predloga se ponovo provjerava pri knjiženju.
+- Probni nalog sa 36 stavki, četiri veze AUTO_BANK i dodatnom podijeljenom uplatom. Provjereni su zastarjela potvrda, zaključan PDV, prava, oba smjera KIF/KUF, ranije raspodjele, poništavanje samo veza izabranog naloga, povrat cijele transakcije pri grešci upisa istorije i ponovno knjiženje. Dva istovremena zahtjeva dala su jedno rasknjižavanje.
+- Prošlo 610 testova uz jedan preskočen XSD i svih 63 integracionih provjera u NODE_ENV=test. Posebno je provjereno knjiženje 1.000 izvoda u grupama sa dvije namjerno neispravne stavke i naknadnom ispravkom. Lokalni Chromium sa simuliranim API odgovorima provjerio je odustajanje i potvrdu pregleda za dvije grupe.
+- Prošli su TypeScript, ESLint za izmijenjene fajlove, provjera brisanja firme i lokalna provjera SQL formata za objavu. Produkcija nije mijenjana.
+
 ### 2026-12-31 — Zajednička provjera šest faza prije objave
 
 - Lokalni PostgreSQL na privatnom soketu, 169 migracija, 610 prošlih testova i jedan preskočeni XSD. Na čistoj bazi prošla su sva 63 integraciona scenarija sa podrazumijevanim postavkama iz .env.example. Sve 24 provjere panela prošle su sa Pythonom 3.14. Build, TypeScript i pokriće brisanja firme prošli su bez grešaka.

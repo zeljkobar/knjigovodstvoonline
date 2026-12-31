@@ -5,7 +5,7 @@ import { uuidPattern } from "@/lib/dokumentacija";
 import { DokumentaOriginal } from "@/components/DokumentaOriginal";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
 import { invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
-import { KufDeleteButton } from "../KufDeleteButton";
+import { InvoiceDeleteButton } from "../../InvoiceDeleteButton";
 import Link from "next/link";
 import {
   createKufEntry,
@@ -986,7 +986,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
                         </div>
                       ) : null}
                       <DokumentaOriginal entryId={entry.id} documents={entry.primljeniDokumenti} />
-                      <KufDeleteButton id={entry.id} bookId={kufBook.id}
+                      <InvoiceDeleteButton kind="kuf" id={entry.id} bookId={kufBook.id}
                         label={`${entry.internal_kuf_number} · ${entry.dobavljac.naziv} · ${entry.supplier_invoice_number}`}
                         posted={entry.posting_status === "POSTED" || !!entry.journal_id}
                         blockedReason={activeYear.zakljucena

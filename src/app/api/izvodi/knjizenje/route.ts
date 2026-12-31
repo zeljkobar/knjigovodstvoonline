@@ -17,15 +17,16 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   if (!body || typeof body.companyId !== "string" || !uuid.test(body.companyId) ||
     typeof body.yearId !== "string" || !uuid.test(body.yearId) ||
-    !(body.mode === "plan" || (body.mode === "batch" && Array.isArray(body.ids) &&
+    !(body.mode === "plan" || ((body.mode === "batch" || body.mode === "preview") && Array.isArray(body.ids) &&
       body.ids.length > 0 && body.ids.length <= postingBatchSize &&
       body.ids.every((id: unknown) => typeof id === "string" && uuid.test(id))))) {
     return new Response(null, { status: 400 });
   }
   const posting = await prepareBankStatementPosting(body.companyId, body.yearId);
   if (!posting) return new Response(null, { status: 409 });
+  const ids = body.mode === "plan" ? [] : [...new Set<string>(body.ids)];
   const result = body.mode === "plan"
     ? { ids: await posting.readyIds() }
-    : await posting.post([...new Set<string>(body.ids)]);
+    : body.mode === "preview" ? await posting.preview(ids) : await posting.post(ids);
   return Response.json(result, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -69,7 +69,8 @@ export default async function ManualBankJournalPage({ params, searchParams }: Pr
       <Link className="secondary-button" href={back}>Nazad na izvod</Link></header>
     <section className="admin-panel journals">
       <p className="status-banner">Ovdje uređujete konačni nalog. Možete mijenjati sve stavke, uključujući konto banke, dodavati i brisati redove. Poslije čuvanja parser više ne prepisuje nalog.</p>
-      {proposals.length ? <div className="status-banner"><strong>Predloženo zatvaranje pri knjiženju:</strong>{proposals.map(p=><p key={p.lineId}>Račun {p.document} · {decimal(BigInt(p.cents))} EUR · {p.reason} · datum zatvaranja {p.effectiveDate}</p>)}</div> : null}
+      {!statement.firma.automatsko_zatvaranje_izvoda && <p className="status-banner">Automatsko zatvaranje je isključeno. Upis broja računa neće povezati uplatu.</p>}
+      {proposals.length ? <div className="status-banner"><strong>Predloženo zatvaranje pri knjiženju:</strong>{proposals.map(p=><p key={p.lineId}>{p.partnerName} · račun {p.document} · {decimal(BigInt(p.cents))} EUR · {p.reason} · datum zatvaranja {p.effectiveDate}</p>)}</div> : null}
       {warnings.length ? <div className="status-banner"><strong>Napomene izvornog parsiranja — ne blokiraju ispravan ručni nalog:</strong><ul>{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></div> : null}
       {query?.poruka && manualBankMessages[query.poruka] ? <p className="status-banner" role="status">{manualBankMessages[query.poruka]}</p> : null}
       <ManualBankJournalForm key={`${statement.updated_at.toISOString()}:${statement.journal?.updated_at.toISOString() ?? ""}`}

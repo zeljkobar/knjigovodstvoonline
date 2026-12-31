@@ -59,10 +59,30 @@ test("invalid amounts, characters, dates, email and identity fields block export
   assert.throws(() => buildFinancialReportXml({ ...header, LiceKojeSastavljaIskaz_Email: "bad" }, reports()));
   assert.throws(() => buildFinancialReportXml({ ...header, DatumDo: "2024-12-31" }, reports()));
 });
-test("generated document passes the supplied XSD, malformed document fails", { skip: process.platform !== "win32" }, () => {
-  const validate = (xml: string) => spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests/validate-financial-xml.ps1"], { input: xml, encoding: "utf8" });
+test("generated document passes the supplied XSD, malformed document fails", () => {
+  const windows = process.platform === "win32";
+  const command = windows ? "powershell.exe" : "xmllint";
+  const args = windows
+    ? ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tests/validate-financial-xml.ps1"]
+    : ["--nonet", "--noout", "--schema", "tests/fixtures/financial-statements.xsd", "-"];
+
+  function validate(input: string, expectedStatus: number) {
+    const result = spawnSync(command, args, { input, encoding: "utf8", timeout: 30000 });
+    if (result.error) {
+      const hint = process.platform === "linux" ? " Na Debianu i Ubuntuu instalirajte libxml2-utils." : "";
+      assert.fail(`Pokretanje XSD validatora ${command} nije uspjelo. ${result.error.message}.${hint}`);
+    }
+    const output = result.stderr + result.stdout;
+    assert.equal(result.status, expectedStatus, output);
+    return output;
+  }
+
   const xml = buildFinancialReportXml(header, reports());
-  const result = validate(xml);
-  assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.notEqual(validate(xml.replace("<Iznos1>1235</Iznos1>", "<Iznos1>bad</Iznos1>")).status, 0);
+  validate(xml, 0);
+  const invalid = xml.replace("<Iznos1>1235</Iznos1>", "<Iznos1>bad</Iznos1>");
+  assert.notEqual(invalid, xml);
+  // A missing schema or a failed process must not count as rejecting the invalid amount.
+  const error = validate(invalid, windows ? 1 : 3);
+  assert.match(error, /Iznos1/);
+  assert.match(error, /bad/);
 });

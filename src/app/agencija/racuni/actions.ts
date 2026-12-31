@@ -5,6 +5,7 @@ import { requireAccountingWrite } from "@/lib/accounting-write";
 import { fiscalTaxLines, insertFiscalKifEntry, officeConflict, pendingKifInvoices } from "@/lib/office-kif";
 import { accountingPaused } from "@/lib/fiscal-sale-subscription";
 import { DokumentaError, linkKufDocument, lockDocumentKufTarget, uuidPattern } from "@/lib/dokumentacija";
+import { deleteKifEntryInTransaction, KifDeletionError } from "@/lib/kif-entry-deletion";
 import { deleteKufEntryInTransaction, KufDeletionError } from "@/lib/kuf-entry-deletion";
 import { lockAssetLifecycle } from "@/lib/fixed-assets-lifecycle";
 import { fixedAssetContextMatches } from "@/lib/fixed-assets";
@@ -42,6 +43,17 @@ import { normalizeVatTransactionType, vatTransactionTypes } from "@/lib/vat-tran
 import { readWorkContext } from "@/lib/work-context";
 import { checkPazarImportProof } from "@/lib/pazar-import";
 import { pazarDate, reportCents } from "@/lib/pazar-import-policy";
+
+// A book can be removed between opening an entry form and submitting it.
+// Serialize manual edits with deletion and reject stale forms before any write.
+async function lockEntryBook(tx: Prisma.TransactionClient, kind: "KIF" | "KUF", id: string,
+  scope: { agencija_id: string; firma_id: string; poslovna_godina_id: string }) {
+  await tx.$queryRaw`SELECT id FROM firme WHERE id=${scope.firma_id}::uuid AND agencija_id=${scope.agencija_id}::uuid FOR UPDATE`;
+  const where = { id, ...scope, status: "OPEN", is_deleted: false, poslovna_godina: { zakljucena: false } };
+  if (kind === "KIF") {
+    if (!await tx.kifBook.count({ where })) redirectKif("kif_greska");
+  } else if (!await tx.kufBook.count({ where })) redirectKuf("kuf_greska");
+}
 
 function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
@@ -2102,6 +2114,7 @@ export async function createKufEntry(formData: FormData) {
   const kufEntry = await prisma.$transaction(async (tx) => {
     const scope = { agencija_id: user.agencija_id!, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id };
     if (documentId) await lockDocumentKufTarget(tx, scope, kufBook.id, [invoiceDate, receiptDate]);
+    else await lockEntryBook(tx, "KUF", kufBook.id, scope);
     const expenseAccount = await resolveCompanyAccount(tx, firma.id, expenseAccountCode);
 
     if (!expenseAccount) {
@@ -2327,6 +2340,8 @@ export async function importCalculationsToKuf(formData: FormData) {
   const result = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${poslovnaGodina.id}::uuid FOR UPDATE`;
     if ((await tx.poslovnaGodina.findUnique({ where: { id: poslovnaGodina.id } }))?.zakljucena) return { ok: false as const, reason: "godina_zakljucena" };
+    if (!await tx.kufBook.count({ where: { id: kufBook.id, agencija_id: user.agencija_id!, firma_id: firma.id,
+      poslovna_godina_id: poslovnaGodina.id, is_deleted: false, status: "OPEN" } })) return { ok: false as const, reason: "kuf_greska" };
     const calculations = await tx.kalkulacija.findMany({
       where: {
         id: {
@@ -2911,6 +2926,7 @@ export async function updateKufEntry(formData: FormData) {
   }
 
   const updatedEntry = await prisma.$transaction(async (tx) => {
+    await lockEntryBook(tx, "KUF", kufBook.id, { agencija_id: user.agencija_id!, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id });
     const expenseAccount = await resolveCompanyAccount(tx, firma.id, expenseAccountCode);
 
     if (!expenseAccount) {
@@ -3003,151 +3019,52 @@ export async function updateKufEntry(formData: FormData) {
   redirectKufEntry(kufBook.id, "kuf_izmijenjen");
 }
 
-export async function deleteKufEntry(_state: { error?: string; success?: boolean }, formData: FormData): Promise<{ error?: string; success?: boolean }> {
-  await requireAccountingWrite("ULAZNI_RACUNI");
-  const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
-  const work = await readWorkContext();
-  const id = value(formData, "kuf_entry_id"), bookId = value(formData, "kuf_book_id");
-  const reason = value(formData, "reason");
-  if (!user.agencija_id || !work.firmaId || !work.poslovnaGodinaId) return {error:"Izaberite firmu i poslovnu godinu."};
-  if (!id || !bookId || formData.get("confirmed") !== "yes" || !reason || reason.length>1000) return {error:"Potvrdite brisanje i unesite razlog (do 1000 znakova)."};
-  const company = await prisma.firma.findFirst({where:{id:work.firmaId,agencija_id:user.agencija_id,is_deleted:false,aktivan:true,...(user.rola==="admin_agencije"?{}:{korisnici:{some:{korisnik_id:user.id,is_deleted:false}}})}});
-  if (!company || !await hasPermission(user,{firmaId:work.firmaId,modul:"ulazni_racuni",akcija:"delete"})) return {error:"Nemate pravo brisanja računa ove firme."};
-  const canDeleteJournal = await hasPermission(user,{firmaId:work.firmaId,modul:"nalozi",akcija:"delete"});
-  try {
-    await prisma.$transaction(tx=>deleteKufEntryInTransaction(tx,{id,bookId,firmaId:work.firmaId!,agencijaId:user.agencija_id!,godinaId:work.poslovnaGodinaId!,userId:user.id,reason,canDeleteJournal}),{isolationLevel:"Serializable",timeout:30000});
-  } catch (error) {
-    if (error instanceof KufDeletionError) return {error:error.message};
-    if ((error as {code?:string}).code === "P2034") return {error:"Podaci su upravo izmijenjeni. Osvježite stranicu i ponovite provjeru."};
-    return {error:"Brisanje nije izvršeno. Osvježite stranicu i provjerite zaključavanje perioda i povezane dokumente."};
-  }
-  for (const path of ["/agencija/racuni/kuf",`/agencija/racuni/kuf/${bookId}`,"/agencija/racuni/pregled-kuf","/agencija/nalozi","/agencija/pdv","/agencija/izvjestaji"]) revalidatePath(path,"layout");
-  return {success:true};
+type DeleteEntryState = { error?: string; success?: boolean };
+
+export async function deleteKufEntry(_state: DeleteEntryState, formData: FormData) {
+  return deleteBookEntry("kuf", formData);
 }
 
-export async function deleteKufBook(formData: FormData) {
-  await requireAccountingWrite("ULAZNI_RACUNI");
+export async function deleteKifEntry(_state: DeleteEntryState, formData: FormData) {
+  return deleteBookEntry("kif", formData);
+}
+
+async function deleteBookEntry(kind: "kif" | "kuf", formData: FormData): Promise<DeleteEntryState> {
+  await requireAccountingWrite(kind === "kif" ? "IZLAZNI_RACUNI" : "ULAZNI_RACUNI");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
-  const workContext = await readWorkContext();
-
-  if (!user.agencija_id || !workContext.firmaId || !workContext.poslovnaGodinaId) {
-    redirect("/agencija/racuni/pregled-kuf?poruka=kuf_kontekst");
+  const { firmaId, poslovnaGodinaId: godinaId } = await readWorkContext();
+  const agencijaId = user.agencija_id;
+  const id = value(formData, `${kind}_entry_id`);
+  const bookId = value(formData, `${kind}_book_id`);
+  const reason = value(formData, "reason");
+  if (!agencijaId || !firmaId || !godinaId) return { error: "Izaberite firmu i poslovnu godinu." };
+  if (!uuidPattern.test(id) || !uuidPattern.test(bookId) || formData.get("confirmed") !== "yes" || !reason || reason.length > 1000) {
+    return { error: "Potvrdite brisanje i unesite razlog (do 1000 znakova)." };
   }
-
-  const kufBookId = value(formData, "kuf_book_id");
-
-  if (!kufBookId) {
-    redirect("/agencija/racuni/pregled-kuf?poruka=kuf_knjiga_greska");
-  }
-
-  const [poslovnaGodina, kufBook, linkedJournal] = await Promise.all([
-    prisma.poslovnaGodina.findFirst({
-      where: {
-        id: workContext.poslovnaGodinaId,
-        firma_id: workContext.firmaId
-      },
-      select: {
-        id: true,
-        zakljucena: true
-      }
-    }),
-    prisma.kufBook.findFirst({
-      where: {
-        id: kufBookId,
-        agencija_id: user.agencija_id,
-        firma_id: workContext.firmaId,
-        poslovna_godina_id: workContext.poslovnaGodinaId,
-        is_deleted: false
-      },
-      select: {
-        id: true,
-        internal_kuf_number: true,
-        status: true,
-        entries: {
-          where: {
-            is_deleted: false
-          },
-          select: {
-            id: true,
-            journal_id: true,
-            posting_status: true
-          }
-        }
-      }
-    }),
-    prisma.nalog.findFirst({
-      where: {
-        agencija_id: user.agencija_id,
-        firma_id: workContext.firmaId,
-        poslovna_godina_id: workContext.poslovnaGodinaId,
-        source_type: invoicePostingDocumentTypes.kuf,
-        izvorni_dokument_id: kufBookId,
-        is_deleted: false
-      },
-      select: {
-        id: true
-      }
-    })
-  ]);
-
-  const hasPostedEntries =
-    kufBook?.entries.some((entry) => entry.journal_id || entry.posting_status !== "UNPOSTED") ?? true;
-
-  const hasSupplierReturns = await prisma.povratDobavljacu.count({ where: {
-    firma_id: workContext.firmaId, agencija_id: user.agencija_id, is_deleted: false,
-    OR: [{ kuf_book_id: kufBookId }, { originalni_kuf: { kuf_book_id: kufBookId } }]
-  } });
-
-  if (
-    !poslovnaGodina ||
-    poslovnaGodina.zakljucena ||
-    !kufBook ||
-    kufBook.status !== "OPEN" ||
-    linkedJournal ||
-    hasPostedEntries || hasSupplierReturns > 0
-  ) {
-    redirect("/agencija/racuni/pregled-kuf?poruka=kuf_knjiga_nije_rasknjizena");
-  }
-
-  await requireInvoicePermission(
-    user,
-    workContext.firmaId,
-    invoicePostingDocumentTypes.kuf,
-    "delete",
-    (message) => redirect(`/agencija/racuni/pregled-kuf?poruka=${message}`)
-  );
-
-  await auditLog({
-    korisnikId: user.id,
-    agencijaId: user.agencija_id,
-    firmaId: workContext.firmaId,
-    modul: "agencija.racuni.kuf",
-    akcija: "delete_book",
-    tipEntiteta: "KufBook",
-    entitetId: kufBook.id,
-    staraVrijednost: {
-      internal_kuf_number: kufBook.internal_kuf_number
-    }
+  const company = await prisma.firma.findFirst({
+    where: { id: firmaId, agencija_id: agencijaId, is_deleted: false, aktivan: true,
+      ...(user.rola === "admin_agencije" ? {} : { korisnici: { some: { korisnik_id: user.id, is_deleted: false } } }) },
+    select: { id: true }
   });
-
-  await prisma.$transaction(async (tx) => {
-    await tx.kufEntry.deleteMany({
-      where: {
-        kuf_book_id: kufBook.id
-      }
-    });
-
-    await tx.kufBook.delete({
-      where: {
-        id: kufBook.id
-      }
-    });
-  });
-
-  revalidatePath("/agencija/racuni/kuf");
-  revalidatePath("/agencija/racuni/pregled-kuf");
-  revalidatePath(`/agencija/racuni/kuf/${kufBook.id}`);
-  redirect("/agencija/racuni/pregled-kuf?poruka=kuf_knjiga_obrisana");
+  if (!company || !await hasPermission(user, { firmaId, modul: invoicePermissionModule(kind), akcija: "delete" })) {
+    return { error: "Nemate pravo brisanja računa ove firme." };
+  }
+  const canDeleteJournal = await hasPermission(user, { firmaId, modul: "nalozi", akcija: "delete" });
+  const remove = kind === "kif" ? deleteKifEntryInTransaction : deleteKufEntryInTransaction;
+  try {
+    await prisma.$transaction(tx => remove(tx, {
+      id, bookId, firmaId, agencijaId, godinaId, userId: user.id, reason, canDeleteJournal
+    }), { isolationLevel: "Serializable", timeout: 30000 });
+  } catch (error) {
+    if (error instanceof KifDeletionError || error instanceof KufDeletionError) return { error: error.message };
+    if ((error as { code?: string }).code === "P2034") return { error: "Podaci su upravo izmijenjeni. Osvježite stranicu i ponovite provjeru." };
+    return { error: "Brisanje nije izvršeno. Osvježite stranicu i provjerite zaključavanje perioda i povezane dokumente." };
+  }
+  for (const path of [`/agencija/racuni/${kind}`, `/agencija/racuni/${kind}/${bookId}`,
+    `/agencija/racuni/pregled-${kind}`, "/agencija/nalozi", "/agencija/pdv", "/agencija/izvjestaji"]) {
+    revalidatePath(path, "layout");
+  }
+  return { success: true };
 }
 
 function parsePazarPeriod(formData: FormData) {
@@ -4456,6 +4373,7 @@ export async function createKifEntry(formData: FormData) {
 
   const createdEntry = await prisma.$transaction(async (tx) => {
     const assetScope={agencija_id:user.agencija_id!,firma_id:firma.id,poslovna_godina_id:poslovnaGodina.id};
+    await lockEntryBook(tx, "KIF", kifBook.id, assetScope);
     if(assetId) {
       const {asset}=await lockAssetLifecycle(tx,assetScope,assetId,invoiceDate);
       if(asset.status!=="ACTIVE"||!asset.datum_raspolozivosti||asset.datum_raspolozivosti>=invoiceDate)throw new Error("Za prodaju izaberite aktivno sredstvo i datum poslije početka korišćenja.");
@@ -4843,6 +4761,7 @@ export async function updateKifEntry(formData: FormData) {
   }
 
   const updatedEntry = await prisma.$transaction(async (tx) => {
+    await lockEntryBook(tx, "KIF", kifBook.id, { agencija_id: user.agencija_id!, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id });
     let revenueAccount: { id: string } | null = null;
 
     if (revenueAccountCode) {
@@ -4916,176 +4835,4 @@ export async function updateKifEntry(formData: FormData) {
   revalidatePath("/agencija/racuni/pregled-kif");
   revalidatePath(`/agencija/racuni/kif/${kifBook.id}`);
   redirectKifEntry(kifBook.id, "kif_izmijenjen");
-}
-
-export async function deleteKifEntry(formData: FormData) {
-  await requireAccountingWrite("IZLAZNI_RACUNI");
-  const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
-  const workContext = await readWorkContext();
-
-  if (!user.agencija_id || !workContext.firmaId || !workContext.poslovnaGodinaId) {
-    redirectKif("kif_kontekst");
-  }
-
-  const kifBookId = value(formData, "kif_book_id");
-  const kifEntryId = value(formData, "kif_entry_id");
-
-  if (!kifBookId || !kifEntryId) {
-    redirectKifEntry(kifBookId, "kif_greska");
-  }
-
-  const [poslovnaGodina, kifBook, entry] = await Promise.all([
-    prisma.poslovnaGodina.findFirst({
-      where: {
-        id: workContext.poslovnaGodinaId,
-        firma_id: workContext.firmaId
-      },
-      select: {
-        id: true,
-        zakljucena: true
-      }
-    }),
-    prisma.kifBook.findFirst({
-      where: {
-        id: kifBookId,
-        agencija_id: user.agencija_id,
-        firma_id: workContext.firmaId,
-        poslovna_godina_id: workContext.poslovnaGodinaId,
-        is_deleted: false
-      },
-      select: {
-        id: true,
-        status: true
-      }
-    }),
-    prisma.kifEntry.findFirst({
-      where: {
-        id: kifEntryId,
-        kif_book_id: kifBookId,
-        agencija_id: user.agencija_id,
-        firma_id: workContext.firmaId,
-        poslovna_godina_id: workContext.poslovnaGodinaId,
-        is_deleted: false
-      },
-      select: {
-        id: true,
-        source_type: true,
-        posting_status: true,
-        journal_id: true,
-        internal_kif_number: true,
-        fiskalni_izlazni_racun: { select: { id: true } }
-      }
-    })
-  ]);
-
-  if (
-    !poslovnaGodina ||
-    poslovnaGodina.zakljucena ||
-    !kifBook ||
-    kifBook.status !== "OPEN" ||
-    !entry ||
-    entry.posting_status !== "UNPOSTED" ||
-    entry.journal_id ||
-    entry.fiskalni_izlazni_racun ||
-    entry.source_type === "POS_KIF_BATCH"
-  ) {
-    redirectKifEntry(kifBookId, "kif_greska");
-  }
-
-  await requireInvoicePermission(
-    user,
-    workContext.firmaId,
-    invoicePostingDocumentTypes.kif,
-    "delete",
-    (message) => redirectKifEntry(kifBookId, message)
-  );
-
-  await auditLog({
-    korisnikId: user.id,
-    agencijaId: user.agencija_id,
-    firmaId: workContext.firmaId,
-    modul: "agencija.racuni.kif",
-    akcija: "delete",
-    tipEntiteta: "KifEntry",
-    entitetId: entry.id,
-    staraVrijednost: {
-      id: entry.id,
-      internal_kif_number: entry.internal_kif_number
-    }
-  });
-
-  await prisma.kifEntry.delete({
-    where: {
-      id: entry.id
-    }
-  });
-
-  revalidatePath("/agencija/racuni/kif");
-  revalidatePath("/agencija/racuni/pregled-kif");
-  revalidatePath(`/agencija/racuni/kif/${kifBook.id}`);
-  redirectKifEntry(kifBook.id, "kif_obrisan");
-}
-
-export async function deleteKifBook(formData: FormData) {
-  await requireAccountingWrite("IZLAZNI_RACUNI");
-  const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
-  const workContext = await readWorkContext();
-
-  if (!user.agencija_id || !workContext.firmaId || !workContext.poslovnaGodinaId) {
-    redirect("/agencija/racuni/pregled-kif?poruka=kif_kontekst");
-  }
-
-  const kifBookId = value(formData, "kif_book_id");
-
-  if (!kifBookId) {
-    redirect("/agencija/racuni/pregled-kif?poruka=kif_knjiga_greska");
-  }
-
-  const scope = { agencija_id: user.agencija_id, firma_id: workContext.firmaId,
-    poslovna_godina_id: workContext.poslovnaGodinaId };
-  await requireInvoicePermission(
-    user, scope.firma_id, invoicePostingDocumentTypes.kif, "delete",
-    (message) => redirect(`/agencija/racuni/pregled-kif?poruka=${message}`)
-  );
-
-  // A transfer can finish after the list was rendered. Recheck the links while
-  // holding the same locks, before deleting any draft rows or recording an audit.
-  const error = await prisma.$transaction(async tx => {
-    await tx.$queryRaw`SELECT id FROM firme WHERE id=${scope.firma_id}::uuid AND agencija_id=${scope.agencija_id}::uuid FOR UPDATE`;
-    await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${scope.poslovna_godina_id}::uuid AND firma_id=${scope.firma_id}::uuid FOR UPDATE`;
-    await tx.$queryRaw`SELECT id FROM kif_books WHERE id=${kifBookId}::uuid AND firma_id=${scope.firma_id}::uuid FOR UPDATE`;
-    const book = await tx.kifBook.findFirst({
-      where: { id: kifBookId, ...scope, is_deleted: false, status: "OPEN", poslovna_godina: { zakljucena: false } },
-      select: { id: true, internal_kif_number: true, kif_date: true }
-    });
-    if (!book) return "kif_knjiga_nije_rasknjizena";
-    const periods = await tx.$queryRaw<{status:string}[]>`SELECT status FROM pdv_periodi
-      WHERE firma_id=${scope.firma_id}::uuid AND datum_od<=${book.kif_date}::date AND datum_do>=${book.kif_date}::date FOR UPDATE`;
-    if (periods.some(row => row.status === "LOCKED")) return "kif_pdv_zakljucan";
-    const linked = await tx.kifEntry.findFirst({
-      where: { ...scope, kif_book_id: book.id, OR: [
-        { fiskalni_izlazni_racun: { isNot: null } }, { source_type: "OUTGOING_INVOICE" },
-        { journal_id: { not: null } }, { posting_status: { not: "UNPOSTED" } }
-      ] }, select: { source_type: true }
-    });
-    if (linked?.source_type === "OUTGOING_INVOICE") return "kif_knjiga_faktura";
-    if (linked || await tx.nalog.findFirst({
-      where: { ...scope, source_type: invoicePostingDocumentTypes.kif, izvorni_dokument_id: book.id, is_deleted: false },
-      select: { id: true }
-    })) return "kif_knjiga_nije_rasknjizena";
-    await auditLogInTransaction(tx, {
-      korisnikId: user.id, agencijaId: scope.agencija_id, firmaId: scope.firma_id,
-      modul: "agencija.racuni.kif", akcija: "delete_book", tipEntiteta: "KifBook", entitetId: book.id,
-      staraVrijednost: { internal_kif_number: book.internal_kif_number }
-    });
-    await tx.kifEntry.deleteMany({ where: { ...scope, kif_book_id: book.id } });
-    await tx.kifBook.delete({ where: { ...scope, id: book.id } });
-    return null;
-  });
-  if (error) redirect(`/agencija/racuni/pregled-kif?poruka=${error}`);
-
-  revalidatePath("/agencija/racuni/kif");
-  revalidatePath("/agencija/racuni/pregled-kif");
-  revalidatePath(`/agencija/racuni/kif/${kifBookId}`);
-  redirect("/agencija/racuni/pregled-kif?poruka=kif_knjiga_obrisana");
 }

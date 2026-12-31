@@ -10,6 +10,7 @@ const load=sourceLoader({'@/lib/prisma':{prisma:db}}),service=load('src/lib/sett
   agency=await db.agencija.create({data:{naziv:'Settlement concurrency'}});
   company=await db.firma.create({data:{agencija_id:agency.id,naziv:'Settlement concurrency fixture'}});
   admin=await db.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+  await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(db,agency,admin);
   const year=await db.poslovnaGodina.create({data:{firma_id:company.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
   const partner=await db.komitent.create({data:{agencija_id:agency.id,scope:'AGENCY',naziv:'Concurrency partner'}});
   const account=await db.firmaKonto.create({data:{firma_id:company.id,sifra:'2020',naziv:'Kupci',tip_konta:'analiticko',analitika_obavezna:true,override_type:'CUSTOM'}});
@@ -21,6 +22,18 @@ const load=sourceLoader({'@/lib/prisma':{prisma:db}}),service=load('src/lib/sett
   assert.deepEqual(result.sort(),[0,1]);assert.equal(await db.zatvaranjeStavki.count({where:{firma_id:company.id,is_deleted:false}}),1);
   const ledger=await service.loadSettlementLedger(db,scope,'2026-12-31');assert(ledger.items.every(i=>i.remainingCents===0));
   console.log('Concurrent exact settlement: one closing edge, no over-allocation.');
+  const reopen=load('src/lib/journal-reopen.ts');
+  const journal=await db.nalog.findFirstOrThrow({where:{firma_id:company.id,broj:1}});
+  const {revision}=await reopen.journalSettlementLinks(db,scope,journal.id);
+  const submit=()=>db.$transaction(tx=>reopen.reopenJournalInTransaction(tx,scope,{
+    journalId:journal.id,version:journal.updated_at.toISOString(),revision,confirmed:true
+  }));
+  assert.deepEqual((await Promise.all([submit(),submit()])).sort(),['nalog_greska','nalog_nacrt_veze']);
+  assert.equal(await db.zatvaranjeStavki.count({where:{firma_id:company.id,is_deleted:true}}),1);
+  assert.equal(await db.auditLog.count({where:{entitet_id:journal.id,akcija:'reopen'}}),1);
+  assert.equal(await db.auditLog.count({where:{firma_id:company.id,akcija:'ponisti_zatvaranje_rasknjizavanje'}}),1);
+  assert.equal(await db.nalog.count({where:{firma_id:company.id,status:'POSTED'}}),1);
+  console.log('Concurrent confirmed journal reopen: only one reversal, payment journal preserved.');
  }finally{
   if(company)await db.$transaction(tx=>load('src/lib/company-purge.ts').purgeCompanyData(tx,{agencijaId:agency.id,firmaId:company.id,potvrdaNaziva:company.naziv,korisnikId:admin?.id}));
   await db.$disconnect();

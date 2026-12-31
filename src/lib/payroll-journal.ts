@@ -157,7 +157,7 @@ export async function lockPayrollDraft(
       source_module: "PLATE", source_type: "PAYROLL", izvorni_dokument_id: id,
       bankStatements: { none: {} }, pdvPrijave: { none: {} }, osPromjene: { none: {is_deleted:false} },
       stavke: { none: { OR: [
-        {kuf_entry_id: {not: null}}, {zatvaranjaDuguje: {some: {}}}, {zatvaranjaPotrazuje: {some: {}}},
+        {kif_entry_id: {not: null}}, {kuf_entry_id: {not: null}}, {zatvaranjaDuguje: {some: {}}}, {zatvaranjaPotrazuje: {some: {}}},
         {prenosiOtvorenihStavki: {some: {}}}
       ] } }
     }});

@@ -78,10 +78,10 @@ async function check() {
       }
     }
   }})("src/app/api/izvodi/knjizenje/route.ts");
-  async function post(ids) {
+  async function post(ids, preview = false) {
     const response = await route.POST(new Request("http://localhost/api/izvodi/knjizenje",{
       method:"POST",headers:{origin:"http://localhost","content-type":"application/json"},
-      body:JSON.stringify({companyId:company.id,yearId:year.id,mode:ids?"batch":"plan",ids})
+      body:JSON.stringify({companyId:company.id,yearId:year.id,mode:preview?"preview":ids?"batch":"plan",ids})
     }));
     assert.equal(response.status,200);
     const data = await response.json();
@@ -91,6 +91,8 @@ async function check() {
   const plan = async()=> (await post()).ids;
   let ids = await plan();
   assert.deepEqual(ids,rows.map(s=>s.id));
+  assert.deepEqual(await post([ids[0],ids[0],randomUUID()],true),{proposals:[]});
+  assert.equal(await observer.nalog.count({where:scope}),0);
   const start = Date.now(), issues = [];
   let posted = 0, longest = 0, batches = 0;
   for (let offset = 0; offset < ids.length; offset+=10) {

@@ -1,3 +1,6 @@
+import { bankSettlementProposals } from "@/lib/bank-settlements";
+import { journalSettlementLinks } from "@/lib/journal-reopen";
+import { settlementCents, settlementDate, settlementMethodLabel, settlementTime } from "@/lib/settlements";
 import { JournalShortcuts } from "../JournalShortcuts";
 import { DokumentaOriginal } from "@/components/DokumentaOriginal";
 import Link from "next/link";
@@ -36,6 +39,13 @@ const poruke: Record<string, string> = {
   izvod_greska: "Izvod nije dostupan za rasknjižavanje.",
   nalog_kreiran: "Nalog je sačuvan kao nacrt.",
   nalog_proknjizen: "Nalog je proknjižen.",
+  nalog_nacrt_veze: "Nalog je vraćen u nacrt, a prikazana zatvaranja su poništena. Poslije ponovnog knjiženja povežite uplate u Zatvaranju stavki.",
+  veze_promijenjene: "Nalog ili njegove veze su se promijenili. Provjerite osvježeni pregled prije ponovne potvrde.",
+  veze_potvrda: "Za vraćanje u nacrt potvrdite poništavanje prikazanih zatvaranja.",
+  veze_uskladi: "Postoje starije veze izvoda. U Zatvaranju stavki prvo izaberite „Uskladi veze izvoda“.",
+  stavke_prenesene: "Stavke su povezane sa drugom poslovnom godinom. Prvo provjerite prenos otvorenih stavki.",
+  kontekst_naloga: "Izaberite firmu i poslovnu godinu ovog naloga.",
+  rasknjizavanje_greska: "Vraćanje u nacrt nije potvrđeno. Osvježite nalog i provjerite veze prije novog pokušaja.",
   nalog_nacrt: "Nalog je vraćen u nacrt.",
   stavke_sacuvane: "Stavke naloga su sačuvane.",
   nalog_nije_balansiran: "Nalog nije izbalansiran i ne može biti proknjižen.",
@@ -241,6 +251,11 @@ export default async function NalogDetailPage({
   const canReopenBank = !isBankJournal || await hasPermission(user, { firmaId: nalog.firma_id, modul: "izvodi", akcija: "post" }) && await hasPermission(user, { firmaId: nalog.firma_id, modul: "izvodi", akcija: "update" });
   const isTravelJournal = nalog.source_module === "PUTNI_NALOZI";
   const isProtectedSourceJournal = ["OSNOVNA_SREDSTVA", "SUPPLIER_RETURN"].includes(nalog.source_module ?? "") || isTravelJournal;
+  const scope = { agencyId: user.agencija_id, companyId: nalog.firma_id, yearId: nalog.poslovna_godina_id, userId: user.id };
+  const { links, revision } = nalog.status === journalStatuses.posted && !isBankJournal && !isPayrollJournal && !isProtectedSourceJournal
+    ? await journalSettlementLinks(prisma, scope, nalog.id) : { links: [], revision: "" };
+  const proposals = canPostBank && nalog.status === "DRAFT"
+    ? await bankSettlementProposals(prisma, scope, nalog.bankStatements[0].id) : [];
   const depreciationBatchHref =
     nalog.source_type === "DEPRECIATION" && nalog.izvorni_dokument_id
       ? `/agencija/osnovna-sredstva/obracuni/${nalog.izvorni_dokument_id}`
@@ -460,7 +475,11 @@ export default async function NalogDetailPage({
               datalistId="konto-options"
               initialLines={initialLines}
             />
-            <div className="journal-actions">
+            {proposals.length > 0 && <div className="status-banner">
+            <strong>Predložena zatvaranja pri knjiženju izvoda</strong>
+            {proposals.map(p => <p key={p.lineId}>{p.partnerName} · račun {p.document} · {money(p.cents / 100)} € · {p.reason}</p>)}
+          </div>}
+          <div className="journal-actions">
               <button type="submit">Sačuvaj stavke</button>
             </div>
           </JournalEntryForm>
@@ -481,6 +500,31 @@ export default async function NalogDetailPage({
           <Link className="secondary-button" href={payrollHref}>Otvori obračun plata</Link>
         </section>
       ) : null}
+      {links.length > 0 && (
+        <section className="admin-panel">
+          <div className="panel-header">
+            <h3>Povezane uplate i zatvaranja</h3>
+            <span>{links.length} veza · {money(links.reduce((sum, link) => sum + settlementCents(link.iznos), 0) / 100)} €</span>
+          </div>
+          <div className="table-wrap">
+            <table className="admin-table">
+              <thead><tr><th>Partner</th><th>Dokument</th><th>Povezani nalog</th><th>Datum veze</th><th>Iznos</th><th>Način</th><th>Vrijeme povezivanja</th><th>Pregled</th></tr></thead>
+              <tbody>{links.map(({ id, own, other, iznos, datum, nacin, created_at }) => {
+                const params = new URLSearchParams({ partner: own.komitent_id ?? "", konto: own.konto_id, datum: settlementDate(datum) });
+                const returnTo = `/agencija/nalozi/zatvaranje-stavki?${params}`;
+                return <tr key={id}>
+                  <td>{own.komitent?.naziv}</td><td>{own.broj_dokumenta ?? "–"}</td>
+                  <td><Link className="table-link" href={`/agencija/nalozi/${other.nalog_id}`}>{other.nalog.sifra || other.broj_dokumenta || "Nalog"}</Link> · {formatDate(other.nalog.datum)}</td>
+                  <td>{formatDate(datum)}</td><td>{money(settlementCents(iznos) / 100)} €</td>
+                  <td>{settlementMethodLabel(nacin)}</td>
+                  <td>{settlementTime(created_at)}</td>
+                  <td><Link className="table-link" href={`/agencija/kontekst?${new URLSearchParams({ firma_id: nalog.firma_id, poslovna_godina_id: nalog.poslovna_godina_id, returnTo })}`}>Zatvaranje stavki</Link></td>
+                </tr>;
+              })}</tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {!nalog.poslovna_godina.zakljucena ? (
         <section className="admin-panel">
           <div className="panel-header">
@@ -520,8 +564,14 @@ export default async function NalogDetailPage({
             {canUpdate && (!isPayrollJournal || canPostPayroll) && nalog.status === journalStatuses.posted && !isProtectedSourceJournal && canReopenBank ? (
               <form action={reopenJournal}>
                 <input name="nalog_id" type="hidden" value={nalog.id} />
+                {!isBankJournal && !isPayrollJournal && <input name="verzija_naloga" type="hidden" value={nalog.updated_at.toISOString()} />}
+                {links.length > 0 && <>
+                  <input name="veze_verzija" type="hidden" value={revision} />
+                  <p>Izvodi ostaju proknjiženi. Poslije ponovnog knjiženja naloga ponovo povežite uplate u Zatvaranju stavki.</p>
+                  <label><input type="checkbox" name="ponisti_zatvaranja" value="DA" required /> Potvrđujem poništavanje svih prikazanih veza ({links.length}).</label>
+                </>}
                 <button className="secondary-button" type="submit">
-                  Vrati u nacrt
+                  {links.length ? "Poništi zatvaranja i vrati u nacrt" : "Vrati u nacrt"}
                 </button>
               </form>
             ) : null}

@@ -1,3 +1,4 @@
+import { KifEntryDelete } from "../KifEntryDelete";
 import { uuidPattern } from "@/lib/dokumentacija";
 import { bookFilter, bookWindow, bookSearch, bookSummary, type BookQuery } from "@/lib/invoice-book-page";
 import { InvoiceBookPager, bookLink } from "@/components/InvoiceBookPager";
@@ -10,7 +11,6 @@ import Link from "next/link";
 import {
   createKifEntry,
   createKifPazar,
-  deleteKifEntry,
   importFiscalInvoicesToKif,
   postInvoiceBook,
   updateKifEntry,
@@ -1011,11 +1011,9 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
                       </span>
                     </td>
                     <td data-label="Akcija">
-                      {entry.posting_status === "UNPOSTED" &&
-                      !isLocked &&
-                      !entry.fiskalni_izlazni_racun &&
-                      entry.source_type !== "POS_KIF_BATCH" ? (
-                        <div className="table-actions">
+                      <div className="table-actions">
+                        {entry.posting_status === "UNPOSTED" && !isLocked && !entry.fiskalni_izlazni_racun &&
+                        entry.source_type !== "POS_KIF_BATCH" ? (
                           <Link
                             className="table-button"
                             href={
@@ -1026,21 +1024,9 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
                           >
                             Izmijeni
                           </Link>
-                          <form action={deleteKifEntry}>
-                            <input type="hidden" name="kif_book_id" value={kifBook.id} />
-                            <input type="hidden" name="kif_entry_id" value={entry.id} />
-                            <button className="table-button table-button-danger" type="submit">
-                              Obriši
-                            </button>
-                          </form>
-                        </div>
-                      ) : (
-                        entry.fiskalni_izlazni_racun
-                          ? "Preuzeto iz fiskalizacije"
-                          : entry.source_type === "POS_KIF_BATCH"
-                            ? "Zbirna POS obrada"
-                            : "-"
-                      )}
+                        ) : null}
+                        <KifEntryDelete entry={entry} bookId={kifBook.id} locked={isLocked} />
+                      </div>
                     </td>
                   </tr>
                 ))

@@ -141,6 +141,14 @@ povrata ostaju otvoreni. KUF šema uvoza sama po sebi ne pokriva taj robni tok.
 ## Štampa
 Čista HTML/CSS print stranica knjige bez menija.
 
+## Brisanje cijele KUF knjige i pripadajućeg naloga
+
+U **KIF/KUF → Pregled KUF** izaberite **Obriši** u redu knjige. Provjerite broj računa, ukupan iznos računa, oznaku i status naloga i broj stavki. Unesite razlog, označite potvrdu i izaberite **Obriši knjigu i nalog**. Za knjigu bez naloga dugme glasi **Obriši knjigu**. Ako želite ukloniti samo jedan račun, prvo otvorite knjigu.
+
+- Potrebno je pravo brisanja ulaznih računa. Za povezani nalog potrebno je i pravo brisanja naloga, a za proknjiženi i pravo izmjene. Zaključana godina ili PDV period, plaćanja, raspodjele na izvodima, aktivna zatvaranja i prenosi u početno stanje blokiraju brisanje. Kalkulacije, povrati dobavljačima i povezana primljena dokumenta blokiraju brisanje knjige. Izvorni dokumenti se ne brišu.
+- Kod starijih naloga bez veze po stavci provjerava se pripadnost cijelog naloga knjizi. Više naloga, pogrešne veze, neizbalansiran nalog ili promjena podataka poslije pregleda zaustavljaju postupak.
+- Knjiga, njeni računi i zajednički nalog uklanjaju se zajedno. Proknjiženi nalog dobija status DELETED i više ne ulazi u izvještaje. Stavke se čuvaju uz obrisani nalog. Brisanje se bilježi sa korisnikom, razlogom i prethodnim stanjem. Knjiga sastavljena samo od nepovezanih nacrta bez istorije brisanja fizički se briše.
+
 ## Direktno brisanje KUF računa — 2026-10-11
 
 - Kantica u redu računa otvara modal sa razlogom i potvrdom. Zaključana godina ili PDV period prikazuju objašnjenje zabrane. Backend ponavlja provjere.

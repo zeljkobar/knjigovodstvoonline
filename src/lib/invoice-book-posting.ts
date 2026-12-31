@@ -111,6 +111,7 @@ type PostingRule = {
 };
 
 type PostingLineInput = {
+  kifEntryId?: string;
   kufEntryId?: string;
   accountCode: string;
   direction: "D" | "P";
@@ -362,6 +363,7 @@ export async function postInvoiceBookInContext(
         }
         rows.push({
           nalog_id: journalId,
+          kif_entry_id: line.kifEntryId,
           kuf_entry_id: line.kufEntryId,
           konto_id: account.id,
           komitent_id: line.partnerId,
@@ -1376,7 +1378,7 @@ export async function postInvoiceBookInContext(
         };
       }
 
-      lines.push(...entryLines);
+      for (const line of entryLines) lines.push({ ...line, kifEntryId: entry.id });
     }
 
     if (lines.length === 0) {

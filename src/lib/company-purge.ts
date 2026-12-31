@@ -62,6 +62,7 @@ export async function purgeCompanyData(
     korisnikId
   }: PurgeCompanyInput
 ) {
+  // Prekidač automatsko_zatvaranje_izvoda briše se sa redom firme, bez dodatnih FK.
   const firme = await tx.$queryRaw<LockedCompany[]>(
     Prisma.sql`
       SELECT id, naziv, pib, is_platform_demo
@@ -356,7 +357,7 @@ export async function purgeCompanyData(
     Prisma.sql`DELETE FROM grupe_artikala WHERE firma_id = ${firmaId}::uuid`
   );
 
-  // Stavke naloga imaju i FK na KUF račun; brišu se prije KUF-a i naloga.
+  // Stavke s kif_entry_id ili FK na KUF račun brišu se prije obje knjige i naloga.
   await izvrsi(
     "stavke_naloga",
     Prisma.sql`

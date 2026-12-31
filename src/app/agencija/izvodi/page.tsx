@@ -170,6 +170,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
         },
         select: {
           id: true,
+          automatsko_zatvaranje_izvoda: true,
           naziv: true
         }
       })
@@ -631,7 +632,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
   }
 
   const [settlementProposals, paidByEntry] = await Promise.all([
-    showProposal && activeCompany && activeYear && user.agencija_id && selectedStatement.status !== "POSTED"
+    selectedStatement && (showProposal || selectedStatement.status === "READY" || manualJournal) && activeCompany && activeYear && user.agencija_id && selectedStatement.status !== "POSTED"
       ? bankSettlementProposals(prisma, {
           agencyId: user.agencija_id, companyId: activeCompany.id, yearId: activeYear.id, userId: user.id
         }, selectedStatement.id)
@@ -703,6 +704,9 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                         <h3>Pregled izvoda</h3>
                         <p>{statements.length} izvoda za {activeCompany.naziv} / {activeYear.godina}</p>
                         <p className="muted-note">Knjižiti se mogu samo izvodi sa statusom Spreman.</p>
+                        <p className="muted-note">Automatsko zatvaranje stavki je {activeCompany.automatsko_zatvaranje_izvoda ? "uključeno" : "isključeno"}.
+                          {user.rola === "admin_agencije" && <> <Link className="table-link" href="/agencija/izvodi/podesavanja">Podešavanja</Link></>}
+                        </p>
                       </div>
                     }>
                     <div className="responsive-table">
@@ -844,6 +848,13 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                 </div>
               </div>
 
+              {selectedStatement.status !== "POSTED" && (
+                <div className="status-banner">
+                  <strong>Automatsko zatvaranje stavki je {activeCompany.automatsko_zatvaranje_izvoda ? "uključeno" : "isključeno"}.</strong>
+                  {settlementProposals.map(p => <p key={p.lineId}>{p.partnerName} · račun {p.document} · {money(p.cents / 100)} € · {p.reason}</p>)}
+                  <p>{activeCompany.automatsko_zatvaranje_izvoda ? "Predlozi se ponovo provjeravaju pri knjiženju. " : ""}Ručno izabrane raspodjele ostaju sačuvane.</p>
+                </div>
+              )}
               {selectedStatement.journal?.status === "DRAFT" ? (
                 <p className="status-banner">Nalog je u nacrtu i ne ulazi u glavnu knjigu. Veze sa fakturama ostaju sačuvane kao predlog; uplate se ponovo aktiviraju nakon knjiženja izvoda.</p>
               ) : null}

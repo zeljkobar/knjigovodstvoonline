@@ -3,12 +3,11 @@ import { bookSummaries } from "@/lib/invoice-book-page";
 import { localDate, bookAmount } from "@/lib/report-format";
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
-import { invoicePostingDocumentTypes } from "@/lib/account-plan";
 import { requireAnyRole } from "@/lib/auth";
-import { requirePermissionForUser } from "@/lib/permissions";
+import { hasPermission, requirePermissionForUser } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
-import { deleteKifBook } from "../actions";
+import { BookDeleteButton } from "../BookDeleteButton";
 
 const mjeseci = [
   "Januar",
@@ -59,7 +58,6 @@ const poruke: Record<string, string> = {
   kif_pdv_zakljucan: "PDV period knjige je zaključan.",
   kif_knjiga_obrisana: "KIF knjiga je obrisana.",
   kif_knjiga_greska: "KIF knjiga nije pronađena ili nije moguće brisanje.",
-  kif_knjiga_nije_rasknjizena: "KIF knjiga mora biti rasknjižena prije brisanja.",
   kif_nema_pravo: "Nemate pravo za brisanje KIF knjige.",
   prava: "Nemate pravo za brisanje KIF knjige."
 };
@@ -210,30 +208,8 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
     : null;
   const kifBooks = books.map(book => ({ ...book, summary: summaries!.get(book.id)! }));
 
-  const linkedKifBookIds =
-    activeCompany && activeYear && kifBooks.length > 0
-      ? new Set(
-          (
-            await prisma.nalog.findMany({
-              where: {
-                agencija_id: user.agencija_id,
-                firma_id: activeCompany.id,
-                poslovna_godina_id: activeYear.id,
-                source_type: invoicePostingDocumentTypes.kif,
-                izvorni_dokument_id: {
-                  in: kifBooks.map((book) => book.id)
-                },
-                is_deleted: false
-              },
-              select: {
-                izvorni_dokument_id: true
-              }
-            })
-          )
-            .map((journal) => journal.izvorni_dokument_id)
-            .filter((id): id is string => Boolean(id))
-        )
-      : new Set<string>();
+  const canDelete = activeCompany && activeYear && !activeYear.zakljucena && books.length > 0 &&
+    await hasPermission(user, { firmaId: activeCompany.id, modul: "izlazni_racuni", akcija: "delete" });
 
   const totals = kifBooks.reduce((sum, { summary }) => ({
     base: sum.base.plus(summary.totals.base),
@@ -341,10 +317,7 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
                       const statusLabel = book.summary.count ? book.summary.postingLabel : "Otvorena";
                       const open = book.status === "OPEN" && !activeYear.zakljucena && !lockedMonths.has(book.mjesec);
                       const pending = pendingByMonth.get(book.mjesec) ?? 0;
-                      const canDeleteBook =
-                        open &&
-                        !linkedKifBookIds.has(book.id) &&
-                        book.summary.canRemoveEntries;
+                      const canDeleteBook = canDelete && open && !book.summary.hasFiscalInvoice;
 
                       return (
                         <tr key={book.id}>
@@ -372,12 +345,7 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
                                 </Link>
                               )}
                               {canDeleteBook ? (
-                                <form action={deleteKifBook}>
-                                  <input type="hidden" name="kif_book_id" value={book.id} />
-                                  <button className="table-button table-button-danger" type="submit">
-                                    Obriši
-                                  </button>
-                                </form>
+                                <BookDeleteButton kind="KIF" bookId={book.id} number={book.internal_kif_number} />
                               ) : null}
                             </div>
                           </td>

@@ -1108,8 +1108,12 @@ dodatno imaju statuse na srpskom: otvorena, djelimično knjižena, knjižena.
 XML primjera. Serializer čuva redoslijed/nazive iz XSD-a, provjerava vrijednosti
 i potpuno AOP mapiranje. BS/BU/SA dolaze iz istih kalkulatora kao pregled (POSTED
 izvor, korekcije i uporedne kolone); ostale sekcije su nulte uz potvrdu korisnika.
-XSD je u `tests/fixtures`; stvarna XSD validacija se pokreće Windows testom,
-a runtime koristi kontrolisanu strukturu i validaciju vrijednosti bez PowerShell-a.
+`npm run test:financial-xml` i `npm test` provjeravaju izvoz prema
+`tests/fixtures/financial-statements.xsd`. Na macOS-u i Linuxu potreban je
+`xmllint` (paket `libxml2-utils` na Debianu i Ubuntuu). Windows koristi
+PowerShell i .NET. Test provjerava i da validator odbije pogrešan iznos u polju
+`Iznos1`. Ako validator nedostaje, test prijavljuje grešku. Aplikacija pri
+izvozu koristi kontrolisanu strukturu i validaciju vrijednosti.
 POST ruta provjerava ulogu, oba prava view/export, tenant i firmu/godinu iz sesije,
 odbija promijenjen kontekst i ne prihvata iznose ili naziv firme iz browsera.
 Izvoz ne mijenja dokumente/status prijave; audit ne sadrži JMBG/e-mail.
@@ -1246,8 +1250,8 @@ Sesije su simulirane; poslovne akcije i ORM izvršavaju se stvarno. Fiscal API
 odgovori i mailbox su simulirani, pa ovo nije potvrda stvarne fiskalizacije.
 
 GitHub Actions koristi privremeni PostgreSQL 16, primjenjuje migracije i pokreće
-isti skup. Zaseban Windows job provjerava XML prema XSD-u; taj test se na
-Linuxu/macOS-u namjerno preskače. Browser interakcije i prijava nisu obuhvaćene
+isti skup na Linuxu. Zasebno pokreće testove XML izvoza i XSD validaciju
+na Windowsu i macOS-u. Browser interakcije i prijava nisu obuhvaćene
 ovim runnerom. Nema izmjene zahtjeva da se TypeScript provjeri prije commita.
 
 

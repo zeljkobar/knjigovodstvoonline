@@ -95,6 +95,7 @@ export async function getIzvodiContext(action: PermissionAction = "view") {
       },
       select: {
         id: true,
+        automatsko_zatvaranje_izvoda: true,
         naziv: true
       }
     }),

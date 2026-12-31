@@ -2,12 +2,11 @@ import { bookSummaries } from "@/lib/invoice-book-page";
 import { localDate, bookAmount } from "@/lib/report-format";
 import { Prisma } from "@prisma/client";
 import Link from "next/link";
-import { invoicePostingDocumentTypes } from "@/lib/account-plan";
 import { requireAnyRole } from "@/lib/auth";
-import { requirePermissionForUser } from "@/lib/permissions";
+import { hasPermission, requirePermissionForUser } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
-import { deleteKufBook } from "../actions";
+import { BookDeleteButton } from "../BookDeleteButton";
 
 const mjeseci = [
   "Januar",
@@ -55,7 +54,6 @@ const poruke: Record<string, string> = {
   kuf_kontekst: "Izaberite firmu i poslovnu godinu u gornjoj traci.",
   kuf_knjiga_obrisana: "KUF knjiga je obrisana.",
   kuf_knjiga_greska: "KUF knjiga nije pronađena ili nije moguće brisanje.",
-  kuf_knjiga_nije_rasknjizena: "KUF knjiga mora biti rasknjižena prije brisanja.",
   kuf_nema_pravo: "Nemate pravo za brisanje KUF knjige.",
   prava: "Nemate pravo za brisanje KUF knjige."
 };
@@ -143,6 +141,7 @@ export default async function PregledKufPage({ searchParams }: PregledKufPagePro
           },
           select: {
             id: true,
+            zakljucena: true,
             godina: true
           }
         })
@@ -190,30 +189,8 @@ export default async function PregledKufPage({ searchParams }: PregledKufPagePro
     : null;
   const kufBooks = books.map(book => ({ ...book, summary: summaries!.get(book.id)! }));
 
-  const linkedKufBookIds =
-    activeCompany && activeYear && kufBooks.length > 0
-      ? new Set(
-          (
-            await prisma.nalog.findMany({
-              where: {
-                agencija_id: user.agencija_id,
-                firma_id: activeCompany.id,
-                poslovna_godina_id: activeYear.id,
-                source_type: invoicePostingDocumentTypes.kuf,
-                izvorni_dokument_id: {
-                  in: kufBooks.map((book) => book.id)
-                },
-                is_deleted: false
-              },
-              select: {
-                izvorni_dokument_id: true
-              }
-            })
-          )
-            .map((journal) => journal.izvorni_dokument_id)
-            .filter((id): id is string => Boolean(id))
-        )
-      : new Set<string>();
+  const canDelete = activeCompany && activeYear && !activeYear.zakljucena && books.length > 0 &&
+    await hasPermission(user, { firmaId: activeCompany.id, modul: "ulazni_racuni", akcija: "delete" });
 
   const totals = kufBooks.reduce((sum, { summary }) => ({
     base: sum.base.plus(summary.totals.base),
@@ -319,10 +296,7 @@ export default async function PregledKufPage({ searchParams }: PregledKufPagePro
                     kufBooks.map((book) => {
                       const bookTotals = book.summary.totals;
                       const statusLabel = book.summary.count ? book.summary.postingLabel : "Otvorena";
-                      const canDeleteBook =
-                        book.status === "OPEN" &&
-                        !linkedKufBookIds.has(book.id) &&
-                        book.summary.canRemoveEntries;
+                      const canDeleteBook = canDelete && book.status === "OPEN";
 
                       return (
                         <tr key={book.id}>
@@ -345,12 +319,7 @@ export default async function PregledKufPage({ searchParams }: PregledKufPagePro
                                 Otvori
                               </Link>
                               {canDeleteBook ? (
-                                <form action={deleteKufBook}>
-                                  <input type="hidden" name="kuf_book_id" value={book.id} />
-                                  <button className="table-button table-button-danger" type="submit">
-                                    Obriši
-                                  </button>
-                                </form>
+                                <BookDeleteButton kind="KUF" bookId={book.id} number={book.internal_kuf_number} />
                               ) : null}
                             </div>
                           </td>

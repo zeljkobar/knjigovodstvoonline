@@ -6,6 +6,14 @@ import { exactSettlementPlan, oldestSettlementPlan, type SettlementItem, type Se
 export type SettlementScope = { agencyId: string; companyId: string; yearId: string; userId: string };
 export const settlementCents = (v: unknown) => Number(decimalToScaled(String(v ?? 0), 2));
 const decimal = (v: number) => `${Math.trunc(v / 100)}.${String(v % 100).padStart(2, "0")}`;
+const settlementNames: Record<string, string> = {
+    AUTO_BANK: "Automatski pri knjiženju izvoda", MANUAL_BANK_REFERENCE: "Po broju računa u nalogu izvoda",
+    MANUAL: "Ručno", EXACT: "Po iznosu", OLDEST: "Po starosti", LEGACY_BANK: "Raspodjela na izvodu"
+  };
+export const settlementMethodLabel = (mode: string) => settlementNames[mode] ?? mode;
+export const settlementTime = new Intl.DateTimeFormat("sr-Latn-ME", {
+  dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Podgorica"
+}).format;
 export const settlementDate = (d: Date) => d.toISOString().slice(0,10);
 export const validSettlementDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(s).getTime()) && new Date(s).toISOString().slice(0,10) === s;
 const posted = { status: "POSTED", is_deleted: false };
@@ -284,8 +292,13 @@ export async function refreshInvoicePayments(tx: Prisma.TransactionClient, entri
     else await tx.kufEntry.update({ where: { id: entry.id }, data });
   }
 }
-export async function refreshSettlementInvoices(tx:Prisma.TransactionClient,scope:SettlementScope,changedSince?:Date) {
-  const changed=changedSince ? await tx.zatvaranjeStavki.findMany({where:{firma_id:scope.companyId,agencija_id:scope.agencyId,OR:[{created_at:{gte:changedSince}},{deleted_at:{gte:changedSince}}]},include:{duguje_stavka:true,potrazuje_stavka:true}}) : null;
+export async function refreshSettlementInvoices(tx: Prisma.TransactionClient, scope: SettlementScope, changes?: Date | string[]) {
+  const changed = changes ? await tx.zatvaranjeStavki.findMany({
+    where: { firma_id: scope.companyId, agencija_id: scope.agencyId,
+      ...(Array.isArray(changes) ? { id: { in: changes } } : { OR: [{ created_at: { gte: changes } }, { deleted_at: { gte: changes } }] })
+    },
+    include: { duguje_stavka: true, potrazuje_stavka: true }
+  }) : null;
   const affected=changed?.flatMap(e=>[e.duguje_stavka,e.potrazuje_stavka]).filter((l):l is NonNullable<typeof l>=>Boolean(l));
   if(affected && !affected.length)return;
   for(const type of ["KIF","KUF"] as const){

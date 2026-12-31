@@ -1,5 +1,17 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Brisanje knjige i naloga (31.12.2026.)
+- [x] Uvesti zajedničku potvrdu i transakciju za KIF i KUF, uključujući starije naloge. Provjeriti zastarjelu potvrdu i istovremene pokušaje.
+- [ ] Pri objavi potpisati tačnu reviziju zbog izmjene zaštićenog servisa uvoza. Poslije objave provjeriti pregled i odustajanje bez brisanja stvarne knjige.
+
+### Pojedinačno brisanje iz KIF-a (31.12.2026.)
+- [x] Povezati stavke sa KIF računom, dodati potvrdu i provjeriti uklanjanje pojedinačnog knjiženja na izolovanoj bazi.
+- [ ] Pri objavi primijeniti migraciju `20261231212000_kif_journal_line_link`. Provjeriti prikaz u otvorenoj KIF knjizi. Starije naloge ne povezivati automatski po broju računa.
+
+### Izvodi i rasknjižavanje (31.12.2026.)
+- [x] Dodati podešavanje po firmi, pregled automatskih zatvaranja, potvrdu rasknjižavanja i testove zaštite uplata.
+- [ ] Pri objavi primijeniti migraciju 20261231203500_automatsko_zatvaranje_izvoda i provjeriti prikaz podešavanja i postojećih veza bez izmjene poslovnih podataka.
+
 ### Performanse (31.12.2026.)
 - [x] Faza 1. Objediniti učitavanje korisnika, prava, zaglavlja i menija po zahtjevu. Smanjiti ponovljene provjere pretplate i trošak prikaza datuma i iznosa.
 - [x] Faza 2. Grupno učitavanje zatvaranja računa na izvodima, uz poređenje preostalih iznosa prije i poslije.
@@ -693,8 +705,8 @@ Osnovni KUF tok je implementiran lokalno. Provjere na stvarnom OneDrive-u su izn
   Postojeći ugovori preuzimaju dopunu samo uz izričito osvježavanje podataka strana.
   Dostavljeni predložak sa 13 članova je povezan; za svaki ugovor provjeriti
   datum zaključenja, početak primjene, cijenu, način plaćanja i nadležni sud.
-- Računovodstvena regresija i objedinjeni runner su dodati. Nakon push-a provjeriti
-  prvi GitHub Linux/PostgreSQL i Windows/XSD run. Dalje širiti browser E2E,
+- Nakon push-a provjeriti rezultate XSD testa na Linuxu, macOS-u i Windowsu
+  u GitHub Actions. Dalje širiti browser E2E,
   ručni browser QA PDV prijave i svih tokova koji mogu naići na zaključan period;
   postojeći novi testovi pokrivaju navedene tokove knjiženja, ne svaki endpoint.
 - OFFICE potpuni storno je implementiran. Nakon deploya provjeriti stvarni Fiscal

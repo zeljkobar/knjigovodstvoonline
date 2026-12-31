@@ -11,6 +11,23 @@ jedan KIF zapis.
 
 > Naziv „KIR” se NE koristi — KIF za izlazne, KUF za ulazne.
 
+## Brisanje cijele KIF knjige i pripadajućeg naloga
+
+U **KIF/KUF → Pregled KIF** izaberite **Obriši** u redu knjige. Provjerite broj računa, ukupan iznos računa, oznaku i status naloga i broj stavki. Unesite razlog, označite potvrdu i izaberite **Obriši knjigu i nalog**. Za knjigu bez naloga dugme glasi **Obriši knjigu**. Ako želite ukloniti samo jedan račun, prvo otvorite knjigu.
+
+- Potrebno je pravo brisanja izlaznih računa. Za povezani nalog potrebno je i pravo brisanja naloga, a za proknjiženi i pravo izmjene. Zaključana godina ili PDV period, plaćanja, raspodjele na izvodima, aktivna zatvaranja i prenosi u početno stanje blokiraju brisanje. Knjige sa izvorno povezanim fiskalnim fakturama, prodajama osnovnih sredstava ili POS obradama su zaštićene. Ne šalje se storno. Ako SEP automatika ponovo obrađuje isti period, može ponovo uvesti obrisani SEP račun.
+- Kod starijih naloga bez veze po stavci provjerava se pripadnost cijelog naloga knjizi. Više naloga, pogrešne veze, neizbalansiran nalog ili promjena podataka poslije pregleda zaustavljaju postupak.
+- Knjiga, njeni računi i zajednički nalog uklanjaju se zajedno. Proknjiženi nalog dobija status DELETED i više ne ulazi u izvještaje. Stavke se čuvaju uz obrisani nalog. Brisanje se bilježi sa korisnikom, razlogom i prethodnim stanjem. Knjiga sastavljena samo od nepovezanih nacrta bez istorije brisanja fizički se briše.
+
+## Brisanje jednog računa iz KIF knjige
+
+U **KIF/KUF → Pregled KIF** otvorite knjigu i u koloni **Akcija** izaberite kanticu uz račun. Ista opcija postoji u prikazu za unos računa. Provjerite kupca i broj, unesite razlog i potvrdite brisanje. Brisanje u redu same knjige je zasebna radnja za cijelu knjigu.
+
+- Potrebno je pravo brisanja izlaznih računa i, ako postoji nalog, pravo brisanja naloga. Godina, knjiga i odgovarajući PDV periodi moraju biti otvoreni.
+- Za račun u zajedničkom nalogu aplikacija provjerava vlasništvo svih stavki i ravnotežu izabranih i preostalih stavki. U istoj transakciji evidentira prethodno stanje i razlog, fizički uklanja samo njegove stavke i označava račun obrisanim. Nalog zadržava status osim ako ostane prazan, kada se označava obrisanim. Nacrt računa bez naloga se fizički briše.
+- Uplate, raspodjele na izvodu, aktivna zatvaranja, prenos u početno stanje i veze sa osnovnim sredstvima mogu blokirati brisanje. Nema automatskog poništavanja uplata. Izvorne fakture i zbirne POS obrade ostaju zaštićene. Brisanje KIF zapisa ne šalje storno niti mijenja izdate fakture.
+- Od migracije `20261231212000_kif_journal_line_link` aplikacija upisuje `stavke_naloga.kif_entry_id` pri knjiženju ili dopuni. Za starije naloge bez te veze brisanje pojedinačnog knjiženja je blokirano. Prvo provjerite ručne izmjene i veze plaćanja. Ako je bezbjedno obnoviti nalog iz knjige, vratite ga u nacrt i obrišite samo nacrt naloga. U KIF-u uklonite pogrešan račun i ponovo proknjižite preostale račune.
+
 ## Fakture klijenata sa portala
 
 U **Pregled KIF** uz otvorenu knjigu izaberite **Preuzmi fakture**.

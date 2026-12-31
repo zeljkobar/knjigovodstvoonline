@@ -1,5 +1,5 @@
 import { memoryChoices, rememberLine, ruleData, ruleKey, validateRulePartner, writeRule } from "./bank-rule-write";
-import { postingBatchSize, type PostingBatch, type PostingIssue } from "./bank-posting-batch";
+import { postingBatchSize, type PostingBatch, type PostingIssue, type PostingSettlement } from "./bank-posting-batch";
 import { manualBankMessages } from "./bank-manual-journal-input";
 import { journalTypeScope } from "./journal-type-scope";
 import { requireAutomation, AutomationDenied } from "./automation-access";
@@ -3047,6 +3047,35 @@ export async function deleteBankStatement(formData: FormData) {
   redirectStatements("izvod_obrisan");
 }
 
+export async function saveAutomaticSettlements(form: FormData) {
+  await requireRole("admin_agencije");
+  const { user, firma, poslovnaGodina } = await getActiveContext("manage");
+  const path = "/agencija/izvodi/podesavanja";
+  const previous = form.get("prethodno");
+  if (!user.agencija_id || !firma || !poslovnaGodina || firma.id !== form.get("firma_id") ||
+      poslovnaGodina.id !== form.get("godina_id") || (previous !== "true" && previous !== "false") ||
+      (form.has("ukljuceno") && form.get("ukljuceno") !== "da")) redirect(path + "?poruka=zatvaranje_promijenjeno");
+  const agencyId = user.agencija_id;
+  const enabled = form.get("ukljuceno") === "da";
+  const result = await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM firme WHERE id=${firma.id}::uuid AND agencija_id=${agencyId}::uuid FOR UPDATE`;
+    await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${poslovnaGodina.id}::uuid FOR UPDATE`;
+    await assertBankStatementAccess(tx, { userId: user.id, agencyId }, firma.id, ["manage"]);
+    if (!await tx.poslovnaGodina.findFirst({ where: { id: poslovnaGodina.id, firma_id: firma.id, zakljucena: false } })) return "godina_zakljucena";
+    const old = { automatsko_zatvaranje_izvoda: previous === "true" };
+    const data = { automatsko_zatvaranje_izvoda: enabled };
+    const changed = await tx.firma.updateMany({ where: { id: firma.id, agencija_id: agencyId, ...old }, data });
+    if (!changed.count) return "zatvaranje_promijenjeno";
+    await auditLogInTransaction(tx, { korisnikId: user.id, agencijaId: agencyId, firmaId: firma.id,
+      modul: "agencija.izvodi", akcija: "automatsko_zatvaranje_izvoda", tipEntiteta: "Firma",
+      entitetId: firma.id, staraVrijednost: old, novaVrijednost: data });
+    return "zatvaranje_sacuvano";
+  });
+  revalidatePath("/agencija/izvodi", "layout");
+  revalidatePath("/agencija/nalozi", "layout");
+  redirect(path + "?poruka=" + result);
+}
+
 export async function saveBankStatementAccountSettings(formData: FormData) {
   await requireRole("admin_agencije");
   const { user, firma, poslovnaGodina } = await getActiveContext("manage");
@@ -3407,6 +3436,22 @@ export async function prepareBankStatementPosting(companyId: string, yearId: str
   }
   return {
     readyIds: () => readyIds(context),
+    async preview(ids: string[]) {
+      const scope = { agencyId: context.user.agencija_id!, userId: context.user.id, companyId, yearId };
+      await assertBankStatementAccess(prisma, scope, companyId, ["post", "view"]);
+      const statements = await prisma.bankStatement.findMany({
+        where: { agencija_id: scope.agencyId, firma_id: companyId, poslovna_godina_id: yearId,
+          id: { in: ids }, is_deleted: false, status: "READY",
+          firma: { automatsko_zatvaranje_izvoda: true } },
+        select: { id: true }, orderBy: [{ statement_date: "asc" }, { id: "asc" }]
+      });
+      const proposals: PostingSettlement[] = [];
+      for (const statement of statements) {
+        for (const { statementNumber, partnerName, document, cents, reason } of await bankSettlementProposals(prisma, scope, statement.id))
+          proposals.push({ statementNumber, partnerName, document, cents, reason });
+      }
+      return { proposals };
+    },
     async post(ids: string[]): Promise<PostingBatch> {
       const { postedIds, issues, stopCode } = await postGroup(context, ids);
       return {

@@ -2,14 +2,15 @@
 
 import { useActionState, useEffect, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { deleteKufEntry } from "../actions";
+import { deleteKifEntry, deleteKufEntry } from "./actions";
 
-type Props = { id: string; bookId: string; label: string; posted: boolean; blockedReason?: string };
-export function KufDeleteButton({id, bookId, label, posted, blockedReason}: Props) {
+type Props = { kind: "kuf" | "kif"; id: string; bookId: string; label: string; posted: boolean; blockedReason?: string };
+export function InvoiceDeleteButton({kind, id, bookId, label, posted, blockedReason}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const router = useRouter();
-  const [state, action, pending] = useActionState(deleteKufEntry, {});
+  const [state, action, pending] = useActionState(kind === "kif" ? deleteKifEntry : deleteKufEntry, {});
+  const book = kind.toUpperCase();
   useEffect(() => {
     if (state.success) { dialog.current?.close(); router.refresh(); }
   }, [state.success, router]);
@@ -24,8 +25,8 @@ export function KufDeleteButton({id, bookId, label, posted, blockedReason}: Prop
         <p role="status">{blockedReason}</p>
         <div className="kuf-delete-actions"><button type="button" className="secondary-button" onClick={()=>dialog.current?.close()}>Zatvori</button></div>
       </> : <form action={action}>
-        <input type="hidden" name="kuf_entry_id" value={id}/><input type="hidden" name="kuf_book_id" value={bookId}/>
-        <p>{posted ? "Ukloniće se ovaj račun iz KUF-a i njegove stavke iz naloga. Ostali računi ostaju proknjiženi." : "Ovaj račun će biti uklonjen iz KUF knjige."}</p>
+        <input type="hidden" name={`${kind}_entry_id`} value={id}/><input type="hidden" name={`${kind}_book_id`} value={bookId}/>
+        <p>{posted ? `Ukloniće se ovaj račun iz ${book}-a i samo njegove stavke iz naloga. Ostali računi ostaju nepromijenjeni. Ako nalog ostane prazan, ukloniće se i on.` : `Ovaj račun će biti uklonjen iz ${book} knjige.`}</p>
         <label>Razlog brisanja<textarea name="reason" required maxLength={1000} rows={3} disabled={pending}/></label>
         <label className="kuf-delete-confirm"><input type="checkbox" name="confirmed" value="yes" required disabled={pending}/>Potvrđujem brisanje ovog računa.</label>
         {state.error ? <p className="kuf-delete-error" role="alert">{state.error}</p> : null}

@@ -1,5 +1,20 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-31 — Brisanje cijele KIF ili KUF knjige, lokalno
+- U pregledu knjiga radnja Obriši prikazuje broj računa, iznos, broj i status naloga i broj njegovih stavki. Poslije potvrde i unosa razloga jedna transakcija uklanja knjigu, račune i pripadajući nalog iz aktivnih evidencija.
+- Za starije naloge dovoljna je provjerena veza zajedničkog naloga sa knjigom. Zaštite i izuzeci su opisani u dokumentaciji KIF-a i KUF-a. Ova izmjena ne dodaje migraciju.
+
+### 2026-12-31 — Pojedinačno brisanje izlaznog računa iz KIF-a, lokalno
+- Pregled i unos KIF knjige nude brisanje izabranog računa sa razlogom i potvrdom. Uklanjaju se samo njegove stavke. Nalog bez preostalih stavki označava se obrisanim.
+- Migracija `20261231212000_kif_journal_line_link` dodaje `stavke_naloga.kif_entry_id`. Pri novom knjiženju i dopuni naloga aplikacija upisuje vezu. Starije stavke ostaju bez veze i blokiraju pojedinačno brisanje.
+- Zaštićene su izvorne fakture, POS obrade, plaćanja i zatvaranja. Provjere i pravila za stare naloge su u `docs/accounting/kif.md`.
+
+### 2026-12-31 — Izvodi i vraćanje naloga u nacrt, lokalno
+- Administrator agencije u Izvodi → Podešavanja može za svaku firmu isključiti automatsko zatvaranje pri knjiženju izvoda. Podrazumijevano je uključeno. Ranije veze i ručne raspodjele ostaju sačuvane.
+- Pregled izvoda i grupno knjiženje prikazuju predložena zatvaranja. Nalog sa povezanim stavkama prikazuje iznose, način i vrijeme povezivanja, drugi nalog i vezu ka kartici partnera.
+- Za rasknjižavanje običnog naloga sa vezama potrebna je izričita potvrda. U jednoj transakciji poništavaju se samo prikazane veze, osvježavaju statusi plaćanja i evidentira promjena. Izvodi ostaju proknjiženi. Poslije ponovnog knjiženja uplate se povezuju u Zatvaranju stavki.
+- Migracija 20261231203500_automatsko_zatvaranje_izvoda dodaje kolonu na firme. Nema novih zavisnih tabela.
+
 ### 2026-12-31 — Šesta faza optimizacije, lokalno
 - Agencija i portal koriste isti parametrizovani SQL za pretragu partnera. Odvojene grane za izvorne i agencijski izmijenjene zapise čuvaju ranija pravila vidljivosti i podešavanja firme. Migracija 20261231163000_pretraga_partneri_i_kartice dodaje GIN za PIB i dva indeksa za kartice po kontu i partneru.
 - Na 100.000 probnih partnera medijana za 12 istovremenih HTTP pretraga pala je sa 4.115 na 63 ms. Rezultati i ograničenja mjerenja su u SESSION_LOG.md. Postavke produkcije i razvojna baza su netaknute.
@@ -2057,9 +2072,9 @@ koriste taj izbor. Lokalno: `npm run dev`, `http://localhost:3000`.
 - Testovi otkrili i popravili: ručno knjiženje bez PDV/analitika provjere,
   prazan nalog nakon odbijene KIF/KUF knjige i nedostatak serijalizacije
   knjiženja. Nalog i knjiženje knjige sada čuvaju audit u istoj transakciji.
-- GitHub workflow: PostgreSQL 16 + migracije + TypeScript + testovi na Linuxu;
-  Windows job izvršava XSD validaciju koja se lokalno na macOS-u preskače.
-  Workflow će se izvršiti nakon push-a; live fiskalni servis se ne poziva.
+- GitHub Actions pokreće migracije, TypeScript i testove na Linuxu uz PostgreSQL 16.
+  XSD validacija radi u tom paketu i u odvojenim provjerama na Windowsu i macOS-u.
+  Lokalno na macOS-u prošlo je svih 611 testova bez preskakanja.
 - Preostaju browser E2E i stvarni Fiscal API Test QA; testovi ne implementiraju
   nedostajuće poslovne funkcije (npr. namjensko vraćanje izvoda u nacrt).
 

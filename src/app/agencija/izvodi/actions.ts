@@ -29,6 +29,11 @@ export async function deleteBankStatement(formData: FormData) {
   return service.deleteBankStatement(formData);
 }
 
+export async function saveAutomaticSettlements(formData: FormData) {
+  await requireAccountingWrite("IZVODI");
+  return service.saveAutomaticSettlements(formData);
+}
+
 export async function saveBankStatementAccountSettings(formData: FormData) {
   await requireAccountingWrite("IZVODI");
   return service.saveBankStatementAccountSettings(formData);

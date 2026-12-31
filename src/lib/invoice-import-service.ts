@@ -353,7 +353,7 @@ async function saveKufInvoice(
 
   return prisma.$transaction(async (tx) => {
     const scope = { agencija_id: agencijaId, firma_id: firmaId, poslovna_godina_id: poslovnaGodinaId };
-    if (documentId) await lockDocumentKufTarget(tx, scope, kufBookId, [invoiceDate]);
+    await lockDocumentKufTarget(tx, scope, kufBookId, documentId ? [invoiceDate] : []);
     const duplicate = await tx.kufEntry.findFirst({
       where: {
         firma_id: firmaId,

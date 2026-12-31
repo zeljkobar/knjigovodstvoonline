@@ -324,6 +324,7 @@ model AgencijaBankovniRacun {
 }
 
 model Firma {
+  automatsko_zatvaranje_izvoda Boolean @default(true)
   stavkePretplate AgencijaPretplataStavka[]
   officeLicence   FirmaOfficeLicenca[]
   posLicence      PosLicenca[]
@@ -4023,6 +4024,7 @@ model StavkaNaloga {
   zatvaranjaDuguje ZatvaranjeStavki[] @relation("ZatvaranjeDuguje")
   zatvaranjaPotrazuje ZatvaranjeStavki[] @relation("ZatvaranjePotrazuje")
   prenosiOtvorenihStavki PrenosOtvorenihStavki[]
+  kif_entry_id         String?           @db.Uuid
   kuf_entry_id         String?           @db.Uuid
   kuf_entry            KufEntry?         @relation(fields: [kuf_entry_id], references: [id], onDelete: Restrict)
   id                   String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

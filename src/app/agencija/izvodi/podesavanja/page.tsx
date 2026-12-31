@@ -5,7 +5,7 @@ import { saveStatementArchiveFolder } from "./archive-actions";
 import { effectiveBankSetting } from "@/lib/posting-template";
 import { PostingTemplateNotice } from "@/components/PostingTemplateNotice";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
-import { saveBankStatementAccountSettings } from "../actions";
+import { saveBankStatementAccountSettings, saveAutomaticSettlements } from "../actions";
 import { getIzvodiContext, MissingContext } from "../_shared";
 import { mergeCompanyAccountPlan } from "@/lib/account-plan";
 import { requireRole } from "@/lib/auth";
@@ -32,6 +32,8 @@ const messages: Record<string, string> = {
   dokumenti_greska: "Prijem nije pokrenut. Provjerite zaseban mail folder, OneDrive vezu, prava i podešavanja.",
   mail_sacuvana: "Mail podešavanja su sačuvana. Otvorite Mailovi za pregled filtriranih poruka.",
   godina_zakljucena: "Poslovna godina je zaključena.",
+  zatvaranje_sacuvano: "Podešavanje zatvaranja stavki je sačuvano.",
+  zatvaranje_promijenjeno: "Podešavanje ili firma su se promijenili. Provjerite trenutno stanje.",
   podesavanja_greska: "Podešavanja nije moguće sačuvati.",
   podesavanja_sacuvana: "Podešavanja izvoda su sačuvana."
 };
@@ -209,6 +211,22 @@ export default async function PodesavanjaIzvodaPage({
       </header>
 
       {params?.poruka ? <p className="admin-message">{messages[params.poruka] ?? params.poruka}</p> : null}
+
+      <section className={`admin-panel ${styles.panel}`}>
+        <h3>Automatsko zatvaranje stavki</h3>
+        <form action={saveAutomaticSettlements} key={firma.id + String(firma.automatsko_zatvaranje_izvoda)}>
+          <input type="hidden" name="firma_id" value={firma.id} />
+          <input type="hidden" name="godina_id" value={godina.id} />
+          <input type="hidden" name="prethodno" value={String(firma.automatsko_zatvaranje_izvoda)} />
+          <label>
+            <input type="checkbox" name="ukljuceno" value="da" defaultChecked={firma.automatsko_zatvaranje_izvoda} disabled={godina.zakljucena} />
+            {" "}Pri knjiženju izvoda automatski poveži uplate i račune firme {firma.naziv}
+          </label>
+          <p>Važi za sve banke i godine ove firme, uključujući grupno i zakazano knjiženje. Program traži broj računa ili jedinstven tačan iznos za istog partnera i konto.</p>
+          <p>Kad je isključeno, ostaju ranija zatvaranja i ručno izabrane veze. Sam broj dokumenta na nalogu neće zatvoriti račun.</p>
+          <button className="secondary-button" type="submit" disabled={godina.zakljucena}>Sačuvaj zatvaranje stavki</button>
+        </form>
+      </section>
 
       <section className={`admin-panel ${styles.panel}`}>
         {bankAccounts.length === 0 ? (

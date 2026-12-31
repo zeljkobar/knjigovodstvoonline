@@ -1,3 +1,4 @@
+import { KifEntryDelete } from "../../kif/KifEntryDelete";
 import { bookFilter, bookWindow, bookSearch, bookSummary, type BookQuery } from "@/lib/invoice-book-page";
 import { InvoiceBookPager } from "@/components/InvoiceBookPager";
 import { bookAmount, localDate } from "@/lib/report-format";
@@ -121,6 +122,7 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
           },
           select: {
             id: true,
+            zakljucena: true,
             godina: true
           }
         })
@@ -195,6 +197,9 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
         total_output_vat: true,
         total_gross: true,
         status: true,
+        source_type: true,
+        posting_mode: true,
+        fiskalni_izlazni_racun: { select: { id: true } },
         posting_status: true,
         journal_id: true,
         note: true,
@@ -294,12 +299,13 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
                 <th className="amount">Ukupno</th>
                 <th>Razrada</th>
                 <th>Status</th>
+                <th>Akcija</th>
               </tr>
             </thead>
             <tbody>
               {entries.length === 0 ? (
                 <tr>
-                  <td colSpan={10}>{view.q ? "Nema računa za zadatu pretragu." : "Nema unesenih računa u ovoj KIF knjizi."}</td>
+                  <td colSpan={11}>{view.q ? "Nema računa za zadatu pretragu." : "Nema unesenih računa u ovoj KIF knjizi."}</td>
                 </tr>
               ) : (
                 entries.map((entry) => {
@@ -345,6 +351,10 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
                     </td>
                     <td data-label="Status">
                       <span className={statusClass(entryStatus)}>{entryStatus}</span>
+                    </td>
+                    <td data-label="Akcija">
+                      <KifEntryDelete entry={entry} bookId={kifBook.id}
+                        locked={activeYear.zakljucena || isPdvLocked || kifBook.status !== "OPEN"} />
                     </td>
                   </tr>
                   );

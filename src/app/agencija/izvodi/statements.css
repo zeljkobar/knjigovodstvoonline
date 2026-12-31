@@ -231,12 +231,15 @@
 .bank-statements .bank-rule-results ul, .bank-rule-dialog ul { max-height: 12rem; overflow: auto; }
 .bank-statements .bank-rule-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .bank-statements .bank-rule-fields, .bank-rule-dialog fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.bank-statements .settlement-review,
 .bank-statements .bank-rule-dialog {
   width: min(720px, 94vw); max-height: 85dvh; overflow: auto; overflow-wrap: anywhere;
   border: 1px solid var(--border, #d9e1ef); border-radius: 16px; padding: 22px;
   color: var(--foreground, #172942); background: var(--surface, white); font-size: 14px;
 }
-.bank-rule-dialog::backdrop { background: rgb(10 26 56 / 44%); }
+.settlement-review .table-wrap { max-height: 50vh; overflow: auto; margin-block: 16px; }
+.settlement-review .table-action-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.settlement-review::backdrop, .bank-rule-dialog::backdrop { background: rgb(10 26 56 / 44%); }
 .bank-rule-dialog section { padding: 14px 0; border-top: 1px solid var(--border, #d9e1ef); }
 .bank-rule-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; }
 .bank-rule-options label { display: grid; gap: 5px; font-weight: 600; }

@@ -158,7 +158,7 @@ async function replacementSnapshot(tx: Prisma.TransactionClient, actor: Actor, f
     if (selected.some(line => target.koristi_radnu_jedinicu && (!line.poslovna_jedinica || line.poslovna_jedinica.firma_id !== actor.companyId ||
         line.poslovna_jedinica.agencija_id !== actor.agencyId || !line.poslovna_jedinica.aktivna || line.poslovna_jedinica.is_deleted))) block("Novi konto zahtijeva aktivnu poslovnu jedinicu na stavci.");
     const hasDependencies = Object.values(journal._count).some(count => count > 0) || journal.osObracun || journal.putniNalog || journal.povratDobavljacu ||
-      linkedInvoices.some(e => e.journal_id === journal.id) || linkedPurchases.some(e => e.journal_id === journal.id) || journal.stavke.some(line => line.kuf_entry_id);
+      linkedInvoices.some(e => e.journal_id === journal.id) || linkedPurchases.some(e => e.journal_id === journal.id) || journal.stavke.some(line => line.kuf_entry_id || line.kif_entry_id);
     if (hasDependencies) { block("Nalog je povezan sa drugim poslovnim dokumentom. Ispravka se radi u njegovom modulu."); continue; }
     if (journal.bankStatements.length || journal.source_type === "BANK_STATEMENT" || journal.source_module === "IZVODI") {
       try {
