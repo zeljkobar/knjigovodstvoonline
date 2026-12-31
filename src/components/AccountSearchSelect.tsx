@@ -3,7 +3,11 @@
 import { createPortal } from "react-dom";
 import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState, type ReactNode, type SelectHTMLAttributes } from "react";
 
-type Props = Omit<SelectHTMLAttributes<HTMLSelectElement>, "multiple" | "size"> & { searchKind?: "account" | "item"; onConfirm?: () => void };
+type Props = Omit<SelectHTMLAttributes<HTMLSelectElement>, "multiple" | "size"> & {
+  searchKind?: "account" | "item";
+  onConfirm?: () => void;
+  onCreateItem?: (query: string) => void;
+};
 type Choice = { value: string; label: string; disabled: boolean };
 function text(node: ReactNode): string {
   return Children.toArray(node).map(child => isValidElement<{ children?: ReactNode }>(child) ? text(child.props.children) : String(child)).join("");
@@ -44,7 +48,7 @@ export function itemMatches(choices: Choice[], filter: string, current: string) 
 }
 
 // Keep a real select as the form value/event source: callers may submit IDs or codes.
-export function AccountSearchSelect({ children, value, defaultValue, required, disabled, id, className, onChange, searchKind = "account", onConfirm, ...props }: Props) {
+export function AccountSearchSelect({ children, value, defaultValue, required, disabled, id, className, onChange, searchKind = "account", onConfirm, onCreateItem, ...props }: Props) {
   const isItem = searchKind === "item";
   const listId = useId();
   const selectRef = useRef<HTMLSelectElement>(null);
@@ -65,6 +69,18 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
     const search = normalize(filter);
     return choices.filter(choice => !choice.disabled && normalize(choice.label).includes(search)).slice(0, 80);
   }, [isItem, choices, filter, current]);
+  // Keep Enter on the first match. ArrowUp reaches the action above it.
+  const canCreate = isItem && !!onCreateItem;
+  const createActive = canCreate && (active === -1 || matches.length === 0);
+  function createItem() {
+    // The dialog restores focus on close. A stale blur must not reselect the old item.
+    inputRef.current?.blur();
+    setOpen(false);
+    setQuery(display);
+    setFilter("");
+    inputRef.current?.setCustomValidity("");
+    onCreateItem?.(filter.trim());
+  }
   useEffect(() => { setQuery(display); inputRef.current?.setCustomValidity(""); }, [display]);
   useEffect(() => {
     const form = selectRef.current?.form;
@@ -101,7 +117,7 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
       id={id} className={className} ref={inputRef} data-account-search={isItem ? undefined : "true"} data-item-search={isItem ? "true" : undefined}
       type="text" autoComplete="off" placeholder={isItem ? "Šifra ili naziv artikla" : "Šifra ili naziv konta"}
       role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={listId}
-      aria-activedescendant={open && matches[active] ? `${listId}-${active}` : undefined}
+      aria-activedescendant={open && createActive ? `${listId}-create` : open && matches[active] ? `${listId}-${active}` : undefined}
       aria-label={props["aria-label"]} aria-describedby={props["aria-describedby"]}
       required={required} disabled={disabled} value={query}
       onFocus={event => { event.currentTarget.select(); setFilter(isItem && query !== display ? query : ""); setActive(0); setOpen(true); }}
@@ -122,10 +138,11 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
         }
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault(); event.stopPropagation(); setOpen(true);
-          setActive(index => Math.max(0, Math.min(matches.length - 1, index + (event.key === "ArrowDown" ? 1 : -1))));
+          setActive(index => Math.max(canCreate ? -1 : 0, Math.min(matches.length - 1, index + (event.key === "ArrowDown" ? 1 : -1))));
         } else if (event.key === "Enter" && open) {
           event.preventDefault(); event.stopPropagation();
-          if (matches[active]) { choose(matches[active]); if (matches[active].value) onConfirm?.(); }
+          if (createActive) createItem();
+          else if (matches[active]) { choose(matches[active]); if (matches[active].value) onConfirm?.(); }
         } else if (event.key === "Enter" && onConfirm && current && query === display) {
           event.preventDefault(); event.stopPropagation(); onConfirm();
         } else if (event.key === "Enter" && isItem && onConfirm) {
@@ -144,6 +161,10 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
       }}
     />
     {open && !disabled ? createPortal(<div className="account-options" id={listId} role="listbox" aria-label={isItem ? "Artikli" : "Konta"} style={{ position: "fixed", ...position, maxHeight: 280, font: "450 13px/1.5 'Inter Variable', Arial, sans-serif", overflowY: "auto", zIndex: 10000, background: "var(--surface)", color: "var(--foreground)", border: "1px solid var(--border)", borderRadius: 8, boxShadow: "0 6px 18px #0002" }} onMouseDown={event => event.preventDefault()}>
+      {canCreate && <div id={`${listId}-create`} role="option" aria-selected={createActive}
+        className="invoice-create-item" onMouseEnter={() => setActive(-1)} onClick={createItem}>
+        + Novi artikal / usluga
+      </div>}
       {matches.length ? matches.map((choice, index) => <div key={choice.value} id={`${listId}-${index}`} role="option" aria-selected={index === active}
         onMouseEnter={() => setActive(index)} onClick={() => choose(choice)}
         style={{ padding: "8px 10px", cursor: "pointer", background: index === active ? "var(--surface-hover)" : "var(--surface)" }}>

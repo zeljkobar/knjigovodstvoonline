@@ -6,7 +6,10 @@ import {
   requireDirectPortalContext,
   type ReadyDirectPortalContext
 } from "@/lib/direct-portal";
-import { hasDirectPortalPermission } from "@/lib/direct-portal-policy";
+import { portalInvoiceUuidPattern } from "@/lib/direct-portal-invoices";
+import { removeDraftInTransaction } from "@/lib/outgoing-invoice-delete";
+import { fiscalPrisma } from "@/lib/prisma";
+import { PORTAL_DRAFT_DELETE_PERMISSIONS, hasDirectPortalPermission } from "@/lib/direct-portal-policy";
 import {
   createOutgoingInvoiceDraft,
   fiscalizeOutgoingInvoiceDocument,
@@ -59,6 +62,29 @@ function revalidateInvoice(invoiceId: string) {
   revalidatePath(`/portal/fakture/${invoiceId}`);
   revalidatePath("/portal/racuni");
   revalidatePath(`/portal/racuni/${invoiceId}`);
+}
+
+export async function deletePortalOutgoingInvoiceDraft(formData: FormData) {
+  const context = await requireDirectPortalContext(PORTAL_DRAFT_DELETE_PERMISSIONS, "/portal/fakture", "all");
+  const id = text(formData.get("faktura_id"));
+  const list = formData.get("avansi") === "1" ? "/portal/fakture?avansi=1&" : "/portal/fakture?";
+  if (!portalInvoiceUuidPattern.test(id)) {
+    redirect(list + "poruka=nije_nacrt");
+  }
+  if (context.readiness.blocksChanges) detail(id, "podesavanje");
+  if (context.year.zakljucena) detail(id, "zakljucana");
+  if (formData.get("potvrda_brisanja") !== id) detail(id, "potvrda_brisanja");
+
+  const result = await fiscalPrisma.$transaction(tx => removeDraftInTransaction(tx, {
+    agencijaId: context.user.agencija_id!, firmaId: context.firma.id,
+    yearId: context.year.id, userId: context.user.id
+  }, id, { portal: { expectedUpdatedAt: text(formData.get("expected_updated_at")) } }));
+  if (result === "nije_nacrt") redirect(list + "poruka=nije_nacrt");
+  if (result !== "obrisana") detail(id, typeof result === "string" ? result : "brisanje_nedozvoljeno");
+  revalidateInvoice(id);
+  revalidatePath("/agencija/robno/izlazne-fakture");
+  revalidatePath(`/agencija/robno/izlazne-fakture/${id}`);
+  redirect(list + "poruka=obrisana");
 }
 
 export async function createPortalOutgoingInvoice(formData: FormData) {

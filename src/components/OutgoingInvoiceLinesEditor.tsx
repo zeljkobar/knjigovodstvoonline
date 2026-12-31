@@ -14,7 +14,7 @@ function number(value: string) { const parsed = Number(value.replace(",", "."));
 export function OutgoingInvoiceLinesEditor({ items: initialItems, initialLines, groups, units, vatRates, disabled = false, quickItemEndpoint }: { items: Item[]; initialLines: Omit<Line, "key">[]; groups: Option[]; units: Option[]; vatRates: Option[]; disabled?: boolean; quickItemEndpoint?: string }) {
   const [items, setItems] = useState(initialItems);
   const [lines, setLines] = useState<Line[]>(() => initialLines.length ? initialLines.map((line) => ({ ...line, key: crypto.randomUUID() })) : [newLine()]);
-  const [newItemTarget, setNewItemTarget] = useState<string | null>(null);
+  const [newItemTarget, setNewItemTarget] = useState<{ key?: string; query: string } | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
   const itemMap = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const options = useMemo(() => [
@@ -31,13 +31,28 @@ export function OutgoingInvoiceLinesEditor({ items: initialItems, initialLines, 
 
   function update(key: string, patch: Partial<Line>) { setLines((current) => current.map((line) => line.key === key ? { ...line, ...patch } : line)); }
   function selectItem(key: string, itemId: string) { const item = itemMap.get(itemId); update(key, { itemId, netUnitPrice: item?.netPrice || (item?.grossPrice && item.vat >= 0 ? (number(item.grossPrice) / (1 + item.vat / 100)).toFixed(4) : "") }); }
+  function focusQuantity(index: number) {
+    const quantity = tableRef.current?.tBodies[0].rows[index]?.querySelector<HTMLInputElement>("input[data-invoice-cell]");
+    quantity?.focus();
+    quantity?.select();
+  }
+  function cancelItem() {
+    const index = lines.findIndex(line => line.key === newItemTarget?.key);
+    setNewItemTarget(null);
+    if (index >= 0) requestAnimationFrame(() => {
+      tableRef.current?.tBodies[0].rows[index]?.querySelector<HTMLInputElement>("input[data-item-search]")?.focus();
+    });
+  }
   function createdItem(item: QuickItemResult) {
     const vat = number(item.vatPercent);
     const created: Item = { id: item.id, code: item.sifra, name: item.naziv, unit: item.unitCode, vat, service: item.service === true, grossPrice: item.saleGrossPrice, netPrice: (number(item.saleGrossPrice) / (1 + vat / 100)).toFixed(4) };
     setItems((current) => [...current, created].sort((a, b) => a.code.localeCompare(b.code)));
-    const target = newItemTarget ?? lines[lines.length - 1]?.key;
-    if (target) update(target, { itemId: created.id, netUnitPrice: created.netPrice });
+    const index = lines.findIndex(line => line.key === newItemTarget?.key);
+    const patch = { itemId: created.id, netUnitPrice: created.netPrice };
+    if (index >= 0) update(lines[index].key, patch);
+    else setLines(current => [...current, { ...newLine(), ...patch }]);
     setNewItemTarget(null);
+    requestAnimationFrame(() => focusQuantity(index >= 0 ? index : lines.length));
   }
   function onEnter(event: React.KeyboardEvent<HTMLElement>) {
     if (event.key !== "Enter" || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing || event.defaultPrevented) return;
@@ -71,11 +86,8 @@ export function OutgoingInvoiceLinesEditor({ items: initialItems, initialLines, 
             value={line.itemId}
             required={!isEmptyTail(line, index)}
             onChange={event => selectItem(line.key, event.target.value)}
-            onConfirm={() => {
-              const quantity = tableRef.current?.tBodies[0].rows[index]?.querySelector<HTMLInputElement>("input[data-invoice-cell]");
-              quantity?.focus();
-              quantity?.select();
-            }}
+            onConfirm={() => focusQuantity(index)}
+            onCreateItem={query => setNewItemTarget({ key: line.key, query })}
           >{options}</ItemSearchSelect>
         </td>
         <td>{item?.unit ?? "-"}</td><td><input data-invoice-cell disabled={disabled} inputMode="decimal" value={line.quantity} onChange={(e) => update(line.key, { quantity: e.target.value })} onKeyDown={onEnter} /></td>
@@ -85,8 +97,17 @@ export function OutgoingInvoiceLinesEditor({ items: initialItems, initialLines, 
         <td><button className="table-button table-button-danger" disabled={disabled || lines.length === 1} aria-label={`Ukloni stavku ${index + 1}`} type="button" onClick={() => setLines((current) => current.filter((candidate) => candidate.key !== line.key))}>×</button></td>
       </tr>; })}</tbody>
     </table></div>
-    <div className="outgoing-invoice-editor-footer"><div className="button-row"><button className="secondary-button" disabled={disabled} type="button" onClick={() => setLines((current) => [...current, newLine()])}>+ Dodaj stavku</button><button className="secondary-button" disabled={disabled} type="button" onClick={() => setNewItemTarget(lines.find((line) => !line.itemId)?.key ?? lines[lines.length - 1]?.key ?? null)}>+ Novi artikal / usluga</button></div><div className="invoice-live-totals"><span>Osnovica <strong>{totals.base.toFixed(2)} €</strong></span><span>PDV <strong>{totals.vat.toFixed(2)} €</strong></span><span>Za plaćanje <strong>{totals.total.toFixed(2)} €</strong></span></div></div>
+    <div className="outgoing-invoice-editor-footer">
+      <div className="button-row">
+        <button className="secondary-button" disabled={disabled} type="button" onClick={() => setLines(current => [...current, newLine()])}>+ Dodaj stavku</button>
+        <button className="secondary-button" disabled={disabled} type="button"
+          onClick={() => setNewItemTarget({ key: lines.find(line => !line.itemId)?.key, query: "" })}>
+          + Novi artikal / usluga
+        </button>
+      </div>
+      <div className="invoice-live-totals"><span>Osnovica <strong>{totals.base.toFixed(2)} €</strong></span><span>PDV <strong>{totals.vat.toFixed(2)} €</strong></span><span>Za plaćanje <strong>{totals.total.toFixed(2)} €</strong></span></div>
+    </div>
     <p className="admin-hint">Upiši šifru ili dio bilo koje riječi iz naziva. Strelicama izaberi artikal i pritisni Enter za prelazak na količinu. Enter na kraju reda dodaje novu stavku. Cijena i PDV se preuzimaju iz šifarnika, ali cijenu možeš korigovati na nacrtu.</p>
-    {newItemTarget ? <QuickItemCreateModal endpoint={quickItemEndpoint} groups={groups} units={units} vatRates={vatRates} onClose={() => setNewItemTarget(null)} onCreated={createdItem} /> : null}
+    {newItemTarget ? <QuickItemCreateModal initialQuery={newItemTarget.query} endpoint={quickItemEndpoint} groups={groups} units={units} vatRates={vatRates} onClose={cancelItem} onCreated={createdItem} /> : null}
   </>;
 }

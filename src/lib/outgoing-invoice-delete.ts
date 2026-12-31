@@ -1,5 +1,5 @@
 import "server-only";
-import { Prisma, type FiscalizationAttempt } from "@prisma/client";
+import { Prisma, type FiscalizationAttempt, type FiskalniIzlazniRacun } from "@prisma/client";
 import { prisma } from "./prisma";
 import { auditLogInTransaction } from "./audit";
 import { fiscalAdminApi, fiscalReviewApi, type FiscalActor } from "./fiscal-admin-api";
@@ -136,10 +136,34 @@ async function confirmRejectedHistory(before: FiscalInvoiceDetail, actor: Fiscal
 
 type DraftScope = { agencijaId: string; firmaId: string; yearId: string; userId: string };
 type DraftOptions = {
+  portal?: { expectedUpdatedAt: string };
   cancelUnsubmitted?: boolean;
   preview?: boolean;
   operatorCheck?: { exchangeId: string; iic: string } | "unsubmitted";
 };
+
+function hasAccountingOrFiscalLinks(invoice: FiskalniIzlazniRacun) {
+  return invoice.nalog_id || invoice.kif_entry_id || invoice.posted_at ||
+    invoice.iic || invoice.jikr || invoice.fiscalized_at || invoice.qr_code_data ||
+    invoice.official_invoice_number || invoice.original_invoice_id || invoice.avansni_racun_id;
+}
+
+// A portal user can only discard their own untouched OFFICE draft.
+// Remote cancellation and review of failed submissions remain agency-only.
+export function isOwnPortalDraft(invoice: FiskalniIzlazniRacun & {
+  fiskalni_pokusaji: unknown[];
+  _count: { racuni_iz_avansa: number };
+  pos_kif_membership: { id: string } | null;
+}, userId: string) {
+  return invoice.created_by === userId && !invoice.is_deleted &&
+    invoice.sales_channel === "OFFICE" && invoice.document_type === "INVOICE" &&
+    invoice.fiskalizacija_rezim === "SUMMA" && invoice.status === "DRAFT" &&
+    invoice.fiscal_status === "DRAFT" && invoice.kif_status === "DRAFT" &&
+    !invoice.issued_at && !invoice.fiscal_api_invoice_id && !invoice.last_fiscal_attempt_at &&
+    !invoice.fiskalni_pokusaji.length && !invoice.fiscal_error_code && !invoice.correlation_id &&
+    !invoice.fiscal_context_snapshot && !hasAccountingOrFiscalLinks(invoice) &&
+    !invoice.pos_kif_membership && !invoice._count.racuni_iz_avansa && invoice.iznos_avansa.isZero();
+}
 
 export async function deleteOutgoingInvoiceDraftDocument(scope: DraftScope, id: string, cancelUnsubmitted = false) {
   const result = await prisma.$transaction(tx => removeDraftInTransaction(tx, scope, id, { cancelUnsubmitted }), { timeout: 45000 });
@@ -156,15 +180,25 @@ export async function removeDraftInTransaction(tx: Prisma.TransactionClient, sco
     });
     if (!invoice) return "nije_nacrt";
     if (invoice.poslovna_godina.zakljucena) return "zakljucana";
+    if (options.portal) {
+      if (!isOwnPortalDraft(invoice, scope.userId)) return "brisanje_nedozvoljeno";
+      if (invoice.updated_at.toISOString() !== options.portal.expectedUpdatedAt) return "izmijenjena";
+    }
     const failed = invoice.fiscal_status === "FiscalizationFailed";
     if (options.operatorCheck && (!failed || !invoice.fiscal_api_invoice_id || invoice.fiscal_environment !== "Production")) return "fiskalni_status_nepotvrdjen";
     if (invoice.status !== "DRAFT" || !["DRAFT", "NOT_REQUIRED", "FiscalizationFailed"].includes(invoice.fiscal_status)
-      || invoice.nalog_id || invoice.kif_entry_id || invoice.posted_at
-      || invoice.iic || invoice.jikr || invoice.fiscalized_at || invoice.qr_code_data || invoice.official_invoice_number
-      || invoice.original_invoice_id || invoice.pos_kif_membership || invoice.avansni_racun_id
+      || hasAccountingOrFiscalLinks(invoice) || invoice.pos_kif_membership
       || invoice._count.racuni_iz_avansa || invoice._count.placanja || invoice._count.corrective_invoices) return "brisanje_nedozvoljeno";
     if (!failed && (invoice.issued_at || invoice.fiscal_api_invoice_id || invoice.last_fiscal_attempt_at || invoice._count.fiskalni_pokusaji)) return "brisanje_nedozvoljeno";
-    const period = await tx.pdvPeriod.findFirst({ where: { firma_id: scope.firmaId, poslovna_godina_id: scope.yearId, mjesec: invoice.datum_racuna.getUTCMonth() + 1 }, select: { status: true } });
+    const month = invoice.datum_racuna.getUTCMonth() + 1;
+    const period = await tx.pdvPeriod.findFirst({
+      where: {
+        firma_id: scope.firmaId, poslovna_godina_id: scope.yearId,
+        mjesec: options.portal ? { in: [month, invoice.datum_prometa.getUTCMonth() + 1] } : month,
+        status: "LOCKED"
+      },
+      select: { status: true }
+    });
     if (period?.status === "LOCKED") return "pdv_period";
     const movement = await tx.prometZaliha.findFirst({ where: { firma_id: scope.firmaId, dokument_id: id }, select: { id: true } });
     if (movement) return "brisanje_nedozvoljeno";
@@ -200,6 +234,16 @@ export async function removeDraftInTransaction(tx: Prisma.TransactionClient, sco
     }
     if (options.preview) return { status: remoteStatus, exchanges: verifiedExchanges };
     await tx.fiskalniIzlazniRacun.update({ where: { id, is_deleted: false }, data: { is_deleted: true, deleted_at: new Date(), deleted_by: scope.userId, updated_by: scope.userId } });
-    await auditLogInTransaction(tx, { korisnikId: scope.userId, agencijaId: scope.agencijaId, firmaId: scope.firmaId, napomena: options.operatorCheck ? "SSH operator: provjera nacrta po odobrenju administratora" : undefined, modul: "robno", akcija: "delete", tipEntiteta: "FiskalniIzlazniRacun", entitetId: id, staraVrijednost: { status: invoice.status, interni_broj: invoice.interni_broj, fiscal_status: invoice.fiscal_status, fiscal_api_invoice_id: invoice.fiscal_api_invoice_id, broj_pokusaja: invoice._count.fiskalni_pokusaji, is_deleted: false }, novaVrijednost: { is_deleted: true, provjereni_udaljeni_status: remoteStatus, provjerene_razmjene: verifiedExchanges } });
+    await auditLogInTransaction(tx, {
+      korisnikId: scope.userId, agencijaId: scope.agencijaId, firmaId: scope.firmaId,
+      napomena: options.portal ? "Brisanje sopstvenog nacrta na fiskalnom portalu"
+        : options.operatorCheck ? "SSH operator: provjera nacrta po odobrenju administratora" : undefined,
+      modul: "robno", akcija: "delete", tipEntiteta: "FiskalniIzlazniRacun", entitetId: id,
+      staraVrijednost: {
+        status: invoice.status, interni_broj: invoice.interni_broj, fiscal_status: invoice.fiscal_status,
+        fiscal_api_invoice_id: invoice.fiscal_api_invoice_id, broj_pokusaja: invoice._count.fiskalni_pokusaji, is_deleted: false
+      },
+      novaVrijednost: { is_deleted: true, provjereni_udaljeni_status: remoteStatus, provjerene_razmjene: verifiedExchanges }
+    });
     return "obrisana";
 }

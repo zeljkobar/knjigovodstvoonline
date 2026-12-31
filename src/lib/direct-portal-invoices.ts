@@ -70,13 +70,11 @@ function limited(value: string | string[] | undefined, length: number) {
   return first(value).trim().slice(0, length);
 }
 
+export const portalInvoiceUuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 function uuid(value: string | string[] | undefined) {
   const candidate = limited(value, 36);
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    candidate
-  )
-    ? candidate
-    : "";
+  return portalInvoiceUuidPattern.test(candidate) ? candidate : "";
 }
 
 function allowed(
@@ -335,6 +333,8 @@ export async function findDirectPortalInvoice(
       kupac: true,
       magacin: true,
       pos_register: true,
+      pos_kif_membership: { select: { id: true } },
+      _count: { select: { racuni_iz_avansa: true } },
       stavke: { orderBy: { redni_broj: "asc" } },
       poreske_stavke: { orderBy: { vat_rate_percent: "desc" } },
       placanja: { orderBy: { redni_broj: "asc" } },

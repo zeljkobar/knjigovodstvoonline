@@ -1,5 +1,11 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-31 — Brisanje nacrta na portalu
+Klijentski portal koristi postojeću transakciju za brisanje, bez udaljenog otkazivanja. U izdvojenom PostgreSQL-u provjereni su korisnik i firma, nacrt sa stavkom, avans, zabrane, ponovljeni zahtjev, zastarjeli podaci, povratak na listu i poništavanje brisanja pri grešci evidencije. U Chromiumu je provjerena potvrda na širinama 375 i 1440 px. Testovi portala i OFFICE provjera prošli su sa kontrolom licence. Stariji check-invoice-lifecycle bez probne licence prošao je sa isključenom kontrolom pretplate samo za taj test.
+
+### 2026-12-31 — Brzi unos artikla u stavci fakture
+Lista je prekrivala dugme ispod tabele. Brzi unos sada je dostupan i unutar liste. U lokalnom Chromeu sa simuliranim čuvanjem provjereni su portal i agencija, izbor reda, zadržavanje količine i rabata, šifra sa početnim nulama, odustajanje, greška, dodavanje na popunjenu fakturu i dodir na uskom ekranu.
+
 ### 2026-12-31 — Direktni SEP Excel
 Lokalno provjereni izvorni SEP Excel i simulirani odgovori sa različitim brojem računa, redosljedom, pogrešnim datumima i ponovljenim oznakama. Na izdvojenom PostgreSQL-u nepotpun izvoz je zaustavljen prije upisa. Naredni pokušaj dopunio je isti nalog sa 25 novih računa uz dva postojeća. Ponovna obrada nije dodala račune. SEP i MAPR su simulirani. Bez izmjena šeme ili produkcije.
 

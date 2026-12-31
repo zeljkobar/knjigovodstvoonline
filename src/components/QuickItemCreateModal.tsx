@@ -25,6 +25,7 @@ type QuickItemCreateModalProps = {
   onClose: () => void;
   onCreated: (item: QuickItemResult) => void;
   endpoint?: string;
+  initialQuery?: string;
 };
 
 export function QuickItemCreateModal({
@@ -33,10 +34,12 @@ export function QuickItemCreateModal({
   vatRates,
   onClose,
   onCreated,
+  initialQuery = "",
   endpoint = "/api/inventory/items/quick-create"
 }: QuickItemCreateModalProps) {
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
+  const numericCode = /^\d+$/.test(initialQuery);
+  const [name, setName] = useState(numericCode ? "" : initialQuery);
+  const [code, setCode] = useState(numericCode ? initialQuery : "");
   const [barcode, setBarcode] = useState("");
   const [groupId, setGroupId] = useState("");
   const [unitId, setUnitId] = useState(units[0]?.id ?? "");

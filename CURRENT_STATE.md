@@ -1,5 +1,11 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-31 — Brisanje sopstvenog nacrta na fiskalnom portalu
+- U detalju fakture uz „A4 pregled“ korisnik sa pravima za upravljanje fakturama može potvrditi brisanje svog neposlatog nacrta. Provjeravaju se firma, godina, verzija, oba PDV perioda, veze i pokušaji fiskalizacije. Broj, stavke i evidencija brisanja ostaju u bazi. Nema migracije.
+
+### 2026-12-31 — Brzi unos iz pretrage artikala
+- U nacrtu izlazne fakture na portalu i u agenciji opcija „+ Novi artikal / usluga“ stoji na vrhu rezultata. Kad nema rezultata, Enter otvara unos. Poslije čuvanja novi artikal se bira u tom redu i fokus prelazi na količinu. Dugme ispod tabele dodaje red ako su svi popunjeni.
+
 ### 2026-12-31 — Direktno preuzimanje SEP Excela
 - Ručno preuzimanje i noćna obrada poslije prve strane traže cijeli Excel ako SEP podržava direktan izvoz. Inače čitaju po 10 računa. Period ostaje isti.
 - Prije uvoza aplikacija provjerava broj redova, datume, JIKR, IKOF i podudarnost sa prvom stranom. Kad SEP vrati nepotpun broj računa u Excelu, ponovljene oznake ili nedosljedne strane, noćna obrada ponavlja preuzimanje u sljedećem slobodnom terminu do 08:00.

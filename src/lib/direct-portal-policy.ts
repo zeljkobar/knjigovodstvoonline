@@ -57,6 +57,14 @@ export function directPortalPaymentMethods(paymentPolicy?: string | null) {
   return [];
 }
 
+export const PORTAL_DRAFT_DELETE_PERMISSIONS: DirectPortalPermission[] = [
+  { modul: "robno", akcija: "view" },
+  { modul: "fiskalizacija", akcija: "view" },
+  { modul: "robno", akcija: "create" },
+  { modul: "fiskalizacija", akcija: "create" },
+  { modul: "robno", akcija: "manage" }
+];
+
 export const DIRECT_PORTAL_OWNER_PERMISSIONS: DirectPortalPermission[] = [
   {modul:"fiskalna_dostava",akcija:"create"},
   {modul:"izvjestaji_dostava",akcija:"create"},

@@ -1,3 +1,5 @@
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { isOwnPortalDraft } from "@/lib/outgoing-invoice-delete";
 import { FiscalRetryControls } from "@/components/FiscalRetryControls";
 import { fiscalRetryState } from "@/lib/fiscal-retry";
 import { portalKifLabels } from "@/lib/office-kif";
@@ -15,12 +17,14 @@ import {
 } from "@/lib/direct-portal-invoices";
 import {
   hasDirectPortalPermission,
+  PORTAL_DRAFT_DELETE_PERMISSIONS,
   podgoricaBusinessDate
 } from "@/lib/direct-portal-policy";
 import { decimalToScaled } from "@/lib/inventory-calculation";
 import { itemPriceTypes } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
 import {
+  deletePortalOutgoingInvoiceDraft,
   fiscalizePortalOutgoingInvoice,
   savePortalOutgoingInvoiceDraft,
   updatePortalOutgoingInvoiceHeader
@@ -41,6 +45,9 @@ const messages: Record<string, string> = {
   artikal: "Izabrani artikal nije dostupan ovoj firmi.",
   pdv: "Artikal mora imati aktivnu PDV stopu.",
   iznosi: "Provjerite količine, cijene i rabate.",
+  zakljucana: "Poslovna godina je zaključana.",
+  potvrda_brisanja: "Potvrdite brisanje izabranog nacrta.",
+  brisanje_nedozvoljeno: "Možete obrisati samo svoj nacrt bez pokušaja fiskalizacije, knjiženja ili povezanih dokumenata.",
   nije_nacrt: "Mijenjati se može samo nefiskalizovani nacrt.",
   magacin: "Izabrani magacin nije dostupan.",
   magacin_obavezan: "Za robu koja prati zalihe izaberite magacin.",
@@ -166,6 +173,9 @@ export default async function PortalInvoiceEditorPage({
     ["DRAFT", "NOT_REQUIRED"].includes(
       invoice.fiscal_status
     );
+  const canDelete = !context.year.zakljucena && !context.readiness.blocksChanges &&
+    PORTAL_DRAFT_DELETE_PERMISSIONS.every(permission => hasDirectPortalPermission(context.permissionKeys, permission)) &&
+    isOwnPortalDraft(invoice, context.user.id) && !invoice.placanja.length && !invoice.corrective_invoices.length;
   const recovery = fiscalRetryState(invoice, razmjena);
   const pending = recovery.busy;
   const finalized = invoice.fiscal_status === "Fiscalized";
@@ -254,6 +264,20 @@ export default async function PortalInvoiceEditorPage({
           >
             A4 pregled
           </Link>
+          {canDelete && (
+            <form key={invoice.updated_at.toISOString() + (poruka ?? "")} action={deletePortalOutgoingInvoiceDraft}>
+              <input type="hidden" name="faktura_id" value={invoice.id} />
+              <input type="hidden" name="expected_updated_at" value={invoice.updated_at.toISOString()} />
+              {invoice.vrsta_racuna === "ADVANCE" && <input type="hidden" name="avansi" value="1" />}
+              <ConfirmAction
+                className="secondary-button portal-delete-draft"
+                label="Obriši nacrt"
+                message={`Obrisati nacrt ${invoice.interni_broj} za kupca ${invoice.kupac.naziv} sa svim stavkama? Nacrt više neće biti dostupan na portalu.`}
+                confirmLabel="Da, obriši nacrt"
+                confirmation={{ name: "potvrda_brisanja", value: invoice.id }}
+              />
+            </form>
+          )}
           <Link className="secondary-button" href="/portal/fakture">
             Nazad
           </Link>

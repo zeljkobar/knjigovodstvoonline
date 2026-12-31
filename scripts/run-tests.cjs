@@ -37,6 +37,7 @@ if(dbOnly||all) {
   run(['scripts/check-fiscal-licenses.cjs','--office-retry']);
   run(['scripts/check-fiscal-licenses.cjs','--office-kif']);
   run(['scripts/check-fiscal-licenses.cjs','--office-auto']);
+  run(['scripts/check-portal-draft-delete.cjs']);
   for(const name of ['access-security','two-factor','owner-email','tenant-isolation','company-constraints','fiscal-delivery','platform-fiscal-access','corporate-tax','opening-import','settlements','settlements-concurrency','sep','mapr-import-cache','agency-partner-overrides','travel-orders','pdv-periods','pdv-concurrency','payroll-euro','payroll-minimum','payroll-concurrency','payroll-lifecycle','payroll-copy','payroll-copy-concurrency','calculation-deletion','supplier-return','advance-invoices','invoice-book-creation','kuf-entry-deletion','dokumentacija','calculation-rates','agency-financial-templates','account-length','employment-contracts','job-position-import','deadlines','agency-statistics','bank-statement-warnings','bank-statement-reopen','bank-manual-journal','bank-statement-reopen-concurrency','journal-account-replacement','journal-account-replacement-concurrency','agency-profile','accounting-core','accounting-concurrency','invoice-lifecycle','office-storno','client-portal','fixed-assets','fixed-assets-tax','mail-import','mail-document-reception','sep-automation','theme','posting-template','foreign-partner-posting','mail-accounts','pazar-import','pazar-import-concurrency']) {
     run(['scripts/check-'+name+'.cjs']);
   }

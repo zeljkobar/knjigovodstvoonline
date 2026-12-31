@@ -1,5 +1,8 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Klijentski portal (31.12.2026.)
+- [x] Lokalno provjeriti brisanje sopstvenog nacrta fakture, potvrdu, odustajanje, prava, zaključavanja i povratak na listu.
+
 ### Direktni SEP Excel (31.12.2026.)
 - [x] Lokalno provjeriti direktan Excel, čitanje po 10 računa, oporavak poslije nepotpunog izvoza i dopunu istog naloga bez duplikata.
 - [ ] Poslije objave i restarta aplikacije provjeriti da li SEP za izabranu firmu nudi direktni izvoz i uporediti rezultat prve obrade sa portalom za isti period.

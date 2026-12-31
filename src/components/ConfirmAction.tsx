@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { EntryDialog } from "./EntryDialog";
 
-export function ConfirmAction({ label, message, confirmLabel, className = "table-button" }: {
+export function ConfirmAction({ label, message, confirmLabel, confirmation, className = "table-button" }: {
   label: string;
   message: string;
   confirmLabel: string;
+  confirmation?: { name: string; value: string };
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -20,7 +21,7 @@ export function ConfirmAction({ label, message, confirmLabel, className = "table
       <p>{message}</p>
       <div className="confirm-actions">
         <button type="button" className="secondary-button" disabled={pending} onClick={() => setOpen(false)}>Odustani</button>
-        <button type="submit" className="danger-button" disabled={pending}>{pending ? "Obrada…" : confirmLabel}</button>
+        <button type="submit" name={confirmation?.name} value={confirmation?.value} className="danger-button" disabled={pending}>{pending ? "Obrada…" : confirmLabel}</button>
       </div>
     </EntryDialog>}
   </>;

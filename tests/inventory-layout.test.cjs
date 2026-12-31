@@ -37,6 +37,31 @@ test("Bez izabrane firme ili prava pregleda nema prečica do dokumenata", async 
   assert.equal(await denied("nabavka"), "Bez prava");
 });
 
+test("Brzi unos prenosi naziv ili brojčanu šifru sa vodećim nulama iz pretrage", () => {
+  const { QuickItemCreateModal } = sourceLoader()("src/components/QuickItemCreateModal.tsx");
+  for (const [initialQuery, name, code] of [["Nova usluga", "Nova usluga", ""], ["000078", "", "000078"], [undefined, "", ""]]) {
+    const html = renderToStaticMarkup(createElement(QuickItemCreateModal, {
+      initialQuery, groups: [], units: [], vatRates: []
+    }));
+    const values = [...html.matchAll(/<input\b[^>]*value="([^"]*)"/g)].map(match => match[1]);
+    assert.deepEqual(values.slice(0, 2), [name, code]);
+  }
+});
+
+test("Svaki red izlazne fakture ima brzi unos uz pretragu i ostaje dugme ispod tabele", () => {
+  const fields = [];
+  const { OutgoingInvoiceLinesEditor } = sourceLoader({
+    "@/components/ItemSearchSelect": { ItemSearchSelect: props => { fields.push(props); return null; } }
+  })("src/components/OutgoingInvoiceLinesEditor.tsx");
+  const line = { itemId: "", quantity: "1", netUnitPrice: "", discountPercent: "0", note: "" };
+  const html = renderToStaticMarkup(createElement(OutgoingInvoiceLinesEditor, {
+    items: [], initialLines: [line, line], groups: [], units: [], vatRates: []
+  }));
+  assert.equal(fields.length, 2);
+  assert(fields.every(field => typeof field.onCreateItem === "function" && typeof field.onConfirm === "function"));
+  assert.match(html, /\+ Novi artikal \/ usluga/);
+});
+
 test("Samo prazan posljednji red iza već unesenog artikla može ostati bez izbora", () => {
   const { OutgoingInvoiceLinesEditor } = sourceLoader({ "@/components/QuickItemCreateModal": {} })(
     "src/components/OutgoingInvoiceLinesEditor.tsx"

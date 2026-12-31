@@ -84,6 +84,13 @@ export default async function PortalInvoicesPage({
         </div>
       </header>
 
+      {params.poruka === "obrisana" && (
+        <p className="status-banner success" role="status">Nacrt je obrisan.</p>
+      )}
+      {params.poruka === "nije_nacrt" && (
+        <p className="status-banner error" role="alert">Nacrt nije dostupan ili je već obrisan.</p>
+      )}
+
       <nav className="header-actions"><Link className="secondary-button" href="/portal/fakture">Fakture</Link><Link className="secondary-button" href="/portal/fakture?avansi=1">Avansni računi</Link></nav>
       <section className="admin-panel">
         <div className="panel-header">
