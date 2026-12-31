@@ -11,6 +11,7 @@ const response=async(fn,id)=>{const f=new FormData();f.set('obracun_id',id);try{
  firm=await db.firma.create({data:{agencija_id:agency.id,naziv:'Payroll concurrent employer'}});
  year=await db.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:new Date('2026-01-01'),datum_do:new Date('2026-12-31')}});
  admin=await db.korisnik.create({data:{agencija_id:agency.id,rola:'admin_agencije',korisnicko_ime:randomUUID(),lozinka_hash:'disabled'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(db,agency,admin);
  const scope={agencija_id:agency.id,firma_id:firm.id,poslovna_godina_id:year.id};
  const kind=await db.vrstaNaloga.create({data:{agencija_id:agency.id,sifra:randomUUID(),naziv:'Payroll fixture',prefiks:'PTEST'}});
  const debit=await db.firmaKonto.create({data:{firma_id:firm.id,sifra:'5200',naziv:'Fixture debit',tip_konta:'analiticko'}});
@@ -18,7 +19,7 @@ const response=async(fn,id)=>{const f=new FormData();f.set('obracun_id',id);try{
  await db.plateKontiranjePodesavanje.create({data:{...scope,kategorija:'REDOVAN_RAD',vrsta_naloga_id:kind.id,pravila:{create:{komponenta:'NETO_ZA_ISPLATU',naziv:'Net fixture',grupa:'Fixture',izvorno_polje:'neto_za_isplatu_cent',redosljed:1,duguje_konto_id:debit.id,potrazuje_konto_id:credit.id}}}});
  const employee=await db.plateRadnik.create({data:{agencija_id:agency.id,firma_id:firm.id,ime:'Concurrent',prezime:'Fixture'}});
  const make=n=>db.plateObracun.create({data:{...scope,broj:n,godina:2026,mjesec:6,datum_od:new Date('2026-06-01'),datum_do:new Date('2026-06-30'),datum_obracuna:new Date('2026-06-30'),fond_sati:176,status:'CALCULATED',stavke:{create:{agencija_id:agency.id,firma_id:firm.id,radnik_id:employee.id,sifra_primanja_id:randomUUID(),ioppd_sifra_id:randomUUID(),vrsta_obracuna_id:randomUUID(),sifra_primanja:'001',naziv_primanja:'Fixture',redni_broj:1,datum_od:new Date('2026-06-01'),datum_do:new Date('2026-06-30'),fond_sati:176,ukupno_sati:176,neto_za_isplatu_cent:10000,detalji:{payrollVersion:2,monthlyHistoryKey:"[]"}}}}});
- const loadFor=prisma=>sourceLoader({'server-only':{},'@/lib/prisma':{prisma},'@/lib/auth':{requireAnyRole:async()=>admin},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:u=>{throw Error('REDIRECT:'+u);}}})('src/app/agencija/plate/actions.ts');
+ const loadFor=prisma=>sourceLoader({'server-only':{},'@/lib/prisma':{prisma},'@/lib/auth':{getCurrentUser:async()=>admin,requireAnyRole:async()=>admin},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:u=>{throw Error('REDIRECT:'+u);}}})('src/app/agencija/plate/actions.ts');
  const actions=loadFor(db),first=await make(1);
  const replies=await Promise.all([response(actions.postPayrollCalculation,first.id),response(actions.postPayrollCalculation,first.id)]);
  assert.equal(replies.filter(x=>x.includes('obracun_proknjizen')).length,1);assert.equal(replies.filter(x=>x.includes('obracun_vec_proknjizen')).length,1);
@@ -44,7 +45,14 @@ const response=async(fn,id)=>{const f=new FormData();f.set('obracun_id',id);try{
  assert.equal((await db.nalog.findUniqueOrThrow({where:{id:journalId}})).status,'POSTED');
  assert.equal((await db.plateObracun.findUniqueOrThrow({where:{id:second.id}})).status,'CALCULATED');assert.equal(await db.nalog.count({where:{izvorni_dokument_id:second.id}}),0);
  console.log('PASS payroll concurrency: real parallel posting/reopening/reposting preserve one journal; closed year blocks both actions');
-})().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{try{if(agency)await db.$transaction(async tx=>{
- if(firm){await tx.plateObracunStavka.deleteMany({where:{firma_id:firm.id}});await tx.plateObracun.deleteMany({where:{firma_id:firm.id}});await tx.plateRadnik.deleteMany({where:{firma_id:firm.id}});await tx.plateKontiranjePodesavanje.deleteMany({where:{firma_id:firm.id}});await tx.stavkaNaloga.deleteMany({where:{nalog:{firma_id:firm.id}}});await tx.nalog.deleteMany({where:{firma_id:firm.id}});await tx.firmaKonto.deleteMany({where:{firma_id:firm.id}});await tx.poslovnaGodina.deleteMany({where:{firma_id:firm.id}});}
- await tx.aktivnostDogadjaj.deleteMany({where:{agencija_id:agency.id}});await tx.auditLog.deleteMany({where:{agencija_id:agency.id}});await tx.vrstaNaloga.deleteMany({where:{agencija_id:agency.id}});await tx.korisnik.deleteMany({where:{agencija_id:agency.id}});if(firm)await tx.firma.delete({where:{id:firm.id}});await tx.agencija.delete({where:{id:agency.id}});
- });}finally{await db.$disconnect();}});
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
+ try {
+  // Keep immutable audit records and actors in this disposable test database.
+  if(firm){
+   const {purgeCompanyData}=sourceLoader({'@/lib/prisma':{prisma:db}})('src/lib/company-purge.ts');
+   await db.$transaction(tx=>purgeCompanyData(tx,{
+    agencijaId:agency.id,firmaId:firm.id,potvrdaNaziva:firm.naziv,korisnikId:admin?.id
+   }),{timeout:30000});
+  }
+ } finally {await db.$disconnect();}
+});

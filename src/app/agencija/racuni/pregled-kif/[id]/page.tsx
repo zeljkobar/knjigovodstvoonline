@@ -1,4 +1,7 @@
-import { loadInvoiceJournalStatuses, invoiceBookPostingLabel, invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
+import { bookFilter, bookWindow, bookSearch, bookSummary, type BookQuery } from "@/lib/invoice-book-page";
+import { InvoiceBookPager } from "@/components/InvoiceBookPager";
+import { bookAmount, localDate } from "@/lib/report-format";
+import { invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
 import Link from "next/link";
 import { requireAnyRole } from "@/lib/auth";
 import { normalizeFiscalInvoiceNumber } from "@/lib/invoice-number";
@@ -8,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 
 type PregledKifDetailPageProps = {
+  searchParams?: Promise<BookQuery>;
   params: Promise<{
     id: string;
   }>;
@@ -31,14 +35,11 @@ const mjeseci = [
 function decimalText(value: { toString(): string } | number) {
   const numeric = typeof value === "number" ? value : Number(value.toString());
 
-  return numeric.toLocaleString("de-DE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  return bookAmount(numeric);
 }
 
 function displayDate(date: Date) {
-  return date.toLocaleDateString("sr-Latn-ME");
+  return localDate(date);
 }
 
 function pazarPeriodLabel(entry: {
@@ -68,7 +69,7 @@ function statusClass(label: string) {
 }
 
 
-export default async function PregledKifDetailPage({ params }: PregledKifDetailPageProps) {
+export default async function PregledKifDetailPage({ params, searchParams }: PregledKifDetailPageProps) {
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const { id } = await params;
   const workContext = await readWorkContext();
@@ -151,56 +152,7 @@ export default async function PregledKifDetailPage({ params }: PregledKifDetailP
       },
       mjesec: true,
       kif_date: true,
-      status: true,
-      entries: {
-        where: {
-          is_deleted: false
-        },
-        orderBy: {
-          redni_broj: "desc"
-        },
-        select: {
-          id: true,
-          entry_kind: true,
-          internal_kif_number: true,
-          customer_invoice_number: true,
-          invoice_date: true,
-          pazar_period_from: true,
-          pazar_period_to: true,
-          pazar_report_number: true,
-          pazar_cash_register: true,
-          total_base: true,
-          total_output_vat: true,
-          total_gross: true,
-          status: true,
-          posting_status: true,
-          journal_id: true,
-          note: true,
-          revenue_account: {
-            select: {
-              sifra: true,
-              naziv: true
-            }
-          },
-          kupac: {
-            select: {
-              naziv: true,
-              pib: true
-            }
-          },
-          tax_lines: {
-            orderBy: {
-              vat_rate_percent: "desc"
-            },
-            select: {
-              id: true,
-              vat_rate_percent: true,
-              tax_base: true,
-              output_vat_amount: true
-            }
-          }
-        }
-      }
+      status: true
     }
   });
 
@@ -215,26 +167,71 @@ export default async function PregledKifDetailPage({ params }: PregledKifDetailP
     );
   }
 
-  const totals = kifBook.entries.reduce(
-    (sum, entry) => ({
-      base: sum.base + Number(entry.total_base.toString()),
-      vat: sum.vat + Number(entry.total_output_vat.toString()),
-      gross: sum.gross + Number(entry.total_gross.toString())
-    }),
-    {
-      base: 0,
-      vat: 0,
-      gross: 0
-    }
-  );
-  const journalStatusesById = await loadInvoiceJournalStatuses(kifBook.entries, user.agencija_id);
-
+  const scope = { agencija_id: user.agencija_id!, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id };
+  const path = "/agencija/racuni/pregled-kif/" + id;
+  const rowScope = { ...scope, kif_book_id: id, is_deleted: false };
+  const filter = bookFilter(await searchParams);
+  const { entries, view, count, totals, journalStatusesById, postingLabel } = await prisma.$transaction(async tx => {
+    const summary = await bookSummary(tx, scope, id, "KIF");
+    const where = { ...rowScope, ...bookSearch(filter.q).kif };
+    const matched = filter.q ? await tx.kifEntry.count({ where }) : summary.count;
+    const view = bookWindow(filter, matched);
+    const entries = await tx.kifEntry.findMany({
+      where,
+      orderBy: [{ redni_broj: "desc" }, { id: "desc" }],
+      skip: view.skip,
+      take: view.take,
+      select: {
+        id: true,
+        entry_kind: true,
+        internal_kif_number: true,
+        customer_invoice_number: true,
+        invoice_date: true,
+        pazar_period_from: true,
+        pazar_period_to: true,
+        pazar_report_number: true,
+        pazar_cash_register: true,
+        total_base: true,
+        total_output_vat: true,
+        total_gross: true,
+        status: true,
+        posting_status: true,
+        journal_id: true,
+        note: true,
+        revenue_account: {
+          select: {
+            sifra: true,
+            naziv: true
+          }
+        },
+        kupac: {
+          select: {
+            naziv: true,
+            pib: true
+          }
+        },
+        tax_lines: {
+          orderBy: {
+            vat_rate_percent: "desc"
+          },
+          select: {
+            id: true,
+            vat_rate_percent: true,
+            tax_base: true,
+            output_vat_amount: true
+          }
+        }
+      }
+    });
+    return { ...summary, entries, view };
+  }, { isolationLevel: "RepeatableRead" });
+  const bookStatusLabel = count ? postingLabel : "Otvorena";
   const isPdvLocked = Boolean(await prisma.pdvPeriod.findFirst({
     where: { agencija_id: user.agencija_id!, firma_id: activeCompany.id, status: "LOCKED", datum_od: { lte: kifBook.kif_date }, datum_do: { gte: kifBook.kif_date } },
     select: { id: true }
   }));
 
-  const bookStatusLabel = invoiceBookPostingLabel(kifBook.entries, journalStatusesById);
+
 
   return (
     <div className="admin-stack">
@@ -262,7 +259,7 @@ export default async function PregledKifDetailPage({ params }: PregledKifDetailP
       <section className="metric-grid">
         <div className="metric">
           <span>Računa</span>
-          <strong>{kifBook.entries.length}</strong>
+          <strong>{count}</strong>
           <small>{bookStatusLabel}</small>
         </div>
         <div className="metric">
@@ -277,11 +274,12 @@ export default async function PregledKifDetailPage({ params }: PregledKifDetailP
         </div>
       </section>
 
-      <section className="admin-panel">
+      <section id="zapisi" style={{ scrollMarginTop: 120 }} className="admin-panel">
         <div className="panel-header">
           <h3>Računi u KIF knjizi</h3>
-          <span>{kifBook.entries.length} redova</span>
+          <span>{count} redova</span>
         </div>
+        <InvoiceBookPager path={path} view={view} />
         <div className="table-wrap">
           <table>
             <thead>
@@ -299,12 +297,12 @@ export default async function PregledKifDetailPage({ params }: PregledKifDetailP
               </tr>
             </thead>
             <tbody>
-              {kifBook.entries.length === 0 ? (
+              {entries.length === 0 ? (
                 <tr>
-                  <td colSpan={10}>Nema unesenih računa u ovoj KIF knjizi.</td>
+                  <td colSpan={10}>{view.q ? "Nema računa za zadatu pretragu." : "Nema unesenih računa u ovoj KIF knjizi."}</td>
                 </tr>
               ) : (
-                kifBook.entries.map((entry) => {
+                entries.map((entry) => {
                   const entryStatus = invoiceEntryPostingLabel(entry, journalStatusesById);
 
                   return (

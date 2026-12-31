@@ -3,13 +3,16 @@ require('@next/env').loadEnvConfig(process.cwd(),false,{info(){},error(){}});
 const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto'),{PrismaClient}=require('@prisma/client');
 const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cjs');
 const React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
-const db=new PrismaClient(),rollback=Error('ROLLBACK_SETTLEMENTS');const date=s=>new Date(s+'T00:00:00Z');
+const db=new PrismaClient({log:[{emit:'event',level:'query'}]}),rollback=Error('ROLLBACK_SETTLEMENTS');const date=s=>new Date(s+'T00:00:00Z');
+let queryCount=0;
+db.$on('query',()=>queryCount++);
 (async()=>{try{await db.$transaction(async tx=>{
  const agency=await tx.agencija.create({data:{naziv:'Settlement QA'}}),other=await tx.agencija.create({data:{naziv:'Settlement foreign QA'}});
  const company=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Settlement fixture'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:company.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31'),zakljucena:true}});
  const next=await tx.poslovnaGodina.create({data:{firma_id:company.id,godina:2027,datum_od:date('2027-01-01'),datum_do:date('2027-12-31')}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,admin);
  const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
  const partner=await tx.komitent.create({data:{agencija_id:agency.id,scope:'AGENCY',naziv:'Settlement partner'}});
  const account=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'2020',naziv:'Kupci',tip_konta:'analiticko',analitika_obavezna:true,override_type:'CUSTOM'}});
@@ -18,7 +21,7 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_SETTLEMENTS');const date=s=
  let num=800000;async function journal(amount,doc,yearId=year.id,day='2026-03-01',source_type='MANUAL'){return tx.nalog.create({data:{agencija_id:agency.id,firma_id:company.id,poslovna_godina_id:yearId,vrsta_naloga_id:type.id,broj:++num,datum:date(day),status:'POSTED',source_type,kreirao_korisnik_id:admin.id,stavke:{create:[{konto_id:account.id,komitent_id:partner.id,duguje:amount>0?String(amount):'0',potrazuje:amount<0?String(-amount):'0',broj_dokumenta:doc,redni_broj:1},{konto_id:bank.id,duguje:amount<0?String(-amount):'0',potrazuje:amount>0?String(amount):'0',redni_broj:2}]}},include:{stavke:true}});}
  const inv=await journal(100,'A'),inv2=await journal(200,'B'),pay=await journal(-250,'PAY');
  const scope={agencyId:agency.id,companyId:company.id,yearId:year.id,userId:admin.id};
- const base={'@/lib/prisma':{prisma:transactionProxy(tx)},'@/lib/auth':{requireAnyRole:async()=>admin},'@/lib/work-context':{readWorkContext:async()=>({firmaId:company.id,poslovnaGodinaId:year.id})},'next/headers':{headers:async()=>new Map()},'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)},'next/navigation':{useRouter:()=>({replace(){},refresh(){}}),redirect:u=>{throw Error('REDIRECT:'+u)}}};
+ const base={'@/lib/prisma':{prisma:transactionProxy(tx)},'@/lib/auth':{getCurrentUser:async()=>admin,isDirectFiscalTenantUser:()=>false,requireAnyRole:async()=>admin},'@/lib/work-context':{readWorkContext:async()=>({firmaId:company.id,poslovnaGodinaId:year.id})},'next/headers':{headers:async()=>new Map()},'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)},'next/navigation':{useRouter:()=>({replace(){},refresh(){}}),redirect:u=>{throw Error('REDIRECT:'+u)}}};
  const load=sourceLoader(base),s=load('src/lib/settlements.ts'),plan=load('src/lib/settlement-plan.ts');
  let ledger=await s.loadSettlementLedger(tx,scope,'2026-12-31');assert.equal(ledger.items.length,3);assert.equal(ledger.items.reduce((sum,i)=>sum+i.remainingCents,0),5000);
  await assert.rejects(()=>s.loadSettlementLedger(tx,{...scope,agencyId:other.id},'2026-12-31'),/Kontekst/);
@@ -26,6 +29,32 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_SETTLEMENTS');const date=s=
  const a=inv.stavke.find(l=>l.komitent_id),b=inv2.stavke.find(l=>l.komitent_id),p=pay.stavke.find(l=>l.komitent_id);
  await s.settleInTransaction(tx,scope,{date:'2026-12-31',partnerIds:[partner.id],mode:'MANUAL',pairs:[{debitId:a.id,creditId:p.id,cents:10000},{debitId:b.id,creditId:p.id,cents:15000}]});
  ledger=await s.loadSettlementLedger(tx,scope,'2026-12-31');assert.deepEqual(ledger.items.map(i=>i.remainingCents).sort((a,b)=>a-b),[0,0,5000]);
+ // Use projected rows against real GL entries. Never pair by document alone,
+ // even if both types of invoice happen to share the same UUID.
+ const fields={agencija_id:agency.id,firma_id:company.id};
+ const sale={...fields,id:randomUUID(),kupac_id:partner.id,customer_invoice_number:'A',journal_id:inv.id,total_gross:'100'};
+ const partial={...sale,id:randomUUID(),customer_invoice_number:'B',journal_id:inv2.id,total_gross:'200'};
+ const purchase={...fields,id:sale.id,dobavljac_id:partner.id,supplier_invoice_number:'PAY',journal_id:pay.id,total_gross:'250'};
+ const batch=[sale,partial,purchase,
+   {...purchase,id:randomUUID(),supplier_invoice_number:'B',journal_id:inv2.id,total_gross:'-200'},
+   {...sale,id:randomUUID(),journal_id:inv2.id},
+   {...sale,id:randomUUID(),kupac_id:randomUUID()},
+   {...sale,id:randomUUID(),journal_id:null},
+   {...sale,id:randomUUID(),total_gross:'-100'}];
+ const project=async list=>{
+   const totals=await s.invoiceSettlementTotals(tx,list);
+   return list.map(row=>totals.get(row));
+ };
+ assert.deepEqual(await project(batch),[10000,15000,25000,15000,0,0,0,0]);
+ await assert.rejects(()=>project([sale,{...purchase,firma_id:randomUUID()}]),/istoj firmi/);
+ await assert.rejects(()=>project([sale,{...purchase,agencija_id:other.id}]),/istoj firmi/);
+ for(const n of [0,1,100,500,501]){
+   const entries=Array.from({length:n},(_,idx)=>({...partial,id:randomUUID(),customer_invoice_number:idx===n-1?'B':'Other-'+idx}));
+   const start=queryCount;
+   const paid=await project(entries);
+   assert.ok(queryCount-start<=4*Math.ceil(n/500),'Unexpected query per invoice');
+   assert.equal(paid.reduce((a,b)=>a+b,0),n?15000:0);
+ }
  await assert.rejects(()=>s.settleInTransaction(tx,scope,{date:'2026-12-31',partnerIds:[partner.id],mode:'MANUAL',pairs:[{debitId:a.id,creditId:p.id,cents:1}]}),/prelazi/);
  // A future settlement is excluded from a historical cut-off.
  assert.equal((await s.loadSettlementLedger(tx,scope,'2026-06-01')).items.find(i=>i.id===a.id).remainingCents,10000);
@@ -70,6 +99,7 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_SETTLEMENTS');const date=s=
  // Legacy allocation projection is not counted twice after explicit import.
  const line75=await tx.bankStatementLine.findFirst({where:{bank_statement_id:stmt.id}});
  const legacy75=await tx.bankStatementLineAllocation.create({data:{agencija_id:agency.id,firma_id:company.id,poslovna_godina_id:next.id,bank_statement_line_id:line75.id,document_type:'KIF',kif_entry_id:invoice75.id,amount:'75'}});
+ assert.deepEqual(await project([invoice75,{...invoice75,id:randomUUID(),journal_id:null}]),[7500,0]);
  assert.equal((await s.loadSettlementLedger(tx,scopeNext,'2027-03-02')).items.find(i=>i.journalId===inv75.id).remainingCents,0);
  assert.equal(await s.importLegacySettlements(tx,scopeNext,'2027-03-02'),1);assert.equal(await s.invoiceSettlementPaid(tx,'KIF',invoice75.id),7500);assert.equal(await s.importLegacySettlements(tx,scopeNext,'2027-03-02'),0);
  const legacyEdge=await tx.zatvaranjeStavki.findUnique({where:{izvor_ref:legacy75.id}});assert(legacyEdge);

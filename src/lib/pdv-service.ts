@@ -145,6 +145,11 @@ export async function findOrCreatePdvPeriod({
 }) {
   const { dateFrom, dateTo } = periodDateRange(godina, mjesec);
 
+  const existing = await prisma.pdvPeriod.findFirst({
+    where: { agencija_id: agencijaId, firma_id: firmaId, poslovna_godina_id: poslovnaGodinaId, mjesec }
+  });
+  if (existing) return existing;
+
   return prisma.pdvPeriod.upsert({
     where: {
       firma_id_poslovna_godina_id_mjesec: {
@@ -172,18 +177,20 @@ export async function loadPdvBooks({
   firmaId,
   poslovnaGodinaId,
   godina,
-  mjesec
+  mjesec,
+  listOnly
 }: {
   agencijaId: string;
   firmaId: string;
   poslovnaGodinaId: string;
   godina: number;
   mjesec: number;
+  listOnly?: "KIF" | "KUF";
 }, db: Prisma.TransactionClient = prisma) {
   const { dateFrom, dateTo } = periodDateRange(godina, mjesec);
 
   const [kifBooks, kufBooks] = await Promise.all([
-    db.kifBook.findMany({
+    listOnly === "KUF" ? [] : db.kifBook.findMany({
       where: {
         agencija_id: agencijaId,
         firma_id: firmaId,
@@ -225,7 +232,7 @@ export async function loadPdvBooks({
             vat_transaction_type: true,
             posting_status: true,
             journal_id: true,
-            tax_lines: {
+            tax_lines: listOnly ? false : {
               select: {
                 output_vat_amount: true,
                 tax_base: true,
@@ -237,7 +244,7 @@ export async function loadPdvBooks({
         }
       }
     }),
-    db.kufBook.findMany({
+    listOnly === "KIF" ? [] : db.kufBook.findMany({
       where: {
         agencija_id: agencijaId,
         firma_id: firmaId,
@@ -283,7 +290,7 @@ export async function loadPdvBooks({
             vat_transaction_type: true,
             posting_status: true,
             journal_id: true,
-            tax_lines: {
+            tax_lines: listOnly ? false : {
               select: {
                 deductible_vat_amount: true,
                 input_vat_amount: true,

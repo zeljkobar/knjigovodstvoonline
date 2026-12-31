@@ -37,6 +37,7 @@ async function resolveCompanyAccount(
       naziv: true,
       tip_konta: true,
       override_type: true,
+      koristi_radnu_jedinicu: true,
       aktivan: true
     }
   });
@@ -94,6 +95,7 @@ async function resolveCompanyAccount(
       naziv: true,
       tip_konta: true,
       override_type: true,
+      koristi_radnu_jedinicu: true,
       aktivan: true
     }
   });
@@ -344,6 +346,54 @@ export async function postInvoiceBookInContext(
       }
 
       return accountCache.get(accountCode) ?? null;
+    };
+
+    const writeLines = async (lines: PostingLineInput[], journalId: string, last: number, validate: boolean) => {
+      const rows: Prisma.StavkaNalogaCreateManyInput[] = [];
+      const partners = new Set<string>();
+      const units = new Set<string>();
+      for (const line of lines) {
+        const account = await getAccount(line.accountCode);
+        if (!account) return false;
+        if (validate) {
+          if (!line.partnerId || (account.koristi_radnu_jedinicu && !line.businessUnitId)) return false;
+          partners.add(line.partnerId);
+          if (line.businessUnitId) units.add(line.businessUnitId);
+        }
+        rows.push({
+          nalog_id: journalId,
+          kuf_entry_id: line.kufEntryId,
+          konto_id: account.id,
+          komitent_id: line.partnerId,
+          poslovna_jedinica_id: line.businessUnitId,
+          duguje: line.direction === "D" ? centsToDecimal(line.amountCents) : "0.00",
+          potrazuje: line.direction === "P" ? centsToDecimal(line.amountCents) : "0.00",
+          opis: "racun",
+          broj_dokumenta: line.documentNumber,
+          datum_dokumenta: line.documentDate,
+          datum_valute: line.dueDate,
+          redni_broj: last + rows.length + 1,
+          created_by: user.id,
+          updated_by: user.id
+        });
+      }
+
+      // Validate every distinct dimension before writing any of the journal lines.
+      if (partners.size && await tx.komitent.count({
+        where: { id: { in: [...partners] }, OR: [
+          { scope: "GLOBAL" },
+          { scope: "AGENCY", agencija_id: user.agencija_id },
+          { scope: "COMPANY", firma_id: firma.id, agencija_id: user.agencija_id }
+        ] }
+      }) !== partners.size) return false;
+      if (units.size && await tx.poslovnaJedinica.count({
+        where: { id: { in: [...units] }, firma_id: firma.id, agencija_id: user.agencija_id!, aktivna: true, is_deleted: false }
+      }) !== units.size) return false;
+
+      for (let i = 0; i < rows.length; i += 500) {
+        await tx.stavkaNaloga.createMany({ data: rows.slice(i, i + 500) });
+      }
+      return true;
     };
 
     if (documentType === invoicePostingDocumentTypes.kuf) {
@@ -854,44 +904,9 @@ export async function postInvoiceBookInContext(
           redni_broj: true
         }
       });
-      let nextLineNumber = (lastLine?.redni_broj ?? 0) + 1;
-
-      for (const line of lines) {
-        const account = await getAccount(line.accountCode);
-
-        if (!account) {
-          return { ok: false as const, reason: "knjizenje_konto" };
-        }
-
-        if (input.finalize || existingJournal?.status === journalStatuses.posted) {
-          const dimensions = await tx.firmaKonto.findUniqueOrThrow({ where: { id: account.id }, select: { koristi_radnu_jedinicu: true } });
-          if (!line.partnerId || !await tx.komitent.findFirst({ where: {
-            id: line.partnerId, OR: [{ scope: "GLOBAL" }, { scope: "AGENCY", agencija_id: user.agencija_id }, { scope: "COMPANY", firma_id: firma.id, agencija_id: user.agencija_id }]
-          } })) return { ok: false as const, reason: "knjizenje_konto" };
-          if ((dimensions.koristi_radnu_jedinicu && !line.businessUnitId) || (line.businessUnitId && !await tx.poslovnaJedinica.findFirst({ where: {
-            id: line.businessUnitId, firma_id: firma.id, agencija_id: user.agencija_id!, aktivna: true, is_deleted: false
-          } }))) return { ok: false as const, reason: "knjizenje_konto" };
-        }
-
-        await tx.stavkaNaloga.create({
-          data: {
-            nalog_id: journal.id,
-            kuf_entry_id: line.kufEntryId,
-            konto_id: account.id,
-            komitent_id: line.partnerId,
-            poslovna_jedinica_id: line.businessUnitId,
-            duguje: line.direction === "D" ? centsToDecimal(line.amountCents) : "0.00",
-            potrazuje: line.direction === "P" ? centsToDecimal(line.amountCents) : "0.00",
-            opis: "racun",
-            broj_dokumenta: line.documentNumber,
-            datum_dokumenta: line.documentDate,
-            datum_valute: line.dueDate,
-            redni_broj: nextLineNumber,
-            created_by: user.id,
-            updated_by: user.id
-          }
-        });
-        nextLineNumber += 1;
+      if (!await writeLines(lines, journal.id, lastLine?.redni_broj ?? 0,
+        !!input.finalize || existingJournal?.status === journalStatuses.posted)) {
+        return { ok: false as const, reason: "knjizenje_konto" };
       }
 
       await tx.kufEntry.updateMany({
@@ -1390,43 +1405,9 @@ export async function postInvoiceBookInContext(
         redni_broj: true
       }
     });
-    let nextLineNumber = (lastLine?.redni_broj ?? 0) + 1;
-
-    for (const line of lines) {
-      const account = await getAccount(line.accountCode);
-
-      if (!account) {
-        return { ok: false as const, reason: "knjizenje_konto" };
-      }
-
-      if (input.finalize || existingJournal?.status === journalStatuses.posted) {
-        const dimensions = await tx.firmaKonto.findUniqueOrThrow({ where: { id: account.id }, select: { koristi_radnu_jedinicu: true } });
-        if (!line.partnerId || !await tx.komitent.findFirst({ where: {
-          id: line.partnerId, OR: [{ scope: "GLOBAL" }, { scope: "AGENCY", agencija_id: user.agencija_id }, { scope: "COMPANY", firma_id: firma.id, agencija_id: user.agencija_id }]
-        } })) return { ok: false as const, reason: "knjizenje_konto" };
-        if ((dimensions.koristi_radnu_jedinicu && !line.businessUnitId) || (line.businessUnitId && !await tx.poslovnaJedinica.findFirst({ where: {
-          id: line.businessUnitId, firma_id: firma.id, agencija_id: user.agencija_id!, aktivna: true, is_deleted: false
-        } }))) return { ok: false as const, reason: "knjizenje_konto" };
-      }
-
-      await tx.stavkaNaloga.create({
-        data: {
-          nalog_id: journal.id,
-          konto_id: account.id,
-          komitent_id: line.partnerId,
-          poslovna_jedinica_id: line.businessUnitId,
-          duguje: line.direction === "D" ? centsToDecimal(line.amountCents) : "0.00",
-          potrazuje: line.direction === "P" ? centsToDecimal(line.amountCents) : "0.00",
-          opis: "racun",
-          broj_dokumenta: line.documentNumber,
-          datum_dokumenta: line.documentDate,
-          datum_valute: line.dueDate,
-          redni_broj: nextLineNumber,
-          created_by: user.id,
-          updated_by: user.id
-        }
-      });
-      nextLineNumber += 1;
+    if (!await writeLines(lines, journal.id, lastLine?.redni_broj ?? 0,
+      !!input.finalize || existingJournal?.status === journalStatuses.posted)) {
+      return { ok: false as const, reason: "knjizenje_konto" };
     }
 
     await tx.kifEntry.updateMany({

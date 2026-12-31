@@ -245,6 +245,32 @@ function invoiceWhere(
   };
 }
 
+// The office list needs neither cash register options nor individual POS payments.
+export async function loadPortalOfficeInvoices(
+  context: ReadyDirectPortalContext,
+  filters: DirectPortalInvoiceFilters
+) {
+  const where = invoiceWhere(context, filters);
+  const size = DIRECT_PORTAL_INVOICE_PAGE_SIZE;
+  const readPage = (page: number, take: number) => prisma.fiskalniIzlazniRacun.findMany({
+    where,
+    select: {
+      id: true, interni_broj: true, official_invoice_number: true, datum_racuna: true,
+      fiscal_status: true, status: true, kif_status: true, kif_entry_id: true,
+      nacin_placanja: true, ukupno_sa_pdv: true, kupac: { select: { naziv: true, pib: true } }
+    },
+    orderBy: [{ issued_at: "desc" }, { created_at: "desc" }],
+    skip: (page - 1) * size,
+    take
+  });
+  const first = filters.page === 1 ? await readPage(1, size + 1) : null;
+  const total = first && first.length <= size ? first.length : await prisma.fiskalniIzlazniRacun.count({ where });
+  const totalPages = Math.max(1, Math.ceil(total / size));
+  const page = Math.min(filters.page, totalPages);
+  const invoices = first ? first.slice(0, size) : await readPage(page, size);
+  return { invoices, total, totalPages, page };
+}
+
 export async function loadDirectPortalInvoiceList(
   context: ReadyDirectPortalContext,
   filters: DirectPortalInvoiceFilters

@@ -1,5 +1,35 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2026-12-31 — Šesta faza optimizacije, lokalno
+- Agencija i portal koriste isti parametrizovani SQL za pretragu partnera. Odvojene grane za izvorne i agencijski izmijenjene zapise čuvaju ranija pravila vidljivosti i podešavanja firme. Migracija 20261231163000_pretraga_partneri_i_kartice dodaje GIN za PIB i dva indeksa za kartice po kontu i partneru.
+- Na 100.000 probnih partnera medijana za 12 istovremenih HTTP pretraga pala je sa 4.115 na 63 ms. Rezultati i ograničenja mjerenja su u SESSION_LOG.md. Postavke produkcije i razvojna baza su netaknute.
+- Prije objave treba zasebno ažurirati serverski portal_database.py koji provjerava tačan naziv i kontrolni zbir migracije i potpisati konačnu reviziju. Primjena je provjerena samo na privremenom PostgreSQL-u.
+
+### 2026-12-31 — Peta faza optimizacije, lokalno
+- Plate koriste postojeći kontekst firme pri provjeri svake dozvole. Mjesečna poreska istorija i stavke grupišu se po radniku u okviru pojedinačnog obračuna. Podaci za forme čitaju se kada su potrebni.
+- Robno, POS i portal čitaju uži skup polja. Pretraga artikala ponovo koristi pripremljene nazive dok se skup opcija ne promijeni. Lista OFFICE faktura izostavlja POS detalje i zadržava tačan broj stranica. Štampa i PDF koriste isti predložak sa zajedničkim formatiranjem.
+- SEP dijeli provjere knjige i postojećih računa za najviše deset susjednih MAPR računa. Provjera sertifikata i prava, MAPR i pojedinačni upisi ostaju redni, uz evidentiranje svakog rezultata. OFFICE dokument prekida grupu. Periodi, preuzimanje Excel fajla, ponavljanje i pravila knjiženja ostaju isti.
+- Nema migracije. Prije objave treba odobriti tačan commit zbog zaštićenih fajlova `src/lib/sep-automation.ts` i `src/lib/invoice-import-service.ts`. Mjerenja su u SESSION_LOG.md.
+
+### 2026-12-31 — Finansijski izvještaji i Dashboard, četvrta faza
+- PostgreSQL sabira proknjižene stavke za bruto bilans, salda partnera, potraživanja i obaveze te završne izvještaje. Obračun pozicija i formula koristi cente, uz odvojeno početno stanje i poštovanje ručnih korekcija.
+- Agencijske kartice konta i partnera prikazuju najviše 100 stavki po stranici. Prenos se računa od početka filtriranog prometa. Zbir se odnosi na cijeli izbor, a štampa ostaje potpuna.
+- Ubrzani su pregled zatvaranja, IOS, mjesečna statistika, Dashboard i KIF/KUF Excel. Eksterne kartice ostaju odvojene. Mjerenja i provjere su u SESSION_LOG.md. Lokalno, bez migracije ili objave.
+
+### 2026-12-31 — KIF, KUF, PDV i nalozi, treća faza
+- Unos i pregled KIF/KUF knjiga prikazuju po 25, 50 ili 100 računa. Podrazumijevano je 50. Pretraga obuhvata cijelu knjigu. Na unosu se zbir i knjiženje odnose na cijelu knjigu. Pregled KUF-a zadržava zbir svih filtriranih računa.
+- PostgreSQL grupiše iznose po knjigama i nalozima. Knjiženje provjerava partnere i radne jedinice grupno te upisuje do 500 stavki po koraku u istoj transakciji. PDV pregledi čitaju odgovarajuću stranu, a prijava i kontrole sabiraju iznose u centima.
+- Lokalna poređenja i provjere su u SESSION_LOG.md. Bez migracije i promjena na produkciji.
+
+### 2026-12-31 — Performanse izvoda, druga faza
+- Kartica „Stavke“ učitava sačuvane veze. „Predlog naloga“ grupno čita plaćanja i zatvaranja za odgovarajuće kupce i dobavljače. Pri čuvanju se stanje ponovo provjerava u transakciji. Pravila knjiženja, prava, zaključavanja i audit ostaju na snazi.
+- Na lokalnom uzorku svih 636 računa iznosi se poklapaju do centa. Poređenje 402 serverska prikaza dalo je isti HTML. Mjerenja su u SESSION_LOG.md. Nema migracije ni objave.
+
+### 2026-12-31 — Performanse, prva faza
+- Zaglavlje, meni i stranica dijele čitanje korisnika, dodjele firme, prava i podataka portala samo tokom istog serverskog prikaza. Eksplicitni transakcijski klijent zadržava svježe provjere. Nezavisni podaci Dashboarda i zaglavlja učitavaju se paralelno.
+- Početno obavještenje o pretplati dolazi sa servera. Promjena putanje više ne pokreće dodatni zahtjev. Ostaju provjere na 30 sekundi u vidljivoj kartici, pri povratku i na serveru pri upisu.
+- Lokalno poređenje sa 112661a na testnoj firmi pokazalo je 21% kraće zbirno vrijeme za Dashboard, naloge i dnevnik u dvije uloge i 30% manje SQL upita. Nema migracije niti izmjena na produkciji.
+
 ### 2026-12-31 — Brisanje sopstvenog nacrta na fiskalnom portalu
 - U detalju fakture uz „A4 pregled“ korisnik sa pravima za upravljanje fakturama može potvrditi brisanje svog neposlatog nacrta. Provjeravaju se firma, godina, verzija, oba PDV perioda, veze i pokušaji fiskalizacije. Broj, stavke i evidencija brisanja ostaju u bazi. Nema migracije.
 

@@ -1,0 +1,8 @@
+Modul,Status,Implementirano,Otvoreno,Napomena
+Performanse 1,Lokalno,"Zajedničko čitanje korisnika, firme i prava po prikazu. Paralelno učitavanje i formatiranje tabela.",Provjera poslije objave,Kontrole pri upisu ostaju odvojene
+Pretplata,Lokalno,Početno stanje iz zaglavlja bez ponovnog poziva pri svakoj navigaciji,Provjera poslije objave,Provjera na 30 sekundi i pri povratku
+Izvodi,Lokalno,Grupna provjera plaćanja i zatvaranja u KIF i KUF po firmi. Odvojeno učitavanje kartica izvoda.,Provjera poslije objave,Faza 2. Provjereno 636 računa i 402 prikaza bez razlika.
+Performanse 3,Lokalno,"Stranice i pretraga KIF/KUF knjiga, grupno knjiženje, PDV, nalozi i dnevnik",Mjerenje u browseru nakon objave,"Provjereno 96 PDV perioda i 636 računa. Mjerenja su u SESSION_LOG.md."
+Performanse 4,Lokalno,"Finansijski izvještaji, kartice po 100 stavki sa prenosom, zatvaranje, IOS, statistika, Dashboard i Excel",Mjerenje u browseru poslije objave,"127 poređenja kroz devet kombinacija firme i godine. Sva konta na prvoj stranici 130,3 → 22,5 ms. Mjerenja su u SESSION_LOG.md."
+Performanse 5,Lokalno,"Plate, robno, POS, klijentski portal, priprema faktura i automatski SEP",Provjera u browseru i praćenje noćnih poslova poslije objave,"Lista obračuna 14,4 → 5,7 ms. Deset novih SEP računa 1324 → 1206 SQL komandi. Detalji u SESSION_LOG.md."
+Performanse 6,Lokalno,"Pretraga partnera, indeksi PIB-a i kartica, provjera baze i servera","Ažuriranje serverskog panela, potpis i mjerenje poslije objave","12 paralelnih HTTP pretraga 4115 → 63 ms. Detalji u SESSION_LOG.md."

@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import {
   getCurrentUser,
@@ -37,7 +38,7 @@ function safePortalReturnTo(value: string) {
   return "/portal";
 }
 
-export async function getDirectPortalContext() {
+export const getDirectPortalContext = cache(async () => {
   const user = await getCurrentUser();
 
   if (!user) {
@@ -186,7 +187,7 @@ export async function getDirectPortalContext() {
       workContext.firmaId === firma.id &&
       workContext.poslovnaGodinaId === year.id
   };
-}
+});
 
 export type DirectPortalContext = Awaited<
   ReturnType<typeof getDirectPortalContext>

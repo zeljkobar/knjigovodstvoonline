@@ -28,6 +28,8 @@ type JournalPartnerCellProps = {
   onActivity?: (changed?: boolean) => void;
 };
 
+const emptyResults: PartnerResult[] = [];
+
 function partnerDisplay(naziv: string, pib?: string | null) {
   return pib ? `${naziv} (${pib})` : naziv;
 }
@@ -43,7 +45,7 @@ export function JournalPartnerCell({
     initialNaziv ? partnerDisplay(initialNaziv, initialPib) : ""
   );
   const [partnerId, setPartnerId] = useState(initialId);
-  const [results, setResults] = useState<PartnerResult[]>([]);
+  const [results, setResults] = useState<PartnerResult[]>(emptyResults);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const latestQueryRef = useRef("");
@@ -53,7 +55,7 @@ export function JournalPartnerCell({
     latestQueryRef.current = cleanQuery;
 
     if (disabled || !isSearchOpen || partnerId || cleanQuery.length < 2) {
-      setResults([]);
+      setResults(emptyResults);
       return;
     }
 
@@ -77,10 +79,10 @@ export function JournalPartnerCell({
           return;
         }
 
-        setResults(data.results ?? []);
+        setResults(data.results?.length ? data.results : emptyResults);
       } catch (error) {
         if ((error as Error).name !== "AbortError") {
-          setResults([]);
+          setResults(emptyResults);
         }
       }
     }, 250);
@@ -92,7 +94,7 @@ export function JournalPartnerCell({
   }, [query, disabled, isSearchOpen, partnerId]);
 
   function handleChange(value: string) {
-    setResults([]);
+    setResults(emptyResults);
     setIsSearchOpen(true);
     setQuery(value);
     setPartnerId("");
@@ -103,7 +105,7 @@ export function JournalPartnerCell({
     setIsSearchOpen(false);
     setQuery(partnerDisplay(partner.naziv, partner.pib));
     setPartnerId(partner.id);
-    setResults([]);
+    setResults(emptyResults);
     setIsCreateOpen(false);
     onActivity?.();
     document.dispatchEvent(
@@ -125,7 +127,7 @@ export function JournalPartnerCell({
       return;
     }
 
-    setResults([]);
+    setResults(emptyResults);
     setIsCreateOpen(true);
     setIsSearchOpen(false);
     onActivity?.(false);
@@ -141,19 +143,19 @@ export function JournalPartnerCell({
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setIsSearchOpen(false);
-          setResults([]);
+          setResults(emptyResults);
         }
       }}
       onKeyDown={(event) => {
         navigatePartnerResults(event, () => {
           setIsSearchOpen(false);
-          setResults([]);
+          setResults(emptyResults);
         });
         if (!event.defaultPrevented && event.key === "Escape" && isSearchOpen) {
           event.preventDefault();
           event.stopPropagation();
           setIsSearchOpen(false);
-          setResults([]);
+          setResults(emptyResults);
         }
       }}
     >

@@ -11,9 +11,10 @@ const db=new PrismaClient(), rollback=new Error('ROLLBACK');
   const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Book lock fixture'}});
   const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:new Date('2026-01-01'),datum_do:new Date('2026-12-31')}});
   const user=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+  await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,user);
   const proxy=transactionProxy(tx);
   const mocks={
-   '@/lib/prisma':{prisma:proxy},'@/lib/auth':{requireAnyRole:async()=>user},
+   '@/lib/prisma':{prisma:proxy},'@/lib/auth':{getCurrentUser:async()=>user,isDirectFiscalTenantUser:()=>false,requireAnyRole:async()=>user},
    '@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},
    'next/navigation':{redirect:url=>{throw new Error('REDIRECT:'+url)}},
    'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}}

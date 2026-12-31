@@ -146,7 +146,10 @@ export async function LagerListPage({
             : {})
         }
       },
-      include: {
+      select: {
+        id: true, magacin_id: true, kolicina: true, prosjecna_nabavna_cijena: true,
+        nabavna_vrijednost: true, maloprodajna_vrijednost: true,
+        razlika_u_cijeni: true, ukalkulisani_pdv: true,
         magacin: { select: { sifra: true, naziv: true, aktivan: true } },
         artikal: {
           select: {

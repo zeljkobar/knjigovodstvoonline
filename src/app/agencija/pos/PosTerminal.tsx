@@ -133,18 +133,17 @@ export function PosTerminal({
     () => ["Sve", ...Array.from(new Set(registerItems.map((item) => item.group)))],
     [registerItems]
   );
+  const searchLabels = useMemo(() => registerItems.map(item =>
+    (`${item.code} ${item.name} ${item.barcode ?? ""}`).toLocaleLowerCase()
+  ), [registerItems]);
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
 
     return registerItems.filter(
-      (item) =>
-        (group === "Sve" || item.group === group) &&
-        (!needle ||
-          `${item.code} ${item.name} ${item.barcode ?? ""}`
-            .toLocaleLowerCase()
-            .includes(needle))
+      (item, index) => (group === "Sve" || item.group === group) &&
+        (!needle || searchLabels[index].includes(needle))
     );
-  }, [registerItems, query, group]);
+  }, [registerItems, searchLabels, query, group]);
   const totalCents = cart.reduce(
     (sum, line) => sum + lineTotalCents(line, line.quantity),
     0

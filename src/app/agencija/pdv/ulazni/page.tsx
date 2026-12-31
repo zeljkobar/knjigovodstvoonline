@@ -1,3 +1,4 @@
+import { localDate } from "@/lib/report-format";
 import Link from "next/link";
 import { PdvMonthForm } from "../_components";
 import { money, vatTransactionLabel } from "@/lib/pdv";
@@ -18,7 +19,8 @@ export default async function UlazniPdvPage({ searchParams }: PageProps) {
     firmaId: context.firma.id,
     poslovnaGodinaId: context.poslovnaGodina.id,
     godina: context.poslovnaGodina.godina,
-    mjesec: month
+    mjesec: month,
+    listOnly: "KUF"
   });
   const rows = kufBooks.flatMap((book) =>
     book.entries.map((entry) => ({
@@ -65,7 +67,7 @@ export default async function UlazniPdvPage({ searchParams }: PageProps) {
               rows.map((row) => (
                 <tr key={row.id}>
                   <td data-label="KUF">{row.bookNumber}</td>
-                  <td data-label="Datum KUF-a">{row.bookDate.toLocaleDateString("sr-Latn-ME")}</td>
+                  <td data-label="Datum KUF-a">{localDate(row.bookDate)}</td>
                   <td data-label="Račun">{row.supplier_invoice_number}</td>
                   <td data-label="Dobavljač">
                     {row.dobavljac.naziv}

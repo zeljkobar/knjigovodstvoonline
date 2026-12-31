@@ -67,20 +67,19 @@ const poruke: Record<string, string> = {
   prava: "Nemate pravo za ovu akciju nad nalogom."
 };
 
+const journalDay = new Intl.DateTimeFormat("sr-Latn").format;
 function formatDate(date: Date | null) {
-  return date ? date.toLocaleDateString("sr-Latn") : "-";
+  return date ? journalDay(date) : "-";
 }
 
 function inputDate(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-function money(value: number) {
-  return value.toLocaleString("sr-Latn", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
+const money = new Intl.NumberFormat("sr-Latn", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+}).format;
 
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -249,8 +248,9 @@ export default async function NalogDetailPage({
   const code =
     nalog.sifra ||
     formatJournalCode(nalog.vrsta_naloga.prefiks, nalog.poslovna_godina.godina, nalog.broj);
-  const [baseAccounts, companyOverrides] =
-    canUpdate && nalog.status === journalStatuses.draft && !nalog.poslovna_godina.zakljucena && !isPayrollJournal && !isBankJournal
+  const canEditLines = canUpdate && nalog.status === journalStatuses.draft &&
+    !nalog.poslovna_godina.zakljucena && !isProtectedSourceJournal && !isAdvanceJournal && !isPayrollJournal && !isBankJournal;
+  const [baseAccounts, companyOverrides] = canEditLines
       ? await Promise.all([
           prisma.konto.findMany({
             where: {
@@ -303,7 +303,7 @@ export default async function NalogDetailPage({
   const requiredAnalyticsAccounts = accounts
     .filter((account) => account.analitika_obavezna)
     .map((account) => account.sifra);
-  const initialLines: JournalLineInitialValue[] = nalog.stavke.map((stavka) => ({
+  const initialLines: JournalLineInitialValue[] = !canEditLines ? [] : nalog.stavke.map((stavka) => ({
     accountCode: stavka.firma_konto.sifra,
     credit: Number(stavka.potrazuje) > 0 ? Number(stavka.potrazuje).toFixed(2) : "",
     debit: Number(stavka.duguje) > 0 ? Number(stavka.duguje).toFixed(2) : "",
@@ -444,8 +444,7 @@ export default async function NalogDetailPage({
         </div>
       </section>
 
-      {canUpdate && nalog.status === journalStatuses.draft &&
-      !nalog.poslovna_godina.zakljucena && !isProtectedSourceJournal && !isAdvanceJournal && !isPayrollJournal && !isBankJournal ? (
+      {canEditLines ? (
         <section className="admin-panel">
           <div className="panel-header">
             <h3>Izmijeni stavke</h3>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { EntryDialog } from "./EntryDialog";
 import { flushSync } from "react-dom";
 import { JournalPartnerCell } from "@/components/JournalPartnerCell";
@@ -320,8 +320,7 @@ export function JournalLinesEditor({
     setOpenItemsModal(null);
   }
 
-  return (
-    <>
+  const accountList = useMemo(() => (
       <datalist id={datalistId}>
         {accounts.map((account) => (
           <option
@@ -333,6 +332,11 @@ export function JournalLinesEditor({
           />
         ))}
       </datalist>
+  ), [accounts, datalistId]);
+
+  return (
+    <>
+      {accountList}
 
       <div className="table-wrap" ref={wrapperRef}>
         <table className="journal-lines-table">

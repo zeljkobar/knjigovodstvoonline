@@ -1,3 +1,5 @@
+import { byPayrollWorker } from "@/lib/payroll-monthly-tax";
+import { hasPermission } from "@/lib/permissions";
 import { savedEmployeeIssues } from "@/lib/employee-contract-fields";
 import { EmployeeForm, EmployeeError } from "./EmployeeForm";
 import {TerminationFields} from "./TerminationFields";
@@ -80,7 +82,7 @@ export default async function PlatePage({ searchParams }: PageProps) {
     );
   }
 
-  const [employees, incomeTypes, calculationTypes] = await Promise.all([
+  const [employees, incomeTypes, calculationTypes, jobs, terminationAccess, editAccess, terminations] = await Promise.all([
     prisma.plateRadnik.findMany({
       where: {
         agencija_id: context.user.agencija_id,
@@ -125,15 +127,14 @@ export default async function PlatePage({ searchParams }: PageProps) {
       orderBy: {
         naziv: "asc"
       }
-    })
+    }),
+    jobPositions(context.user.agencija_id), hasPermission(context.user, { firmaId: context.firma.id, modul: "plate", akcija: "delete" }), hasPermission(context.user, { firmaId: context.firma.id, modul: "plate", akcija: "update" }),
+    prisma.otkazORadu.findMany({where:{agencija_id:context.user.agencija_id,firma_id:context.firma.id},orderBy:{created_at:"desc"},select:{id:true,radnik_id:true,vrsta:true,datum_prestanka:true}})
   ]);
-  const [jobs, terminationAccess, editAccess] = await Promise.all([
-    jobPositions(context.user.agencija_id), getPlateContext("delete"), getPlateContext("update")
-  ]);
-  const canEdit = editAccess.allowed && !context.godina.zakljucena;
+  const canEdit = editAccess && !context.godina.zakljucena;
   const admin = context.user.rola === "admin_agencije";
-  const terminations = await prisma.otkazORadu.findMany({where:{agencija_id:context.user.agencija_id,firma_id:context.firma.id},orderBy:{created_at:"desc"},select:{id:true,radnik_id:true,vrsta:true,datum_prestanka:true}});
-  const terminationLinks=(employeeId:string)=>terminations.filter(t=>t.radnik_id===employeeId).map(t=><a key={t.id} className="table-button" href={`/stampa/plate/otkazi/${t.id}`} target="_blank" rel="noreferrer">{terminationTypes[t.vrsta as TerminationType]} · {dateInputValue(t.datum_prestanka)} — štampa</a>);
+  const terminationsByWorker = byPayrollWorker(terminations);
+  const terminationLinks=(employeeId:string)=>(terminationsByWorker.get(employeeId) ?? []).map(t=><a key={t.id} className="table-button" href={`/stampa/plate/otkazi/${t.id}`} target="_blank" rel="noreferrer">{terminationTypes[t.vrsta as TerminationType]} · {dateInputValue(t.datum_prestanka)} — štampa</a>);
   const editedEmployee = params?.edit
     ? employees.find((employee) => employee.id === params.edit) ?? null
     : null;
@@ -457,7 +458,7 @@ export default async function PlatePage({ searchParams }: PageProps) {
                             Izmijeni
                           </a>}
                           <a className="table-button" href={`/agencija/plate/ugovori?radnik=${employee.id}`}>Ugovor o radu</a>
-                          {terminationAccess.allowed && !context.godina!.zakljucena ? (
+                          {terminationAccess && !context.godina!.zakljucena ? (
                             <details className="employee-termination">
                               <summary className="table-button">Odjava</summary>
                               <form className="table-inline-form payroll-deactivate-form" action={deactivatePayrollEmployee}>

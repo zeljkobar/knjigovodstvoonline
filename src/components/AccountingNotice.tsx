@@ -43,7 +43,7 @@ export function AccountingNotice({ initial, portal = false }: { initial: NoticeS
       } catch { /* Offline or navigating. The server always rechecks before writing. */ }
       finally { busy = false; }
     }
-    void refresh();
+    // The server just supplied the snapshot. The layout survives navigation.
     const timer = setInterval(refresh, 30000);
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", refresh);
@@ -53,7 +53,7 @@ export function AccountingNotice({ initial, portal = false }: { initial: NoticeS
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [pathname, initial, portal, router]);
+  }, [initial, portal, router]);
 
   useEffect(() => {
     if (!reason) return;

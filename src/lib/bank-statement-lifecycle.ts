@@ -1,8 +1,7 @@
 import "server-only";
-import { invoiceSettlementPaid, refreshSettlementInvoices } from "./settlements";
+import { kifPaymentFields, kufPaymentFields, refreshInvoicePayments, refreshSettlementInvoices } from "./settlements";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
-import { decimalToScaled } from "./inventory-calculation";
 import { auditLogInTransaction } from "./audit";
 
 export class BankStatementError extends Error {}
@@ -128,7 +127,7 @@ async function setLockedBankStatementDraft(
   const reopened = await tx.bankStatement.update({ where: { id: statement.id }, data: {
     status: "NEEDS_REVIEW", posted_at: null, posted_by: null, updated_by: actor.userId
   } });
-  await refreshBankPaymentStatuses(tx, statement.id, actor.userId);
+  await refreshBankPaymentStatuses(tx, statement, actor.userId);
   if(settlementEdges.length) await refreshSettlementInvoices(tx,{agencyId:actor.agencyId,companyId:statement.firma_id,yearId:statement.poslovna_godina_id,userId:actor.userId},settlementChangedSince);
   await auditLogInTransaction(tx, {
     korisnikId: actor.userId, agencijaId: actor.agencyId, firmaId: statement.firma_id,
@@ -150,25 +149,31 @@ export async function syncLegacyBankStatementDraft(
   return setLockedBankStatementDraft(tx, actor, current, true);
 }
 
-export async function refreshBankPaymentStatuses(tx: Prisma.TransactionClient, statementId: string, userId: string) {
+type BankScope = { agencija_id: string; firma_id: string };
+
+export async function refreshBankPaymentStatuses(tx: Prisma.TransactionClient, statement: BankScope & { id: string }, userId: string) {
   const allocations = await tx.bankStatementLineAllocation.findMany({ where: {
-    bank_statement_line: { bank_statement_id: statementId }
+    agencija_id: statement.agencija_id, firma_id: statement.firma_id, bank_statement_line: { bank_statement_id: statement.id }
   }, select: { kif_entry_id: true, kuf_entry_id: true } });
-  for (const type of ["KIF", "KUF"] as const) {
-    const ids = new Set(allocations.map(a => type === "KIF" ? a.kif_entry_id : a.kuf_entry_id).filter((id): id is string => Boolean(id)));
-    for (const id of ids) await refreshBankInvoicePayment(tx, type, id, userId);
-  }
+  await refreshAllocatedInvoices(tx, statement, allocations, userId);
 }
 
-export async function refreshBankInvoicePayment(tx: Prisma.TransactionClient, type: "KIF" | "KUF", id: string, userId: string) {
-  const entry = type === "KIF" ? await tx.kifEntry.findUnique({ where: { id } }) : await tx.kufEntry.findUnique({ where: { id } });
-  if (!entry) return;
-  const paid = await invoiceSettlementPaid(tx, type, id);
-  const total = Math.abs(Number(decimalToScaled(entry.total_gross, 2)));
-  const payment_status = paid <= 0 ? "UNPAID" : paid < total ? "PARTIALLY_PAID" : paid === total ? "PAID" : "OVERPAID";
-  const data = { payment_status, updated_by: userId };
-  if (type === "KIF") await tx.kifEntry.update({ where: { id }, data });
-  else await tx.kufEntry.update({ where: { id }, data });
+export async function refreshAllocatedInvoices(tx: Prisma.TransactionClient, scope: BankScope,
+  allocations: { kif_entry_id: string | null; kuf_entry_id: string | null }[], userId: string) {
+  const kif = new Set<string>(), kuf = new Set<string>();
+  for (const row of allocations) {
+    if (row.kif_entry_id) kif.add(row.kif_entry_id);
+    if (row.kuf_entry_id) kuf.add(row.kuf_entry_id);
+  }
+  await refreshBankInvoicePayments(tx, scope, kif, kuf, userId);
+}
+
+export async function refreshBankInvoicePayments(tx: Prisma.TransactionClient, scope: BankScope,
+  kif: Set<string>, kuf: Set<string>, userId: string) {
+  const where = { agencija_id: scope.agencija_id, firma_id: scope.firma_id };
+  const sales = kif.size ? await tx.kifEntry.findMany({ where: { ...where, id: { in: [...kif] } }, select: kifPaymentFields }) : [];
+  const purchases = kuf.size ? await tx.kufEntry.findMany({ where: { ...where, id: { in: [...kuf] } }, select: kufPaymentFields }) : [];
+  await refreshInvoicePayments(tx, [...sales, ...purchases], userId);
 }
 
 export async function reopenBankStatement(

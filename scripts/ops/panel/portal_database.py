@@ -64,6 +64,8 @@ BRACKETS = ("20261227124000_payroll_brackets_and_surtax",
             "ad0a5f7a42204a4ae587d6fd11f8d57aa6543a2dd9a613fd8955c8f6ebf53ac8")
 ACCOUNTS = ("20261227125500_payroll_missing_surtax_accounts",
             "e978c7e42e03e33648d3c73a535a5e74cd8f8832768275fed4df2b7938cf15c9")
+SEARCH_INDEXES = ("20261231163000_pretraga_partneri_i_kartice",
+                  "0d0cbd8283239af1e9f9d2f8eb3d57ee916e94e7b22abf542817047dd8d1a08c")
 
 
 def payroll_guard(after):
@@ -123,7 +125,11 @@ def statements(expected, changes):
     result = []
     for (name, checksum), (_, raw) in zip(pending, changes):
         text = raw.decode("utf-8")
-        if (name, checksum) in (BRACKETS, ACCOUNTS):
+        if name == SEARCH_INDEXES[0]:
+            # Only the reviewed, schema-qualified indexes. The signed history,
+            # owner role, rehearsal, transaction and timeouts still apply.
+            require((name, checksum) == SEARCH_INDEXES)
+        elif (name, checksum) in (BRACKETS, ACCOUNTS):
             # Only these two byte-identical files reach this branch. Keep
             # search_path restricted and let apply() own the sole transaction.
             text = re.sub(r"\bplate_(porez_razredi|prirez_stope)\b", r"public.\g<0>", text)

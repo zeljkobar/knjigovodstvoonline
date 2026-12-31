@@ -16,6 +16,8 @@ from portal_database import additions, Database, DB, OWNER, APP, Blocked, plan, 
 
 SEP = '20261226093000_sep_ponavljanje'
 SQL = (ROOT/'prisma/migrations'/SEP/'migration.sql').read_bytes()
+INDEXES = '20261231163000_pretraga_partneri_i_kartice'
+INDEX_SQL = (ROOT/'prisma/migrations'/INDEXES/'migration.sql').read_bytes()
 START = '20261223210000_izolacija_firmi'
 OLD = b'SELECT 1;'
 TAX = '20261227124000_payroll_brackets_and_surtax'
@@ -99,6 +101,14 @@ class Approval(unittest.TestCase):
         with self.assertRaises(Blocked):
             statements(expected, [steps[0], (SURTAX, PAYROLL[SURTAX]+b'\nSELECT 1;')])
 
+    def test_index_policy(self):
+        history = [(START, hashlib.sha256(OLD).hexdigest())]
+        plan(history, {START: OLD, INDEXES: INDEX_SQL})
+        with self.assertRaises(Blocked):
+            plan(history, {START: OLD, INDEXES: INDEX_SQL.replace(b'(konto_id)', b'(opis)')})
+        with self.assertRaises(Blocked):
+            plan(history, {START: OLD, INDEXES + '_other': INDEX_SQL})
+
     def test_incompatible(self):
         for sql in ['DROP TABLE x;', 'ALTER TABLE x DROP COLUMN a;', 'ALTER TABLE x ADD COLUMN a TEXT NOT NULL;',
                     'ALTER TABLE x ADD COLUMN y TEXT; COMMIT; DELETE FROM z;', 'ALTER TABLE korisnici ADD COLUMN z TEXT;',
@@ -156,6 +166,16 @@ class TestDatabase(unittest.TestCase):
         with self.assertRaises(Blocked):
             db.apply(DB,expected,steps)
 
+        db.query(DB, f"""SET ROLE {OWNER};
+            CREATE TABLE komitenti(pib text);
+            CREATE TABLE stavke_naloga(konto_id uuid, komitent_id uuid);""")
+        history = db.history(DB)
+        indexes = plan(history, {**change, INDEXES: INDEX_SQL})
+        db.rehearse(*indexes)
+        self.assertEqual(history, db.history(DB))
+        db.apply(DB, *indexes)
+        self.assertEqual(db.query(DB, """SELECT count(*) FROM pg_indexes WHERE schemaname='public'
+            AND tablename IN ('komitenti','stavke_naloga')"""), '3')
 
     def test_payroll(self):
         self.check_payroll(SEP)

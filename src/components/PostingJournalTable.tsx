@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { journalDate } from "@/lib/report-format";
 import { formatJournalCode } from "@/lib/journals";
 import { journalMoney, type loadPostingJournal } from "@/lib/posting-journal";
 
 type Data = NonNullable<Awaited<ReturnType<typeof loadPostingJournal>>>;
-const date = (value: Date | null) => value?.toLocaleDateString("sr-Latn-ME", { timeZone: "UTC" }) ?? "—";
+const date = (value: Date | null) => value ? journalDate(value) : "—";
 export function PostingJournalTable({ data, print = false }: { data: Data; print?: boolean }) {
   return <table><thead><tr><th>R. br.</th><th>Datum naloga</th><th>Nalog / stavka</th><th>Konto</th><th>Partner</th><th>Dokument</th><th>Opis</th><th>Duguje</th><th>Potražuje</th></tr></thead>
     <tbody>{data.rows.map((row, index) => {

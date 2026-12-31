@@ -64,10 +64,10 @@ test("Izvoz simulacije plata traži pregled i izvoz za aktivnu firmu i godinu i 
         assert.equal(where.firma.agencija_id, user.agencija_id);
         return { id: "assignment" };
       } },
-      korisnikPravo: { findFirst: async ({ where }) => {
+      korisnikPravo: { findMany: async ({ where }) => {
         assert.deepEqual(where, { agencija_id: user.agencija_id, korisnik_id: user.id,
-          firma_id: work.firmaId, modul: "plate", akcija: where.akcija });
-        return { dozvoljeno: rights.has(where.akcija) };
+          firma_id: work.firmaId, dozvoljeno: true });
+        return [...rights].map(akcija => ({ modul: "plate", akcija }));
       } }
     } },
     "@/lib/audit": { auditLog: async event => events.push(event) }

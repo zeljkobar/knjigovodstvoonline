@@ -11,6 +11,7 @@ const day=s=>new Date(s+'T00:00:00Z');
  const company=await tx.firma.create({data:{agencija_id:agency.id,naziv:'QA COMPANY'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:company.id,godina:2026,datum_od:day('2026-01-01'),datum_do:day('2026-12-31')}});
  const user=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,user);
  const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
  const partner=await tx.komitent.create({data:{scope:'AGENCY',agencija_id:agency.id,pib:'02123456',naziv:'PARTNER DOO'}});
  const foreign=await tx.komitent.create({data:{scope:'AGENCY',agencija_id:other.id,pib:'99123456',naziv:'Foreign partner'}});

@@ -16,30 +16,33 @@ export default async function SettlementPage({searchParams}:{searchParams?:Promi
  const user=await requireAnyRole(["admin_agencije","korisnik_agencije"]),context=await readWorkContext(),params=await searchParams??{};
  if(!user.agencija_id||!context.firmaId||!context.poslovnaGodinaId)return <p>Izaberite firmu i poslovnu godinu.</p>;
  const scope={agencyId:user.agencija_id,companyId:context.firmaId,yearId:context.poslovnaGodinaId,userId:user.id};
- const year=await prisma.poslovnaGodina.findFirst({where:{id:scope.yearId,firma_id:scope.companyId,firma:{agencija_id:scope.agencyId}}});if(!year)return <p>Kontekst nije dostupan.</p>;
+ const year=await settlementAccess(prisma,scope);
  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Podgorica"}).format(new Date());
  const date=params.datum||[settlementDate(year.datum_od),today,settlementDate(year.datum_do)].sort()[1];
- await settlementAccess(prisma,scope);
  // Only partners with posted company ledger activity, never the global catalogue.
- const partnerLines=await prisma.stavkaNaloga.findMany({where:{
+ const partnerLines=await prisma.stavkaNaloga.groupBy({by:["komitent_id"],where:{
   komitent_id:{not:null},...(params.konto?{konto_id:params.konto}:{}),
   firma_konto:{firma_id:scope.companyId,analitika_obavezna:true,OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]},
   nalog:{agencija_id:scope.agencyId,firma_id:scope.companyId,status:"POSTED",is_deleted:false,datum:{lte:new Date(date+"T00:00:00Z")}},
   OR:[{nalog:{poslovna_godina_id:scope.yearId}},{prenosiOtvorenihStavki:{some:{agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,nalog:{status:"POSTED",is_deleted:false}}}}]
- },distinct:["komitent_id"],select:{komitent_id:true}});
- const partners=await prisma.komitent.findMany({where:{id:{in:partnerLines.map(l=>l.komitent_id!)},OR:[{scope:"GLOBAL",agencija_id:null},{agencija_id:scope.agencyId,scope:"AGENCY"},{agencija_id:scope.agencyId,firma_id:scope.companyId,scope:"COMPANY"}]},select:{id:true,naziv:true,pib:true},orderBy:{naziv:"asc"}});
- const selectedPartner=params.partner && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.partner) ? await prisma.komitent.findFirst({where:{id:params.partner,OR:[{scope:"GLOBAL",agencija_id:null},{agencija_id:scope.agencyId,scope:"AGENCY"},{agencija_id:scope.agencyId,firma_id:scope.companyId,scope:"COMPANY"}]},select:{id:true,naziv:true,pib:true}}) : null;
+ }});
+ const [partners, selectedPartner, accounts] = await Promise.all([
+   prisma.komitent.findMany({where:{id:{in:partnerLines.map(l=>l.komitent_id!)},OR:[{scope:"GLOBAL",agencija_id:null},{agencija_id:scope.agencyId,scope:"AGENCY"},{agencija_id:scope.agencyId,firma_id:scope.companyId,scope:"COMPANY"}]},select:{id:true,naziv:true,pib:true},orderBy:{naziv:"asc"}}),
+   params.partner && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.partner) ? prisma.komitent.findFirst({where:{id:params.partner,OR:[{scope:"GLOBAL",agencija_id:null},{agencija_id:scope.agencyId,scope:"AGENCY"},{agencija_id:scope.agencyId,firma_id:scope.companyId,scope:"COMPANY"}]},select:{id:true,naziv:true,pib:true}}) : null,
+   prisma.firmaKonto.findMany({where:{firma_id:scope.companyId,analitika_obavezna:true,OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]},select:{id:true,sifra:true,naziv:true},orderBy:{sifra:"asc"}}),
+ ]);
  let data;try{data=selectedPartner ? await loadSettlementLedger(prisma,scope,date,params.konto||undefined,selectedPartner.id) : null;}catch(e){return <p className="admin-message">{e instanceof Error?e.message:"Pregled nije dostupan."}</p>;}
- const accounts=await prisma.firmaKonto.findMany({where:{firma_id:scope.companyId,analitika_obavezna:true,OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]},orderBy:{sifra:"asc"}});
+
 
  const hidden=<><input type="hidden" name="firma_id" value={scope.companyId}/><input type="hidden" name="godina_id" value={scope.yearId}/><input type="hidden" name="konto" value={params.konto??""}/><input type="hidden" name="partner" value={params.partner??""}/><input type="hidden" name="datum" value={date}/></>;
  const plan=params.predlog==="1"&&data?oldestSettlementPlan(data.items):[];
- const label=(id:string)=>{const i=data?.items.find(i=>i.id===id);return i?`${i.accountCode} · ${i.document} · ${i.date}`:id;};
+ const byId = new Map(data?.items.map(i => [i.id, i]));
+ const label=(id:string)=>{const i=byId.get(id);return i?`${i.accountCode} · ${i.document} · ${i.date}`:id;};
  return <div className="admin-stack">
   <header className="admin-header"><div><h1>Zatvaranje stavki</h1><p>Povezivanje proknjiženih zaduženja i uplata. Knjiženja i saldo partnera ostaju isti.</p></div></header>
   {params.poruka?<p className="admin-message" role="status">{params.poruka}</p>:null}
   <section className="admin-card"><h2>Izbor partnera</h2>
-   <SettlementFilters key={`${scope.companyId}:${scope.yearId}`} accounts={accounts.map(a=>({id:a.id,sifra:a.sifra,naziv:a.naziv}))} accountId={params.konto??""} partnerId={selectedPartner?.id??""} partners={selectedPartner&&!partners.some(p=>p.id===selectedPartner.id)?[selectedPartner,...partners]:partners} date={date} minDate={settlementDate(year.datum_od)} maxDate={settlementDate(year.datum_do)} />
+   <SettlementFilters key={`${scope.companyId}:${scope.yearId}`} accounts={accounts} accountId={params.konto??""} partnerId={selectedPartner?.id??""} partners={selectedPartner&&!partners.some(p=>p.id===selectedPartner.id)?[selectedPartner,...partners]:partners} date={date} minDate={settlementDate(year.datum_od)} maxDate={settlementDate(year.datum_do)} />
   </section>
   {!data ? <p className="admin-message">Izaberite kupca ili dobavljača da prikažete njegove stavke.</p> : <>
   <section className="admin-card"><div className="card-header"><h2>{selectedPartner?.naziv}</h2><span>{data.items.length} stavki</span></div>

@@ -1,4 +1,6 @@
+import { localAmount, localDate } from "@/lib/report-format";
 import { accountingPdfHref } from "@/lib/accounting-pdf-link";
+import { decimalToScaled } from "@/lib/inventory-calculation";
 import type { Prisma } from "@prisma/client";
 import { PrintButton } from "@/components/PrintButton";
 import { requireAnyRole } from "@/lib/auth";
@@ -18,12 +20,6 @@ type KarticaKontaPrintPageProps = {
   }>;
 };
 
-function money(value: number) {
-  return value.toLocaleString("sr-Latn-ME", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
 
 function parseDateFilter(value?: string) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -36,7 +32,7 @@ function parseDateFilter(value?: string) {
 
 function displayDate(value: Date | string) {
   const date = typeof value === "string" ? parseDateFilter(value) : value;
-  return date?.toLocaleDateString("sr-Latn-ME") ?? "-";
+  return date ? localDate(date) : "-";
 }
 
 function isUuid(value: string) {
@@ -45,9 +41,11 @@ function isUuid(value: string) {
   );
 }
 
-function balance(value: number) {
+const money = (cents: bigint) => localAmount(Number(cents) / 100);
+
+function balance(value: bigint) {
   if (value > 0) return `D ${money(value)}`;
-  if (value < 0) return `P ${money(Math.abs(value))}`;
+  if (value < 0) return `P ${money(-value)}`;
   return "0,00";
 }
 
@@ -246,7 +244,8 @@ export default async function KarticaKontaPrintPage({
       orderBy: [
         { nalog: { datum: "asc" } },
         { nalog: { created_at: "asc" } },
-        { redni_broj: "asc" }
+        { redni_broj: "asc" },
+        { id: "asc" }
       ],
       select: {
         id: true,
@@ -284,11 +283,11 @@ export default async function KarticaKontaPrintPage({
   ]);
 
   const openingBalance =
-    Number(openingTotals._sum.duguje ?? 0) - Number(openingTotals._sum.potrazuje ?? 0);
+    decimalToScaled(openingTotals._sum.duguje ?? 0, 2) - decimalToScaled(openingTotals._sum.potrazuje ?? 0, 2);
   let runningBalance = openingBalance;
   const rows = lines.map((line) => {
-    const debit = Number(line.duguje);
-    const credit = Number(line.potrazuje);
+    const debit = decimalToScaled(line.duguje, 2);
+    const credit = decimalToScaled(line.potrazuje, 2);
     runningBalance += debit - credit;
 
     return {
@@ -305,8 +304,8 @@ export default async function KarticaKontaPrintPage({
       runningBalance
     };
   });
-  const totalDebit = rows.reduce((sum, row) => sum + row.debit, 0);
-  const totalCredit = rows.reduce((sum, row) => sum + row.credit, 0);
+  const totalDebit = rows.reduce((sum, row) => sum + row.debit, BigInt(0));
+  const totalCredit = rows.reduce((sum, row) => sum + row.credit, BigInt(0));
   const closingBalance = openingBalance + totalDebit - totalCredit;
   const periodLabel =
     dateFrom || dateTo

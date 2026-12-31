@@ -1,10 +1,10 @@
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
+import { ledgerTotals } from "@/lib/ledger-totals";
+import { ledgerAmount } from "@/lib/report-format";
 import { AutoSubmitFilterForm } from "@/components/AutoSubmitFilterForm";
 import { BalanceLevelCheckboxes } from "@/components/BalanceLevelCheckboxes";
 import { requireAnyRole } from "@/lib/auth";
-import { standardJournalTypes } from "@/lib/journals";
 import { hasAllPermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
@@ -25,10 +25,8 @@ type BrutoBilansPageProps = {
 };
 
 function money(value: number) {
-  return value.toLocaleString("sr-Latn", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  if (!Number.isSafeInteger(value)) throw Error("BRUTO_IZNOS");
+  return ledgerAmount(value / 100);
 }
 
 function parseDateFilter(value?: string) {
@@ -116,7 +114,6 @@ function parseAggregationLevel(value?: string) {
   return [1, 2, 3, 4].includes(level) ? level : null;
 }
 
-const openingBalanceType = standardJournalTypes[0][0];
 
 export async function BrutoBilansPage({
   basePath = "/agencija/nalozi/bruto-bilans",
@@ -163,7 +160,7 @@ export async function BrutoBilansPage({
     return <p className="admin-message">Nemate pravo pregleda ovog izvještaja.</p>;
   }
 
-  const [firma, godina, accounts, businessUnits, stavke] = await Promise.all([
+  const [firma, godina, accounts, businessUnits, detailedRows] = await Promise.all([
     prisma.firma.findFirst({
       where: {
         id: workContext.firmaId,
@@ -216,60 +213,9 @@ export async function BrutoBilansPage({
       select: { id: true, sifra: true, naziv: true, aktivna: true },
       orderBy: [{ aktivna: "desc" }, { sifra: "asc" }]
     }),
-    prisma.stavkaNaloga.findMany({
-      where: {
-        ...(selectedBusinessUnit !== "ALL"
-          ? { poslovna_jedinica_id: selectedBusinessUnit === "NONE" ? null : selectedBusinessUnit }
-          : {}),
-        nalog: {
-          firma_id: workContext.firmaId,
-          poslovna_godina_id: workContext.poslovnaGodinaId,
-          status: "POSTED",
-          is_deleted: false,
-          ...(dateFrom || dateTo
-            ? {
-                datum: {
-                  ...(dateFrom ? { gte: dateFrom } : {}),
-                  ...(dateTo ? { lte: dateTo } : {})
-                }
-              }
-            : {})
-        },
-        ...(selectedAccount && selectedAccount !== "ALL"
-          ? {
-              konto_id: selectedAccount
-            }
-          : {}),
-        ...(selectedClass && selectedClass !== "ALL"
-          ? {
-              firma_konto: {
-                sifra: {
-                  startsWith: selectedClass
-                }
-              }
-            }
-          : {})
-      } satisfies Prisma.StavkaNalogaWhereInput,
-      select: {
-        duguje: true,
-        potrazuje: true,
-        nalog: {
-          select: {
-            vrsta_naloga: {
-              select: {
-                sifra: true
-              }
-            }
-          }
-        },
-        firma_konto: {
-          select: {
-            id: true,
-            sifra: true,
-            naziv: true
-          }
-        }
-      }
+    ledgerTotals({
+      agency: user.agencija_id, company: workContext.firmaId, year: workContext.poslovnaGodinaId,
+      dateFrom, dateTo, unit: selectedBusinessUnit, account: selectedAccount, prefix: selectedClass
     })
   ]);
 
@@ -284,34 +230,6 @@ export async function BrutoBilansPage({
     accounts.map((account) => [account.sifra, account.naziv])
   );
 
-  const detailedRows = Array.from(
-    stavke
-      .reduce((map, stavka) => {
-        const key = stavka.firma_konto.sifra;
-        const isOpeningBalance = stavka.nalog.vrsta_naloga.sifra === openingBalanceType;
-        const existing = map.get(key) ?? {
-          naziv: stavka.firma_konto.naziv,
-          sifra: key,
-          pocetnoDuguje: 0,
-          pocetnoPotrazuje: 0,
-          duguje: 0,
-          potrazuje: 0
-        };
-
-        if (isOpeningBalance) {
-          existing.pocetnoDuguje += Number(stavka.duguje);
-          existing.pocetnoPotrazuje += Number(stavka.potrazuje);
-        } else {
-          existing.duguje += Number(stavka.duguje);
-          existing.potrazuje += Number(stavka.potrazuje);
-        }
-
-        map.set(key, existing);
-
-        return map;
-      }, new Map<string, { sifra: string; naziv: string; pocetnoDuguje: number; pocetnoPotrazuje: number; duguje: number; potrazuje: number }>())
-      .values()
-  ).sort((a, b) => a.sifra.localeCompare(b.sifra));
   const summaryRows =
     aggregationLevel === null
       ? []
@@ -340,6 +258,7 @@ export async function BrutoBilansPage({
             }, new Map<string, { sifra: string; naziv: string; pocetnoDuguje: number; pocetnoPotrazuje: number; duguje: number; potrazuje: number }>())
             .values()
         ).sort((a, b) => a.sifra.localeCompare(b.sifra));
+  const subtotals = new Map(summaryRows.map(row => [row.sifra, row]));
   const displayRows = summaryOnly
     ? summaryRows.map((row) => ({
         ...row,
@@ -353,7 +272,7 @@ export async function BrutoBilansPage({
     : detailedRows.flatMap((row, index, allRows) => {
         const currentPrefix = row.sifra.slice(0, aggregationLevel);
         const nextPrefix = allRows[index + 1]?.sifra.slice(0, aggregationLevel);
-        const subtotal = summaryRows.find((summary) => summary.sifra === currentPrefix);
+        const subtotal = subtotals.get(currentPrefix);
         const detailRow = {
           ...row,
           kind: "detail" as const

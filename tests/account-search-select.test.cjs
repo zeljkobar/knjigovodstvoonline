@@ -4,8 +4,20 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { sourceLoader } = require('./helpers/source-loader.cjs');
-const { AccountSearchSelect, itemMatches } = sourceLoader()('src/components/AccountSearchSelect.tsx');
+const { AccountSearchSelect, itemMatches, indexItemLabels, accountChoices } = sourceLoader()('src/components/AccountSearchSelect.tsx');
 const option = (value, label) => React.createElement('option', { value, key: value }, label);
+
+test('Konta zadržavaju redosljed, grupe, složene nazive i onemogućene opcije', () => {
+  const options = [option('', '-'), null, [option('2020', '2020  - Kupci')], React.createElement('optgroup', {},
+    React.createElement('option', { value: 4330, disabled: true }, '4330', ' - ', 'Dobavljači'),
+    React.createElement('option', { label: 'Banka' }, '2410'))];
+  assert.deepEqual(accountChoices(options), [
+    {value:'', label:'-', disabled:false},
+    {value:'2020', label:'2020 - Kupci', disabled:false},
+    {value:'4330', label:'4330 - Dobavljači', disabled:true},
+    {value:'Banka', label:'Banka', disabled:false}
+  ]);
+});
 
 test('Artikal se traži po šifri i dijelovima više riječi, nezavisno od redosljeda i kvačica', () => {
   const choices = [
@@ -15,7 +27,12 @@ test('Artikal se traži po šifri i dijelovima više riječi, nezavisno od redos
     { value: 'c', label: '000003 · Čaj od đumbira' },
     { value: 'd', label: '000004 · LUK CRNI', disabled: true }
   ];
-  const ids = filter => itemMatches(choices, filter, '').map(item => item.value);
+  const index = indexItemLabels(choices);
+  const ids = filter => {
+    const matches = itemMatches(choices, filter, '', index);
+    assert.deepEqual(matches, itemMatches(choices, filter, ''));
+    return matches.map(item => item.value);
+  };
   assert.deepEqual(ids('Crn'), ['b', 'a']);
   assert.deepEqual(ids('  hol   LUK '), ['b']);
   assert.deepEqual(ids('000002'), ['b']);

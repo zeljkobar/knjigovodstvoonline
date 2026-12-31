@@ -1,3 +1,5 @@
+import { decimalToScaled } from "@/lib/inventory-calculation";
+import { ledgerAmount, ledgerDate as formatDate } from "@/lib/report-format";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
@@ -11,6 +13,7 @@ import { readWorkContext } from "@/lib/work-context";
 
 type AnalitickeKarticePageProps = {
   searchParams?: Promise<{
+    strana?: string;
     datum_do?: string;
     datum_od?: string;
     konto?: string;
@@ -24,12 +27,10 @@ type AnalitickeKarticePageProps = {
   }>;
 };
 
-function money(value: number) {
-  return value.toLocaleString("sr-Latn", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
+const pageSize = 100;
+const money = (cents: bigint) => ledgerAmount(Number(cents) / 100);
+const balance = (sum: { duguje: Prisma.Decimal | null; potrazuje: Prisma.Decimal | null }) =>
+  decimalToScaled(sum.duguje ?? 0, 2) - decimalToScaled(sum.potrazuje ?? 0, 2);
 
 function parseDateFilter(value?: string) {
   if (!value) {
@@ -46,9 +47,6 @@ function parseBusinessUnitFilter(value?: string) {
     : "ALL";
 }
 
-function formatDate(date: Date) {
-  return date.toLocaleDateString("sr-Latn");
-}
 
 export default async function AnalitickeKarticePage({
   searchParams
@@ -203,8 +201,12 @@ export default async function AnalitickeKarticePage({
 
   const selectedPartnerRecord =
     selectedPartner && selectedPartner !== "ALL"
-      ? await prisma.komitent.findUnique({
-          where: { id: selectedPartner },
+      ? await prisma.komitent.findFirst({
+          where: { id: selectedPartner, OR: [
+            { scope: "GLOBAL", agencija_id: null },
+            { scope: "AGENCY", agencija_id: user.agencija_id },
+            { scope: "COMPANY", agencija_id: user.agencija_id, firma_id: workContext.firmaId }
+          ] },
           select: { naziv: true, pib: true }
         })
       : null;
@@ -307,82 +309,96 @@ export default async function AnalitickeKarticePage({
             selectedBusinessUnit !== "ALL"
         );
 
-  const lines = shouldLoadLines
-      ? await prisma.stavkaNaloga.findMany({
-          where,
-          orderBy: [
-            {
-              nalog: {
-                datum: "asc"
-              }
-            },
-            {
-              nalog: {
-                created_at: "asc"
-              }
-            },
-            {
-              redni_broj: "asc"
-            }
-          ],
+  const orderBy: Prisma.StavkaNalogaOrderByWithRelationInput[] = [
+    { nalog: { datum: "asc" } }, { nalog: { created_at: "asc" } },
+    { redni_broj: "asc" }, { id: "asc" }
+  ];
+  const requested = Number(params?.strana);
+  // Totals, carry and rows must describe the same snapshot even during posting.
+  const result = shouldLoadLines ? await prisma.$transaction(async tx => {
+    const sums = { duguje: true, potrazuje: true } as const;
+    const totals = await tx.stavkaNaloga.aggregate({ where, _count: { _all: true }, _sum: sums });
+    const count = totals._count._all;
+    const pages = Math.max(1, Math.ceil(count / pageSize));
+    const page = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, pages) : 1;
+    const skip = (page - 1) * pageSize;
+    const carry = skip ? balance((await tx.stavkaNaloga.aggregate({
+      where, orderBy, take: skip, _sum: sums
+    }))._sum) : BigInt(0);
+    const lines = await tx.stavkaNaloga.findMany({
+      where, orderBy, skip, take: pageSize,
+      select: {
+        id: true,
+        duguje: true,
+        potrazuje: true,
+        opis: true,
+        redni_broj: true,
+        firma_konto: {
+          select: {
+            sifra: true,
+            naziv: true
+          }
+        },
+        komitent: {
+          select: {
+            naziv: true,
+            pib: true
+          }
+        },
+        nalog: {
           select: {
             id: true,
-            duguje: true,
-            potrazuje: true,
+            sifra: true,
+            broj: true,
+            datum: true,
             opis: true,
-            redni_broj: true,
-            firma_konto: {
+            poslovna_godina: {
               select: {
-                sifra: true,
-                naziv: true
+                godina: true
               }
             },
-            komitent: {
+            vrsta_naloga: {
               select: {
                 naziv: true,
-                pib: true
-              }
-            },
-            nalog: {
-              select: {
-                id: true,
-                sifra: true,
-                broj: true,
-                datum: true,
-                opis: true,
-                poslovna_godina: {
-                  select: {
-                    godina: true
-                  }
-                },
-                vrsta_naloga: {
-                  select: {
-                    naziv: true,
-                    prefiks: true
-                  }
-                }
+                prefiks: true
               }
             }
           }
-        })
-      : [];
+        }
+      }
+    });
+    return { count, page, pages, skip, carry, lines, sums: totals._sum };
+  }, { isolationLevel: "RepeatableRead" }) : null;
 
-  let runningBalance = 0;
-  const rows = lines.map((line) => {
-    const debit = Number(line.duguje);
-    const credit = Number(line.potrazuje);
+  let runningBalance = result?.carry ?? BigInt(0);
+  const rows = (result?.lines ?? []).map(line => {
+    const debit = decimalToScaled(line.duguje, 2);
+    const credit = decimalToScaled(line.potrazuje, 2);
     runningBalance += debit - credit;
-
-    return {
-      ...line,
-      credit,
-      debit,
-      runningBalance
-    };
+    return { ...line, credit, debit, runningBalance };
   });
-  const totalDebit = rows.reduce((sum, row) => sum + row.debit, 0);
-  const totalCredit = rows.reduce((sum, row) => sum + row.credit, 0);
+  const totalDebit = decimalToScaled(result?.sums.duguje ?? 0, 2);
+  const totalCredit = decimalToScaled(result?.sums.potrazuje ?? 0, 2);
   const totalBalance = totalDebit - totalCredit;
+
+  function pageHref(page: number) {
+    const query = new URLSearchParams();
+    for (const key of ["konto", "konto_q", "konto_prefix", "partner", "partner_q",
+      "datum_od", "datum_do", "jedinica", "sva_konta"] as const) {
+      const value = params?.[key];
+      if (value) query.set(key, value);
+    }
+    query.set("strana", String(page));
+    return basePath + "?" + query + "#promet";
+  }
+
+  const pagination = result && result.pages > 1 ? (
+    <nav aria-label="Stranice kartice" className="account-card-header-actions">
+      {result.page > 1 && <Link className="secondary-button" prefetch={false} href={pageHref(result.page - 1)}>← Prethodna</Link>}
+      <span>Stavke {result.skip + 1}–{result.skip + rows.length} od {result.count} · Strana {result.page} od {result.pages}</span>
+      {result.page < result.pages && <Link className="secondary-button" prefetch={false} href={pageHref(result.page + 1)}>Sljedeća →</Link>}
+    </nav>
+  ) : null;
 
   function accountHref(accountId?: string, overrides?: { showAll?: boolean }) {
     const query = new URLSearchParams();
@@ -417,7 +433,7 @@ export default async function AnalitickeKarticePage({
     <section className="admin-card account-card-filter-panel">
       <div className="card-header">
         <h2>Filteri kartice</h2>
-        <span>{rows.length} stavki</span>
+        <span>{result?.count ?? 0} stavki</span>
       </div>
       <AutoSubmitFilterForm
         action={basePath}
@@ -481,7 +497,7 @@ export default async function AnalitickeKarticePage({
 
   const showAccountColumn = variant !== "account" || !selectedAccountRecord;
   const cardPanel = (
-    <section className="admin-card account-card-table-panel">
+    <section id="promet" className="admin-card account-card-table-panel">
       <div className="card-header">
         <div>
           <h2>
@@ -516,6 +532,8 @@ export default async function AnalitickeKarticePage({
           ) : null}
         </div>
       </div>
+      {pagination}
+      {result && result.page > 1 && <p>Preneseni saldo <strong>{money(result.carry)}</strong></p>}
       <div className="table-wrap">
         <table className="admin-table">
           <thead>
@@ -582,6 +600,7 @@ export default async function AnalitickeKarticePage({
           </tbody>
         </table>
       </div>
+      {pagination}
     </section>
   );
 

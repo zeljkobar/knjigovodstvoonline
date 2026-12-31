@@ -1,4 +1,5 @@
 import "server-only";
+import { localAmount } from "./report-format";
 import type { Prisma } from "@prisma/client";
 import { requireAnyRole } from "./auth";
 import { requirePermissionForUser, hasPermission } from "./permissions";
@@ -14,7 +15,7 @@ export function postingJournalQuery(params: PostingJournalParams = {}, page?: nu
   return query.toString();
 }
 export function journalMoney(cents: number) {
-  return (cents / 100).toLocaleString("sr-Latn-ME", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return localAmount(cents / 100);
 }
 function parseDate(value?: string) {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -77,9 +78,11 @@ export async function loadPostingJournal(params: PostingJournalParams = {}, prin
       const selected = await tx.stavkaNaloga.findMany({ where, orderBy, skip: Number(params.rbr) - 1, take: 1, select: { id: true } });
       where.id = { in: selected.map(row => row.id) };
     }
-    const count = await tx.stavkaNaloga.count({ where });
+    const totals = await tx.stavkaNaloga.aggregate({
+      where, _count: { _all: true }, _sum: { duguje: true, potrazuje: true }
+    });
+    const count = totals._count._all;
     const page = Math.min(Math.max(1, Number.parseInt(params.strana ?? "1", 10) || 1), Math.max(1, Math.ceil(count / 100)));
-    const totals = await tx.stavkaNaloga.aggregate({ where, _sum: { duguje: true, potrazuje: true } });
     const rows = await tx.stavkaNaloga.findMany({ where,
       orderBy,
       ...(print ? {} : { skip: (page - 1) * 100, take: 100 }),

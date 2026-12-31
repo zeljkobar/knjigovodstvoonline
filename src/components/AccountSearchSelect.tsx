@@ -13,17 +13,31 @@ function text(node: ReactNode): string {
   return Children.toArray(node).map(child => isValidElement<{ children?: ReactNode }>(child) ? text(child.props.children) : String(child)).join("");
 }
 export function accountChoices(children: ReactNode): Choice[] {
-  return Children.toArray(children).flatMap(child => {
-    if (!isValidElement<{ children?: ReactNode; value?: string | number; label?: string; disabled?: boolean }>(child)) return [];
-    if (child.type !== "option") return accountChoices(child.props.children);
-    const label = (child.props.label ?? text(child.props.children)).replace(/\s+/g, " ").trim();
-    return [{ value: String(child.props.value ?? label), label, disabled: Boolean(child.props.disabled) }];
+  const choices: Choice[] = [];
+  // Read options without cloning every element to assign React keys.
+  Children.forEach(children, child => {
+    if (!isValidElement<{ children?: ReactNode; value?: string | number; label?: string; disabled?: boolean }>(child)) return;
+    if (child.type !== "option") {
+      for (const option of accountChoices(child.props.children)) choices.push(option);
+      return;
+    }
+    const content = child.props.children;
+    const label = (child.props.label ?? (typeof content === "string" ? content : text(content))).replace(/\s+/g, " ").trim();
+    choices.push({ value: String(child.props.value ?? label), label, disabled: Boolean(child.props.disabled) });
   });
+  return choices;
 }
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export function itemMatches(choices: Choice[], filter: string, current: string) {
+const itemLabel = (label: string) => normalize(label).replace(/đ/g, "dj");
+
+// Only share normalized text within this selector while its options stay unchanged.
+export function indexItemLabels(choices: Choice[]) {
+  return new Map(choices.map(choice => [choice, itemLabel(choice.label)]));
+}
+
+export function itemMatches(choices: Choice[], filter: string, current: string, labels?: Map<Choice, string>) {
   const query = normalize(filter).trim().replace(/đ/g, "dj");
   const terms = query.split(/\s+/);
   const exact: Choice[] = [], unpadded: Choice[] = [], prefixes: Choice[] = [], other: Choice[] = [];
@@ -36,7 +50,7 @@ export function itemMatches(choices: Choice[], filter: string, current: string) 
       continue;
     }
     if (!choice.value) continue;
-    const label = normalize(choice.label).replace(/đ/g, "dj");
+    const label = labels?.get(choice) ?? itemLabel(choice.label);
     if (!terms.every(term => label.includes(term))) continue;
     const code = label.split(" · ", 1)[0];
     if (code === query) exact.push(choice);
@@ -64,11 +78,20 @@ export function AccountSearchSelect({ children, value, defaultValue, required, d
   const [active, setActive] = useState(0);
   const [position, setPosition] = useState({ left: 0, top: 0, width: 0 });
   const display = labelFor(current);
+  const searchingItems = isItem && Boolean(filter.trim());
+  const itemLabels = useMemo(() => searchingItems
+    ? indexItemLabels(choices)
+    : undefined, [searchingItems, choices]);
   const matches = useMemo(() => {
-    if (isItem) return itemMatches(choices, filter, current);
+    if (isItem) return itemMatches(choices, filter, current, itemLabels);
     const search = normalize(filter);
-    return choices.filter(choice => !choice.disabled && normalize(choice.label).includes(search)).slice(0, 80);
-  }, [isItem, choices, filter, current]);
+    const results: Choice[] = [];
+    for (const choice of choices) {
+      if (!choice.disabled && (!search || normalize(choice.label).includes(search))) results.push(choice);
+      if (results.length === 80) break;
+    }
+    return results;
+  }, [isItem, choices, filter, current, itemLabels]);
   // Keep Enter on the first match. ArrowUp reaches the action above it.
   const canCreate = isItem && !!onCreateItem;
   const createActive = canCreate && (active === -1 || matches.length === 0);

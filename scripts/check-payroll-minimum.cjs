@@ -12,6 +12,7 @@ const call=async(fn,o)=>{try{await fn(form(o));throw Error('Missing redirect');}
  const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Minimum QA',opstina:'BAR',pib:'12345678'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:2027,datum_od:date('2027-01-01'),datum_do:date('2027-12-31')}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,rola:'admin_agencije',korisnicko_ime:randomUUID(),lozinka_hash:'disabled'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,admin);
  const foreign=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Other firm'}});
  const foreignYear=await tx.poslovnaGodina.create({data:{firma_id:foreign.id,godina:2027,datum_od:date('2027-01-01'),datum_do:date('2027-12-31')}});
  const job=await tx.radnoMjesto.create({data:{agencija_id:agency.id,naziv:'QA job',opis_poslova:'Synthetic duties'}});
@@ -20,7 +21,7 @@ const call=async(fn,o)=>{try{await fn(form(o));throw Error('Missing redirect');}
  const employee=await tx.plateRadnik.create({data:{agencija_id:agency.id,firma_id:firm.id,ime:'Synthetic',prezime:'Worker',jmbg:'0000000000000',opstina:'BAR',datum_pocetka:date('2026-01-01'),radno_mjesto_id:job.id,bruto_iznos_cent:120000,podrazumijevana_sifra_id:income.id,podrazumijevana_vrsta_id:kind.id}});
  const jt=await tx.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Minimum QA',prefiks:'PL',agencija_id:agency.id}});
  const debit=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:'5200',naziv:'Expense',tip_konta:'analiticko'}}),credit=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:'4500',naziv:'Liability',tip_konta:'analiticko'}});
- const proxy=transactionProxy(tx),mocks={'@/lib/prisma':{prisma:proxy},'@/lib/auth':{requireAnyRole:async()=>admin},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'next/navigation':{redirect:u=>{throw Error('REDIRECT:'+u);}},'next/cache':{revalidatePath(){}},'next/headers':{headers:async()=>new Map()}};
+ const proxy=transactionProxy(tx),mocks={'@/lib/prisma':{prisma:proxy},'@/lib/auth':{getCurrentUser:async()=>admin,requireAnyRole:async()=>admin},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'next/navigation':{redirect:u=>{throw Error('REDIRECT:'+u);}},'next/cache':{revalidatePath(){}},'next/headers':{headers:async()=>new Map()}};
  const load=sourceLoader(mocks),actions=load('src/app/agencija/plate/actions.ts');
  const components=load('src/lib/payroll-posting.ts').payrollPostingComponents.filter(c=>!c.aggregate);
  await tx.plateKontiranjePodesavanje.create({data:{agencija_id:agency.id,firma_id:firm.id,poslovna_godina_id:year.id,kategorija:'REDOVAN_RAD',vrsta_naloga_id:jt.id,pravila:{create:components.map(c=>({komponenta:c.code,naziv:c.label,grupa:c.group,izvorno_polje:c.sourceField,redosljed:c.order,duguje_konto_id:debit.id,potrazuje_konto_id:credit.id}))}}});

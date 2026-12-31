@@ -15,13 +15,20 @@ export async function ensureDefaultInvoiceBookTypes(
   const enabled = (type: string) => type === "KIF" ? !skipKif : !skipKuf;
   const source = await companyPostingTemplate(prisma, firmaId);
   const inherited = source ? await prisma.racunVrsta.findMany({ where: { firma_id: source.id, agencija_id: agencijaId, aktivna: true } }) : [];
+  const current = await prisma.racunVrsta.findMany({
+    where: { firma_id: firmaId, agencija_id: agencijaId },
+    select: { dokument_tip: true, sifra: true, opis: true, sistemska: true }
+  });
+  const existing = new Map(current.map(row => [row.dokument_tip + ":" + row.sifra, row]));
   for (const type of inherited) {
-    if (!enabled(type.dokument_tip)) continue;
+    if (!enabled(type.dokument_tip) || existing.has(type.dokument_tip + ":" + type.sifra)) continue;
     await prisma.racunVrsta.upsert({ where: { firma_id_dokument_tip_sifra: { firma_id: firmaId, dokument_tip: type.dokument_tip, sifra: type.sifra } }, update: {}, create: { agencija_id: agencijaId, firma_id: firmaId, dokument_tip: type.dokument_tip, sifra: type.sifra, naziv: type.naziv, opis: type.opis, redosljed: type.redosljed, created_by: userId, updated_by: userId } });
   }
   await Promise.all(
-    defaultInvoiceBookTypes.filter(([type]) => enabled(type)).map(([documentType, code, name, description], index) =>
-      prisma.racunVrsta.upsert({
+    defaultInvoiceBookTypes.filter(([type]) => enabled(type)).map(([documentType, code, name, description], index) => {
+      const row = existing.get(documentType + ":" + code);
+      if (row?.sistemska && row.opis === description) return;
+      return prisma.racunVrsta.upsert({
         where: {
           firma_id_dokument_tip_sifra: {
             firma_id: firmaId,
@@ -46,7 +53,7 @@ export async function ensureDefaultInvoiceBookTypes(
           sistemska: true,
           updated_by: userId
         }
-      })
-    )
+      });
+    })
   );
 }

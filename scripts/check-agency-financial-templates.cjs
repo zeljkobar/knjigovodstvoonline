@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS PostgreSQL regression. */
 require('@next/env').loadEnvConfig(process.cwd(),false,{info(){},error(){}});
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
@@ -9,10 +10,11 @@ const db=new PrismaClient();const rollback=new Error('ROLLBACK');
  const agency=await tx.agencija.create({data:{naziv:'Shared report fixture'}});
  const other=await tx.agencija.create({data:{naziv:'Other fixture'}});
  const user=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,user);
  const companies=[];for(let i=0;i<2;i++)companies.push(await tx.firma.create({data:{agencija_id:agency.id,naziv:'Report company '+i}}));
  const load=sourceLoader({'@/lib/prisma':{prisma:transactionProxy(tx)},'server-only':{},
-  '@/lib/auth':{requireRole:async role=>{if(user.rola!==role)throw new Error('DENIED');return user;}},
-  '@/lib/work-context':{readWorkContext:async()=>{throw new Error('Company context must not be required');}},
+  '@/lib/auth':{getCurrentUser:async()=>user,requireRole:async role=>{if(user.rola!==role)throw new Error('DENIED');return user;}},
+  '@/lib/work-context':{readWorkContext:async()=>({firmaId:null,poslovnaGodinaId:null})},
   'next/cache':{revalidatePath(){}},'next/headers':{headers:async()=>new Map()},
   'next/navigation':{redirect:url=>{throw new Error('REDIRECT:'+url);}},
   'next/link':{__esModule:true,default:({children,...props})=>React.createElement('a',props,children)}});

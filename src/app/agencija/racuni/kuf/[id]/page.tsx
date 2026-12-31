@@ -1,7 +1,10 @@
+import { bookFilter, bookWindow, bookSearch, bookSummary, type BookQuery } from "@/lib/invoice-book-page";
+import { InvoiceBookPager, bookLink } from "@/components/InvoiceBookPager";
+import { bookAmount, localDate } from "@/lib/report-format";
 import { uuidPattern } from "@/lib/dokumentacija";
 import { DokumentaOriginal } from "@/components/DokumentaOriginal";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
-import { loadInvoiceJournalStatuses, invoiceBookPostingLabel, invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
+import { invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
 import { KufDeleteButton } from "../KufDeleteButton";
 import Link from "next/link";
 import {
@@ -30,7 +33,7 @@ type KufBookPageProps = {
   params: Promise<{
     id: string;
   }>;
-  searchParams?: Promise<{
+  searchParams?: Promise<BookQuery & {
     edit?: string;
     dokument?: string;
     poruka?: string;
@@ -91,10 +94,7 @@ const mjeseci = [
 function decimalText(value: { toString(): string } | number) {
   const numeric = typeof value === "number" ? value : Number(value.toString());
 
-  return numeric.toLocaleString("de-DE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  return bookAmount(numeric);
 }
 
 function inputDate(date = new Date()) {
@@ -116,7 +116,7 @@ function decimalInput(value: { toString(): string } | number) {
 }
 
 function displayDate(date: Date) {
-  return date.toLocaleDateString("sr-Latn-ME");
+  return localDate(date);
 }
 
 
@@ -226,79 +226,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
         },
         mjesec: true,
         kuf_date: true,
-        status: true,
-        entries: {
-          where: {
-            is_deleted: false
-          },
-          orderBy: {
-            redni_broj: "desc"
-          },
-          select: {
-            id: true,
-            internal_kuf_number: true,
-            primljeniDokumenti: { select: { id: true, item_id: true, qr_link: true, naziv: true } },
-            supplier_invoice_number: true,
-            fiscal_iic: true,
-            fiscal_fic: true,
-            fiscal_seller_tin: true,
-            fiscal_datetime: true,
-            fiscal_source_url: true,
-            dobavljac_id: true,
-            poslovna_jedinica_id: true,
-            invoice_date: true,
-            receipt_date: true,
-            due_date: true,
-            vat_transaction_type: true,
-            is_import: true,
-            customs_declaration_number: true,
-            customs_declaration_date: true,
-            goods_value: true,
-            customs_base_amount: true,
-            customs_duty_amount: true,
-            customs_vat_rate_percent: true,
-            customs_vat_amount: true,
-            total_base: true,
-            total_input_vat: true,
-            deductible_vat: true,
-            non_deductible_vat: true,
-            total_gross: true,
-            status: true,
-            posting_status: true,
-            source_type: true,
-            source_id: true,
-            posting_mode: true,
-            journal_id: true,
-            note: true,
-            expense_account: {
-              select: {
-                sifra: true,
-                naziv: true
-              }
-            },
-            dobavljac: {
-              select: {
-                id: true,
-                naziv: true,
-                pib: true,
-                is_foreign: true
-              }
-            },
-            tax_lines: {
-              orderBy: {
-                vat_rate_percent: "desc"
-              },
-              select: {
-                id: true,
-                vat_rate_id: true,
-                vat_rate_percent: true,
-                tax_base: true,
-                input_vat_amount: true,
-                non_deductible_vat_amount: true
-              }
-            }
-          }
-        }
+        status: true
       }
     }),
     prisma.pdvStopa.findMany({
@@ -387,73 +315,139 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
     );
   }
 
+  const scope = { agencija_id: user.agencija_id!, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id };
+  const rowScope = { ...scope, kuf_book_id: id, is_deleted: false };
+  const path = "/agencija/racuni/kuf/" + id;
+  const filter = bookFilter(query);
+  const editIds = [query?.edit].filter(
+    (value): value is string => typeof value === "string" && uuidPattern.test(value)
+  );
   const monthStart = new Date(Date.UTC(activeYear.godina, kufBook.mjesec - 1, 1));
   const monthEnd = new Date(Date.UTC(activeYear.godina, kufBook.mjesec, 1));
-  const pendingCalculations = await prisma.kalkulacija.findMany({
-    where: {
-      agencija_id: user.agencija_id,
-      firma_id: activeCompany.id,
-      poslovna_godina_id: activeYear.id,
-      status: "WAITING_KUF",
-      kuf_entry_id: null,
-      is_deleted: false,
-      datum_racuna_dobavljaca: {
-        gte: monthStart,
-        lt: monthEnd
-      }
-    },
-    orderBy: [
-      {
-        datum_racuna_dobavljaca: "asc"
-      },
-      {
-        broj: "asc"
-      }
-    ],
-    select: {
-      id: true,
-      interni_broj: true,
-      broj_racuna_dobavljaca: true,
-      datum_racuna_dobavljaca: true,
-      ukupno_neto_fakturno: true,
-      ukupno_ulazni_pdv: true,
-      ukupno_racun_sa_pdv: true,
-      nalog_id: true,
-      dobavljac: {
+  const [pageData, pendingCalculations, lockedPdvPeriods] = await Promise.all([
+    prisma.$transaction(async tx => {
+      const summary = await bookSummary(tx, scope, id, "KUF");
+      const where = { ...rowScope, ...bookSearch(filter.q).kuf };
+      const matched = filter.q ? await tx.kufEntry.count({ where }) : summary.count;
+      const view = bookWindow(filter, matched);
+      const entries = await tx.kufEntry.findMany({
+        where,
+        orderBy: [{ redni_broj: "desc" }, { id: "desc" }],
+        skip: view.skip,
+        take: view.take,
         select: {
-          naziv: true,
-          pib: true
+          id: true,
+          internal_kuf_number: true,
+          primljeniDokumenti: { select: { id: true, item_id: true, qr_link: true, naziv: true } },
+          supplier_invoice_number: true,
+          invoice_date: true,
+          receipt_date: true,
+          vat_transaction_type: true,
+          total_base: true,
+          total_input_vat: true,
+          non_deductible_vat: true,
+          total_gross: true,
+          posting_status: true,
+          source_type: true,
+          source_id: true,
+          posting_mode: true,
+          journal_id: true,
+          note: true,
+          expense_account: {
+            select: {
+              sifra: true,
+              naziv: true
+            }
+          },
+          dobavljac: {
+            select: {
+              id: true,
+              naziv: true,
+              pib: true,
+              is_foreign: true
+            }
+          },
+          tax_lines: {
+            orderBy: {
+              vat_rate_percent: "desc"
+            },
+            select: {
+              id: true,
+              vat_rate_id: true,
+              vat_rate_percent: true,
+              tax_base: true,
+              input_vat_amount: true,
+              non_deductible_vat_amount: true
+            }
+          }
+        }
+      });
+      const editable = editIds.length ? await tx.kufEntry.findMany({
+        where: { ...rowScope, id: { in: editIds } },
+        include: {
+          dobavljac: { select: { id: true, naziv: true, pib: true, is_foreign: true } },
+          expense_account: { select: { sifra: true, naziv: true } },
+          tax_lines: { orderBy: { vat_rate_percent: "desc" } }
+        }
+      }) : [];
+      return { ...summary, view, entries, editable };
+    }, { isolationLevel: "RepeatableRead" }),
+    prisma.kalkulacija.findMany({
+      where: {
+        agencija_id: user.agencija_id,
+        firma_id: activeCompany.id,
+        poslovna_godina_id: activeYear.id,
+        status: "WAITING_KUF",
+        kuf_entry_id: null,
+        is_deleted: false,
+        datum_racuna_dobavljaca: {
+          gte: monthStart,
+          lt: monthEnd
+        }
+      },
+      orderBy: [
+        {
+          datum_racuna_dobavljaca: "asc"
+        },
+        {
+          broj: "asc"
+        }
+      ],
+      select: {
+        id: true,
+        interni_broj: true,
+        broj_racuna_dobavljaca: true,
+        datum_racuna_dobavljaca: true,
+        ukupno_neto_fakturno: true,
+        ukupno_ulazni_pdv: true,
+        ukupno_racun_sa_pdv: true,
+        nalog_id: true,
+        dobavljac: {
+          select: {
+            naziv: true,
+            pib: true
+          }
         }
       }
-    }
-  });
-
+    }),
+    prisma.pdvPeriod.findMany({
+      where: { agencija_id: user.agencija_id!, firma_id: activeCompany.id, status: "LOCKED" },
+      select: { datum_od: true, datum_do: true }
+    })
+  ]);
+  const { entries, view, editable, count: entryCount, unpostedCount, journalId, journalStatusesById, postingLabel, totals } = pageData;
   const expenseAccounts = mergeCompanyAccountPlan(baseAccounts, companyOverrides).filter(
     (account) =>
       account.aktivan &&
       account.tip_konta === "analiticko"
   );
 
-  const totals = kufBook.entries.reduce(
-    (sum, entry) => ({
-      base: sum.base + Number(entry.total_base.toString()),
-      vat: sum.vat + Number(entry.total_input_vat.toString()),
-      gross: sum.gross + Number(entry.total_gross.toString())
-    }),
-    {
-      base: 0,
-      vat: 0,
-      gross: 0
-    }
+  const isPdvLocked = lockedPdvPeriods.some(period =>
+    kufBook.kuf_date >= period.datum_od && kufBook.kuf_date <= period.datum_do
   );
-  const lockedPdvPeriods = await prisma.pdvPeriod.findMany({where:{firma_id:activeCompany.id,status:"LOCKED"},select:{datum_od:true,datum_do:true}});
-  const isPdvLocked = Boolean(await prisma.pdvPeriod.findFirst({
-    where: { agencija_id: user.agencija_id!, firma_id: activeCompany.id, status: "LOCKED", datum_od: { lte: kufBook.kuf_date }, datum_do: { gte: kufBook.kuf_date } },
-    select: { id: true }
-  }));
   const isLocked = activeYear.zakljucena || kufBook.status !== "OPEN" || isPdvLocked;
   const editingEntry = query?.edit
-    ? kufBook.entries.find(
+    ? editable.find(
         (entry) => entry.id === query.edit && entry.posting_mode === "KUF_RULES"
       )
     : null;
@@ -464,19 +458,6 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
         poslovna_godina_id: activeYear.id, status: "PRIMLJENO", kuf_entry_id: null
       }, select: { id: true, naziv: true } }) : null;
   const formAction = editingEntry ? updateKufEntry : createKufEntry;
-  const journalId =
-    kufBook.entries.find(
-      (entry) => entry.posting_mode === "KUF_RULES" && entry.journal_id
-    )?.journal_id ?? null;
-  const journalStatusesById = await loadInvoiceJournalStatuses(kufBook.entries, user.agencija_id);
-
-  const unpostedCount = kufBook.entries.filter(
-    (entry) =>
-      entry.posting_mode === "KUF_RULES" &&
-      entry.posting_status === "UNPOSTED" &&
-      !entry.journal_id
-  ).length;
-  const postingLabel = kufBook.entries.length ? invoiceBookPostingLabel(kufBook.entries, journalStatusesById) : "Prazno";
   const editingSupplier = editingEntry
     ? {
         id: editingEntry.dobavljac.id,
@@ -509,7 +490,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
 
       <section
         className="admin-form-section"
-        key={editingEntry?.id ?? `new-kuf-entry-${kufBook.entries.length}`}
+        key={editingEntry?.id ?? `new-kuf-entry-${entryCount}`}
       >
         <div className="panel-header">
           <h3>{editingEntry ? "Izmjena ulaznog računa" : "Unos ulaznog računa"}</h3>
@@ -714,7 +695,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
               <option value="">Izaberite konto</option>
               {expenseAccounts.map((account) => (
                 <option key={`${account.source}-${account.id}`} value={account.sifra}>
-                  {account.sifra} - {account.naziv}
+                  {`${account.sifra} - ${account.naziv}`}
                 </option>
               ))}
             </AccountSearchSelect>
@@ -763,7 +744,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
               {editingEntry ? "Sačuvaj izmjenu" : "Unesi u KUF"} F9
             </button>
             {editingEntry ? (
-              <Link className="secondary-button" href={`/agencija/racuni/kuf/${kufBook.id}`}>
+              <Link className="secondary-button" href={bookLink(path, view, {}) + "#zapisi"}>
                 Odustani
               </Link>
             ) : null}
@@ -775,7 +756,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
       <section className="metric-grid">
         <div className="metric">
           <span>Računa</span>
-          <strong>{kufBook.entries.length}</strong>
+          <strong>{entryCount}</strong>
           <small>{postingLabel}</small>
         </div>
         <div className="metric">
@@ -899,11 +880,12 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
         )}
       </section>
 
-      <section className="admin-panel">
+      <section id="zapisi" style={{ scrollMarginTop: 120 }} className="admin-panel">
         <div className="panel-header">
           <h3>Računi u KUF knjizi</h3>
-          <span>{kufBook.entries.length} redova</span>
+          <span>{entryCount} redova</span>
         </div>
+        <InvoiceBookPager path={path} view={view} />
         <div className="table-wrap">
           <table>
             <thead>
@@ -923,12 +905,12 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
               </tr>
             </thead>
             <tbody>
-              {kufBook.entries.length === 0 ? (
+              {entries.length === 0 ? (
                 <tr>
-                  <td colSpan={12}>Nema unesenih računa u ovoj KUF knjizi.</td>
+                  <td colSpan={12}>{view.q ? "Nema računa za zadatu pretragu." : "Nema unesenih računa u ovoj KUF knjizi."}</td>
                 </tr>
               ) : (
-                kufBook.entries.map((entry) => (
+                entries.map((entry) => (
                   <tr key={entry.id}>
                     <td data-label="KUF broj">
                       <strong>{entry.internal_kuf_number}</strong>
@@ -997,7 +979,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
                       entry.posting_status === "UNPOSTED" &&
                       !isLocked ? (
                         <div className="table-actions">
-                          <Link className="table-button" href={`/agencija/racuni/kuf/${kufBook.id}?edit=${entry.id}#kuf-entry-form`}>
+                          <Link className="table-button" href={bookLink(path, view, { edit: entry.id }) + "#kuf-entry-form"}>
                             Izmijeni
                           </Link>
 

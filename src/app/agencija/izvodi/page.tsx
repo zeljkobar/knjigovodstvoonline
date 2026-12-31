@@ -1,7 +1,7 @@
 import { StatementRuleForm } from "@/components/BankRuleMemory";
 import { promptLine, ruleReasons } from "@/lib/bank-rule-display";
 import { postingMessages } from "@/lib/bank-statement-service";
-import { invoiceSettlementPaid, settlementCents } from "@/lib/settlements";
+import { invoiceSettlementTotals, kifPaymentFields, kufPaymentFields, settlementCents } from "@/lib/settlements";
 import { bankSettlementProposals } from "@/lib/bank-settlements";
 import { effectiveBankSetting } from "@/lib/posting-template";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
@@ -20,7 +20,7 @@ import { cbcgAccountParts } from "@/lib/cbcg-browser-bridge";
 import { mergeCompanyAccountPlan } from "@/lib/account-plan";
 import { requireAnyRole } from "@/lib/auth";
 import { bankStatementAmountBlockers, bankStatementAmountsReady, bankStatementLineBlockers } from "@/lib/bank-statement-rules";
-import { postedBankAllocationWhere } from "@/lib/bank-statement-lifecycle";
+import { localAmount as money, localDate } from "@/lib/report-format";
 import { hasPermission, requirePermissionForUser } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
@@ -122,15 +122,8 @@ function effectiveStatementStatusLabel(statement: StatementStatusInput) {
   return statusLabels[effectiveStatementStatus(statement)] ?? statement.status;
 }
 
-function money(value: number) {
-  return new Intl.NumberFormat("sr-Latn-ME", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(value);
-}
-
 function displayDate(value: Date | string) {
-  return new Intl.DateTimeFormat("sr-Latn-ME").format(new Date(value));
+  return localDate(new Date(value));
 }
 
 function statementBalanceOk(statement: {
@@ -139,10 +132,10 @@ function statementBalanceOk(statement: {
   total_outflow: unknown;
   closing_balance: unknown;
 }) {
-  const opening = Math.round(Number(statement.opening_balance) * 100);
-  const inflow = Math.round(Number(statement.total_inflow) * 100);
-  const outflow = Math.round(Number(statement.total_outflow) * 100);
-  const closing = Math.round(Number(statement.closing_balance) * 100);
+  const opening = settlementCents(statement.opening_balance);
+  const inflow = settlementCents(statement.total_inflow);
+  const outflow = settlementCents(statement.total_outflow);
+  const closing = settlementCents(statement.closing_balance);
 
   return opening + inflow - outflow === closing;
 }
@@ -205,200 +198,6 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
     });
   }
 
-  const [bankAccounts, bankSettings, baseAccounts, companyOverrides, statements, businessUnits] =
-    activeCompany && activeYear
-      ? await Promise.all([
-          prisma.firmaBankovniRacun.findMany({
-            where: {
-              agencija_id: user.agencija_id,
-              firma_id: activeCompany.id,
-              is_deleted: false,
-              aktivan: true
-            },
-            orderBy: [
-              {
-                glavni: "desc"
-              },
-              {
-                naziv_banke: "asc"
-              }
-            ],
-            select: {
-              id: true,
-              naziv_banke: true,
-              broj_racuna: true,
-              valuta: true,
-              glavni: true
-            }
-          }),
-          prisma.bankStatementAccountSetting.findMany({
-            where: {
-              agencija_id: user.agencija_id,
-              firma_id: activeCompany.id
-            },
-            orderBy: [
-              {
-                last_used_at: "desc"
-              },
-              {
-                updated_at: "desc"
-              }
-            ],
-            include: {
-              bank_account_konto: {
-                select: {
-                  sifra: true
-                }
-              }
-            }
-          }),
-          prisma.konto.findMany({
-            where: {
-              aktivan: true,
-              tip_konta: "analiticko"
-            },
-            orderBy: {
-              sifra: "asc"
-            },
-            select: {
-              id: true,
-              sifra: true,
-              naziv: true,
-              klasa: true,
-              tip_konta: true,
-              analitika_obavezna: true,
-              sinteticki_konto: true,
-              normalni_saldo: true,
-              koristi_radnu_jedinicu: true,
-              aktivan: true
-            }
-          }),
-          prisma.firmaKonto.findMany({
-            where: {
-              firma_id: activeCompany.id
-            },
-            orderBy: {
-              sifra: "asc"
-            },
-            select: {
-              id: true,
-              konto_id: true,
-              sifra: true,
-              naziv: true,
-              tip_konta: true,
-              analitika_obavezna: true,
-              sinteticki_konto: true,
-              normalni_saldo: true,
-              koristi_radnu_jedinicu: true,
-              override_type: true,
-              napomena: true,
-              aktivan: true
-            }
-          }),
-          prisma.bankStatement.findMany({
-            where: {
-              agencija_id: user.agencija_id,
-              firma_id: activeCompany.id,
-              poslovna_godina_id: activeYear.id,
-              is_deleted: false
-            },
-            orderBy: [
-              {
-                statement_date: "desc"
-              },
-              {
-                statement_number: "desc"
-              }
-            ],
-            select: {
-              id: true,
-              statement_number: true,
-              company_bank_account_id: true,
-              statement_date: true,
-              opening_balance: true,
-              total_inflow: true,
-              total_outflow: true,
-              closing_balance: true,
-              status: true,
-              journal_mode: true,
-              parse_notes: true,
-              bank_account_konto_id: true,
-              lines: { select: {
-                line_number: true, direction: true, posting_status: true, inflow_amount: true, outflow_amount: true,
-                partner_id: true, debit_account_id: true, credit_account_id: true
-              } },
-              company_bank_account: {
-                select: {
-                  naziv_banke: true,
-                  broj_racuna: true
-                }
-              },
-              journal: {
-                select: {
-                  id: true,
-                  sifra: true,
-                  status: true,
-                  is_deleted: true
-                }
-              },
-              _count: {
-                select: {
-                  lines: true
-                }
-              }
-            }
-          }),
-          prisma.poslovnaJedinica.findMany({
-            where: {
-              agencija_id: user.agencija_id,
-              firma_id: activeCompany.id,
-              aktivna: true,
-              is_deleted: false
-            },
-            orderBy: [{ sifra: "asc" }, { naziv: "asc" }],
-            select: { id: true, sifra: true, naziv: true }
-          })
-        ])
-      : [[], [], [], [], [], []];
-  for (const bank of bankAccounts) {
-    const effective = await effectiveBankSetting(prisma, activeCompany!.id, bank.id);
-    if (effective) {
-      const existingIndex = bankSettings.findIndex(row => row.company_bank_account_id === bank.id);
-      if (existingIndex >= 0) bankSettings[existingIndex] = effective;
-      else bankSettings.push(effective);
-    }
-  }
-
-
-  const activeAccounts = new Map(companyOverrides
-    .filter(account => account.aktivan && account.tip_konta === "analiticko" && account.override_type !== "DEACTIVATED")
-    .map(account => [account.id, account]));
-  function mappingIssues(statement: Pick<(typeof statements)[number], "status" | "journal_mode" | "bank_account_konto_id" | "lines">) {
-    if (statement.status !== "READY" || statement.journal_mode === "MANUAL") return [];
-    const issues = statement.lines.flatMap(line => {
-      const id = line.direction === "INFLOW" ? line.credit_account_id : line.debit_account_id;
-      const account = id ? activeAccounts.get(id) : null;
-      return bankStatementLineBlockers({
-        lineNumber: line.line_number, ignored: line.posting_status === "IGNORED", postingStatus: line.posting_status,
-        accountCode: account?.sifra ?? null, accountRequiresPartner: Boolean(account?.analitika_obavezna), partnerId: line.partner_id
-      });
-    });
-    const bank = statement.bank_account_konto_id && activeAccounts.get(statement.bank_account_konto_id);
-    if (!bank || bank.analitika_obavezna) issues.push("Provjerite konto banke.");
-    return issues;
-  }
-  const accountOptions = mergeCompanyAccountPlan(baseAccounts, companyOverrides).filter(
-    (account) => account.aktivan && account.tip_konta === "analiticko"
-  );
-  const settingByBankAccount = new Map(
-    bankSettings.map((setting) => [setting.company_bank_account_id, setting])
-  );
-  const defaultBankAccountId =
-    bankSettings.find((setting) => setting.last_used_at)?.company_bank_account_id ??
-    statements[0]?.company_bank_account_id ??
-    bankAccounts.find((account) => account.glavni)?.id ??
-    bankAccounts[0]?.id ??
-    "";
   const selectedStatementId = params?.izvod ?? null;
   const selectedStatement =
     activeCompany && activeYear && selectedStatementId
@@ -483,6 +282,208 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
         })
       : null;
 
+  const showProposal = selectedStatement && activeTab === "nalog"
+    && !(selectedStatement.journal_mode === "MANUAL" && selectedStatement.journal);
+  const [bankAccounts, ownSettings, baseAccounts, companyOverrides, statements, businessUnits] =
+    activeCompany && activeYear
+      ? await Promise.all([
+          selectedStatement ? [] : prisma.firmaBankovniRacun.findMany({
+            where: {
+              agencija_id: user.agencija_id,
+              firma_id: activeCompany.id,
+              is_deleted: false,
+              aktivan: true
+            },
+            orderBy: [
+              {
+                glavni: "desc"
+              },
+              {
+                naziv_banke: "asc"
+              }
+            ],
+            select: {
+              id: true,
+              naziv_banke: true,
+              broj_racuna: true,
+              valuta: true,
+              glavni: true
+            }
+          }),
+          selectedStatement ? [] : prisma.bankStatementAccountSetting.findMany({
+            where: {
+              agencija_id: user.agencija_id,
+              firma_id: activeCompany.id
+            },
+            orderBy: [
+              {
+                last_used_at: "desc"
+              },
+              {
+                updated_at: "desc"
+              }
+            ],
+            include: {
+              bank_account_konto: {
+                select: {
+                  sifra: true
+                }
+              }
+            }
+          }),
+          selectedStatement && !showProposal ? [] : prisma.konto.findMany({
+            where: {
+              aktivan: true,
+              tip_konta: "analiticko"
+            },
+            orderBy: {
+              sifra: "asc"
+            },
+            select: {
+              id: true,
+              sifra: true,
+              naziv: true,
+              klasa: true,
+              tip_konta: true,
+              analitika_obavezna: true,
+              sinteticki_konto: true,
+              normalni_saldo: true,
+              koristi_radnu_jedinicu: true,
+              aktivan: true
+            }
+          }),
+          prisma.firmaKonto.findMany({
+            where: {
+              firma_id: activeCompany.id
+            },
+            orderBy: {
+              sifra: "asc"
+            },
+            select: {
+              id: true,
+              konto_id: true,
+              sifra: true,
+              naziv: true,
+              tip_konta: true,
+              analitika_obavezna: true,
+              sinteticki_konto: true,
+              normalni_saldo: true,
+              koristi_radnu_jedinicu: true,
+              override_type: true,
+              napomena: true,
+              aktivan: true
+            }
+          }),
+          selectedStatement ? [] : prisma.bankStatement.findMany({
+            where: {
+              agencija_id: user.agencija_id,
+              firma_id: activeCompany.id,
+              poslovna_godina_id: activeYear.id,
+              is_deleted: false
+            },
+            orderBy: [
+              {
+                statement_date: "desc"
+              },
+              {
+                statement_number: "desc"
+              }
+            ],
+            select: {
+              id: true,
+              statement_number: true,
+              company_bank_account_id: true,
+              statement_date: true,
+              opening_balance: true,
+              total_inflow: true,
+              total_outflow: true,
+              closing_balance: true,
+              status: true,
+              journal_mode: true,
+              parse_notes: true,
+              bank_account_konto_id: true,
+              lines: { select: {
+                line_number: true, direction: true, posting_status: true, inflow_amount: true, outflow_amount: true,
+                partner_id: true, debit_account_id: true, credit_account_id: true
+              } },
+              company_bank_account: {
+                select: {
+                  naziv_banke: true,
+                  broj_racuna: true
+                }
+              },
+              journal: {
+                select: {
+                  id: true,
+                  sifra: true,
+                  status: true,
+                  is_deleted: true
+                }
+              },
+              _count: {
+                select: {
+                  lines: true
+                }
+              }
+            }
+          }),
+          selectedStatement ? [] : prisma.poslovnaJedinica.findMany({
+            where: {
+              agencija_id: user.agencija_id,
+              firma_id: activeCompany.id,
+              aktivna: true,
+              is_deleted: false
+            },
+            orderBy: [{ sifra: "asc" }, { naziv: "asc" }],
+            select: { id: true, sifra: true, naziv: true }
+          })
+        ])
+      : [[], [], [], [], [], []];
+  const bankSettings = [...ownSettings];
+  for (const bank of bankAccounts) {
+    const own = bankSettings.find(row => row.company_bank_account_id === bank.id);
+    if (own?.bank_account_konto_id && own.journal_type_id) continue;
+    const effective = await effectiveBankSetting(prisma, activeCompany!.id, bank.id);
+    if (effective) {
+      const existingIndex = bankSettings.findIndex(row => row.company_bank_account_id === bank.id);
+      if (existingIndex >= 0) bankSettings[existingIndex] = effective;
+      else bankSettings.push(effective);
+    }
+  }
+
+
+  const activeAccounts = new Map(companyOverrides
+    .filter(account => account.aktivan && account.tip_konta === "analiticko" && account.override_type !== "DEACTIVATED")
+    .map(account => [account.id, account]));
+  function mappingIssues(statement: Pick<(typeof statements)[number], "status" | "journal_mode" | "bank_account_konto_id" | "lines">) {
+    if (statement.status !== "READY" || statement.journal_mode === "MANUAL") return [];
+    const issues = statement.lines.flatMap(line => {
+      const id = line.direction === "INFLOW" ? line.credit_account_id : line.debit_account_id;
+      const account = id ? activeAccounts.get(id) : null;
+      return bankStatementLineBlockers({
+        lineNumber: line.line_number, ignored: line.posting_status === "IGNORED", postingStatus: line.posting_status,
+        accountCode: account?.sifra ?? null, accountRequiresPartner: Boolean(account?.analitika_obavezna), partnerId: line.partner_id
+      });
+    });
+    const bank = statement.bank_account_konto_id && activeAccounts.get(statement.bank_account_konto_id);
+    if (!bank || bank.analitika_obavezna) issues.push("Provjerite konto banke.");
+    return issues;
+  }
+  const accountOptions = mergeCompanyAccountPlan(baseAccounts, companyOverrides).filter(
+    (account) => account.aktivan && account.tip_konta === "analiticko"
+  );
+  const journalAccountOptions = showProposal ? accountOptions.map(account => (
+    <option key={`${account.sifra}-${account.id}`} value={account.sifra}>{`${account.sifra} - ${account.naziv}`}</option>
+  )) : null;
+  const settingByBankAccount = new Map(
+    bankSettings.map((setting) => [setting.company_bank_account_id, setting])
+  );
+  const defaultBankAccountId =
+    bankSettings.find((setting) => setting.last_used_at)?.company_bank_account_id ??
+    statements[0]?.company_bank_account_id ??
+    bankAccounts.find((account) => account.glavni)?.id ??
+    bankAccounts[0]?.id ??
+    "";
   const canPost = Boolean(activeCompany && activeYear && !activeYear.zakljucena && await hasPermission(user, { firmaId: activeCompany.id, modul: "izvodi", akcija: "post" }));
   const canUpdate = Boolean(activeCompany && activeYear && !activeYear.zakljucena && await hasPermission(user, { firmaId: activeCompany.id, modul: "izvodi", akcija: "update" }));
   const reasons = selectedStatement && activeCompany && user.agencija_id
@@ -532,38 +533,28 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
     + activePreviewLines.filter(line => line.direction === "OUTFLOW").reduce((sum, line) => sum + previewAmountCents(line), BigInt(0))) / 100;
   const totalCreditPreview = Number(decimalToScaled(selectedStatement?.total_outflow ?? "0", 2)
     + activePreviewLines.filter(line => line.direction === "INFLOW").reduce((sum, line) => sum + previewAmountCents(line), BigInt(0))) / 100;
-  const selectedLinePartners = Array.from(
-    new Set(
-      selectedStatement?.lines
-        .map((line) => line.partner_id)
-        .filter((partnerId): partnerId is string => Boolean(partnerId)) ?? []
-    )
-  );
-  const selectedKifAllocationIds = Array.from(
-    new Set(
-      selectedStatement?.lines
-        .flatMap((line) => line.allocations.map((allocation) => allocation.kif_entry_id))
-        .filter((entryId): entryId is string => Boolean(entryId)) ?? []
-    )
-  );
-  const selectedKufAllocationIds = Array.from(
-    new Set(
-      selectedStatement?.lines
-        .flatMap((line) => line.allocations.map((allocation) => allocation.kuf_entry_id))
-        .filter((entryId): entryId is string => Boolean(entryId)) ?? []
-    )
-  );
+  const customers = new Set<string>(), suppliers = new Set<string>();
+  const selectedKifAllocationIds = new Set<string>(), selectedKufAllocationIds = new Set<string>();
+  if (showProposal) {
+    for (const line of selectedStatement.lines) {
+      if (line.partner_id) (line.direction === "INFLOW" ? customers : suppliers).add(line.partner_id);
+      for (const allocation of line.allocations) {
+        if (allocation.kif_entry_id) selectedKifAllocationIds.add(allocation.kif_entry_id);
+        if (allocation.kuf_entry_id) selectedKufAllocationIds.add(allocation.kuf_entry_id);
+      }
+    }
+  }
   const [kifPaymentCandidates, kufPaymentCandidates] =
-    activeCompany && activeYear && selectedStatement && selectedLinePartners.length > 0
+    activeCompany && activeYear && showProposal
       ? await Promise.all([
-          prisma.kifEntry.findMany({
+          !customers.size ? [] : prisma.kifEntry.findMany({
             where: {
               agencija_id: user.agencija_id,
               firma_id: activeCompany.id,
               poslovna_godina_id: activeYear.id,
               is_deleted: false,
               kupac_id: {
-                in: selectedLinePartners
+                in: [...customers]
               },
               OR: [
                 {
@@ -573,7 +564,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                 },
                 {
                   id: {
-                    in: selectedKifAllocationIds
+                    in: [...selectedKifAllocationIds]
                   }
                 }
               ]
@@ -586,23 +577,16 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                 redni_broj: "asc"
               }
             ],
-            include: {
-              bankStatementAllocations: {
-                where: postedBankAllocationWhere,
-                select: {
-                  amount: true
-                }
-              }
-            }
+            select: { ...kifPaymentFields, internal_kif_number: true }
           }),
-          prisma.kufEntry.findMany({
+          !suppliers.size ? [] : prisma.kufEntry.findMany({
             where: {
               agencija_id: user.agencija_id,
               firma_id: activeCompany.id,
               poslovna_godina_id: activeYear.id,
               is_deleted: false,
               dobavljac_id: {
-                in: selectedLinePartners
+                in: [...suppliers]
               },
               OR: [
                 {
@@ -612,7 +596,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                 },
                 {
                   id: {
-                    in: selectedKufAllocationIds
+                    in: [...selectedKufAllocationIds]
                   }
                 }
               ]
@@ -625,14 +609,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                 redni_broj: "asc"
               }
             ],
-            include: {
-              bankStatementAllocations: {
-                where: postedBankAllocationWhere,
-                select: {
-                  amount: true
-                }
-              }
-            }
+            select: { ...kufPaymentFields, internal_kuf_number: true }
           })
         ])
       : [[], []];
@@ -653,13 +630,14 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
     kufCandidatesByPartner.set(entry.dobavljac_id, entries);
   }
 
-  const settlementProposals = selectedStatement && activeCompany && activeYear && user.agencija_id && selectedStatement.status !== "POSTED"
-    ? await bankSettlementProposals(prisma,{agencyId:user.agencija_id,companyId:activeCompany.id,yearId:activeYear.id,userId:user.id},selectedStatement.id) : [];
-  const paidByEntry = new Map(await Promise.all([
-    ...kifPaymentCandidates.map(async e=>[e.id,await invoiceSettlementPaid(prisma,"KIF",e.id)] as const),
-    ...kufPaymentCandidates.map(async e=>[e.id,await invoiceSettlementPaid(prisma,"KUF",e.id)] as const)
-  ]));
-  const entryRemainingCents = (entry: {id:string;total_gross:unknown}) => Math.max(0,settlementCents(entry.total_gross)-(paidByEntry.get(entry.id)??0));
+  const [settlementProposals, paidByEntry] = await Promise.all([
+    showProposal && activeCompany && activeYear && user.agencija_id && selectedStatement.status !== "POSTED"
+      ? bankSettlementProposals(prisma, {
+          agencyId: user.agencija_id, companyId: activeCompany.id, yearId: activeYear.id, userId: user.id
+        }, selectedStatement.id)
+      : [],
+    invoiceSettlementTotals(prisma, [...kifPaymentCandidates, ...kufPaymentCandidates])
+  ]);
 
   return (
     <div className="admin-stack">
@@ -1120,7 +1098,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                     {line.partner_id ? "Ne zatvara račun" : "Prvo izaberite partnera"}
                                   </option>
                                   {paymentCandidates.map((entry) => {
-                                    const remaining = entryRemainingCents(entry);
+                                    const remaining = Math.max(0, settlementCents(entry.total_gross) - paidByEntry.get(entry)!);
                                     const current =
                                       selectedAllocation?.kif_entry_id === entry.id ||
                                       selectedAllocation?.kuf_entry_id === entry.id;
@@ -1139,7 +1117,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                       : "internal_kuf_number" in entry
                                         ? entry.internal_kuf_number
                                         : "";
-                                    const openAmount = Math.max(0, current ? remaining + Math.round(Number(selectedAllocation?.amount ?? 0) * 100) : remaining);
+                                    const openAmount = Math.max(0, current ? remaining + settlementCents(selectedAllocation?.amount ?? 0) : remaining);
 
                                     return (
                                       <option key={`${documentType}:${entry.id}`} value={`${documentType}:${entry.id}`}>
@@ -1159,11 +1137,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                                   name={isInflow ? "credit_account_code" : "debit_account_code"}
                                 >
                                   <option value="">-</option>
-                                  {accountOptions.map((account) => (
-                                    <option key={`${account.sifra}-${account.id}`} value={account.sifra}>
-                                      {account.sifra} - {account.naziv}
-                                    </option>
-                                  ))}
+                                  {journalAccountOptions}
                                 </AccountSearchSelect>
                                 <input
                                   name={isInflow ? "debit_account_code" : "credit_account_code"}

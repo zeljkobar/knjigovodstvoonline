@@ -1,3 +1,4 @@
+import { byPayrollWorker } from "@/lib/payroll-monthly-tax";
 import { reviewAmounts, reviewKeys, savedPayrollAmounts } from "@/lib/payroll-review";
 import { provisionalPayroll } from "@/lib/payroll-legislation";
 import { payrollMinimumControls } from "@/lib/payroll-minimum-control";
@@ -108,16 +109,15 @@ function decimalInput(value: { toString(): string } | null | undefined) {
   return value?.toString() ?? "";
 }
 
+const payrollDate = new Intl.DateTimeFormat("sr-Latn-ME", {
+  day: "2-digit", month: "2-digit", year: "numeric"
+});
 function displayDate(date: Date | string | null | undefined) {
   if (!date) {
     return "";
   }
 
-  return new Intl.DateTimeFormat("sr-Latn-ME", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric"
-  }).format(new Date(date));
+  return payrollDate.format(new Date(date));
 }
 
 type PayrollControlIssue = {
@@ -298,13 +298,15 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
     );
   }
 
-  const canPostPayroll = !context.godina.zakljucena && await hasPermission(context.user, { firmaId: context.firma.id, modul: "plate", akcija: "post" });
-  const canUpdatePayroll = !context.godina.zakljucena && await hasPermission(context.user, {firmaId: context.firma.id, modul: "plate", akcija: "update"});
-  const canDeletePayroll = !context.godina.zakljucena && await hasPermission(context.user, {firmaId: context.firma.id, modul: "plate", akcija: "delete"});
   const activeFirmaId = context.firma.id;
   const activeAgencijaId = context.user.agencija_id;
 
-  const [calculations, incomeTypes, calculationTypes, businessUnits] = await Promise.all([
+  const showNewCalculationForm = params?.novi === "1";
+  const [canPostPayroll, canUpdatePayroll, canDeletePayroll, calculations, incomeTypes, calculationTypes, businessUnits] = await Promise.all([
+    !context.godina.zakljucena && hasPermission(context.user, { firmaId: context.firma.id, modul: "plate", akcija: "post" }),
+    !context.godina.zakljucena && hasPermission(context.user, {firmaId: context.firma.id, modul: "plate", akcija: "update"}),
+    !context.godina.zakljucena && hasPermission(context.user, {firmaId: context.firma.id, modul: "plate", akcija: "delete"}),
+
     prisma.plateObracun.findMany({
       where: {
         agencija_id: context.user.agencija_id,
@@ -333,7 +335,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
         }
       }
     }),
-    prisma.plateSifraPrimanja.findMany({
+    params?.obracun ? prisma.plateSifraPrimanja.findMany({
       where: {
         aktivan: true,
         OR: [
@@ -354,16 +356,16 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
       orderBy: {
         sifra: "asc"
       }
-    }),
-    prisma.plateVrstaObracuna.findMany({
+    }) : [],
+    params?.obracun ? prisma.plateVrstaObracuna.findMany({
       where: {
         aktivan: true
       },
       orderBy: {
         naziv: "asc"
       }
-    }),
-    prisma.poslovnaJedinica.findMany({
+    }) : [],
+    showNewCalculationForm ? prisma.poslovnaJedinica.findMany({
       where: {
         agencija_id: activeAgencijaId,
         firma_id: activeFirmaId,
@@ -372,9 +374,8 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
       },
       orderBy: [{ sifra: "asc" }, { naziv: "asc" }],
       select: { id: true, sifra: true, naziv: true }
-    })
+    }) : []
   ]);
-  const showNewCalculationForm = params?.novi === "1";
   const selected = params?.obracun ? calculations.find((item) => item.id === params.obracun) ?? null : null;
   const [lines, employees, calculationWorkers] = selected
     ? await Promise.all([
@@ -430,7 +431,8 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
     referenceDate: selected?.datum_do
   });
   const selectedSeniorityCoefficient = calculateSeniorityCoefficient(selectedSeniorityYears);
-  const selectedLines = selectedWorkerId ? lines.filter((line) => line.radnik_id === selectedWorkerId) : [];
+  const linesByWorker = byPayrollWorker(lines);
+  const selectedLines = selectedWorkerId ? linesByWorker.get(selectedWorkerId) ?? [] : [];
   const payrollPeriodProps = (
     employee: (typeof employees)[number] | null | undefined,
     line?: (typeof lines)[number]
@@ -984,7 +986,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                 ) : null}
                 {calculationWorkers.map((worker) => {
                   const employee = employeesById.get(worker.radnik_id);
-                  const workerLines = lines.filter((line) => line.radnik_id === worker.radnik_id);
+                  const workerLines = linesByWorker.get(worker.radnik_id) ?? [];
                   const workerTotal = workerLines.reduce((sum, line) => sum + line.neto_cent, 0);
                   const isSelected = worker.radnik_id === selectedWorkerId;
 

@@ -88,7 +88,13 @@ export function workbookBuffer(
   columnWidths: WorkbookColumnWidth[]
 ) {
   const workbook = XLSX.utils.book_new();
-  const worksheet = XLSX.utils.json_to_sheet(rows);
+  // Preserve first-seen column order even for non-uniform rows.
+  const headers = new Set<string>();
+  for (const row of rows) for (const key of Object.keys(row)) headers.add(key);
+  const keys = [...headers];
+  const worksheet = rows.length
+    ? XLSX.utils.aoa_to_sheet([keys, ...rows.map(row => keys.map(key => row[key]))], { dense: true })
+    : XLSX.utils.json_to_sheet(rows);
   worksheet["!cols"] = columnWidths;
   XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
 

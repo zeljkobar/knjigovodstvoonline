@@ -1,4 +1,6 @@
-import { loadInvoiceJournalStatuses, invoiceBookPostingLabel } from "@/lib/invoice-posting-status";
+import { bookSummaries } from "@/lib/invoice-book-page";
+import { localDate, bookAmount } from "@/lib/report-format";
+import { Prisma } from "@prisma/client";
 import Link from "next/link";
 import { invoicePostingDocumentTypes } from "@/lib/account-plan";
 import { requireAnyRole } from "@/lib/auth";
@@ -22,16 +24,11 @@ const mjeseci = [
   "Decembar"
 ];
 
-function decimalText(value: number) {
-  return value.toLocaleString("de-DE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+function decimalText(value: Prisma.Decimal) {
+  return bookAmount(Number(value));
 }
 
-function displayDate(date: Date) {
-  return date.toLocaleDateString("sr-Latn-ME");
-}
+const displayDate = localDate;
 
 
 function bookPostingClass(label: string) {
@@ -151,7 +148,7 @@ export default async function PregledKufPage({ searchParams }: PregledKufPagePro
         })
       : null;
 
-  const kufBooks =
+  const books =
     activeCompany && activeYear
       ? await prisma.kufBook.findMany({
           where: {
@@ -181,25 +178,17 @@ export default async function PregledKufPage({ searchParams }: PregledKufPagePro
             },
             mjesec: true,
             kuf_date: true,
-            status: true,
-            entries: {
-              where: {
-                is_deleted: false
-              },
-              select: {
-                id: true,
-                total_base: true,
-                total_input_vat: true,
-                total_gross: true,
-                journal_id: true,
-                posting_status: true
-              }
-            }
+            status: true
           }
         })
       : [];
 
-  const journalStatusesById = await loadInvoiceJournalStatuses(kufBooks.flatMap(book => book.entries), user.agencija_id);
+  const summaries = activeCompany && activeYear && books.length
+    ? await bookSummaries(prisma, {
+        agencija_id: user.agencija_id!, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id
+      }, books.map(book => book.id), "KUF")
+    : null;
+  const kufBooks = books.map(book => ({ ...book, summary: summaries!.get(book.id)! }));
 
   const linkedKufBookIds =
     activeCompany && activeYear && kufBooks.length > 0
@@ -226,24 +215,12 @@ export default async function PregledKufPage({ searchParams }: PregledKufPagePro
         )
       : new Set<string>();
 
-  const totals = kufBooks.reduce(
-    (sum, book) => {
-      for (const entry of book.entries) {
-        sum.base += Number(entry.total_base.toString());
-        sum.vat += Number(entry.total_input_vat.toString());
-        sum.gross += Number(entry.total_gross.toString());
-        sum.entries += 1;
-      }
-
-      return sum;
-    },
-    {
-      base: 0,
-      vat: 0,
-      gross: 0,
-      entries: 0
-    }
-  );
+  const totals = kufBooks.reduce((sum, { summary }) => ({
+    base: sum.base.plus(summary.totals.base),
+    vat: sum.vat.plus(summary.totals.vat),
+    gross: sum.gross.plus(summary.totals.gross),
+    entries: sum.entries + summary.count
+  }), { base: new Prisma.Decimal(0), vat: new Prisma.Decimal(0), gross: new Prisma.Decimal(0), entries: 0 });
 
   return (
     <div className="admin-stack">
@@ -340,25 +317,12 @@ export default async function PregledKufPage({ searchParams }: PregledKufPagePro
                     </tr>
                   ) : (
                     kufBooks.map((book) => {
-                      const bookTotals = book.entries.reduce(
-                        (sum, entry) => ({
-                          base: sum.base + Number(entry.total_base.toString()),
-                          vat: sum.vat + Number(entry.total_input_vat.toString()),
-                          gross: sum.gross + Number(entry.total_gross.toString())
-                        }),
-                        {
-                          base: 0,
-                          vat: 0,
-                          gross: 0
-                        }
-                      );
-                      const statusLabel = invoiceBookPostingLabel(book.entries, journalStatusesById);
+                      const bookTotals = book.summary.totals;
+                      const statusLabel = book.summary.count ? book.summary.postingLabel : "Otvorena";
                       const canDeleteBook =
                         book.status === "OPEN" &&
                         !linkedKufBookIds.has(book.id) &&
-                        book.entries.every(
-                          (entry) => !entry.journal_id && entry.posting_status === "UNPOSTED"
-                        );
+                        book.summary.canRemoveEntries;
 
                       return (
                         <tr key={book.id}>
@@ -368,7 +332,7 @@ export default async function PregledKufPage({ searchParams }: PregledKufPagePro
                           <td data-label="Vrsta">{book.racun_vrsta.naziv}</td>
                           <td data-label="Mjesec">{mjeseci[book.mjesec - 1] ?? book.mjesec}</td>
                           <td data-label="Datum KUF-a">{displayDate(book.kuf_date)}</td>
-                          <td data-label="Računa">{book.entries.length}</td>
+                          <td data-label="Računa">{book.summary.count}</td>
                           <td className="amount" data-label="Osnovica">{decimalText(bookTotals.base)}</td>
                           <td className="amount" data-label="PDV">{decimalText(bookTotals.vat)}</td>
                           <td className="amount" data-label="Ukupno">{decimalText(bookTotals.gross)}</td>

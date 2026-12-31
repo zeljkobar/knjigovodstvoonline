@@ -1,15 +1,8 @@
-import type { Prisma } from "@prisma/client";
+import { ledgerTotals } from "@/lib/ledger-totals";
+import { ledgerAmount } from "@/lib/report-format";
 import { htmlEscape as e } from "./fiscal-pdf";
-import { parseScaledInteger } from "./inventory-calculation";
-
-function parseMoneyToCents(value: string): number {
-  const cents = parseScaledInteger(value, 2);
-  if (cents === null || !Number.isSafeInteger(Number(cents))) throw Error("BRUTO_IZNOS");
-  return Number(cents);
-}
 import { requireAnyRole } from "@/lib/auth";
 import { hasAnyPermissionSet } from "@/lib/permissions";
-import { standardJournalTypes } from "@/lib/journals";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 
@@ -25,10 +18,7 @@ export type TrialBalanceFilters = {
 
 function money(value: number) {
   if (!Number.isSafeInteger(value)) throw Error("BRUTO_IZNOS");
-  return (value / 100).toLocaleString("sr-Latn", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  return ledgerAmount(value / 100);
 }
 
 function parseDateFilter(value?: string) {
@@ -66,7 +56,6 @@ function displayDate(value?: string) {
   return new Date(`${value}T00:00:00.000Z`).toLocaleDateString("sr-Latn-ME");
 }
 
-const openingBalanceType = standardJournalTypes[0][0];
 
 export async function loadTrialBalancePrint(params: TrialBalanceFilters = {}) {
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
@@ -103,7 +92,7 @@ export async function loadTrialBalancePrint(params: TrialBalanceFilters = {}) {
     throw Error("BRUTO_PRAVA");
   }
 
-  const [firma, godina, accounts, stavke] = await Promise.all([
+  const [firma, godina, accounts, detailedRows] = await Promise.all([
     prisma.firma.findFirst({
       where: {
         id: workContext.firmaId,
@@ -148,59 +137,9 @@ export async function loadTrialBalancePrint(params: TrialBalanceFilters = {}) {
         naziv: true
       }
     }),
-    prisma.stavkaNaloga.findMany({
-      where: {
-        ...(selectedBusinessUnit !== "ALL"
-          ? { poslovna_jedinica_id: selectedBusinessUnit === "NONE" ? null : selectedBusinessUnit }
-          : {}),
-        nalog: {
-          firma_id: workContext.firmaId,
-          poslovna_godina_id: workContext.poslovnaGodinaId,
-          status: "POSTED",
-          is_deleted: false,
-          ...(dateFrom || dateTo
-            ? {
-                datum: {
-                  ...(dateFrom ? { gte: dateFrom } : {}),
-                  ...(dateTo ? { lte: dateTo } : {})
-                }
-              }
-            : {})
-        },
-        ...(selectedAccount && selectedAccount !== "ALL"
-          ? {
-              konto_id: selectedAccount
-            }
-          : {}),
-        ...(selectedClass && selectedClass !== "ALL"
-          ? {
-              firma_konto: {
-                sifra: {
-                  startsWith: selectedClass
-                }
-              }
-            }
-          : {})
-      } satisfies Prisma.StavkaNalogaWhereInput,
-      select: {
-        duguje: true,
-        potrazuje: true,
-        nalog: {
-          select: {
-            vrsta_naloga: {
-              select: {
-                sifra: true
-              }
-            }
-          }
-        },
-        firma_konto: {
-          select: {
-            sifra: true,
-            naziv: true
-          }
-        }
-      }
+    ledgerTotals({
+      agency: user.agencija_id, company: workContext.firmaId, year: workContext.poslovnaGodinaId,
+      dateFrom, dateTo, unit: selectedBusinessUnit, account: selectedAccount, prefix: selectedClass
     })
   ]);
 
@@ -209,34 +148,6 @@ export async function loadTrialBalancePrint(params: TrialBalanceFilters = {}) {
   }
 
   const accountNamesByCode = new Map(accounts.map((account) => [account.sifra, account.naziv]));
-  const detailedRows = Array.from(
-    stavke
-      .reduce((map, stavka) => {
-        const key = stavka.firma_konto.sifra;
-        const isOpeningBalance = stavka.nalog.vrsta_naloga.sifra === openingBalanceType;
-        const existing = map.get(key) ?? {
-          naziv: stavka.firma_konto.naziv,
-          sifra: key,
-          pocetnoDuguje: 0,
-          pocetnoPotrazuje: 0,
-          duguje: 0,
-          potrazuje: 0
-        };
-
-        if (isOpeningBalance) {
-          existing.pocetnoDuguje += parseMoneyToCents(stavka.duguje.toString());
-          existing.pocetnoPotrazuje += parseMoneyToCents(stavka.potrazuje.toString());
-        } else {
-          existing.duguje += parseMoneyToCents(stavka.duguje.toString());
-          existing.potrazuje += parseMoneyToCents(stavka.potrazuje.toString());
-        }
-
-        map.set(key, existing);
-
-        return map;
-      }, new Map<string, { sifra: string; naziv: string; pocetnoDuguje: number; pocetnoPotrazuje: number; duguje: number; potrazuje: number }>())
-      .values()
-  ).sort((a, b) => a.sifra.localeCompare(b.sifra));
   const summaryRows =
     aggregationLevel === null
       ? []
@@ -265,6 +176,7 @@ export async function loadTrialBalancePrint(params: TrialBalanceFilters = {}) {
             }, new Map<string, { sifra: string; naziv: string; pocetnoDuguje: number; pocetnoPotrazuje: number; duguje: number; potrazuje: number }>())
             .values()
         ).sort((a, b) => a.sifra.localeCompare(b.sifra));
+  const subtotals = new Map(summaryRows.map(row => [row.sifra, row]));
   const displayRows = summaryOnly
     ? summaryRows.map((row) => ({
         ...row,
@@ -278,7 +190,7 @@ export async function loadTrialBalancePrint(params: TrialBalanceFilters = {}) {
       : detailedRows.flatMap((row, index, allRows) => {
           const currentPrefix = row.sifra.slice(0, aggregationLevel);
           const nextPrefix = allRows[index + 1]?.sifra.slice(0, aggregationLevel);
-          const subtotal = summaryRows.find((summary) => summary.sifra === currentPrefix);
+          const subtotal = subtotals.get(currentPrefix);
           const detailRow = {
             ...row,
             kind: "detail" as const

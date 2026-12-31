@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { authenticatedHomePath } from "./direct-portal-policy";
 import { prisma } from "./prisma";
@@ -38,7 +39,15 @@ export function isFiscalPortalUser(
   return isDirectFiscalTenantUser(user) || Boolean(user.firme?.length);
 }
 
-export async function getCurrentUser(db: Prisma.TransactionClient = prisma) {
+// Share the page and layout read only for this React render. Explicit clients
+// (in particular a transaction authorizing a write) always perform fresh reads.
+const renderUser = cache(() => loadCurrentUser(prisma));
+
+export function getCurrentUser(db?: Prisma.TransactionClient) {
+  return db === undefined ? renderUser() : loadCurrentUser(db);
+}
+
+async function loadCurrentUser(db: Prisma.TransactionClient) {
   const session = await readSession(db);
 
   if (!session) {

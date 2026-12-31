@@ -1,6 +1,9 @@
+import { bookFilter, bookWindow, bookSearch, bookSummary } from "@/lib/invoice-book-page";
+import { InvoiceBookPager } from "@/components/InvoiceBookPager";
+import { bookAmount, localDate } from "@/lib/report-format";
 import { DokumentaOriginal } from "@/components/DokumentaOriginal";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
-import { loadInvoiceJournalStatuses, invoiceBookPostingLabel, invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
+import { invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
 import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { parseMoneyToCents } from "@/lib/payroll";
@@ -36,14 +39,11 @@ const mjeseci = [
 function decimalText(value: { toString(): string } | number) {
   const numeric = typeof value === "number" ? value : Number(value.toString());
 
-  return numeric.toLocaleString("de-DE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  return bookAmount(numeric);
 }
 
 function displayDate(date: Date) {
-  return date.toLocaleDateString("sr-Latn-ME");
+  return localDate(date);
 }
 
 
@@ -146,55 +146,7 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
       },
       mjesec: true,
       kuf_date: true,
-      status: true,
-      entries: {
-        where: {
-          is_deleted: false
-        },
-        orderBy: {
-          redni_broj: "desc"
-        },
-        select: {
-          id: true,
-          dobavljac_id: true,
-          internal_kuf_number: true,
-          primljeniDokumenti: { select: { id: true, item_id: true, qr_link: true, naziv: true } },
-          supplier_invoice_number: true,
-          invoice_date: true,
-          receipt_date: true,
-          total_base: true,
-          total_input_vat: true,
-          non_deductible_vat: true,
-          total_gross: true,
-          status: true,
-          posting_status: true,
-          journal_id: true,
-          note: true,
-          expense_account: {
-            select: {
-              sifra: true,
-              naziv: true
-            }
-          },
-          dobavljac: {
-            select: {
-              naziv: true,
-              pib: true
-            }
-          },
-          tax_lines: {
-            orderBy: {
-              vat_rate_percent: "desc"
-            },
-            select: {
-              id: true,
-              vat_rate_percent: true,
-              tax_base: true,
-              input_vat_amount: true
-            }
-          }
-        }
-      }
+      status: true
     }
   });
 
@@ -209,9 +161,6 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
     );
   }
 
-  // All options come only from this authorised book, never from the global partner list.
-  const suppliers = [...new Map(kufBook.entries.map(e => [e.dobavljac_id, e.dobavljac])).entries()].sort((a,b)=>a[1].naziv.localeCompare(b[1].naziv,"sr-Latn"));
-  const accounts = [...new Map(kufBook.entries.filter(e=>e.expense_account).map(e=>[e.expense_account!.sifra,e.expense_account!])).values()].sort((a,b)=>a.sifra.localeCompare(b.sifra));
   const dateValid = (v:string) => !v || (/^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v);
   const amount = (v:string) => {
     if (!v) return undefined;
@@ -221,27 +170,121 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
   };
   const min=amount(filters.min), max=amount(filters.max);
   const invalid = !dateValid(filters.from)||!dateValid(filters.to)||(filters.from&&filters.to&&filters.from>filters.to)||min===null||max===null||(min!==undefined&&max!==undefined&&min!==null&&max!==null&&min>max);
-  const cents = (v:{toString():string}) => Number(new Prisma.Decimal(v.toString()).mul(100).toFixed(0));
-  const filtered = Object.entries(filters).some(([k,v])=>k!=="dateType"&&v!=="");
-  const journalStatusesById = await loadInvoiceJournalStatuses(kufBook.entries, user.agencija_id);
-  const entries = invalid ? [] : kufBook.entries.filter(entry=>{
-    const date=(filters.dateType==="prijem"?entry.receipt_date:entry.invoice_date).toISOString().slice(0,10);
-    const gross=cents(entry.total_gross), number=filters.number.toLocaleLowerCase("sr-Latn");
-    return (!filters.supplier||entry.dobavljac_id===filters.supplier)
-      &&(!number||[entry.internal_kuf_number,entry.supplier_invoice_number,normalizeFiscalInvoiceNumber(entry.supplier_invoice_number)].some(n=>(n??"").toLocaleLowerCase("sr-Latn").includes(number)))
-      &&(!filters.account||(filters.account==="BEZ_KONTA"?!entry.expense_account:entry.expense_account?.sifra===filters.account))
-      &&(!filters.status||(filters.status==="POSTED"?invoiceEntryPostingLabel(entry,journalStatusesById)==="Knjiženo":filters.status==="DRAFT"?invoiceEntryPostingLabel(entry,journalStatusesById)!=="Knjiženo":false))
-      &&(!filters.from||date>=filters.from)&&(!filters.to||date<=filters.to)
-      &&(min==null||gross>=min)&&(max==null||gross<=max);
-  });
-  const totals=entries.reduce((sum,e)=>({base:sum.base+cents(e.total_base),vat:sum.vat+cents(e.total_input_vat),gross:sum.gross+cents(e.total_gross)}),{base:0,vat:0,gross:0});
-
+  const scope = { agencija_id: user.agencija_id!, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id };
+  const path = "/agencija/racuni/pregled-kuf/" + id;
+  const rowScope = { ...scope, kuf_book_id: id, is_deleted: false };
+  const filter = bookFilter({ q: value("q"), po_strani: value("po_strani"), strana: value("strana") });
+  const preserved = Object.fromEntries(["dobavljac","broj","konto","status","datum_vrsta","od","do","iznos_od","iznos_do"]
+    .filter(key => value(key)).map(key => [key, value(key)]));
+  const filtered = !!filter.q || Object.entries(filters).some(([k,v]) => k !== "dateType" && v !== "");
+  const { entries, view, count, totals, journalStatusesById, postingLabel, suppliers, accounts } = await prisma.$transaction(async tx => {
+    const summary = await bookSummary(tx, scope, id, "KUF");
+    const suppliers = await tx.komitent.findMany({
+      where: { kufEntries: { some: rowScope } },
+      select: { id: true, naziv: true, pib: true }
+    });
+    suppliers.sort((a,b) => a.naziv.localeCompare(b.naziv, "sr-Latn"));
+    const accounts = await tx.firmaKonto.findMany({
+      where: { firma_id: activeCompany.id, kufExpenseEntries: { some: rowScope } },
+      select: { sifra: true, naziv: true }
+    });
+    accounts.sort((a,b) => a.sifra.localeCompare(b.sifra));
+    const conditions: Prisma.KufEntryWhereInput[] = [rowScope, bookSearch(filter.q).kuf];
+    if (invalid) conditions.push({ id: { in: [] } });
+    if (filters.supplier) conditions.push(suppliers.some(p => p.id === filters.supplier)
+      ? { dobavljac_id: filters.supplier } : { id: { in: [] } });
+    if (filters.account) conditions.push(filters.account === "BEZ_KONTA"
+      ? { expense_account_id: null } : { expense_account: { sifra: filters.account } });
+    if (filters.status) {
+      const posted = [...summary.journalStatusesById].filter(([, status]) => status === "POSTED").map(([key]) => key);
+      if (filters.status === "POSTED") conditions.push({ journal_id: { in: posted } });
+      else if (filters.status === "DRAFT") conditions.push({ OR: [{ journal_id: null }, { journal_id: { notIn: posted } }] });
+      else conditions.push({ id: { in: [] } });
+    }
+    if (!invalid) {
+      const range = {
+        gte: filters.from ? new Date(filters.from) : undefined,
+        lt: filters.to ? new Date(Date.parse(filters.to) + 86400000) : undefined
+      };
+      if (filters.from || filters.to) conditions.push(filters.dateType === "prijem" ? { receipt_date: range } : { invoice_date: range });
+      if (min != null || max != null) conditions.push({ total_gross: {
+        gte: min == null ? undefined : new Prisma.Decimal(min).div(100),
+        lte: max == null ? undefined : new Prisma.Decimal(max).div(100)
+      } });
+    }
+    const where = { AND: conditions };
+    if (filters.number && !invalid) {
+      // Normalisation can also remove spaces and extra separators in fiscal numbers.
+      const numbers = await tx.kufEntry.findMany({
+        where, select: { id: true, internal_kuf_number: true, supplier_invoice_number: true }
+      });
+      const number = filters.number.toLocaleLowerCase("sr-Latn");
+      const ids = numbers.filter(e => [e.internal_kuf_number, e.supplier_invoice_number, normalizeFiscalInvoiceNumber(e.supplier_invoice_number)]
+        .some(n => (n ?? "").toLocaleLowerCase("sr-Latn").includes(number))).map(e => e.id);
+      conditions.push({ id: { in: ids } });
+    }
+    const matches = filtered ? await tx.kufEntry.aggregate({
+      where, _count: { _all: true }, _sum: { total_base: true, total_input_vat: true, total_gross: true }
+    }) : null;
+    const view = bookWindow(filter, matches?._count._all ?? summary.count);
+    const totals = matches ? {
+      base: matches._sum.total_base ?? 0, vat: matches._sum.total_input_vat ?? 0, gross: matches._sum.total_gross ?? 0
+    } : summary.totals;
+    const entries = await tx.kufEntry.findMany({
+      where,
+      orderBy: [{ redni_broj: "desc" }, { id: "desc" }],
+      skip: view.skip,
+      take: view.take,
+      select: {
+        id: true,
+        dobavljac_id: true,
+        internal_kuf_number: true,
+        primljeniDokumenti: { select: { id: true, item_id: true, qr_link: true, naziv: true } },
+        supplier_invoice_number: true,
+        invoice_date: true,
+        receipt_date: true,
+        total_base: true,
+        total_input_vat: true,
+        non_deductible_vat: true,
+        total_gross: true,
+        status: true,
+        posting_status: true,
+        journal_id: true,
+        note: true,
+        expense_account: {
+          select: {
+            sifra: true,
+            naziv: true
+          }
+        },
+        dobavljac: {
+          select: {
+            naziv: true,
+            pib: true
+          }
+        },
+        tax_lines: {
+          orderBy: {
+            vat_rate_percent: "desc"
+          },
+          select: {
+            id: true,
+            vat_rate_percent: true,
+            tax_base: true,
+            input_vat_amount: true
+          }
+        }
+      }
+    });
+    return { ...summary, totals, entries, view, suppliers, accounts };
+  }, { isolationLevel: "RepeatableRead" });
+  const bookStatusLabel = count ? postingLabel : "Otvorena";
   const isPdvLocked = Boolean(await prisma.pdvPeriod.findFirst({
     where: { agencija_id: user.agencija_id!, firma_id: activeCompany.id, status: "LOCKED", datum_od: { lte: kufBook.kuf_date }, datum_do: { gte: kufBook.kuf_date } },
     select: { id: true }
   }));
 
-  const bookStatusLabel = invoiceBookPostingLabel(kufBook.entries, journalStatusesById);
+
 
   return (
     <div className="admin-stack">
@@ -269,7 +312,9 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
       <section className="admin-panel" aria-label="Filteri računa">
         <h3>Filteri računa</h3>
         <form method="get" className="admin-form kuf-book-filters">
-          <label>Dobavljač<select name="dobavljac" defaultValue={filters.supplier}><option value="">Svi dobavljači</option>{suppliers.map(([id,p])=><option key={id} value={id}>{p.naziv}{p.pib?` (${p.pib})`:""}</option>)}</select></label>
+          <input type="hidden" name="po_strani" value={view.size}/>
+          <input type="hidden" name="q" value={view.q}/>
+          <label>Dobavljač<select name="dobavljac" defaultValue={filters.supplier}><option value="">Svi dobavljači</option>{suppliers.map(p=><option key={p.id} value={p.id}>{p.naziv}{p.pib?` (${p.pib})`:""}</option>)}</select></label>
           <label>Broj računa / KUF broj<input name="broj" defaultValue={filters.number} placeholder="Unesite dio broja" maxLength={120}/></label>
           <label>Konto troška<AccountSearchSelect name="konto" defaultValue={filters.account}><option value="">Sva konta</option><option value="BEZ_KONTA">Bez konta</option>{accounts.map(a=><option key={a.sifra} value={a.sifra}>{a.sifra} — {a.naziv}</option>)}</AccountSearchSelect></label>
           <label>Status knjiženja<select name="status" defaultValue={filters.status}><option value="">Svi statusi</option><option value="POSTED">Knjiženo</option><option value="DRAFT">Neproknjiženo</option></select></label>
@@ -281,32 +326,33 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
           <div className="table-actions"><button type="submit">Filtriraj</button><Link className="secondary-button" href={`/agencija/racuni/pregled-kuf/${kufBook.id}`}>Poništi filtere</Link></div>
         </form>
         {invalid?<p role="alert" className="admin-message">Provjerite datume i iznose filtera. Početak raspona ne može biti veći od kraja.</p>:null}
-        {filtered?<p role="status">Prikazano {entries.length} od {kufBook.entries.length} računa. Zbirni iznosi odnose se na filtrirane račune.</p>:null}
+        {filtered?<p role="status">Pronađeno {view.matched} od {count} računa. Zbirni iznosi odnose se na filtrirane račune.</p>:null}
       </section>
 
       <section className="metric-grid">
         <div className="metric">
           <span>Računa</span>
-          <strong>{entries.length}</strong>
+          <strong>{view.matched}</strong>
           <small>{bookStatusLabel}</small>
         </div>
         <div className="metric">
           <span>Osnovica</span>
-          <strong>{decimalText(totals.base/100)}</strong>
+          <strong>{decimalText(totals.base)}</strong>
           <small>zbir poreskih osnovica</small>
         </div>
         <div className="metric">
           <span>PDV / Ukupno</span>
-          <strong>{decimalText(totals.vat/100)} / {decimalText(totals.gross/100)}</strong>
+          <strong>{decimalText(totals.vat)} / {decimalText(totals.gross)}</strong>
           <small>ulazni PDV i bruto iznos</small>
         </div>
       </section>
 
-      <section className="admin-panel">
+      <section id="zapisi" style={{ scrollMarginTop: 120 }} className="admin-panel">
         <div className="panel-header">
           <h3>Računi u KUF knjizi</h3>
-          <span>{entries.length} redova{filtered?` / ${kufBook.entries.length} ukupno`:""}</span>
+          <span>{view.matched} redova{filtered?` / ${count} ukupno`:""}</span>
         </div>
+        <InvoiceBookPager path={path} view={view} filters={preserved} />
         <div className="table-wrap">
           <table>
             <thead>
@@ -375,7 +421,7 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
                   </tr>
                   );
                 })
-              )}
+             )}
             </tbody>
           </table>
         </div>

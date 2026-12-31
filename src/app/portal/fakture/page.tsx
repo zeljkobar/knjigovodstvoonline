@@ -9,7 +9,7 @@ import {
   portalPaymentLabels
 } from "@/lib/direct-portal-dashboard";
 import {
-  loadDirectPortalInvoiceList,
+  loadPortalOfficeInvoices,
   parseDirectPortalInvoiceFilters,
   portalFiscalStatusFilterLabels,
   portalFiscalStatusTone,
@@ -18,6 +18,8 @@ import {
 } from "@/lib/direct-portal-invoices";
 import { hasDirectPortalPermission } from "@/lib/direct-portal-policy";
 import { decimalToScaled } from "@/lib/inventory-calculation";
+
+const invoiceDate = new Intl.DateTimeFormat("sr-Latn-ME", { timeZone: "Europe/Podgorica" });
 
 const invoiceViewPermissions = [
   { modul: "robno", akcija: "view" },
@@ -48,7 +50,7 @@ export default async function PortalInvoicesPage({
   });
   const advances = params.avansi === "1";
   filters.invoiceKind = advances ? "ADVANCE" : "NORMAL";
-  const result = await loadDirectPortalInvoiceList(context, filters);
+  const result = await loadPortalOfficeInvoices(context, filters);
   const kifLabels = await portalKifLabels(prisma, {
     agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: context.year.id
   }, result.invoices);
@@ -133,9 +135,7 @@ export default async function PortalInvoicesPage({
                       ) : null}
                     </td>
                     <td>
-                      {invoice.datum_racuna.toLocaleDateString("sr-Latn-ME", {
-                        timeZone: "Europe/Podgorica"
-                      })}
+                      {invoiceDate.format(invoice.datum_racuna)}
                     </td>
                     <td>
                       {invoice.kupac.naziv}

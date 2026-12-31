@@ -10,7 +10,7 @@ import { auditLogInTransaction } from "./audit";
 import { mergeCompanyAccountPlan } from "./account-plan";
 import { effectiveBankSetting } from "./posting-template";
 import { formatJournalCode } from "./journals";
-import { BankStatementError, assertBankStatementAccess, assertBankJournalOwnership, lockBankStatement, refreshBankInvoicePayment, refreshBankPaymentStatuses, syncLegacyBankStatementDraft } from "./bank-statement-lifecycle";
+import { BankStatementError, assertBankStatementAccess, assertBankJournalOwnership, lockBankStatement, refreshAllocatedInvoices, refreshBankPaymentStatuses, syncLegacyBankStatementDraft } from "./bank-statement-lifecycle";
 import { manualCents as cents, manualDecimal as decimal, manualDate, manualText as text, parseManualBankLines } from "./bank-manual-journal-input";
 
 export type ManualBankActor = { userId: string; agencyId: string; companyId: string; yearId: string };
@@ -169,8 +169,7 @@ export async function saveManualBankJournal(actor: ManualBankActor, form: FormDa
     const ledger = rows.map(r => ({ konto_id: r.konto_id, komitent_id: r.komitent_id ?? null, duguje: String(r.duguje), potrazuje: String(r.potrazuje) }));
     if (text(form, "clear_allocations") === "1") {
       await tx.bankStatementLineAllocation.deleteMany({ where: { bank_statement_line: { bank_statement_id: current.statement.id } } });
-      for (const id of new Set(priorAllocations.map(a => a.kif_entry_id).filter((id): id is string => Boolean(id)))) await refreshBankInvoicePayment(tx, "KIF", id, actor.userId);
-      for (const id of new Set(priorAllocations.map(a => a.kuf_entry_id).filter((id): id is string => Boolean(id)))) await refreshBankInvoicePayment(tx, "KUF", id, actor.userId);
+      await refreshAllocatedInvoices(tx, current.statement, priorAllocations, actor.userId);
     } else if (!await manualBankAllocationsValid(tx, actor, current.statement.id, ledger)) fail("izvod_veze_faktura");
     const now = new Date(Math.max(Date.now(), current.statement.updated_at.getTime() + 1, (current.journal?.updated_at.getTime() ?? 0) + 1));
     let journalId = current.journal?.id;
@@ -227,7 +226,7 @@ export async function postManualBankJournalInTransaction(tx: Prisma.TransactionC
   await tx.nalog.update({ where: { id: journal.id }, data: { status: "POSTED", datum_knjizenja: now, proknjizen_at: now, proknjizen_by: actor.userId, updated_by: actor.userId, updated_at: now } });
   await tx.bankStatement.update({ where: { id: statementId }, data: { status: "POSTED", posted_at: now, posted_by: actor.userId, updated_by: actor.userId, updated_at: now } });
   await postBankSettlements(tx, actor, statementId);
-  await refreshBankPaymentStatuses(tx, statementId, actor.userId);
+  await refreshBankPaymentStatuses(tx, statement, actor.userId);
   await auditLogInTransaction(tx, { korisnikId: actor.userId, agencijaId: actor.agencyId, firmaId: actor.companyId, modul: "agencija.izvodi", akcija: "manual_journal_post", tipEntiteta: "BankStatement", entitetId: statementId,
     staraVrijednost: { statement, journal }, novaVrijednost: { journalId: journal.id, rows, status: "POSTED" } });
   return journal.id;

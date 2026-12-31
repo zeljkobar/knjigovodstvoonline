@@ -1,18 +1,17 @@
 import { requireAnyRole } from "@/lib/auth";
 import { readWorkContext } from "@/lib/work-context";
-import { loadAgencyStatistics, statisticCompanies, statisticLabels, type Metric } from "@/lib/agency-statistics";
+import { loadAgencyStatistics, statisticLabels, type Metric } from "@/lib/agency-statistics";
 import styles from "./statistics.module.css";
 const monthNames=["Januar","Februar","Mart","April","Maj","Jun","Jul","Avgust","Septembar","Oktobar","Novembar","Decembar"];
 const number=(n:number|null)=>n===null?"—":n.toLocaleString("sr-Latn");
 export default async function StatisticsPage({searchParams}:{searchParams?:Promise<{godina?:string;mjesec?:string;firma?:string}>}) {
   const user=await requireAnyRole(["admin_agencije","korisnik_agencije"]);
   const params=await searchParams,context=await readWorkContext();
-  const companies=await statisticCompanies(user);
-  const currentYear=companies.flatMap(c=>c.poslovne_godine).find(y=>y.id===context.poslovnaGodinaId)?.godina??new Date().getFullYear();
   const y=Number(params?.godina),m=Number(params?.mjesec);
-  const year=Number.isInteger(y)&&y>=2000&&y<=2100?y:currentYear;
+  const requestedYear=Number.isInteger(y)&&y>=2000&&y<=2100?y:undefined;
   const month=Number.isInteger(m)&&m>=1&&m<=12?m:null;
-  const data=await loadAgencyStatistics(user,year,month,params?.firma);
+  const data=await loadAgencyStatistics(user,requestedYear,month,params?.firma,context.poslovnaGodinaId);
+  const {year,companies}=data;
   const metrics=(Object.keys(statisticLabels) as Metric[]).filter(k=>data.visible[k]);
   const maximum=Math.max(1,...data.months.flatMap(row=>[row.counts.incoming,row.counts.outgoing,row.counts.statements]));
   return <div className={`admin-stack ${styles.page}`}>

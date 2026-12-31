@@ -37,7 +37,25 @@ const scoped=agencyPartnerClient(db,async()=>activeAgency);
  const response=await api.GET(new Request('http://localhost/api/partners/search?q='+encodeURIComponent(input.data.naziv)));
  const results=(await response.json()).results.filter(row=>row.id===partner.id);
  assert.equal(results.length,1);assert.equal(results[0].scope,'AGENCY');assert.equal(results[0].naziv,input.data.naziv);
+ const search=sourceLoader({'@/lib/prisma':{prisma:tx}})('src/lib/partner-search.ts').searchPartners;
+ const lookup=(q,portal=false,exact=false,companyId=firm.id)=>search(
+  new URLSearchParams({q,exactPib:exact?'1':'0'}),{agencyId:activeAgency,companyId,portal});
+ await tx.firmaKomitent.update({where:{firma_id_komitent_id:{firma_id:firm.id,komitent_id:partner.id}},
+  data:{default_kuf_konto_sifra:'5100',default_kuf_pdv_stopa_sifra:'21'}});
+ for(const q of ['='+input.data.naziv.toUpperCase(),'^'+input.data.naziv.slice(0,-2),'"'+input.data.naziv.slice(5)+'"']){
+  const found=(await lookup(q,true)).find(row=>row.id===partner.id);
+  assert.equal(found?.scope,'AGENCY');assert.equal(found.defaultKufAccountCode,'5100');assert.equal(found.defaultKufVatRateCode,'21');
+ }
+ assert.ok(!(await lookup(partner.naziv)).some(row=>row.id===partner.id),'masked canonical name');
+ const numeric=await tx.komitent.create({data:{naziv:'Search '+randomUUID(),pib:'07931462',scope:'AGENCY',agencija_id:agencyA}});
+ assert.deepEqual((await lookup('7931462',false,true)).map(row=>row.id),[numeric.id]);
+ assert.equal((await lookup('7931462',true,true)).length,0,'portal excludes agency-only partners');
+ const other=await tx.firma.create({data:{agencija_id:agencyB,naziv:'Other fixture'}});
  activeAgency=agencyB;
+ assert.ok(!(await lookup(input.data.naziv,false,false,other.id)).some(row=>row.id===partner.id));
+ const original=(await lookup(partner.naziv,true,false,other.id)).find(row=>row.id===partner.id);
+ assert.equal(original?.scope,'GLOBAL');assert.equal(original.pib,partner.pib);
+ assert.equal(original.defaultKufAccountCode,null);assert.equal(original.defaultKufVatRateCode,null);
  assert.equal((await tx.komitent.findUniqueOrThrow({where:{id:partner.id}})).naziv,partner.naziv);
  assert.equal(await tx.komitent.count({where:{id:partner.id,naziv:input.data.naziv}}),0);
  activeAgency=agencyA;

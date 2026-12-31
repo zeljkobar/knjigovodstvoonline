@@ -50,6 +50,8 @@ export function formatInventoryUnitPrice(value: bigint) {
   return formatScaledInventoryValue(value, 4, 2);
 }
 
+const inventoryInteger = new Intl.NumberFormat("sr-Latn-ME");
+
 function formatScaledInventoryValue(
   value: bigint,
   decimals: number,
@@ -65,7 +67,7 @@ function formatScaledInventoryValue(
     fraction = fraction.slice(0, -1);
   }
 
-  return `${negative ? "-" : ""}${whole.toLocaleString("sr-Latn-ME")}${
+  return `${negative ? "-" : ""}${inventoryInteger.format(whole)}${
     fraction ? `,${fraction}` : ""
   }`;
 }

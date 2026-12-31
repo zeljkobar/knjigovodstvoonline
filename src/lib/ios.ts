@@ -33,13 +33,20 @@ export async function loadIosReport(params: IosParams = {}, print = false) {
     const ledger=await loadSettlementLedger(tx,scope,date,params.konto||undefined,selected.length===1?selected[0]:undefined);
     // Ambiguous old allocations must not produce a seemingly authoritative IOS.
     if(ledger.legacyErrors.length)throw Error("Postoje nerazjašnjene ranije veze izvoda. Provjerite ih u Zatvaranju stavki prije izrade IOS-a.");
-    const filtered=ledger.items.filter(i=>(!selected.length||selected.includes(i.partnerId))&&(params.vrsta==="kupci"?i.accountCode.startsWith("2"):params.vrsta==="dobavljaci"?i.accountCode.startsWith("4"):true));
+    const requested = new Set(selected);
+    const filtered=ledger.items.filter(i=>(!requested.size||requested.has(i.partnerId))&&(params.vrsta==="kupci"?i.accountCode.startsWith("2"):params.vrsta==="dobavljaci"?i.accountCode.startsWith("4"):true));
     if(filtered.some(i=>i.remainingCents!==0&&(Math.sign(i.remainingCents)!==Math.sign(i.signedCents)||Math.abs(i.remainingCents)>Math.abs(i.signedCents))))throw Error("Otvoreni iznosi nijesu usklađeni. Provjerite zatvaranja prije štampe IOS-a.");
-    const ids=[...new Set(filtered.map(i=>i.partnerId))];
+    const byPartner = new Map<string, typeof filtered>();
+    for (const item of filtered) {
+      const group = byPartner.get(item.partnerId);
+      if (group) group.push(item);
+      else byPartner.set(item.partnerId, [item]);
+    }
+    const ids = [...byPartner.keys()];
     const partners=await tx.komitent.findMany({where:{id:{in:ids},OR:[{agencija_id:null,scope:"GLOBAL"},{agencija_id:scope.agencyId,scope:"AGENCY"},{agencija_id:scope.agencyId,firma_id:scope.companyId,scope:"COMPANY"}]},select:{id:true,naziv:true,pib:true,adresa:true,grad:true,is_foreign:true,foreign_tax_number:true}});
     const query=params.q?.trim().toLocaleLowerCase()??"";
     const reports=partners.filter(p=>(params.prikaz==="domaci"?!p.is_foreign:params.prikaz==="ino"?p.is_foreign:true)&&(!query||`${p.naziv} ${p.pib??""} ${p.foreign_tax_number??""}`.toLocaleLowerCase().includes(query))).map(partner=>{
-      const all=filtered.filter(i=>i.partnerId===partner.id);
+      const all = byPartner.get(partner.id) ?? [];
       const items=all.filter(i=>i.remainingCents!==0);
       const debit=items.reduce((sum,i)=>sum+Math.max(i.remainingCents,0),0),credit=items.reduce((sum,i)=>sum+Math.max(-i.remainingCents,0),0);
       return {partner,items,debit,credit,balance:debit-credit};

@@ -1,6 +1,6 @@
 import { effectivePdvSettings } from "@/lib/posting-template";
 import { PdvMonthForm } from "../_components";
-import { calculatePdvReturn, normalizePdvMonth, requirePdvContext } from "@/lib/pdv-service";
+import { loadPdvBooks, normalizePdvMonth, requirePdvContext } from "@/lib/pdv-service";
 import {
   buildPdvPostingFields,
   calculatePdvPostingAmounts,
@@ -33,7 +33,7 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
   const month = normalizePdvMonth(params?.mjesec);
   const context = await requirePdvContext("view");
   const [calculation, settings, prijava, vatRates] = await Promise.all([
-    calculatePdvReturn({
+    loadPdvBooks({
       agencijaId: context.agencijaId,
       firmaId: context.firma.id,
       poslovnaGodinaId: context.poslovnaGodina.id,
@@ -153,12 +153,14 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
   const comparisons: Array<{ id: string; label: string; evidence: number; ledger: number; difference: number }> = [];
 
   if (expectedByAccount.size > 0) {
-    const ledgerLines = await prisma.stavkaNaloga.findMany({
+    const ledgerLines = await prisma.stavkaNaloga.groupBy({
+      by: ["konto_id"],
       where: {
         konto_id: {
           in: [...expectedByAccount.keys()]
         },
         nalog: {
+          agencija_id: context.agencijaId,
           firma_id: context.firma.id,
           poslovna_godina_id: context.poslovnaGodina.id,
           status: journalStatuses.posted,
@@ -172,8 +174,7 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
           }
         }
       },
-      select: {
-        konto_id: true,
+      _sum: {
         duguje: true,
         potrazuje: true
       }
@@ -189,7 +190,7 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
 
       ledgerByAccount.set(
         line.konto_id,
-        (ledgerByAccount.get(line.konto_id) ?? 0) + ledgerBalanceForPdvKind(expected.kind, line)
+        (ledgerByAccount.get(line.konto_id) ?? 0) + ledgerBalanceForPdvKind(expected.kind, line._sum)
       );
     }
 

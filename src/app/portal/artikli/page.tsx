@@ -66,7 +66,7 @@ export default async function PortalItemsPage({
         }
       : {})
   };
-  const [groups, count, items] = await Promise.all([
+  const [groups, rows] = await Promise.all([
     prisma.grupaArtikla.findMany({
       where: {
         agencija_id: agencijaId,
@@ -77,14 +77,15 @@ export default async function PortalItemsPage({
       orderBy: [{ sifra: "asc" }, { naziv: "asc" }],
       select: { id: true, sifra: true, naziv: true }
     }),
-    prisma.artikal.count({ where }),
     prisma.artikal.findMany({
       where,
-      include: {
+      select: {
+        id: true, naziv: true, sifra: true, barkod: true, usluga: true, prati_zalihe: true, aktivan: true,
         grupa_artikla: { select: { naziv: true } },
         jedinica_mjere: { select: { oznaka: true } },
         pdv_stopa: { select: { procenat: true } },
         cijene: {
+          select: { tip: true, cijena_sa_pdv: true, valuta: true },
           where: {
             aktivna: true,
             is_deleted: false,
@@ -100,9 +101,11 @@ export default async function PortalItemsPage({
       },
       orderBy: [{ aktivan: "desc" }, { sifra: "asc" }],
       skip: (page - 1) * pageSize,
-      take: pageSize
+      take: pageSize + 1
     })
   ]);
+  const count = page === 1 && rows.length <= pageSize ? rows.length : await prisma.artikal.count({ where });
+  const items = rows.slice(0, pageSize);
   const canCreate = hasDirectPortalPermission(context.permissionKeys, {
     modul: "robno",
     akcija: "create"

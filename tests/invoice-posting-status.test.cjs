@@ -40,6 +40,24 @@ test('KIF and KUF locked period reviews hide add link and explain unlocking', as
       firma: { findFirst: async () => ({ id: 'firm' }) },
       poslovnaGodina: { findFirst: async () => ({ id: 'year', godina: 2026 }) },
       [`${kind}Book`]: { findFirst: async () => book },
+      $transaction: async (fn, options) => {
+        assert.equal(options.isolationLevel, "RepeatableRead");
+        return fn(prisma);
+      },
+      [kind + "Entry"]: {
+        groupBy: async () => [],
+        findMany: async ({ where, skip, take }) => {
+          assert.equal(skip, 0);
+          assert.equal(take, 50);
+          assert.deepEqual(where.AND?.[0] ?? where, {
+            agencija_id: "agency", firma_id: "firm", poslovna_godina_id: "year",
+            [kind + "_book_id"]: book.id, is_deleted: false
+          });
+          return [];
+        }
+      },
+      komitent: { findMany: async () => [] },
+      firmaKonto: { findMany: async () => [] },
       pdvPeriod: { findFirst: async query => {
         assert.equal(query.where.agencija_id, 'agency');
         assert.equal(query.where.firma_id, 'firm');

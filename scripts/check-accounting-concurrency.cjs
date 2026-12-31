@@ -15,6 +15,7 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
  firm=await db.firma.create({data:{agencija_id:agency.id,naziv:'Concurrent fixture',pdv_obveznik:true}});
  year=await db.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:new Date('2026-01-01'),datum_do:new Date('2026-12-31')}});
  user=await db.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(db,agency,user);
  type=await db.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Concurrent journal',prefiks:'CQ',agencija_id:agency.id}});
  partner=await db.komitent.create({data:{scope:'COMPANY', naziv:'Concurrent buyer',agencija_id:agency.id,firma_id:firm.id}});
  const scope={agencija_id:agency.id,firma_id:firm.id,poslovna_godina_id:year.id};
@@ -114,31 +115,12 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
  console.log('PASS five simultaneous completions: one posted invoice journal, one KIF row, one audit per action');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{
  try{
-  if(agency) await db.$transaction(async tx=>{
-   // Delete only records belonging to this freshly created fixture, even on failure.
-   if(firm){
-    await tx.fiskalniIzlazniRacun.deleteMany({where:{firma_id:firm.id}});
-    await tx.kifEntryTaxLine.deleteMany({where:{kif_entry:{firma_id:firm.id}}});
-    await tx.kifEntry.deleteMany({where:{firma_id:firm.id}});
-    await tx.kifBook.deleteMany({where:{firma_id:firm.id}});
-    await tx.racunKontiranjePravilo.deleteMany({where:{racun_vrsta:{firma_id:firm.id}}});
-    await tx.racunVrsta.deleteMany({where:{firma_id:firm.id}});
-    await tx.stavkaNaloga.deleteMany({where:{nalog:{firma_id:firm.id}}});
-    await tx.nalog.deleteMany({where:{firma_id:firm.id}});
-    await tx.artikal.deleteMany({where:{firma_id:firm.id}});
-    if(unit) await tx.jedinicaMjere.delete({where:{id:unit.id}});
-    await tx.firmaPodrazumijevanoKonto.deleteMany({where:{firma_id:firm.id}});
-    await tx.firmaKonto.deleteMany({where:{firma_id:firm.id}});
-    await tx.komitent.deleteMany({where:{firma_id:firm.id}});
-    await tx.poslovnaGodina.deleteMany({where:{firma_id:firm.id}});
-   }
-   await tx.aktivnostDogadjaj.deleteMany({where:{agencija_id:agency.id}});
-   await tx.auditLog.deleteMany({where:{agencija_id:agency.id}});
-   await tx.pdvStopa.deleteMany({where:{agencija_id:agency.id}});
-   await tx.vrstaNaloga.deleteMany({where:{agencija_id:agency.id}});
-   await tx.korisnik.deleteMany({where:{agencija_id:agency.id}});
-   if(firm) await tx.firma.delete({where:{id:firm.id}});
-   await tx.agencija.delete({where:{id:agency.id}});
-  });
+  // Retain immutable audit records and their actors in the disposable test database.
+  if(firm){
+   const {purgeCompanyData}=sourceLoader({'@/lib/prisma':{prisma:db}})('src/lib/company-purge.ts');
+   await db.$transaction(tx=>purgeCompanyData(tx,{
+    agencijaId:agency.id,firmaId:firm.id,potvrdaNaziva:firm.naziv,korisnikId:user?.id
+   }),{timeout:30000});
+  }
  }finally{await db.$disconnect();}
 });

@@ -146,11 +146,13 @@ export default async function PortalPosPage({
         aktivan: true,
         is_deleted: false
       },
-      include: {
-        grupa_artikla: true,
-        jedinica_mjere: true,
-        pdv_stopa: true,
+      select: {
+        id: true, sifra: true, naziv: true, barkod: true,
+        grupa_artikla: { select: { naziv: true } },
+        jedinica_mjere: { select: { oznaka: true } },
+        pdv_stopa: { select: { procenat: true } },
         cijene: {
+          select: { tip: true, magacin_id: true, cijena_bez_pdv: true, cijena_sa_pdv: true },
           where: {
             aktivna: true,
             is_deleted: false,

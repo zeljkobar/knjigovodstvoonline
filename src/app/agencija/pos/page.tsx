@@ -41,7 +41,12 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
       },
       orderBy: { naziv: "asc" }
     }),
-    prisma.artikal.findMany({ where: { firma_id: ctx.firma.id, aktivan: true, is_deleted: false }, include: { grupa_artikla: true, jedinica_mjere: true, pdv_stopa: true, cijene: { where: { aktivna: true, is_deleted: false, tip: { in: ["RETAIL", "MALOPRODAJNA", "WHOLESALE", "VELEPRODAJNA"] }, OR: [{ vazi_od: null }, { vazi_od: { lte: now } }], AND: [{ OR: [{ vazi_do: null }, { vazi_do: { gte: now } }] }] }, orderBy: [{ vazi_od: "desc" }, { created_at: "desc" }] } }, orderBy: { naziv: "asc" } }),
+    prisma.artikal.findMany({ where: { firma_id: ctx.firma.id, aktivan: true, is_deleted: false }, select: {
+      id: true, sifra: true, naziv: true, barkod: true,
+      grupa_artikla: { select: { naziv: true } },
+      jedinica_mjere: { select: { oznaka: true } },
+      pdv_stopa: { select: { procenat: true } },
+      cijene: { select: { tip: true, magacin_id: true, cijena_bez_pdv: true, cijena_sa_pdv: true }, where: { aktivna: true, is_deleted: false, tip: { in: ["RETAIL", "MALOPRODAJNA", "WHOLESALE", "VELEPRODAJNA"] }, OR: [{ vazi_od: null }, { vazi_od: { lte: now } }], AND: [{ OR: [{ vazi_do: null }, { vazi_do: { gte: now } }] }] }, orderBy: [{ vazi_od: "desc" }, { created_at: "desc" }] } }, orderBy: { naziv: "asc" } }),
     params.uspjeh ? prisma.fiskalniIzlazniRacun.findFirst({ where: { id: params.uspjeh, firma_id: ctx.firma.id, sales_channel: "POS" }, select: { id: true, broj_racuna: true, ukupno_sa_pdv: true } }) : null,
     params.greska ? prisma.fiskalniIzlazniRacun.findFirst({ where: { id: params.greska, firma_id: ctx.firma.id, sales_channel: "POS" }, select: { id: true, interni_broj: true, fiscal_error_message: true, correlation_id: true } }) : null
   ]);

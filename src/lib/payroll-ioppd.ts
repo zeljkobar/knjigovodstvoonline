@@ -172,13 +172,15 @@ export function buildIoppdMonthData(godina: number, mjesec: number, calculations
   const totals = emptyIoppdTotals();
   const invalidWorkerIds = new Set<string>();
 
+  const names = new Map([...workersById].map(([id, worker]) => [id, workerName(worker.snapshot, id)]));
+  const collator = new Intl.Collator("sr-Latn-ME");
   const linesWithoutNumbers = calculations
     .flatMap((calculation) => calculation.stavke)
     .sort((a, b) => {
-      const nameA = workerName(workersById.get(a.radnik_id)?.snapshot ?? null, a.radnik_id);
-      const nameB = workerName(workersById.get(b.radnik_id)?.snapshot ?? null, b.radnik_id);
+      const nameA = names.get(a.radnik_id) ?? workerName(null, a.radnik_id);
+      const nameB = names.get(b.radnik_id) ?? workerName(null, b.radnik_id);
 
-      return nameA.localeCompare(nameB, "sr-Latn-ME") || a.sifra_primanja.localeCompare(b.sifra_primanja);
+      return collator.compare(nameA, nameB) || a.sifra_primanja.localeCompare(b.sifra_primanja);
     })
     .map((line) => {
       const worker = workersById.get(line.radnik_id);

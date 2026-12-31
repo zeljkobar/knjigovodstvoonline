@@ -289,6 +289,7 @@ export function buildM4Report({
     };
   });
 
+  const calculationById = new Map(calculations.map(c => [c.id, c]));
   const workerSnapshots = new Map<string, Prisma.JsonValue>();
   const linesByWorker = new Map<string, M4Calculation["stavke"]>();
 
@@ -303,7 +304,9 @@ export function buildM4Report({
       const category = categoriesByIncomeTypeId.get(line.sifra_primanja_id) ?? m4Categories.excluded;
 
       if (category !== m4Categories.excluded) {
-        linesByWorker.set(line.radnik_id, [...(linesByWorker.get(line.radnik_id) ?? []), line]);
+        const group = linesByWorker.get(line.radnik_id);
+        if (group) group.push(line);
+        else linesByWorker.set(line.radnik_id, [line]);
       }
     }
   }
@@ -329,7 +332,7 @@ export function buildM4Report({
 
       for (const line of lines) {
         const category = categoriesByIncomeTypeId.get(line.sifra_primanja_id) ?? m4Categories.excluded;
-        const calculation = calculations.find((item) => item.id === line.obracun_id);
+        const calculation = calculationById.get(line.obracun_id);
         const month = calculation?.mjesec ?? 0;
         const monthRow = months[month - 1];
         const payment = paymentsByMonth.get(month);

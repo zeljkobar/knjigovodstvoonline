@@ -1,5 +1,6 @@
 import { pendingKifInvoices } from "@/lib/office-kif";
-import { countedFirms, countedUsers } from "@/lib/agency-capacity";
+import { localAmount, localDate as formatDate } from "@/lib/report-format";
+import { agencyUsageCounts } from "@/lib/agency-capacity";
 import { podgoricaBusinessDate } from "@/lib/subscription-policy";
 import styles from "./dashboard.module.css";
 import { DashboardIcon, MetricArt } from "./DashboardGraphics";
@@ -14,15 +15,8 @@ import { hasPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 
-function formatDate(date: Date) {
-  return date.toLocaleDateString("sr-Latn-ME");
-}
-
 function money(value: { toString(): string }) {
-  return Number(value.toString()).toLocaleString("sr-Latn-ME", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  return localAmount(Number(value.toString()));
 }
 
 function Metric({ label, count, kind, href }: {
@@ -58,6 +52,14 @@ function EmptyPanel({ allowed, message }: { allowed: boolean; message: string })
   </div>;
 }
 
+const previewSize = 6;
+async function preview<T>(query: Promise<T[]>, count: () => Promise<number>) {
+  const rows = await query;
+  return rows.length <= previewSize
+    ? [rows, rows.length] as const
+    : [rows.slice(0, previewSize), await count()] as const;
+}
+
 export default async function AgencijaPage() {
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
@@ -66,13 +68,10 @@ export default async function AgencijaPage() {
     return null;
   }
 
-  const agencyProfile = user.rola === "admin_agencije"
-    ? await prisma.agencija.findFirst({where:{id:user.agencija_id,is_deleted:false},select:agencyProfileSelect}) : null;
-  const agencyIncomplete = agencyProfile && missingAgencyFields(agencyProfile).length > 0;
-
-  const [brojFirmi, brojRadnika, brojKlijenata, activeCompany] = await Promise.all([
-    prisma.firma.count({ where: { agencija_id: user.agencija_id, ...countedFirms(podgoricaBusinessDate()) } }),
-    prisma.korisnik.count({ where: { agencija_id: user.agencija_id, ...countedUsers } }),
+  const [agencyProfile, [brojFirmi, brojRadnika], brojKlijenata, activeCompany] = await Promise.all([
+    user.rola === "admin_agencije"
+      ? prisma.agencija.findFirst({where:{id:user.agencija_id,is_deleted:false},select:agencyProfileSelect}) : null,
+    agencyUsageCounts(prisma, user.agencija_id, +podgoricaBusinessDate()),
     prisma.korisnik.count({
       where: {
         agencija_id: user.agencija_id,
@@ -106,6 +105,7 @@ export default async function AgencijaPage() {
       : Promise.resolve(null)
   ]);
 
+  const agencyIncomplete = agencyProfile && missingAgencyFields(agencyProfile).length > 0;
   const activeYear =
     activeCompany && workContext.poslovnaGodinaId
       ? await prisma.poslovnaGodina.findFirst({
@@ -168,13 +168,17 @@ export default async function AgencijaPage() {
     ? pendingKifInvoices({ agencija_id: user.agencija_id, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id })
     : null;
 
-  const [draftJournals, draftJournalCount] =
+  const [
+    [draftJournals, draftJournalCount],
+    [pendingCalculations, pendingCalculationCount],
+    [pendingInvoices, pendingInvoiceCount]
+  ] = await Promise.all([
     journalWhere && canViewJournals
-      ? await Promise.all([
+      ? preview(
           prisma.nalog.findMany({
             where: journalWhere,
             orderBy: [{ datum: "desc" }, { updated_at: "desc" }],
-            take: 6,
+            take: previewSize + 1,
             select: {
               id: true,
               broj: true,
@@ -189,17 +193,15 @@ export default async function AgencijaPage() {
               }
             }
           }),
-          prisma.nalog.count({ where: journalWhere })
-        ])
-      : [[], 0];
-
-  const [pendingCalculations, pendingCalculationCount] =
+          () => prisma.nalog.count({ where: journalWhere })
+        )
+      : [[], 0] as const,
     calculationWhere && canViewCalculations
-      ? await Promise.all([
+      ? preview(
           prisma.kalkulacija.findMany({
             where: calculationWhere,
             orderBy: [{ datum_racuna_dobavljaca: "desc" }, { updated_at: "desc" }],
-            take: 6,
+            take: previewSize + 1,
             select: {
               id: true,
               interni_broj: true,
@@ -213,17 +215,15 @@ export default async function AgencijaPage() {
               }
             }
           }),
-          prisma.kalkulacija.count({ where: calculationWhere })
-        ])
-      : [[], 0];
-
-  const [pendingInvoices, pendingInvoiceCount] =
+          () => prisma.kalkulacija.count({ where: calculationWhere })
+        )
+      : [[], 0] as const,
     invoiceWhere && canViewKif
-      ? await Promise.all([
+      ? preview(
           prisma.fiskalniIzlazniRacun.findMany({
             where: invoiceWhere,
             orderBy: [{ datum_racuna: "desc" }, { updated_at: "desc" }],
-            take: 6,
+            take: previewSize + 1,
             select: {
               id: true,
               interni_broj: true,
@@ -237,9 +237,10 @@ export default async function AgencijaPage() {
               }
             }
           }),
-          prisma.fiskalniIzlazniRacun.count({ where: invoiceWhere })
-        ])
-      : [[], 0];
+          () => prisma.fiskalniIzlazniRacun.count({ where: invoiceWhere })
+        )
+      : [[], 0] as const
+  ]);
 
   const pendingDocuments = [
     ...pendingCalculations.map((calculation) => ({

@@ -14,6 +14,7 @@ async function reply(action,data){try{await action(form(data));return'OK';}catch
  company=await db.firma.create({data:{agencija_id:agency.id,naziv:'Concurrent statement '+randomUUID()}});
  const year=await db.poslovnaGodina.create({data:{firma_id:company.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
  admin=await db.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(db,agency,admin);
  const type=await db.vrstaNaloga.findFirst({where:{sifra:'BANK_STATEMENT',aktivan:true}})||await db.vrstaNaloga.create({data:{sifra:'BANK_STATEMENT',naziv:'Izvodi',prefiks:'IZV',sistemska:true}});
  const bankAccount=await db.firmaKonto.create({data:{firma_id:company.id,sifra:'2410',naziv:'Bank',tip_konta:'analiticko'}});
  const income=await db.firmaKonto.create({data:{firma_id:company.id,sifra:'6000',naziv:'Income',tip_konta:'analiticko'}});
@@ -63,6 +64,10 @@ async function reply(action,data){try{await action(form(data));return'OK';}catch
  console.log('PASS concurrent bank reopen/edit/repost: one audit, stale edit rejected, one unchanged journal/number, no duplicate lines, concurrent year close blocks reopen.');
  console.log('PASS concurrent manual saves/posts: one winner, stale save rejected, one post audit, source/journal agree and ledger rows never regenerated.');
 }finally{
- if(company){const {purgeCompanyData}=sourceLoader({'@/lib/prisma':{prisma:db}})('src/lib/company-purge.ts');await db.$transaction(async tx=>{await purgeCompanyData(tx,{agencijaId:agency.id,firmaId:company.id,potvrdaNaziva:company.naziv,korisnikId:admin?.id});await tx.auditLog.deleteMany({where:{agencija_id:agency.id}});await tx.aktivnostDogadjaj.deleteMany({where:{agencija_id:agency.id}});await tx.korisnik.delete({where:{id:admin.id}});await tx.agencija.delete({where:{id:agency.id}})},{timeout:30000});}
+ // Preserve the immutable audit trail and its actors in the disposable test database.
+ if(company){
+  const {purgeCompanyData}=sourceLoader({'@/lib/prisma':{prisma:db}})('src/lib/company-purge.ts');
+  await db.$transaction(tx=>purgeCompanyData(tx,{agencijaId:agency.id,firmaId:company.id,potvrdaNaziva:company.naziv,korisnikId:admin?.id}),{timeout:30000});
+ }
  await db.$disconnect();
 }})().catch(e=>{console.error(e);process.exitCode=1});

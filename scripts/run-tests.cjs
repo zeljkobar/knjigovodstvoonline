@@ -13,6 +13,7 @@ function run(args) {
   if(result.status!==0) process.exit(result.status||1);
 }
 if(!dbOnly) {
+  run(['--test', 'tests/workspace-performance.test.cjs', 'tests/subscription-notices.test.cjs']);
   run(['--test', 'tests/access-security.test.cjs', 'tests/owner-security.test.cjs']);
   run(['scripts/check-outgoing-invoice-delete.cjs']);
   run(['--test', 'tests/fiscal-buyer.test.cjs', 'tests/fiscal-item-name.test.cjs']);

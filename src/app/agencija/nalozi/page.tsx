@@ -33,16 +33,11 @@ const poruke: Record<string, string> = {
   prava: "Nemate pravo za ovu akciju nad nalozima."
 };
 
-function formatDate(date: Date) {
-  return date.toLocaleDateString("sr-Latn");
-}
-
-function money(value: number) {
-  return value.toLocaleString("sr-Latn", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
+const formatDate = new Intl.DateTimeFormat("sr-Latn").format;
+const money = new Intl.NumberFormat("sr-Latn", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+}).format;
 
 function parseDateFilter(value?: string) {
   if (!value) {
@@ -107,23 +102,22 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
     redirect("/agencija?greska=prava");
   }
 
-  const activeYear =
+  const [activeYear, journalTypes] = await Promise.all([
     activeCompany && workContext.poslovnaGodinaId
-      ? await prisma.poslovnaGodina.findFirst({
+      ? prisma.poslovnaGodina.findFirst({
           where: {
             id: workContext.poslovnaGodinaId,
             firma_id: activeCompany.id
           },
           select: {
             id: true,
+            godina: true,
             zakljucena: true
           }
         })
-      : null;
-
-  const journalTypes =
-    activeCompany && activeYear
-      ? await prisma.vrstaNaloga.findMany({
+      : null,
+    activeCompany && workContext.poslovnaGodinaId
+      ? prisma.vrstaNaloga.findMany({
           where: {
             aktivan: true,
             ...journalTypeScope(user.agencija_id, activeCompany.id)
@@ -137,7 +131,8 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
             prefiks: true
           }
         })
-      : [];
+      : []
+  ]);
 
   const journalWhere: Prisma.NalogWhereInput =
     activeCompany && activeYear
@@ -219,17 +214,6 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
                   naziv: true,
                   prefiks: true
                 }
-              },
-              poslovna_godina: {
-                select: {
-                  godina: true
-                }
-              },
-              stavke: {
-                select: {
-                  duguje: true,
-                  potrazuje: true
-                }
               }
             }
           }),
@@ -241,6 +225,12 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
         ])
       : [[], 0, null];
 
+  const amounts = nalozi.length ? await prisma.stavkaNaloga.groupBy({
+    by: ["nalog_id"],
+    where: { nalog: journalWhere, nalog_id: { in: nalozi.map(n => n.id) } },
+    _sum: { duguje: true, potrazuje: true }
+  }) : [];
+  const journalTotals = new Map(amounts.map(row => [row.nalog_id, row._sum]));
   const totals = {
     duguje: Number(sumePrometa?._sum?.duguje ?? 0),
     potrazuje: Number(sumePrometa?._sum?.potrazuje ?? 0)
@@ -357,19 +347,14 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
                     </tr>
                   ) : (
                     nalozi.map((nalog) => {
-                      const duguje = nalog.stavke.reduce(
-                        (sum, line) => sum + Number(line.duguje),
-                        0
-                      );
-                      const potrazuje = nalog.stavke.reduce(
-                        (sum, line) => sum + Number(line.potrazuje),
-                        0
-                      );
+                      const sum = journalTotals.get(nalog.id);
+                      const duguje = Number(sum?.duguje ?? 0);
+                      const potrazuje = Number(sum?.potrazuje ?? 0);
                       const code =
                         nalog.sifra ||
                         formatJournalCode(
                           nalog.vrsta_naloga.prefiks,
-                          nalog.poslovna_godina.godina,
+                          activeYear.godina,
                           nalog.broj
                         );
 

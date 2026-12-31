@@ -140,19 +140,20 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         }
         result.preuzeto += parsed.total; result.preskoceno += parsed.skipped;
         const existing = await prisma.kifEntry.findMany({ where: { agencija_id: config.agencija_id, firma_id: firm.id, is_deleted: false, fiscal_iic: { in: parsed.invoices.map(invoice => invoice.iic) } }, select: { fiscal_iic: true, total_gross: true } });
-        const known = new Set(existing.map(entry => entry.fiscal_iic));
         const knownAmounts = new Map(existing.map(entry => [entry.fiscal_iic, entry.total_gross.times(100).toNumber()]));
         for (const invoice of parsed.invoices) {
-          if (known.has(invoice.iic) && knownAmounts.get(invoice.iic) !== invoice.cents && result.greske.length < 100) result.greske.push(`Račun ${invoice.number}: SEP i KIF imaju različit ukupan iznos. Potrebna je ručna provjera.`);
+          if (knownAmounts.has(invoice.iic) && knownAmounts.get(invoice.iic) !== invoice.cents && result.greske.length < 100) result.greske.push(`Račun ${invoice.number}: SEP i KIF imaju različit ukupan iznos. Potrebna je ručna provjera.`);
         }
-        const newInvoices = parsed.invoices.filter(invoice => !known.has(invoice.iic));
+        const newInvoices = parsed.invoices.filter(invoice => !knownAmounts.has(invoice.iic));
         result.duplikati += parsed.invoices.length - newInvoices.length;
         if (result.greske.length) continue;
         // Allow recovery of unposted SEP rows without a journal. Anything ambiguous
         // must be reviewed before creating a book or changing its journal.
         const [issues] = await prisma.$queryRaw<{ duplicate: boolean; broken: boolean; manual: boolean }[]>`
           WITH entries AS (
-            SELECT * FROM kif_entries
+            SELECT agencija_id, firma_id, fiscal_iic, kupac_id, customer_invoice_number,
+                   invoice_date, sep_automation, posting_status, journal_id
+            FROM kif_entries
             WHERE agencija_id=${config.agencija_id}::uuid AND firma_id=${firm.id}::uuid AND NOT is_deleted
           )
           SELECT EXISTS (
@@ -178,7 +179,7 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         if (issues.broken) throw new AutomationError("Povezani nalog nije proknjižen ili je veza sa SEP računom nepotpuna.");
         if (issues.manual && newInvoices.length) throw new AutomationError("U periodu ima ručnih unosa bez IKOF-a. Provjerite ih prije uvoza.");
         // Also finish only this automation's committed-but-unposted rows after a crash.
-        const pendingBefore = await prisma.kifEntry.count({ where: { agencija_id: config.agencija_id, firma_id: firm.id, poslovna_godina_id: year.id, sep_automation: true, posting_status: "UNPOSTED", is_deleted: false, kif_book: { mjesec: Number(period.from.slice(5, 7)), racun_vrsta_id: config.racun_vrsta_id } } });
+        const pendingBefore = !newInvoices.length && await prisma.kifEntry.count({ where: { agencija_id: config.agencija_id, firma_id: firm.id, poslovna_godina_id: year.id, sep_automation: true, posting_status: "UNPOSTED", is_deleted: false, kif_book: { mjesec: Number(period.from.slice(5, 7)), racun_vrsta_id: config.racun_vrsta_id } } });
         if (!newInvoices.length && !pendingBefore) {
           const linked = await prisma.kifEntry.findFirst({ where: { agencija_id: config.agencija_id, firma_id: firm.id, poslovna_godina_id: year.id, sep_automation: true, is_deleted: false, journal_id: { not: null }, kif_book: { mjesec: Number(period.from.slice(5, 7)), racun_vrsta_id: config.racun_vrsta_id } }, select: { journal_id: true } });
           if (linked?.journal_id && !await prisma.nalog.count({ where: { id: linked.journal_id, agencija_id: config.agencija_id, firma_id: firm.id, status: "POSTED", is_deleted: false } })) throw new AutomationError("Povezani nalog nije proknjižen. Ručno provjerite nalog prije nastavka automatike.");
@@ -186,13 +187,14 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         }
         await authorize(execution);
         const book = await ensureBook(execution, config.racun_vrsta_id, period.from);
-        const originals = await prisma.fiskalniIzlazniRacun.findMany({
+        const originals = !newInvoices.length ? [] : await prisma.fiskalniIzlazniRacun.findMany({
           where: { agencija_id: config.agencija_id, firma_id: firm.id, is_deleted: false,
             iic: { in: newInvoices.flatMap(i => [i.iic, i.iic.toLowerCase()]) } },
           select: { id: true, iic: true, broj_racuna: true, interni_broj: true, sales_channel: true, kif_status: true, nalog_id: true, status: true }
         });
         const byIic = new Map(originals.map(item => [item.iic?.toUpperCase(), item]));
-        for (const invoice of newInvoices) {
+        for (let cursor = 0; cursor < newInvoices.length;) {
+          const invoice = newInvoices[cursor++];
           await authorize(execution);
           const original = byIic.get(invoice.iic);
           if (original) {
@@ -208,11 +210,25 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
             else if (result.greske.length < 100) result.greske.push(`${original.interni_broj} · ${original.broj_racuna} — ${message}`);
             continue;
           }
-          const imported = await importInvoiceLinks({ documentType: "KIF", bookId: book.id, links: [invoice.link], metadata: [invoice.metadata], automation: true }, execution, () => authorize(execution));
-          result.uvezeno += imported.summary.success; result.duplikati += imported.summary.duplicate;
-          for (const error of imported.results.filter(item => item.status === "error")) {
-            if (result.greske.length < 100) result.greske.push(`Račun ${error.invoiceNumber ?? invoice.number} — ${error.message}`);
+          // Batch only lookups. Preserve the order of OFFICE transfers and MAPR writes.
+          const batch = [invoice];
+          while (cursor < newInvoices.length && batch.length < 10 && !byIic.has(newInvoices[cursor].iic)) {
+            batch.push(newInvoices[cursor++]);
           }
+          await importInvoiceLinks({
+            documentType: "KIF", bookId: book.id, automation: true,
+            links: batch.map(row => row.link), metadata: batch.map(row => row.metadata)
+          }, execution, {
+            beforeWrite: () => authorize(execution),
+            onResult: item => {
+              if (item.status === "success") result.uvezeno++;
+              else if (item.status === "duplicate") result.duplikati++;
+              else if (result.greske.length < 100) {
+                const number = item.invoiceNumber ?? batch.find(row => row.link === item.link)?.number ?? invoice.number;
+                result.greske.push('Račun ' + number + ' — ' + item.message);
+              }
+            }
+          });
         }
         await authorize(execution);
         const pending = await prisma.kifEntry.findMany({ where: { agencija_id: config.agencija_id, firma_id: firm.id, poslovna_godina_id: year.id, kif_book_id: book.id, sep_automation: true, posting_status: "UNPOSTED", journal_id: null, is_deleted: false }, select: { id: true, source_type: true } });

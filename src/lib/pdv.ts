@@ -1,3 +1,5 @@
+import { bookAmount } from "./report-format";
+import { decimalToScaled } from "./inventory-calculation";
 import type { Prisma } from "@prisma/client";
 import { vatTransactionLabels, vatTransactionTypes, type VatTransactionType } from "./vat-transaction";
 
@@ -94,12 +96,7 @@ export function decimalNumber(value: Prisma.Decimal | number | null | undefined)
   return typeof value === "number" ? value : Number(value.toString());
 }
 
-export function money(value: number) {
-  return value.toLocaleString("de-DE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-}
+export const money = bookAmount;
 
 export function parseMoneyInput(value: string) {
   const trimmed = value.trim();
@@ -221,7 +218,7 @@ export function calculatePdvPostingAmounts(kifBooks: KifBookForPdv[], kufBooks: 
 
       for (const line of entry.tax_lines) {
         const key = `OUTPUT_VAT_${line.vat_rate_code}`;
-        amounts.set(key, (amounts.get(key) ?? 0) + decimalNumber(line.output_vat_amount));
+        amounts.set(key, (amounts.get(key) ?? 0) + vatCents(line.output_vat_amount));
       }
     }
   }
@@ -232,134 +229,75 @@ export function calculatePdvPostingAmounts(kifBooks: KifBookForPdv[], kufBooks: 
         amounts.set(
           "IMPORT_VAT",
           (amounts.get("IMPORT_VAT") ?? 0) +
-            (decimalNumber(entry.customs_vat_amount) || decimalNumber(entry.total_input_vat))
+            (vatCents(entry.customs_vat_amount) || vatCents(entry.total_input_vat))
         );
         continue;
       }
 
       for (const line of entry.tax_lines ?? []) {
         const key = `INPUT_VAT_${line.vat_rate_code}`;
-        amounts.set(key, (amounts.get(key) ?? 0) + decimalNumber(line.deductible_vat_amount));
+        amounts.set(key, (amounts.get(key) ?? 0) + vatCents(line.deductible_vat_amount));
       }
     }
   }
 
+  for (const [key, cents] of amounts) amounts.set(key, cents / 100);
   return amounts;
 }
 
-function sumKifBase(books: KifBookForPdv[], rate: number) {
-  return books.reduce(
-    (total, book) =>
-      total +
-      book.entries.reduce((entryTotal, entry) => {
-        if (entry.vat_transaction_type !== vatTransactionTypes.domestic) {
-          return entryTotal;
-        }
-
-        return (
-          entryTotal +
-          entry.tax_lines
-            .filter((line) => decimalNumber(line.vat_rate_percent) === rate)
-            .reduce((lineTotal, line) => lineTotal + decimalNumber(line.tax_base), 0)
-        );
-      }, 0),
-    0
-  );
-}
-
-function sumKifGross(books: KifBookForPdv[], rate: number) {
-  return books.reduce(
-    (total, book) =>
-      total +
-      book.entries.reduce((entryTotal, entry) => {
-        if (entry.vat_transaction_type !== vatTransactionTypes.domestic) {
-          return entryTotal;
-        }
-
-        return (
-          entryTotal +
-          entry.tax_lines
-            .filter((line) => decimalNumber(line.vat_rate_percent) === rate)
-            .reduce(
-              (lineTotal, line) =>
-                lineTotal + decimalNumber(line.tax_base) + decimalNumber(line.output_vat_amount),
-              0
-            )
-        );
-      }, 0),
-    0
-  );
-}
-
-function sumKifVat(books: KifBookForPdv[], rate: number) {
-  return books.reduce(
-    (total, book) =>
-      total +
-      book.entries.reduce((entryTotal, entry) => {
-        if (entry.vat_transaction_type !== vatTransactionTypes.domestic) {
-          return entryTotal;
-        }
-
-        return (
-          entryTotal +
-          entry.tax_lines
-            .filter((line) => decimalNumber(line.vat_rate_percent) === rate)
-            .reduce((lineTotal, line) => lineTotal + decimalNumber(line.output_vat_amount), 0)
-        );
-      }, 0),
-    0
-  );
-}
-
-function sumKifSpecialBase(books: KifBookForPdv[]) {
-  return books.reduce(
-    (total, book) =>
-      total +
-      book.entries
-        .filter((entry) =>
-          [vatTransactionTypes.export, vatTransactionTypes.exempt].includes(
-            entry.vat_transaction_type as typeof vatTransactionTypes.export
-          )
-        )
-        .reduce((entryTotal, entry) => entryTotal + decimalNumber(entry.total_base), 0),
-    0
-  );
-}
-
-function sumKuf(books: KufBookForPdv[], selector: (entry: KufBookForPdv["entries"][number]) => number) {
-  return books.reduce(
-    (total, book) => total + book.entries.reduce((entryTotal, entry) => entryTotal + selector(entry), 0),
-    0
-  );
+function vatCents(value: Prisma.Decimal | number | null | undefined) {
+  return value == null ? 0 : Number(decimalToScaled(value, 2));
 }
 
 export function buildPdvReturnRows(kifBooks: KifBookForPdv[], kufBooks: KufBookForPdv[]) {
-  const output21 = sumKifVat(kifBooks, 21);
-  const output15 = sumKifVat(kifBooks, 15);
-  const output7 = sumKifVat(kifBooks, 7);
+  const rates = new Map<number, { base: number; vat: number }>();
+  let specialBase = 0;
+  for (const book of kifBooks) {
+    for (const entry of book.entries) {
+      const type = entry.vat_transaction_type;
+      if (type === vatTransactionTypes.export || type === vatTransactionTypes.exempt) {
+        specialBase += vatCents(entry.total_base);
+      }
+      if (type !== vatTransactionTypes.domestic) continue;
+      for (const line of entry.tax_lines) {
+        const rate = decimalNumber(line.vat_rate_percent);
+        const row = rates.get(rate) ?? { base: 0, vat: 0 };
+        row.base += vatCents(line.tax_base);
+        row.vat += vatCents(line.output_vat_amount);
+        rates.set(rate, row);
+      }
+    }
+  }
+  const gross = (rate: number) => (rates.get(rate)?.base ?? 0) + (rates.get(rate)?.vat ?? 0);
+  const output21 = rates.get(21)?.vat ?? 0;
+  const output15 = rates.get(15)?.vat ?? 0;
+  const output7 = rates.get(7)?.vat ?? 0;
   const totalOutput = output21 + output15 + output7;
-  const inputDomestic = sumKuf(kufBooks, (entry) =>
-    entry.vat_transaction_type === vatTransactionTypes.domestic ? decimalNumber(entry.total_input_vat) : 0
-  );
-  const importVat = sumKuf(kufBooks, (entry) =>
-    entry.vat_transaction_type === vatTransactionTypes.import
-      ? decimalNumber(entry.customs_vat_amount) || decimalNumber(entry.total_input_vat)
-      : 0
-  );
+  let inputDomestic = 0, importVat = 0, nonDeductible = 0, deductible = 0;
+  for (const book of kufBooks) {
+    for (const entry of book.entries) {
+      if (entry.vat_transaction_type === vatTransactionTypes.domestic) {
+        inputDomestic += vatCents(entry.total_input_vat);
+      } else if (entry.vat_transaction_type === vatTransactionTypes.import) {
+        importVat += vatCents(entry.customs_vat_amount) || vatCents(entry.total_input_vat);
+      }
+      nonDeductible += vatCents(entry.non_deductible_vat);
+      deductible += vatCents(entry.deductible_vat);
+    }
+  }
+  deductible += importVat;
   const totalInput = inputDomestic + importVat;
-  const nonDeductible = sumKuf(kufBooks, (entry) => decimalNumber(entry.non_deductible_vat));
-  const deductible = sumKuf(kufBooks, (entry) => decimalNumber(entry.deductible_vat)) + importVat;
   const payable = Math.max(totalOutput - deductible, 0);
   const credit = Math.max(deductible - totalOutput, 0);
   const hasTransactions = kifBooks.some((book) => book.entries.length > 0) || kufBooks.some((book) => book.entries.length > 0);
 
   const rows: PdvReturnRow[] = [
     { sifra: "9", opis: "Bez transakcija tokom poreskog perioda", kolona: "CHECK", redosljed: 9, value: hasTransactions ? 0 : 1 },
-    { sifra: "10", opis: "Oporezivi promet (isporuke) po stopi od 21%", kolona: "OUTPUT", redosljed: 10, value: sumKifGross(kifBooks, 21) },
-    { sifra: "11", opis: "Oporezivi promet (isporuke) po stopi od 15%", kolona: "OUTPUT", redosljed: 11, value: sumKifGross(kifBooks, 15) },
-    { sifra: "12", opis: "Oporezivi promet (isporuke) po stopi od 7%", kolona: "OUTPUT", redosljed: 12, value: sumKifGross(kifBooks, 7) },
-    { sifra: "13", opis: "Oporezivi promet (isporuke) po stopi od 0%", kolona: "OUTPUT", redosljed: 13, value: sumKifBase(kifBooks, 0) },
-    { sifra: "14", opis: "Oslobođeni promet - isporuke", kolona: "OUTPUT", redosljed: 14, value: sumKifSpecialBase(kifBooks) },
+    { sifra: "10", opis: "Oporezivi promet (isporuke) po stopi od 21%", kolona: "OUTPUT", redosljed: 10, value: gross(21) },
+    { sifra: "11", opis: "Oporezivi promet (isporuke) po stopi od 15%", kolona: "OUTPUT", redosljed: 11, value: gross(15) },
+    { sifra: "12", opis: "Oporezivi promet (isporuke) po stopi od 7%", kolona: "OUTPUT", redosljed: 12, value: gross(7) },
+    { sifra: "13", opis: "Oporezivi promet (isporuke) po stopi od 0%", kolona: "OUTPUT", redosljed: 13, value: rates.get(0)?.base ?? 0 },
+    { sifra: "14", opis: "Oslobođeni promet - isporuke", kolona: "OUTPUT", redosljed: 14, value: specialBase },
     { sifra: "15", opis: "Promet za koji je primalac izvršio prenos poreske obaveze", kolona: "OUTPUT", redosljed: 15, value: 0 },
     { sifra: "16", opis: "PDV na domaći promet proizvoda i usluga po stopi od 21%", kolona: "OUTPUT", redosljed: 16, value: output21 },
     { sifra: "17", opis: "PDV na domaći promet proizvoda i usluga po stopi od 15%", kolona: "OUTPUT", redosljed: 17, value: output15 },
@@ -379,14 +317,14 @@ export function buildPdvReturnRows(kifBooks: KifBookForPdv[], kufBooks: KufBookF
   ];
 
   return {
-    rows,
+    rows: rows.map(row => row.kolona === "CHECK" ? row : { ...row, value: row.value / 100 }),
     totals: {
-      totalOutput,
-      totalInput,
-      deductible,
-      nonDeductible,
-      payable,
-      credit
+      totalOutput: totalOutput / 100,
+      totalInput: totalInput / 100,
+      deductible: deductible / 100,
+      nonDeductible: nonDeductible / 100,
+      payable: payable / 100,
+      credit: credit / 100
     }
   };
 }

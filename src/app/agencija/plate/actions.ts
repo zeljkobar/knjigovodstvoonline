@@ -15,7 +15,7 @@ import {createEmploymentTermination,TerminationError} from "@/lib/create-employm
 import {employeeContractFields} from "@/lib/employee-contract-fields";
 import {auditLogInTransaction} from "@/lib/audit";
 
-import { appendPayrollTax, payrollTaxHistory, payrollHistoryKey, postedMonthlyPayrollLines } from "@/lib/payroll-monthly-tax";
+import { byPayrollWorker, appendPayrollTax, payrollTaxHistory, payrollHistoryKey, postedMonthlyPayrollLines } from "@/lib/payroll-monthly-tax";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { Prisma, type PlateObracun, type PlateRadnik } from "@prisma/client";
@@ -979,7 +979,7 @@ export async function postPayrollCalculation(formData: FormData) {
       }
       const periods = await tx.$queryRaw<Array<{status:string}>>`SELECT status FROM pdv_periodi WHERE firma_id=${context.firma.id}::uuid AND datum_od<=${calculation.datum_obracuna}::date AND datum_do>=${calculation.datum_obracuna}::date FOR UPDATE`;
       if (periods.some(p => p.status === "LOCKED")) throw new Error("pdv_period_zakljucan");
-      const monthlyHistory = await postedMonthlyPayrollLines(tx, calculation);
+      const monthlyHistory = byPayrollWorker(await postedMonthlyPayrollLines(tx, calculation));
       // EPA 1278 was returned on 24 December. Allow previews but no final posting of provisional rules.
       const location = await payrollMunicipality(tx, calculation);
       const currentRate = await findMunicipalitySurtax(location, new Date(Date.UTC(calculation.godina, calculation.mjesec - 1, 1)), tx);
@@ -993,7 +993,7 @@ export async function postPayrollCalculation(formData: FormData) {
         if ((details.monthlyProgressiveTax || line.porez_cent > 0) &&
             (!currentRate || savedMunicipality(details) !== currentRate.opstina ||
               Number(currentRate.stopa) !== Number(line.stopa_prireza))) throw new Error("prirez_nedostaje");
-        if (details?.monthlyHistoryKey !== payrollHistoryKey(monthlyHistory, line.radnik_id)) {
+        if (details?.monthlyHistoryKey !== payrollHistoryKey(monthlyHistory.get(line.radnik_id) ?? [], line.radnik_id)) {
           throw new Error("obracun_porez_promijenjen");
         }
       }
@@ -2497,11 +2497,14 @@ export async function calculatePayrollCalculation(formData: FormData) {
         calculation.updated_at.toISOString() !== text(formData.get("verzija_obracuna")))) {
       throw new PayrollJournalError("obracun_zastarjelo");
     }
-    const monthlyHistory = await postedMonthlyPayrollLines(tx, calculation);
+    const monthlyHistory = byPayrollWorker(await postedMonthlyPayrollLines(tx, calculation));
     const municipality = await payrollMunicipality(tx, calculation);
     const supplements = new Map<string, number>();
     const processLines = async () => {
-      const histories = new Map(lines.map(line => [line.radnik_id, payrollTaxHistory(monthlyHistory, line.radnik_id, municipality)]));
+      // Each pass starts with fresh totals. appendPayrollTax mutates them.
+      const histories = new Map([...new Set(lines.map(line => line.radnik_id))].map(id =>
+        [id, payrollTaxHistory(monthlyHistory.get(id) ?? [], id, municipality)]
+      ));
       let lineCount = 0;
 
       for (const existingLine of lines) {
@@ -2546,7 +2549,7 @@ export async function calculatePayrollCalculation(formData: FormData) {
         }, tx);
 
         appendPayrollTax(histories.get(existingLine.radnik_id)!, line);
-        line.details.monthlyHistoryKey = payrollHistoryKey(monthlyHistory, existingLine.radnik_id);
+        line.details.monthlyHistoryKey = payrollHistoryKey(monthlyHistory.get(existingLine.radnik_id) ?? [], existingLine.radnik_id);
         if (journal) {
           // Preserve the last posted basis if the user refreshes more than once.
           const previous = journal.source_sync_status === "PAYROLL_REVIEW" ? savedPayrollAmounts(existingLine) : null;

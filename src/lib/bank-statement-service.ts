@@ -6,9 +6,9 @@ import { requireAutomation, AutomationDenied } from "./automation-access";
 import { requireAccountingAgency } from "./accounting-restriction";
 import { withPartnerAgency } from "./agency-partner-context";
 import { statementIdentity } from "@/lib/bank-statement-identity";
-import { invoiceSettlementPaid } from "@/lib/settlements";
+import { invoiceSettlementTotals, kifPaymentFields, kufPaymentFields } from "@/lib/settlements";
 import { postBankSettlements, bankSettlementProposals } from "@/lib/bank-settlements";
-import { type BankStatementActor, BankStatementError, assertBankStatementAccess, assertBankJournalOwnership, lockBankStatement, refreshBankInvoicePayment, refreshBankPaymentStatuses, reopenBankStatement, syncLegacyBankStatementDraft } from "@/lib/bank-statement-lifecycle";
+import { type BankStatementActor, BankStatementError, assertBankStatementAccess, assertBankJournalOwnership, lockBankStatement, refreshBankInvoicePayments, refreshBankPaymentStatuses, reopenBankStatement, syncLegacyBankStatementDraft } from "@/lib/bank-statement-lifecycle";
 import { effectiveBankRules, effectiveBankSetting } from "@/lib/posting-template";
 import "server-only";
 import { classifyMailAttachment } from "./mail-document-policy";
@@ -2510,6 +2510,26 @@ export async function updateBankStatementLines(formData: FormData) {
       { scope: "GLOBAL" }, { scope: "AGENCY", agencija_id: agencijaId },
       { scope: "COMPANY", agencija_id: agencijaId, firma_id: firma.id }
     ] } }) !== partnerSet.length) throw new BankStatementError("partner_obavezan");
+    // The locked draft does not contribute to posted payments. Recheck its
+    // chosen invoices here, independently of the rendered proposal.
+    const targetKif = new Set<string>(), targetKuf = new Set<string>();
+    for (const [index, lineId] of lineIds.entries()) {
+      if (!partnerIds[index] || ignoredIds.has(lineId)) continue;
+      const [kind, id] = (allocationTargets[index] ?? "").split(":");
+      if (kind === "KIF" && lineDirections[index] === "INFLOW" && id) targetKif.add(id);
+      if (kind === "KUF" && lineDirections[index] === "OUTFLOW" && id) targetKuf.add(id);
+    }
+    const documentScope = { agencija_id: agencijaId, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id, is_deleted: false };
+    const sales = targetKif.size ? await tx.kifEntry.findMany({
+      where: { ...documentScope, id: { in: [...targetKif] }, kupac_id: { in: partnerSet } }, select: kifPaymentFields
+    }) : [];
+    const purchases = targetKuf.size ? await tx.kufEntry.findMany({
+      where: { ...documentScope, id: { in: [...targetKuf] }, dobavljac_id: { in: partnerSet } }, select: kufPaymentFields
+    }) : [];
+    const salesById = new Map(sales.map(row => [row.id, row]));
+    const purchasesById = new Map(purchases.map(row => [row.id, row]));
+    const paidByEntry = await invoiceSettlementTotals(tx, [...sales, ...purchases]);
+
     const originalById = new Map(originals.map(line => [line.id, line]));
     for (let index = 0; index < lineIds.length; index += 1) {
       const lineId = lineIds[index];
@@ -2605,23 +2625,10 @@ export async function updateBankStatementLines(formData: FormData) {
               : decimalToCents(savedLine.outflow_amount);
 
           if (documentType === "KIF" && savedLine.direction === "INFLOW" && entryId && savedLine.partner_id) {
-            const entry = await tx.kifEntry.findFirst({
-              where: {
-                id: entryId,
-                agencija_id: agencijaId,
-                firma_id: firma.id,
-                poslovna_godina_id: poslovnaGodina.id,
-                is_deleted: false,
-                kupac_id: savedLine.partner_id
-              },
-              select: {
-                id: true,
-                total_gross: true
-              }
-            });
+            const entry = salesById.get(entryId.toLowerCase());
 
-            if (entry) {
-              const remainingCents = Math.max(0, decimalToCents(entry.total_gross) - await invoiceSettlementPaid(tx, "KIF", entry.id));
+            if (entry && entry.kupac_id === savedLine.partner_id) {
+              const remainingCents = Math.max(0, decimalToCents(entry.total_gross) - paidByEntry.get(entry)!);
               const allocationCents = Math.min(lineAmountCents, remainingCents);
 
               if (allocationCents > 0) {
@@ -2644,23 +2651,10 @@ export async function updateBankStatementLines(formData: FormData) {
           }
 
           if (documentType === "KUF" && savedLine.direction === "OUTFLOW" && entryId && savedLine.partner_id) {
-            const entry = await tx.kufEntry.findFirst({
-              where: {
-                id: entryId,
-                agencija_id: agencijaId,
-                firma_id: firma.id,
-                poslovna_godina_id: poslovnaGodina.id,
-                is_deleted: false,
-                dobavljac_id: savedLine.partner_id
-              },
-              select: {
-                id: true,
-                total_gross: true
-              }
-            });
+            const entry = purchasesById.get(entryId.toLowerCase());
 
-            if (entry) {
-              const remainingCents = Math.max(0, decimalToCents(entry.total_gross) - await invoiceSettlementPaid(tx, "KUF", entry.id));
+            if (entry && entry.dobavljac_id === savedLine.partner_id) {
+              const remainingCents = Math.max(0, decimalToCents(entry.total_gross) - paidByEntry.get(entry)!);
               const allocationCents = Math.min(lineAmountCents, remainingCents);
 
               if (allocationCents > 0) {
@@ -2699,13 +2693,7 @@ export async function updateBankStatementLines(formData: FormData) {
     }
     if (choices.size) throw new BankStatementError("pravilo_obavezno");
 
-    for (const entryId of affectedKifEntryIds) {
-      await refreshBankInvoicePayment(tx, "KIF", entryId, user.id);
-    }
-
-    for (const entryId of affectedKufEntryIds) {
-      await refreshBankInvoicePayment(tx, "KUF", entryId, user.id);
-    }
+    await refreshBankInvoicePayments(tx, current.statement, affectedKifEntryIds, affectedKufEntryIds, user.id);
 
     const lines = await tx.bankStatementLine.findMany({
       where: {
@@ -3730,7 +3718,7 @@ async function postGroup(
         }
       });
       await postBankSettlements(tx, {agencyId:agencijaId,companyId:firmaId,yearId:poslovnaGodinaId,userId:user.id}, statement.id);
-      await refreshBankPaymentStatuses(tx, statement.id, user.id);
+      await refreshBankPaymentStatuses(tx, statement, user.id);
       if (scheduled) await scheduledContext(scheduled);
       await auditLogInTransaction(tx, { korisnikId: user.id, agencijaId, firmaId, modul: "agencija.izvodi", akcija: scheduled ? "AUTO_POST" : "post_statement", tipEntiteta: "BankStatement", entitetId: statement.id, staraVrijednost: draftJournal ?? undefined, novaVrijednost: { journalId: nalog.id, reused: Boolean(draftJournal) }, napomena: scheduled ? "Automatska dnevna obrada" : null });
     }

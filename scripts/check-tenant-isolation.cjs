@@ -82,7 +82,8 @@ async function verify(tx) {
   const ownDoc = await makeDoc(own, client.id), colleague = await makeDoc(own, worker.id);
   const otherDoc = await makeDoc(sibling, manager.id), outside = await makeDoc(foreign, other.id);
   const docStatus = async doc => (await get("api/dokumentacija/original", "?id=" + doc.id)).status;
-  const marker = randomUUID().slice(0, 10);
+  // Digits also search PIB substrings and could match unrelated global fixtures.
+  const marker = "TenantSearch" + randomUUID().replace(/[^a-f]/g, "");
   for (const [name, scope] of [["Mine", own], ["Sibling", sibling], ["Outside", foreign]]) {
     await tx.komitent.create({ data: {
       naziv: marker + name, scope: "COMPANY", firma_id: scope.firma_id, agencija_id: scope.agencija_id

@@ -1,5 +1,157 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-31 — Zajednička provjera šest faza prije objave
+
+- Lokalni PostgreSQL na privatnom soketu, 169 migracija, 610 prošlih testova i jedan preskočeni XSD. Na čistoj bazi prošla su sva 63 integraciona scenarija sa podrazumijevanim postavkama iz .env.example. Sve 24 provjere panela prošle su sa Pythonom 3.14. Build, TypeScript i pokriće brisanja firme prošli su bez grešaka.
+- Test obavještenja provjerava broj novih probnih poruka nezavisno od ranijih testova. Početno stanje, MAPR i putni nalozi imaju aktivne probne pretplate. Dodatna provjera sa uključenom kontrolom licenci zahtijevala je posebne privremene testne podatke i simulacije korisnika za starije scenarije. Kod aplikacije i pravila pretplate ostali su isti.
+- Objava traži potpis vlasnika, usklađen servis za migracije, provjeru postojeće istorije baze i pg_trgm. Pokretanje i 2FA ostaju u administratorskom panelu.
+
+### 2026-12-31 — PostgreSQL i server, šesta faza
+
+U razvojnoj bazi je 66.198 partnera. Kumulativna statistika je pokazala oko 149 miliona redova pročitanih sekvencijalno za komitente i 13,4 miliona za stavke naloga. Ranija pretraga je provjeravala agencijske izmjene za veliki broj kandidata. Dvije odvojene grane upita omogućavaju upotrebu indeksa i isključuju izvorni zapis kada ga agencija promijeni. Podešavanja firme pridružuju se poslije ograničenja liste.
+
+Lokalni PostgreSQL 17.10, ista probna građa za obje verzije, 100.000 partnera, 5.000 naloga, 100.000 stavki, 200 konta. Prije je stanje poslije pete faze bez tri nova indeksa. Produkcijski Next.js na 127.0.0.1, odvojene prijavljene sesije, GET /api/partners/search sa provjerama prava. Jedan korisnik traži naziv, grupe imaju pola pretraga po nazivu i pola po tačnom PIB-u. Dva zagrijavanja pa devet mjerenja po grupi. Vremena do posljednjeg odgovora u ms. Svi odgovori HTTP 200, potpuno jednak sadržaj. Mjerenje ne uključuje internet i prikaz u browseru.
+
+| Korisnici | Medijana prije | Medijana poslije | Maksimum prije | Maksimum poslije |
+|---|---:|---:|---:|---:|
+| 1 | 279,84 | 14,17 | 285,33 | 21,76 |
+| 4 | 822,95 | 23,69 | 1.045,71 | 30,17 |
+| 12 | 4.115,09 | 62,88 | 4.197,80 | 116,30 |
+
+Zasebno mjerenje funkcija pretrage sa simuliranom autorizacijom i upita kartica i bruto bilansa. Tri zagrijavanja pa 15 mjerenja, medijane u ms. Provjereni su sadržaj, redosljed, brojevi stavki i zbirovi.
+
+| Operacija | Prije | Poslije |
+|---|---:|---:|
+| Pretraga po nazivu | 257,35 | 1,00 |
+| Tačan PIB | 124,85 | 0,27 |
+| Sedam cifara bez rezultata | 257,19 | 1,19 |
+| Naziv na portalu | 256,13 | 0,67 |
+| Kratka pretraga Ta | 255,09 | 14,24 |
+| Kartica konta, 479 stavki | 19,24 | 8,33 |
+| Kartica partnera, 96 stavki | 19,22 | 6,45 |
+| Bruto bilans, 200 konta | 37,06 | 37,03 |
+
+- Samo izmjena upita spustila je pretragu po nazivu na 15,06 ms. GIN za PIB dopunjava postojeći indeks naziva. Sa indeksima stavki po kontu i partneru dodato je oko 3,33 MiB na probnom skupu. Potencijalni duplikati uz jedinstvene indekse za PIB i fiskalni portal firme ostavljeni su do provjere konkretne instalacije. Nema promjene FK veza ni redosljeda brisanja firme.
+- Probni shared_buffers/work_mem/effective_cache_size od 128 MB/4 MB/4 GB i 512 MB/8 MB/8 GB dali su 13,26 i 13,05 ms za 12 paralelnih mješovitih operacija, pet mjerenja. Sa ograničenjem Prisma konekcija na 4, 8 i 12 rezultat je bio 20,07, 16,36 i 17,96 ms. Poslije oba HTTP testa očitano je 19 klijentskih konekcija bez konekcije mjerenja. Autovacuum je uključen lokalno. Nema osnova za povećanje memorije ili promjenu limita na osnovu uzorka.
+- Produkcija, samo očitavanje u jednom trenutku. Šest procesorskih jezgara dostupno, prosječno opterećenje 0,00, RAM 15.992 MiB od čega 14.080 raspoloživo, swap bez potrošnje. Servis aplikacije oko 430 MiB, PostgreSQL oko 267 MiB, 16 konekcija u mirovanju. Konfiguracioni fajl navodi max_connections 100 i shared_buffers 128 MB. Direktan SQL pristup odbijen, aktivne postavke i spori produkcijski upiti ostaju za provjeru. Nginx već koristi automatski broj radnika, sendfile i gzip. Javni CSS od 191.552 bajta prenosi se u 32.682 sa gzip, keširanje godinu dana uz immutable.
+- Na razvojnoj bazi 54/54 poređenja pretrage kroz obje rute imaju isti rezultat i redosljed. Prošli su testovi izmjena partnera, izolacije agencija, ograničenja firme, računovodstva i konkurentnih upisa. npm test 610 prošlo, jedan XSD preskočen. Osam provjera panela sa PostgreSQL-om prošlo, uključujući odbijanje izmijenjenog SQL-a. Prisma validacija, migracije i generisanje na izolovanoj bazi, build, tsc i pokriće brisanja svih 98 tabela prošli. Ostaju tri lint upozorenja za IRMS i CSS upozorenja pri buildu.
+- Migracija 20261231163000_pretraga_partneri_i_kartice je dozvoljena po tačnom nazivu i SHA-256 u portal_database.py. Postojeći panel na serveru treba zasebno ažurirati prije deploya. Potreban je potpis vlasnika za konačnu verziju. Indeksi se kreiraju unutar transakcije uz ograničenje čekanja na zaključavanje i trajanja SQL-a. Planirati miran termin. Bez objave i promjena na produkciji ili redovnoj razvojnoj bazi.
+
+### 2026-12-31 — Plate, robno, portal i automatske obrade, peta faza
+
+Poređenje radne kopije poslije četvrte faze i izmjena pete faze. Lokalna razvojna baza samo za čitanje, simulirana sesija i kontekst portala, produkcijski React. Tri zagrijavanja i 15 naizmjeničnih mjerenja po verziji. Medijane uključuju upite i serverski HTML ili pripremu podataka za platne liste. Mreža, prijava, zajednički okvir, browser i stvarne eksterne usluge nijesu uključeni. Uzorci imaju do 28 obračuna, dva zaposlena, 31 artikal i tri fakture. Sadržaj je jednak u svih 12 osnovnih i 25 dodatnih poređenja sa filterima, formama i stranicama.
+
+| Prikaz | Prije (ms) | Poslije (ms) | SQL prije → poslije |
+|---|---:|---:|---:|
+| Zaposleni | 12,7 | 10,2 | 20 → 16 |
+| Ugovori | 9,1 | 6,1 | 25 → 19 |
+| Lista obračuna | 14,4 | 5,7 | 18 → 15 |
+| Otvoren obračun | 16,1 | 12,0 | 21 → 20 |
+| Obrasci | 3,0 | 3,0 | 7 → 7 |
+| Podaci za platne liste | 2,6 | 2,6 | 7 → 7 |
+| Artikli | 6,4 | 5,9 | 16 → 16 |
+| Lager | 6,5 | 6,5 | 13 → 13 |
+| Izlazne fakture | 7,6 | 4,8 | 13 → 12 |
+| Kasa bez aktivne konfiguracije | 7,7 | 6,0 | 14 → 14 |
+| Portal, fakture | 2,3 | 1,1 | 5 → 2 |
+| Portal, artikli | 4,3 | 2,9 | 6 → 5 |
+
+Na sintetičkim podacima, uz isti redosljed mjerenja i jednake rezultate, osam uzastopnih pretraga kroz 10.000 artikala sa pripremom naziva traje 52,42 → 17,56 ms. Izbor cijene 10.000 puta između 16 kandidata traje 2,20 → 0,66 ms. To je mjerenje funkcije za cijenu, bez naplate. Poreska istorija i kontrolni ključevi za 500 radnika sa 2.500 stavki traju 28,23 → 0,87 ms. Priprema zajedničkog HTML-a za štampu i PDF nacrta sa 100 stavki traje 12,28 → 0,56 ms. Generisanje PDF-a i rasterizacija provjereni su odvojeno za fakture na jednoj i pet strana i izvještaj na 15 strana.
+
+U privremenom PostgreSQL-u sa svim migracijama, probnim Excelom i simuliranim MAPR-om, dva zagrijavanja i devet naizmjeničnih mjerenja po verziji. Uvoz i knjiženje deset novih računa 522,5 → 475,7 ms, 1.324 → 1.206 SQL komandi sa testnim SAVEPOINT komandama. Ponovljena obrada 57,8 → 57,7 ms, po 107 komandi i bez novih MAPR poziva. Provjereni prelazak granice grupe sa 12 računa, promjena sertifikata kod drugog računa, povratak poslije prekida, OFFICE, duplikati, zaključavanja, audit, knjiženje na isti nalog i serijski rad dvije firme. Nema izmjena perioda preuzimanja, broja računa po stranici ili rasporeda ponavljanja.
+
+Prema konfiguraciji, backup počinje u 03 h po Podgorici sa smanjenim prioritetom, SEP od 04 h i izvodi od 10 h. SEP koristi globalnu PostgreSQL bravu i obrađuje firme redom. Izvodi imaju zasebno zaključavanje i provjeru nedovršenog SEP posla. Zadržani su postojeći intervali i ograničenja poslova. U sedam lokalnih parova na novoj verziji uvoz je trajao 480,5 ms samostalno i 474,8 ms uz istovremeni pg_dump probne baze (medijana dumpa 196 ms, kompresija 6, izlaz odbačen). Razlika je mala. Ovaj test ne obuhvata upis arhive na disk, prenos u oblak ni obim produkcije. Stvarno preklapanje i opterećenje servera treba mjeriti poslije objave.
+
+Prošli TypeScript, build, 610 testova (jedan preskočen XSD), provjere pristupa, izolovane DB provjere plata sa konkurentnim knjiženjem i kopiranjem, SEP, brisanje nacrta na portalu, PDF i pokrivenost brisanja firme. Lint ima tri ranija upozorenja u IRMS dodatku, build ranije CSS upozorenje u administraciji pretplata. Testovi plata koriste važeću testnu pretplatu i čuvaju nepromjenjivi audit u izolovanoj bazi. Bez migracije, commita, potpisa ili objave.
+
+### 2026-12-31 — Finansijski izvještaji i Dashboard, četvrta faza
+
+Poređenje lokalne radne kopije poslije treće faze i nove verzije na istim podacima. Po tri zagrijavanja i 15 mjerenja svake verzije u naizmjeničnom redosljedu. Medijane obuhvataju upite i serverski prikaz u produkcijskom režimu Reacta ili pripremu podataka za završne izvještaje. Razvojna baza samo za čitanje, simulirana sesija administratora agencije. Izostavljeni su mreža, zajednički okvir, browser i eksterne kartice. Štampa mjeri pripremu HTML-a. Nema migracija, objave ni izmjena na produkciji.
+
+| Prikaz | ms prije → poslije | SQL prije → poslije |
+|---|---|---|
+| Bruto bilans, 1.012 stavki | 34,3 → 13,7 | 13 → 10 |
+| Štampa bruto bilansa | 32,0 → 8,5 | 12 → 9 |
+| Kartica konta, 263 → 100 redova | 40,4 → 19,4 | 16 → 20 |
+| Sva konta, 1.012 → 100 redova | 130,3 → 22,5 | 15 → 19 |
+| Kartica partnera, 146 → 100 redova | 26,7 → 19,4 | 16 → 20 |
+| Štampa kartice, svih 263 reda | 38,0 → 20,5 | 13 → 13 |
+| Salda kupaca i dobavljača | 13,9 → 6,6 | 11 → 9 |
+| Potraživanja, 33 reda | 15,6 → 9,6 | 14 → 12 |
+| Obaveze, 25 redova | 12,0 → 7,9 | 14 → 12 |
+| Zatvaranje stavki | 27,8 → 24,2 | 21 → 20 |
+| IOS | 38,7 → 27,1 | 22 → 22 |
+| Bilans uspjeha | 16,5 → 11,6 | 7 → 6 |
+| Bilans stanja | 18,4 → 9,1 | 8 → 7 |
+| Statistički aneks | 17,0 → 8,5 | 8 → 7 |
+| Statistika agencije | 11,5 → 8,2 | 16 → 11 |
+| Dashboard | 12,9 → 12,1 | 18 → 15 |
+
+Za potraživanja i obaveze uzeti su najveći dostupni neprazni prikazi. Kartice koriste dodatne upite za konzistentne ukupne iznose i prenos. Za sva konta druga stranica traje 28,3 ms, a jedanaesta 17,7 ms. Poređenje spojenih stranica sa starim prikazom pokrilo je redosljed, iznose i salda svih 1.012, 263 i 146 redova. Prošlo je 127 poređenja na devet kombinacija firme i godine, uz poređenje novčanih iznosa u centima i izjednačavanje prikaza negativne nule sa nulom.
+
+Excel KUF sa 234 reda podataka trajao je 42,0 → 38,0 ms, a KIF sa 103 reda 17,0 → 15,8 ms. Probna tabela sa 2.000 redova i 19 kolona trajala je 56,0 → 31,6 ms. Ponovno čitanje XLSX potvrdilo je sadržaj, tipove i širine kolona.
+
+Prošli su TypeScript, lokalni build, lint i osam integracionih provjera u izdvojenom PostgreSQL-u. Pokriveni su knjiženje, početni i završni nalozi, korekcije, zatvaranja i konkurentne izmjene, izvodi, izolacija, statistika i šabloni. npm test ima 608 uspješnih i jednu preskočenu Windows XSD provjeru. Dodatna provjera pomoću xmllint prihvatila je ispravan i odbila neispravan XML. Postojeća upozorenja su u IRMS dodatku i CSS-u administracije.
+
+### 2026-12-31 — KIF, KUF, PDV i nalozi, treća faza
+
+Lokalno poređenje radne kopije poslije druge faze i nove verzije. Za svaku stranicu verzije su se smjenjivale na istim podacima uz tri zagrijavanja i po 15 mjerenja. Medijana obuhvata Prisma upite i serverski prikaz do HTML-a u produkcijskom režimu Reacta. Razvojna baza je bila samo za čitanje, uz simuliranu sesiju administratora agencije. HTTP, zajednički okvir i browser nijesu mjereni.
+
+| Prikaz | ms prije → poslije | SQL prije → poslije |
+|---|---|---|
+| Unos KIF, 63 → 50 redova | 33,8 → 17,9 | 29 → 33 |
+| Unos KUF, 192 → 50 redova | 40,5 → 34,4 | 22 → 25 |
+| Pregled KIF knjige, 63 → 50 redova | 25,0 → 13,1 | 15 → 19 |
+| Pregled KUF knjige, 192 → 50 redova | 57,6 → 17,1 | 16 → 22 |
+| Spisak KIF knjiga | 10,4 → 9,1 | 14 → 14 |
+| Spisak KUF knjiga | 9,9 → 6,7 | 12 → 12 |
+| PDV periodi | 6,0 → 4,7 | 10 → 10 |
+| Izlazni PDV | 14,6 → 7,7 | 12 → 10 |
+| Ulazni PDV | 52,8 → 18,2 | 12 → 10 |
+| PDV kontrole | 24,3 → 22,1 | 23 → 23 |
+| Nalozi | 17,3 → 11,3 | 20 → 19 |
+| Dnevnik knjiženja | 19,8 → 18,6 | 17 → 16 |
+| Proknjiženi nalog sa 685 stavki | 68,3 → 41,1 | 21 → 21 |
+
+Pretraga, broj i zbir za knjigu koriste dosljedan snimak podataka. Otvaranje jedne knjige pravi više upita uz manji prenos. HTML za pregled KUF knjige pao je sa 130.580 na 38.598 bajtova. Sastavljeni redovi svih stranica za 25, 50 i 100 redova, zbir, pretraga posljednjeg računa, prazan rezultat, uređivanje i devet kombinacija KUF filtera provjereni su u odnosu na prethodni prikaz. Isti HTML u dodatnom 71 poređenju spiskova knjiga, PDV perioda, naloga i dnevnika. Za 96 perioda i 636 računa stavke prijave, ukupni iznosi i iznosi knjiženja PDV-a slažu se do centa.
+
+Na izdvojenoj PostgreSQL bazi izmjereno je kreiranje nacrta naloga iz 100 računa sa 300 stavki. Poslije jednog zagrijavanja medijana pet pokušaja sa poništavanjem izmjena za KIF je 220,6 → 113,2 ms i 348 → 49 upita, a za KUF 243,9 → 134,3 ms i 345 → 46 upita. Redosljed, konta, iznosi, opisi i brojevi dokumenata su isti.
+
+Prošlo je devet integracionih skripti za knjiženje, PDV, zaključavanja, konkurentne upise, šablone, brisanje KUF-a, ino partnere i izolaciju. Testni podaci sada uključuju aktivnu pretplatu. Čišćenje poslije konkurentnih upisa čuva nepromjenjivi audit. Dodate provjere za 543 stavke po nalogu, obaveznu radnu jedinicu, dopunu, duplikat i ponovni pristup neizmijenjenim vrstama računa. Prošli su TypeScript, lokalni build i 607 testova iz npm test. Jedan XSD test je preskočen. Ostala su tri ranija lint upozorenja u IRMS dodatku i CSS upozorenje u administraciji pretplata. Bez migracije i objave.
+
+### 2026-12-31 — Izvodi i zatvaranje računa, druga faza
+Lokalno su naizmjenično pokrenute verzija nakon prve faze i nova verzija. Na istoj razvojnoj bazi samo za čitanje mjereni su Prisma upiti i serverski prikaz stranice izvoda do HTML-a u produkcijskom režimu Reacta. Korisnik je administrator agencije sa simuliranom sesijom i izabranom firmom i godinom. Svaka verzija je imala tri zagrijavanja i 15 mjerenja po prikazu. Vrijeme je medijana bez HTTP-a, zajedničkog okvira stranice i rada browsera.
+
+| Prikaz | ms prije → poslije | SQL prije → poslije |
+|---|---|---|
+| Lista od 50 izvoda | 38,8 → 30,8 | 26 → 26 |
+| Stavke, 17 redova | 39,6 → 19,9 | 43 → 29 |
+| Stavke, 5 redova i 37 mogućih računa prije filtriranja po smjeru | 75,0 → 20,0 | 198 → 31 |
+| Predlog naloga, 17 redova | 81,5 → 57,2 | 43 → 30 |
+| Predlog naloga, 5 redova i 37 mogućih računa | 85,8 → 52,0 | 198 → 36 |
+
+Isti HTML u 402 poređenja za 195 izvoda u šest konteksta firme i godine, uključujući liste i povratak na listu za nepostojeći izvod. Isti plaćeni i preostali iznosi na 138 KIF i 498 KUF računa. Samo dva su imala plaćanja. Za već učitanih 100 KUF računa provjera plaćanja je sa 401 SQL upita i 78,59 ms prešla na 3 upita i 9,34 ms. Broj zavisi od prisustva starijih veza i zatvaranja, a računi se obrađuju u grupama do 500.
+
+U zasebnoj testnoj bazi provjerena su djelimična i višestruka plaćanja, knjižna odobrenja, prenos između godina, stari izvodi, poništavanje veza, ručni nalog, konkurentne izmjene, zaključavanja, prava, izolacija i povrat transakcije pri grešci audita. Testovi provjeravaju broj upita na granici od 500 i 501 računa. Dopunjene su probne pretplate i čišćenje probne firme čuva zaštićenu istoriju pristupa. Glavni paket ima 604 prolazna testa i jednu preskočenu provjeru XSD-a za Windows.
+
+Lokalni build, TypeScript i lint su prošli. Izdvojena provjera tests/accounting-writes.test.cjs i dalje traži provjeru upisa za pregled pravila previewBankPostingRule. Akcija i funkcija pregleda su identične verziji 112661a. Integracioni test pregleda pravila prošao je bez upisa novog pravila.
+
+### 2026-12-31 — Mjerenje prve faze optimizacije
+Upoređeni su lokalni Next produkcijski buildovi prije (112661a) i poslije na istom privremenom PostgreSQL-u 17 sa 50 proknjiženih naloga, 100 stavki i 5 nacrta. Komanda `npm run measure:workspace` koristi zasebnu bazu sa `pg_stat_statements` (TEST_DATABASE_URL), lokalni port (TEST_WORKSPACE_PORT) i kolačiće probne sesije i konteksta (TEST_WORKSPACE_COOKIE). Mjeri preuzimanje HTML-a bez rada browsera. Baza tokom mjerenja treba da bude bez drugih poslova.
+
+Za svaku ulogu redosljed je bio stara, nova, nova, stara verzija. Poslije tri zagrijavanja po ekranu uzeto je 15 uzoraka u svakoj seriji. Prosjek dvije medijane u milisekundama i broj SQL poziva po zahtjevu dati su ispod. Kontrolne vrijednosti teksta po ekranu i ulozi su jednake.
+
+| Uloga | Ekran | ms prije → poslije | SQL prije → poslije |
+|---|---|---|---|
+| Administrator agencije | Dashboard | 32,40 → 27,75 | 50 → 36 |
+| Administrator agencije | Nalozi | 31,80 → 28,35 | 46 → 35 |
+| Administrator agencije | Dnevnik | 60,60 → 44,55 | 42 → 33 |
+| Radnik | Dashboard | 27,25 → 23,65 | 47 → 30 |
+| Radnik | Nalozi | 28,55 → 23,75 | 38 → 23 |
+| Radnik | Dnevnik | 60,00 → 42,25 | 38 → 27 |
+
+Chromium je pri otvaranju i šest prelazaka prije prvog intervala zabilježio 7 → 0 dodatnih poziva za pretplatu. Provjereni su paralelni zahtjevi za dvije firme i dvije godine, pogrešan par firme i godine, ukidanje i vraćanje prava i ukidanje sesije. Dodatna lokalna provjera serverskih komponenti obuhvatila je KIF, KUF, izvode, plate i portal. Glavni paket ima 603 prolazna testa i jednu provjeru XSD-a samo za Windows. Izdvojena provjera u tests/accounting-writes.test.cjs za previewBankPostingRule pada i na 112661a. Nije izmijenjena.
+
 ### 2026-12-31 — Brisanje nacrta na portalu
 Klijentski portal koristi postojeću transakciju za brisanje, bez udaljenog otkazivanja. U izdvojenom PostgreSQL-u provjereni su korisnik i firma, nacrt sa stavkom, avans, zabrane, ponovljeni zahtjev, zastarjeli podaci, povratak na listu i poništavanje brisanja pri grešci evidencije. U Chromiumu je provjerena potvrda na širinama 375 i 1440 px. Testovi portala i OFFICE provjera prošli su sa kontrolom licence. Stariji check-invoice-lifecycle bez probne licence prošao je sa isključenom kontrolom pretplate samo za taj test.
 

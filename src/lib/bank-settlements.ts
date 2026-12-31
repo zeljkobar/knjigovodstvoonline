@@ -1,20 +1,20 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { loadSettlementLedger, settlementCents, settlementDate, writeSettlementPair, settlementAccess, importLegacySettlements, legacySettlementPairs, type SettlementScope } from "./settlements";
-import { invoiceSettlementPaid } from "./settlements";
+import { kifPaymentFields, kufPaymentFields, refreshInvoicePayments } from "./settlements";
 
 export async function bankSettlementProposals(tx:Prisma.TransactionClient,scope:SettlementScope,statementId:string) {
- const statement=await tx.bankStatement.findFirst({where:{id:statementId,agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,is_deleted:false},include:{lines:{include:{allocations:true}},journal:{include:{stavke:true}}}});
+ const statement=await tx.bankStatement.findFirst({where:{id:statementId,agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,is_deleted:false},include:{lines:{include:{allocations:{select:{id:true}}}}}});
  if(!statement)return [];
  const partners = [...new Set(statement.lines.flatMap(line =>
    line.posting_status !== "IGNORED" && !line.allocations.length && line.partner_id ? [line.partner_id] : []))];
  if (!partners.length) return [];
  const date=settlementDate(statement.statement_date);
- try { await settlementAccess(tx,scope); } catch(error) {
+ let year;
+ try { year = await settlementAccess(tx,scope); } catch(error) {
   if(error instanceof Error && /Nemate pravo|nije dodijeljena|Kontekst nije dostupan/.test(error.message))return [];
   throw error;
  }
- const year=await tx.poslovnaGodina.findUniqueOrThrow({where:{id:scope.yearId}});
  const ledger=await loadSettlementLedger(tx,scope,settlementDate(year.datum_do),undefined,undefined,false,partners);
  if(ledger.legacyErrors.length)return [];
  const result:Array<{lineId:string;targetId:string;document:string;documentDate:string|null;dueDate:string|null;cents:number;effectiveDate:string;reason:string}>=[];
@@ -42,12 +42,12 @@ export async function bankSettlementProposals(tx:Prisma.TransactionClient,scope:
 export async function postBankSettlements(tx:Prisma.TransactionClient,scope:SettlementScope,statementId:string) {
  const statement=await tx.bankStatement.findUniqueOrThrow({where:{id:statementId},include:{journal:{include:{stavke:{include:{firma_konto:true}}}},lines:true}});
  if(statement.agencija_id!==scope.agencyId||statement.firma_id!==scope.companyId||statement.poslovna_godina_id!==scope.yearId||!statement.journal||statement.journal.status!=="POSTED")throw Error("Izvod nije dostupan za povezivanje.");
- try { await settlementAccess(tx,scope); } catch(error) {
+ let year;
+ try { year = await settlementAccess(tx,scope); } catch(error) {
   if(error instanceof Error && /Nemate pravo|nije dodijeljena|Kontekst nije dostupan/.test(error.message))return;
   throw error;
  }
  const date=settlementDate(statement.statement_date);
- const year=await tx.poslovnaGodina.findUniqueOrThrow({where:{id:scope.yearId}});
  const cutoff=settlementDate(year.datum_do);
  const legacy=await legacySettlementPairs(tx,scope,date,statementId);
  if(legacy.result.length && !legacy.errors.length) await importLegacySettlements(tx,scope,date,statementId);
@@ -87,9 +87,8 @@ export async function postBankSettlements(tx:Prisma.TransactionClient,scope:Sett
  // Refresh only the invoice rows touched by this statement's partner set.
  const partnerIds=[...new Set(statement.lines.map(l=>l.partner_id).filter((id):id is string=>Boolean(id)))];
  if (!partnerIds.length) return;
- for(const type of ["KIF","KUF"] as const){
-  const where={firma_id:scope.companyId,agencija_id:scope.agencyId,is_deleted:false,...(type==="KIF"?{kupac_id:{in:partnerIds}}:{dobavljac_id:{in:partnerIds}})};
-  const entries=type==="KIF"?await tx.kifEntry.findMany({where}):await tx.kufEntry.findMany({where});
-  for(const e of entries){const paid=await invoiceSettlementPaid(tx,type,e.id),total=Math.abs(settlementCents(e.total_gross));const data={payment_status:paid<=0?"UNPAID":paid<total?"PARTIALLY_PAID":paid===total?"PAID":"OVERPAID",updated_by:scope.userId};if(type==="KIF")await tx.kifEntry.update({where:{id:e.id},data});else await tx.kufEntry.update({where:{id:e.id},data});}
- }
+ const where = { firma_id: scope.companyId, agencija_id: scope.agencyId, is_deleted: false };
+ const kif = await tx.kifEntry.findMany({ where: { ...where, kupac_id: { in: partnerIds } }, select: kifPaymentFields });
+ const kuf = await tx.kufEntry.findMany({ where: { ...where, dobavljac_id: { in: partnerIds } }, select: kufPaymentFields });
+ await refreshInvoicePayments(tx, [...kif, ...kuf], scope.userId);
 }

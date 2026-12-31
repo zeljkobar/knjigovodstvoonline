@@ -24,6 +24,7 @@ async function response(action,data) {
   const makeYear=f=>tx.poslovnaGodina.create({data:{firma_id:f,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
   const year=await makeYear(firm.id), foreignYear=await makeYear(other.id);
   const admin=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+  await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,admin);
   const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
   const client=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'klijent'}});
   for(const u of [worker,client]) await tx.korisnikFirma.create({data:{firma_id:firm.id,korisnik_id:u.id}});

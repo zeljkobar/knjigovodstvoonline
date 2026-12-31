@@ -1,5 +1,5 @@
-import type { Prisma } from "@prisma/client";
-import { standardJournalTypes } from "./journals";
+import { decimalToScaled } from "./inventory-calculation";
+import { ledgerTotals } from "./ledger-totals";
 import { prisma } from "./prisma";
 
 export const financialReportTypes = {
@@ -106,8 +106,9 @@ function parseAccountRule(value: string) {
   };
 }
 
-function accountRuleMatches(line: TrialBalanceLine, ruleValue: string) {
-  const rule = parseAccountRule(ruleValue);
+type AccountRule = ReturnType<typeof parseAccountRule>;
+
+function accountRuleMatches(line: TrialBalanceLine, rule: AccountRule) {
 
   if (!line.accountCode.startsWith(rule.prefix)) {
     return false;
@@ -122,7 +123,7 @@ function accountRuleMatches(line: TrialBalanceLine, ruleValue: string) {
   return rule.saldo === "D" ? net > 0 : net < 0;
 }
 
-function accountMatches(line: TrialBalanceLine, prefixes: string[], skippedPrefixes: string[]) {
+function accountMatches(line: TrialBalanceLine, prefixes: AccountRule[], skippedPrefixes: AccountRule[]) {
   return (
     prefixes.some((prefix) => accountRuleMatches(line, prefix)) &&
     !skippedPrefixes.some((prefix) => accountRuleMatches(line, prefix))
@@ -130,13 +131,13 @@ function accountMatches(line: TrialBalanceLine, prefixes: string[], skippedPrefi
 }
 
 function valueForAccounts(position: ReportPosition, lines: TrialBalanceLine[]) {
-  const prefixes = splitAccountList(position.konto);
+  const prefixes = splitAccountList(position.konto).map(parseAccountRule);
 
   if (prefixes.length === 0) {
     return 0;
   }
 
-  const skippedPrefixes = splitAccountList(position.preskoci_konta);
+  const skippedPrefixes = splitAccountList(position.preskoci_konta).map(parseAccountRule);
 
   return lines.reduce((sum, line) => {
     if (!accountMatches(line, prefixes, skippedPrefixes)) {
@@ -147,8 +148,7 @@ function valueForAccounts(position: ReportPosition, lines: TrialBalanceLine[]) {
   }, 0);
 }
 
-function evaluateFormula(formula: string, valuesByAop: Map<string, number>) {
-  const tokens = formula.match(/A?\d+[a-z]?|[+-]/gi) ?? [];
+function evaluateFormula(tokens: string[], valuesByAop: Map<string, number>) {
   let sign = 1;
   let total = 0;
 
@@ -207,65 +207,13 @@ async function getEffectiveTemplate(agencijaId: string, firmaId?: string) {
   return getEffectiveTemplateForType(agencijaId, firmaId, financialReportTypes.incomeStatement);
 }
 
-async function loadTrialBalanceLines(
-  firmaId: string,
-  poslovnaGodinaId: string,
-  options: {
-    excludeOpeningAndFinal?: boolean;
-    excludeFinal?: boolean;
-    onlyOpening?: boolean;
-  } = {}
-) {
-  const excludedJournalTypes = options.excludeOpeningAndFinal
-    ? [standardJournalTypes[0][0], standardJournalTypes[8][0]]
-    : options.excludeFinal
-      ? [standardJournalTypes[8][0]]
-    : [];
-  const stavke = await prisma.stavkaNaloga.findMany({
-    where: {
-      nalog: {
-        firma_id: firmaId,
-        poslovna_godina_id: poslovnaGodinaId,
-        status: "POSTED",
-        is_deleted: false,
-        vrsta_naloga: {
-          sifra: options.onlyOpening
-            ? {
-                equals: standardJournalTypes[0][0]
-              }
-            : {
-                notIn: excludedJournalTypes
-              }
-        }
-      }
-    } satisfies Prisma.StavkaNalogaWhereInput,
-    select: {
-      duguje: true,
-      potrazuje: true,
-      firma_konto: {
-        select: {
-          sifra: true
-        }
-      }
-    }
-  });
-
-  const rowsByAccount = new Map<string, TrialBalanceLine>();
-
-  for (const stavka of stavke) {
-    const code = stavka.firma_konto.sifra;
-    const existing = rowsByAccount.get(code) ?? {
-      accountCode: code,
-      debit: 0,
-      credit: 0
-    };
-
-    existing.debit += Number(stavka.duguje);
-    existing.credit += Number(stavka.potrazuje);
-    rowsByAccount.set(code, existing);
-  }
-
-  return Array.from(rowsByAccount.values());
+// Account rules operate on integer cents. Convert once at the report boundary.
+function financialLines(rows: Awaited<ReturnType<typeof ledgerTotals>>, mode: "all" | "opening" | "turnover" = "all") {
+  return rows.map(row => ({
+    accountCode: row.sifra,
+    debit: (mode === "opening" ? 0 : row.duguje) + (mode === "turnover" ? 0 : row.pocetnoDuguje),
+    credit: (mode === "opening" ? 0 : row.potrazuje) + (mode === "turnover" ? 0 : row.pocetnoPotrazuje)
+  }));
 }
 
 function correctionKey(aop: string, column: ReportCorrectionColumn) {
@@ -381,7 +329,7 @@ function calculateRows(
       return;
     }
 
-    values[index] = corrections.get(position.aop) ?? values[index] ?? 0;
+    values[index] = Number(decimalToScaled(corrections.get(position.aop)!, 2));
   });
 
   positions.forEach((position, index) => {
@@ -390,13 +338,12 @@ function calculateRows(
     }
   });
 
+  const formulas = positions.flatMap((position, index) =>
+    position.formula ? [{ position, index, tokens: position.formula.match(/A?\d+[a-z]?|[+-]/gi) ?? [] }] : []
+  );
   for (let pass = 0; pass < 10; pass += 1) {
-    positions.forEach((position, index) => {
-      if (!position.formula) {
-        return;
-      }
-
-      values[index] = evaluateFormula(position.formula, valuesByAop);
+    formulas.forEach(({position, index, tokens}) => {
+      values[index] = evaluateFormula(tokens, valuesByAop);
 
       if (position.aop) {
         valuesByAop.set(position.aop, values[index] ?? 0);
@@ -404,7 +351,15 @@ function calculateRows(
     });
   }
 
-  return values;
+  return values.map(cents => cents / 100);
+}
+
+function calculateColumn(positions: ReportPosition[], lines: TrialBalanceLine[],
+  corrections: ReportCorrectionMap, column: ReportCorrectionColumn) {
+  const automatic = calculateRows(positions, lines);
+  if (!corrections.size) return automatic;
+  const overrides = correctionsForColumn(corrections, column, valuesByAop(positions, automatic));
+  return overrides.size ? calculateRows(positions, lines, overrides) : automatic;
 }
 
 export async function calculateIncomeStatement({
@@ -441,15 +396,10 @@ export async function calculateIncomeStatement({
       })
     : null;
 
-  const [currentLines, previousLines, corrections] = await Promise.all([
-    loadTrialBalanceLines(firmaId, poslovnaGodinaId, {
-      excludeOpeningAndFinal: true
-    }),
-    previousYear
-      ? loadTrialBalanceLines(firmaId, previousYear.id, {
-          excludeOpeningAndFinal: true
-        })
-      : Promise.resolve([]),
+  const scope = { agency: agencijaId, company: firmaId, excludeFinal: true };
+  const [current, previous, corrections] = await Promise.all([
+    ledgerTotals({ ...scope, year: poslovnaGodinaId }),
+    previousYear ? ledgerTotals({ ...scope, year: previousYear.id }) : Promise.resolve([]),
     loadFinancialReportCorrections({
       agencijaId,
       firmaId,
@@ -457,23 +407,11 @@ export async function calculateIncomeStatement({
       tipSifra: financialReportTypes.incomeStatement
     })
   ]);
+  const currentLines = financialLines(current, "turnover");
+  const previousLines = financialLines(previous, "turnover");
   const positions = template.pozicije;
-  const automaticCurrentValues = calculateRows(positions, currentLines);
-  const automaticPreviousValues = calculateRows(positions, previousLines);
-  const currentValues = calculateRows(
-    positions,
-    currentLines,
-    correctionsForColumn(corrections, "tekuca_godina", valuesByAop(positions, automaticCurrentValues))
-  );
-  const previousValues = calculateRows(
-    positions,
-    previousLines,
-    correctionsForColumn(
-      corrections,
-      "prethodna_godina",
-      valuesByAop(positions, automaticPreviousValues)
-    )
-  );
+  const currentValues = calculateColumn(positions, currentLines, corrections, "tekuca_godina");
+  const previousValues = calculateColumn(positions, previousLines, corrections, "prethodna_godina");
 
   return {
     rows: positions.map((position, index) => ({
@@ -527,14 +465,10 @@ export async function calculateBalanceSheet({
       })
     : null;
 
-  const [currentLines, previousEndLines, previousOpeningLines, corrections] = await Promise.all([
-    loadTrialBalanceLines(firmaId, poslovnaGodinaId),
-    previousYear ? loadTrialBalanceLines(firmaId, previousYear.id) : Promise.resolve([]),
-    previousYear
-      ? loadTrialBalanceLines(firmaId, previousYear.id, {
-          onlyOpening: true
-        })
-      : Promise.resolve([]),
+  const scope = { agency: agencijaId, company: firmaId, excludeFinal: false };
+  const [current, previous, corrections] = await Promise.all([
+    ledgerTotals({ ...scope, year: poslovnaGodinaId }),
+    previousYear ? ledgerTotals({ ...scope, year: previousYear.id }) : Promise.resolve([]),
     loadFinancialReportCorrections({
       agencijaId,
       firmaId,
@@ -542,33 +476,13 @@ export async function calculateBalanceSheet({
       tipSifra: financialReportTypes.balanceSheet
     })
   ]);
+  const currentLines = financialLines(current);
+  const previousEndLines = financialLines(previous);
+  const previousOpeningLines = financialLines(previous, "opening");
   const positions = template.pozicije;
-  const automaticCurrentValues = calculateRows(positions, currentLines);
-  const automaticPreviousEndValues = calculateRows(positions, previousEndLines);
-  const automaticPreviousOpeningValues = calculateRows(positions, previousOpeningLines);
-  const currentValues = calculateRows(
-    positions,
-    currentLines,
-    correctionsForColumn(corrections, "tekuca_godina", valuesByAop(positions, automaticCurrentValues))
-  );
-  const previousEndValues = calculateRows(
-    positions,
-    previousEndLines,
-    correctionsForColumn(
-      corrections,
-      "prethodna_godina_kraj",
-      valuesByAop(positions, automaticPreviousEndValues)
-    )
-  );
-  const previousOpeningValues = calculateRows(
-    positions,
-    previousOpeningLines,
-    correctionsForColumn(
-      corrections,
-      "prethodna_godina_pocetak",
-      valuesByAop(positions, automaticPreviousOpeningValues)
-    )
-  );
+  const currentValues = calculateColumn(positions, currentLines, corrections, "tekuca_godina");
+  const previousEndValues = calculateColumn(positions, previousEndLines, corrections, "prethodna_godina_kraj");
+  const previousOpeningValues = calculateColumn(positions, previousOpeningLines, corrections, "prethodna_godina_pocetak");
 
   return {
     rows: positions.map((position, index) => ({
@@ -624,15 +538,10 @@ export async function calculateStatisticalAnnex({
       })
     : null;
 
-  const [currentLines, previousLines, corrections] = await Promise.all([
-    loadTrialBalanceLines(firmaId, poslovnaGodinaId, {
-      excludeFinal: true
-    }),
-    previousYear
-      ? loadTrialBalanceLines(firmaId, previousYear.id, {
-          excludeFinal: true
-        })
-      : Promise.resolve([]),
+  const scope = { agency: agencijaId, company: firmaId, excludeFinal: true };
+  const [current, previous, corrections] = await Promise.all([
+    ledgerTotals({ ...scope, year: poslovnaGodinaId }),
+    previousYear ? ledgerTotals({ ...scope, year: previousYear.id }) : Promise.resolve([]),
     loadFinancialReportCorrections({
       agencijaId,
       firmaId,
@@ -640,23 +549,11 @@ export async function calculateStatisticalAnnex({
       tipSifra: financialReportTypes.statisticalAnnex
     })
   ]);
+  const currentLines = financialLines(current, "all");
+  const previousLines = financialLines(previous, "all");
   const positions = template.pozicije;
-  const automaticCurrentValues = calculateRows(positions, currentLines);
-  const automaticPreviousValues = calculateRows(positions, previousLines);
-  const currentValues = calculateRows(
-    positions,
-    currentLines,
-    correctionsForColumn(corrections, "tekuca_godina", valuesByAop(positions, automaticCurrentValues))
-  );
-  const previousValues = calculateRows(
-    positions,
-    previousLines,
-    correctionsForColumn(
-      corrections,
-      "prethodna_godina",
-      valuesByAop(positions, automaticPreviousValues)
-    )
-  );
+  const currentValues = calculateColumn(positions, currentLines, corrections, "tekuca_godina");
+  const previousValues = calculateColumn(positions, previousLines, corrections, "prethodna_godina");
 
   return {
     rows: positions.map((position, index) => ({

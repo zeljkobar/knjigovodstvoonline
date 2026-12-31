@@ -13,25 +13,61 @@ export async function statisticCompanies(user:User) {
   if(!user.agencija_id || !["admin_agencije","korisnik_agencije"].includes(user.rola))return [];
   return prisma.firma.findMany({where:{agencija_id:user.agencija_id,is_deleted:false,aktivan:true,...(user.rola==="admin_agencije"?{}:{korisnici:{some:{korisnik_id:user.id,is_deleted:false}},prava:{some:{agencija_id:user.agencija_id,korisnik_id:user.id,modul:{in:[...modules]},akcija:"view",dozvoljeno:true}}})},select:{id:true,naziv:true,poslovne_godine:{select:{id:true,godina:true}}},orderBy:{naziv:"asc"}});
 }
-export async function loadAgencyStatistics(user:User,year:number,month:number|null,firmId?:string) {
+export async function loadAgencyStatistics(user:User,requestedYear:number|undefined,month:number|null,firmId?:string,currentYearId?:string|null) {
   const companies=await statisticCompanies(user);
+  const year = requestedYear ?? companies.flatMap(c => c.poslovne_godine)
+    .find(y => y.id === currentYearId)?.godina ?? new Date().getFullYear();
   const selected=companies.filter(c=>!firmId||c.id===firmId);
   const ids=selected.map(c=>c.id);
   const agency=user.agencija_id ?? "00000000-0000-0000-0000-000000000000";
   const admin=user.rola==="admin_agencije";
   const rights=admin?[]:await prisma.korisnikPravo.findMany({where:{agencija_id:agency,korisnik_id:user.id,firma_id:{in:ids},akcija:"view",dozvoljeno:true},select:{firma_id:true,modul:true}});
-  const moduleIds = new Map(modules.map(module=>[module as string,ids.filter(id=>admin||rights.some(r=>r.firma_id===id&&r.modul===module))]));
-  const allowed=(module:string)=>moduleIds.get(module) ?? [];
-  const yearIds=selected.flatMap(c=>c.poslovne_godine.filter(y=>y.godina===year).map(y=>y.id));
-  // Journals establish actual posting even when the originating module has stale flags.
-  const journals=await prisma.nalog.findMany({where:{agencija_id:agency,firma_id:{in:ids},poslovna_godina_id:{in:yearIds},status:"POSTED",is_deleted:false},select:{id:true,firma_id:true,datum:true}});
-  const scope={agencija_id:agency,is_deleted:false,poslovna_godina_id:{in:yearIds}};
-  const postedIds=journals.map(j=>j.id);
-  const [incoming,outgoing,statements,payroll,workers,agencyWorkers,contracts]=await Promise.all([
-    prisma.kufEntry.findMany({where:{...scope,firma_id:{in:allowed("ulazni_racuni")},posting_status:"POSTED",journal_id:{in:postedIds}},select:{firma_id:true,invoice_date:true}}),
-    prisma.kifEntry.findMany({where:{...scope,firma_id:{in:allowed("izlazni_racuni")},posting_status:"POSTED",journal_id:{in:postedIds}},select:{firma_id:true,invoice_date:true}}),
-    prisma.bankStatement.findMany({where:{...scope,firma_id:{in:allowed("izvodi")},status:"POSTED",journal_id:{in:postedIds}},select:{firma_id:true,statement_date:true}}),
-    prisma.plateObracun.findMany({where:{...scope,firma_id:{in:allowed("plate")},status:{in:["CALCULATED","REVIEWED","POSTED","LOCKED"]},godina:year},select:{firma_id:true,mjesec:true,kategorija:true}}),
+  const granted = new Set(rights.map(r => r.modul + "/" + r.firma_id));
+  const moduleIds = new Map(modules.map(module => [
+    module as string, ids.filter(id => admin || granted.has(module + "/" + id))
+  ]));
+  const allowed = (module: string) => moduleIds.get(module) ?? [];
+  const yearIds = selected.flatMap(c => c.poslovne_godine.filter(y => y.godina === year).map(y => y.id));
+  const scope = { agencija_id: agency, is_deleted: false, poslovna_godina_id: { in: yearIds } };
+
+  // Only count documents linked to an actual posted journal in the same company and year.
+  // Module access is independent of the right to view journals themselves.
+  type Monthly = { firma_id: string; metric: Metric; month: number; count: number };
+  const monthly = yearIds.length ? prisma.$queryRaw<Monthly[]>`
+    WITH posted AS (
+      SELECT id, firma_id, poslovna_godina_id, datum FROM nalozi
+      WHERE agencija_id = ${agency}::uuid AND firma_id = ANY(${ids}::uuid[])
+        AND poslovna_godina_id = ANY(${yearIds}::uuid[]) AND status = 'POSTED' AND NOT is_deleted
+    ), activity AS (
+      SELECT firma_id, 'journals' AS metric, datum FROM posted
+      WHERE firma_id = ANY(${allowed("nalozi")}::uuid[])
+      UNION ALL
+      SELECT d.firma_id, 'incoming', d.invoice_date FROM kuf_entries d
+      JOIN posted n ON n.id = d.journal_id AND n.firma_id = d.firma_id AND n.poslovna_godina_id = d.poslovna_godina_id
+      WHERE d.agencija_id = ${agency}::uuid AND d.firma_id = ANY(${allowed("ulazni_racuni")}::uuid[])
+        AND d.posting_status = 'POSTED' AND NOT d.is_deleted
+      UNION ALL
+      SELECT d.firma_id, 'outgoing', d.invoice_date FROM kif_entries d
+      JOIN posted n ON n.id = d.journal_id AND n.firma_id = d.firma_id AND n.poslovna_godina_id = d.poslovna_godina_id
+      WHERE d.agencija_id = ${agency}::uuid AND d.firma_id = ANY(${allowed("izlazni_racuni")}::uuid[])
+        AND d.posting_status = 'POSTED' AND NOT d.is_deleted
+      UNION ALL
+      SELECT d.firma_id, 'statements', d.statement_date FROM bank_statements d
+      JOIN posted n ON n.id = d.journal_id AND n.firma_id = d.firma_id AND n.poslovna_godina_id = d.poslovna_godina_id
+      WHERE d.agencija_id = ${agency}::uuid AND d.firma_id = ANY(${allowed("izvodi")}::uuid[])
+        AND d.status = 'POSTED' AND NOT d.is_deleted
+    )
+    SELECT firma_id, metric, EXTRACT(MONTH FROM datum)::int AS month, COUNT(*)::int AS count
+    FROM activity WHERE EXTRACT(YEAR FROM datum) = ${year}
+    GROUP BY 1, 2, 3
+  ` : [];
+  const [counts,payroll,workers,agencyWorkers,contracts]=await Promise.all([
+    monthly,
+    prisma.plateObracun.groupBy({
+      by:["firma_id","mjesec","kategorija"],
+      where:{...scope,firma_id:{in:allowed("plate")},status:{in:["CALCULATED","REVIEWED","POSTED","LOCKED"]},godina:year},
+      _count:{_all:true}
+    }),
     prisma.plateRadnik.groupBy({by:["firma_id"],where:{agencija_id:agency,firma_id:{in:allowed("plate")},is_deleted:false,aktivan:true,zaposlen:true},_count:{_all:true}}),
     admin?prisma.korisnik.count({where:{agencija_id:agency,rola:"korisnik_agencije",is_deleted:false,aktivan:true}}):Promise.resolve(null),
     admin?prisma.firmaUgovor.findMany({where:{agencija_id:agency,firma_id:{in:ids}},select:{firma_id:true}}):Promise.resolve(null)
@@ -39,20 +75,28 @@ export async function loadAgencyStatistics(user:User,year:number,month:number|nu
   const metricModule:Record<Metric,string>={journals:"nalozi",incoming:"ulazni_racuni",outgoing:"izlazni_racuni",statements:"izvodi",payroll:"plate",service:"plate",rent:"plate",other:"plate"};
   const totals=empty();
   const months=Array.from({length:12},(_,i)=>({month:i+1,counts:empty()}));
-  const rows=selected.map(company=>({id:company.id,naziv:company.naziv,counts:empty(),visible:Object.fromEntries(Object.entries(metricModule).map(([key,module])=>[key,allowed(module).includes(company.id)])) as Record<Metric,boolean>,workers:allowed("plate").includes(company.id)?workers.find(w=>w.firma_id===company.id)?._count._all??0:null,contract:admin?contracts?.some(c=>c.firma_id===company.id)??false:null}));
-  const add=(id:string,key:Metric,m:number)=>{
-    if(m<1||m>12)return;
-    months[m-1].counts[key]++;
-    if(month!==null&&m!==month)return;
-    totals[key]++;const row=rows.find(r=>r.id===id);if(row)row.counts[key]++;
+  const visibleCompanies = new Map([...moduleIds].map(([key, list]) => [key, new Set(list)]));
+  const workerCounts = new Map(workers.map(w => [w.firma_id, w._count._all]));
+  const contracted = new Set(contracts?.map(c => c.firma_id));
+  const rows = selected.map(company => ({
+    id: company.id, naziv: company.naziv, counts: empty(),
+    visible: Object.fromEntries(Object.entries(metricModule).map(([key, module]) =>
+      [key, visibleCompanies.get(module)?.has(company.id) ?? false])) as Record<Metric, boolean>,
+    workers: visibleCompanies.get("plate")?.has(company.id) ? workerCounts.get(company.id) ?? 0 : null,
+    contract: admin ? contracted.has(company.id) : null
+  }));
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const add = (id: string, key: Metric, m: number, count: number) => {
+    const row = byId.get(id);
+    if (!row || m < 1 || m > 12 || !row.visible[key]) return;
+    months[m - 1].counts[key] += count;
+    if (month !== null && m !== month) return;
+    totals[key] += count;
+    row.counts[key] += count;
   };
-  const addDate=(id:string,key:Metric,date:Date)=>{if(date.getUTCFullYear()===year)add(id,key,date.getUTCMonth()+1);};
-  for(const j of journals)if(allowed("nalozi").includes(j.firma_id))addDate(j.firma_id,"journals",j.datum);
-  for(const i of incoming)addDate(i.firma_id,"incoming",i.invoice_date);
-  for(const i of outgoing)addDate(i.firma_id,"outgoing",i.invoice_date);
-  for(const s of statements)addDate(s.firma_id,"statements",s.statement_date);
+  for (const c of counts) add(c.firma_id, c.metric, c.month, c.count);
   const payrollMetrics: Record<string,Metric> = {REDOVAN_RAD:"payroll",UGOVOR_O_DJELU:"service",ZAKUP:"rent",OSTALI_UGOVORI:"other"};
-  for(const p of payroll){const key=payrollMetrics[p.kategorija];if(key)add(p.firma_id,key,p.mjesec);}
+  for(const p of payroll){const key=payrollMetrics[p.kategorija];if(key)add(p.firma_id,key,p.mjesec,p._count._all);}
   rows.sort((a,b)=>(b.counts.incoming+b.counts.outgoing+b.counts.statements)-(a.counts.incoming+a.counts.outgoing+a.counts.statements)||a.naziv.localeCompare(b.naziv,"sr-Latn"));
-  return {companies,rows,totals,months,agencyWorkers,contracts:contracts?.length??null,workers:allowed("plate").length?workers.reduce((n,w)=>n+w._count._all,0):null,visible:Object.fromEntries(Object.entries(metricModule).map(([key,module])=>[key,admin||allowed(module).length>0])) as Record<Metric,boolean>};
+  return {year,companies,rows,totals,months,agencyWorkers,contracts:contracts?.length??null,workers:allowed("plate").length?workers.reduce((n,w)=>n+w._count._all,0):null,visible:Object.fromEntries(Object.entries(metricModule).map(([key,module])=>[key,admin||allowed(module).length>0])) as Record<Metric,boolean>};
 }

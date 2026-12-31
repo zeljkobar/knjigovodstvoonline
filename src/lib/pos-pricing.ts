@@ -30,12 +30,13 @@ export function selectPosPrice<T extends PosPriceCandidate>(
   warehouseType: string | null | undefined
 ) {
   const normalizedType = normalizeWarehouseSalesType(warehouseType);
-  const acceptedTypes: Set<string> = normalizedType === warehouseSalesTypes.wholesale
-    ? new Set([itemPriceTypes.wholesale, warehouseSalesTypes.wholesale])
-    : new Set([itemPriceTypes.retail, warehouseSalesTypes.retail]);
-  const matching = prices.filter((price) => acceptedTypes.has(price.tip));
-
-  return matching.find((price) => Boolean(warehouseId) && price.magacin_id === warehouseId)
-    ?? matching.find((price) => price.magacin_id === null)
-    ?? null;
+  const priceType = normalizedType === warehouseSalesTypes.wholesale
+    ? itemPriceTypes.wholesale : itemPriceTypes.retail;
+  let fallback: T | null = null;
+  for (const price of prices) {
+    if (price.tip !== normalizedType && price.tip !== priceType) continue;
+    if (warehouseId && price.magacin_id === warehouseId) return price;
+    if (price.magacin_id === null && !fallback) fallback = price;
+  }
+  return fallback;
 }

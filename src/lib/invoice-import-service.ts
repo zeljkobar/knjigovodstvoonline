@@ -1049,11 +1049,16 @@ export type InvoiceImportInput = {
     metadata?: ImportMetadata[];
     supplierAccountCodes?: Record<string, string>;
 };
-export async function importInvoiceLinks(body: InvoiceImportInput, execution: InvoiceExecution, beforeWrite?: () => Promise<void>, documentId?: string) {
-  return withPartnerAgency(execution.agencyId, () => runInvoiceLinkImport(body, execution, beforeWrite, documentId));
+type AutomationHooks = {
+  beforeWrite: () => Promise<void>;
+  onResult: (result: ImportResult) => void;
+};
+
+export async function importInvoiceLinks(body: InvoiceImportInput, execution: InvoiceExecution, hooks?: AutomationHooks, documentId?: string) {
+  return withPartnerAgency(execution.agencyId, () => runInvoiceLinkImport(body, execution, hooks, documentId));
 }
 
-async function runInvoiceLinkImport(body: InvoiceImportInput, execution: InvoiceExecution, beforeWrite?: () => Promise<void>, documentId?: string) {
+async function runInvoiceLinkImport(body: InvoiceImportInput, execution: InvoiceExecution, hooks?: AutomationHooks, documentId?: string) {
   const user = await invoiceExecutionUser(execution);
   await requireAccountingAgency(prisma, execution.agencyId);
 
@@ -1336,8 +1341,69 @@ async function runInvoiceLinkImport(body: InvoiceImportInput, execution: Invoice
     });
   }
 
-  for (let index = 0; index < linksForMapr.length; index += batchSize) {
-    const batch = linksForMapr.slice(index, index + batchSize);
+  const saveVerified = async (item: (typeof verified)[number]) => {
+    if (!item.invoice) {
+      resultByLink.set(item.link, {
+        link: item.link,
+        status: "error",
+        message: item.error ?? "Račun nije učitan iz MAPR-a."
+      });
+      return;
+    }
+
+    if (documentType === invoicePostingDocumentTypes.kuf) {
+      resultByLink.set(
+        item.link,
+        await saveKufInvoice(
+          user.id,
+          cacheScope.agencija_id,
+          firma.id,
+          godina.id,
+          godina.godina,
+          selectedBook.id,
+          item.invoice,
+          supplierAccountCodes.get(
+            normalizePib(item.invoice.seller.tin || item.invoice.identifiers.tin)
+          ),
+          documentId
+        )
+      );
+      return;
+    }
+
+    try {
+      await invoiceExecutionUser(execution);
+      resultByLink.set(
+        item.link,
+        await saveKifInvoice(
+          user.id,
+          cacheScope.agencija_id,
+          firma.id,
+          firma.pib,
+          godina.id,
+          godina.godina,
+          selectedBook.id,
+          item.invoice,
+          metadataByLink.get(item.link),
+          Boolean(body.automation),
+          hooks?.beforeWrite
+        )
+      );
+    } catch (error) {
+      const allowedMessages = ["Više starih KIF računa odgovara ovom broju i datumu. Potrebna je ručna provjera IKOF-a.", "Stari KIF račun ima drugačiji iznos. Potrebna je ručna provjera IKOF-a.", "Račun nije u otvorenoj poslovnoj godini.", "PDV period je zaključan. Za dodavanje računa prvo ga otključajte.", "Datum računa ne pripada mjesecu KIF knjige.", "Isti broj i datum imaju drugi IKOF. Potrebna je ručna provjera računa."];
+      resultByLink.set(item.link, { link: item.link, status: "error", message: error instanceof Error && allowedMessages.includes(error.message) ? error.message : "Upis računa nije završen. Provjerite prava i podatke pa ponovite." });
+    }
+  };
+
+  // Automated KIF verifies and saves each invoice before the next remote call.
+  const automated = documentType === invoicePostingDocumentTypes.kif && body.automation === true;
+  if (automated) {
+    for (const result of resultByLink.values()) hooks?.onResult(result);
+  }
+  const verificationSize = automated ? 1 : batchSize;
+  for (let index = 0; index < linksForMapr.length; index += verificationSize) {
+    if (automated && index > 0) await hooks?.beforeWrite();
+    const batch = linksForMapr.slice(index, index + verificationSize);
     const results = await Promise.all(
       batch.map(async (link) => {
         const invoice = await verifyMaprInvoice(link);
@@ -1417,62 +1483,17 @@ async function runInvoiceLinkImport(body: InvoiceImportInput, execution: Invoice
         return { link, invoice };
       })
     );
-    verified.push(...results);
-  }
-
-  for (const item of verified) {
-    if (!item.invoice) {
-      resultByLink.set(item.link, {
-        link: item.link,
-        status: "error",
-        message: item.error ?? "Račun nije učitan iz MAPR-a."
-      });
-      continue;
-    }
-
-    if (documentType === invoicePostingDocumentTypes.kuf) {
-      resultByLink.set(
-        item.link,
-        await saveKufInvoice(
-          user.id,
-          user.agencija_id,
-          firma.id,
-          godina.id,
-          godina.godina,
-          selectedBook.id,
-          item.invoice,
-          supplierAccountCodes.get(
-            normalizePib(item.invoice.seller.tin || item.invoice.identifiers.tin)
-          ),
-          documentId
-        )
-      );
-      continue;
-    }
-
-    try {
-      await invoiceExecutionUser(execution);
-      resultByLink.set(
-      item.link,
-      await saveKifInvoice(
-        user.id,
-        user.agencija_id,
-        firma.id,
-        firma.pib,
-        godina.id,
-        godina.godina,
-        selectedBook.id,
-        item.invoice,
-        metadataByLink.get(item.link),
-        Boolean(body.automation),
-        beforeWrite
-      )
-    );
-    } catch (error) {
-      const allowedMessages = ["Više starih KIF računa odgovara ovom broju i datumu. Potrebna je ručna provjera IKOF-a.", "Stari KIF račun ima drugačiji iznos. Potrebna je ručna provjera IKOF-a.", "Račun nije u otvorenoj poslovnoj godini.", "PDV period je zaključan. Za dodavanje računa prvo ga otključajte.", "Datum računa ne pripada mjesecu KIF knjige.", "Isti broj i datum imaju drugi IKOF. Potrebna je ručna provjera računa."];
-      resultByLink.set(item.link, { link: item.link, status: "error", message: error instanceof Error && allowedMessages.includes(error.message) ? error.message : "Upis računa nije završen. Provjerite prava i podatke pa ponovite." });
+    if (automated) {
+      await saveVerified(results[0]);
+      // The next authorization can interrupt the batch. Report committed work now.
+      const saved = resultByLink.get(results[0].link);
+      if (saved) hooks?.onResult(saved);
+    } else {
+      verified.push(...results);
     }
   }
+
+  for (const item of verified) await saveVerified(item);
   const importResults = links
     .map((link) => resultByLink.get(link))
     .filter((result): result is ImportResult => Boolean(result));

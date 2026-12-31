@@ -1,3 +1,4 @@
+import { byPayrollWorker } from "./payroll-monthly-tax";
 import { findMunicipalitySurtax, savedMunicipality } from "./municipalities";
 import { payrollStatuses } from "./payroll";
 import { prisma } from "./prisma";
@@ -130,12 +131,11 @@ export async function getPayrollDocumentData({
     : [];
   const employeesById = new Map(employees.map((employee) => [employee.id, employee]));
 
+  const linesByWorker = byPayrollWorker(obracun.stavke);
   const workers = obracun.radnici.map((calculationWorker) => {
     const employee = employeesById.get(calculationWorker.radnik_id);
     const snapshot = jsonRecord(calculationWorker.snapshot);
-    const workerLines = obracun.stavke.filter(
-      (line) => line.radnik_id === calculationWorker.radnik_id
-    );
+    const workerLines = linesByWorker.get(calculationWorker.radnik_id) ?? [];
     const identity = {
       id: calculationWorker.radnik_id,
       ime: snapshotText(snapshot, "ime", employee?.ime) ?? "",

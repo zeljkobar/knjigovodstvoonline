@@ -16,11 +16,12 @@ async function response(fn,data){try{await fn(form(data));throw Error('No redire
  const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'PREDUZEĆE QA'}}),foreign=await tx.firma.create({data:{agencija_id:otherAgency.id,naziv:'Foreign'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:new Date('2026-01-01Z'),datum_do:new Date('2026-12-31Z')}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,admin);
  const worker=await tx.plateRadnik.create({data:{agencija_id:agency.id,firma_id:firm.id,ime:'ZORAN',prezime:'TEST',radno_mjesto:'DIREKTOR'}});
  const foreignWorker=await tx.plateRadnik.create({data:{agencija_id:otherAgency.id,firma_id:foreign.id,ime:'Foreign',prezime:'Worker'}});
  let user=admin,work={firmaId:firm.id,poslovnaGodinaId:year.id};
  const mocks={"@/lib/travel-routes.json":require("../src/lib/travel-routes.json"),'server-only':{},'@/components/PostingTemplateNotice':{PostingTemplateNotice:()=>null},'@/lib/prisma':{prisma:transactionProxy(tx)},
-  '@/lib/auth':{requireAnyRole:async roles=>{if(!roles.includes(user.rola))throw Error('DENIED');return user;}},
+  '@/lib/auth':{getCurrentUser:async()=>user,requireAnyRole:async roles=>{if(!roles.includes(user.rola))throw Error('DENIED');return user;}},
   '@/lib/work-context':{readWorkContext:async()=>work},
   'next/cache':{revalidatePath(){}},'next/navigation':{redirect(url){validateHeaderValue('x-action-redirect',url);throw Error('REDIRECT:'+url);},notFound(){throw Error('NOT_FOUND');}},
   '@/components/PrintButton':{PrintButton:()=>null}};

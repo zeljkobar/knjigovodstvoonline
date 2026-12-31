@@ -1,5 +1,19 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Performanse (31.12.2026.)
+- [x] Faza 1. Objediniti učitavanje korisnika, prava, zaglavlja i menija po zahtjevu. Smanjiti ponovljene provjere pretplate i trošak prikaza datuma i iznosa.
+- [x] Faza 2. Grupno učitavanje zatvaranja računa na izvodima, uz poređenje preostalih iznosa prije i poslije.
+- [x] Faza 3. Stranice i pretraga cijele KIF/KUF knjige, grupno knjiženje, PDV rekapitulacija i kontrole, pregled naloga i dnevnik.
+- [x] Faza 4. Bruto bilans, kartice konta i partnera, otvorene stavke i IOS, potraživanja i obaveze, završni izvještaji, statistika, Dashboard, štampa i Excel.
+- [x] Faza 5. Plate, robno, POS, portal, priprema fakture za PDF, grupno čitanje za SEP i provjera automatskih poslova.
+- [x] Faza 6 lokalno. Ubrzana pretraga partnera, indeksi kartica i PIB-a, provjera memorije, konekcija, kompresije i konkurentnih zahtjeva.
+- [ ] Prije objave ažurirati zasebno instalirani portal_database.py, provjeriti istoriju migracija i pg_trgm u public, potpisati konačni commit i planirati termin slabog opterećenja zbog zaključavanja pri kreiranju indeksa.
+- [ ] Uz odgovarajući pristup provjeriti efektivne parametre PostgreSQL-a, autovacuum, spore upite i eventualne duple indekse na serveru. Uporediti odziv pretrage i kartica, CPU, RAM, čekanja i vršne konekcije prije i poslije objave u istom terminu.
+- [ ] Poslije objave izmjeriti rad na velikom katalogu i aktivnoj kasi, prikaz obračuna i trajanje stvarnog SEP uvoza. Uporediti vrijeme završetka backupa sa početkom SEP-a i pratiti opterećenje baze u tom periodu.
+- [ ] Poslije objave izmjeriti odziv u browseru na velikoj firmi, uključujući kretanje po karticama sa filterima i vrijeme do prikaza eksternih kartica Dashboarda.
+- [ ] Poslije objave izmjeriti odziv KIF/KUF, PDV-a i naloga u browseru i provjeriti navigaciju sa filterima na velikoj knjizi.
+- [ ] Poslije objave uporediti otvaranje kartica „Stavke“ i „Predlog naloga“ na istim izvodima u browseru.
+
 ### Klijentski portal (31.12.2026.)
 - [x] Lokalno provjeriti brisanje sopstvenog nacrta fakture, potvrdu, odustajanje, prava, zaključavanja i povratak na listu.
 

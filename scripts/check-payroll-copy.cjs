@@ -6,6 +6,9 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_PAYROLL_COPY'),date=s=>new 
 (async()=>{try{await db.$transaction(async tx=>{
  const agency=await tx.agencija.create({data:{naziv:'Payroll copy QA'}}),foreign=await tx.agencija.create({data:{naziv:'Foreign copy QA'}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,rola:'admin_agencije',korisnicko_ime:randomUUID(),lozinka_hash:'disabled'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,admin);
+ const sub=await tx.agencijaPretplata.findFirstOrThrow({where:{agencija_id:agency.id}});
+ await tx.agencijaPretplataStavka.create({data:{created_by:admin.id,agencija_id:agency.id,pretplata_id:sub.id,usluga:'MASOVNE_RADNJE',ukljucena:true,kvota:null,cijene_sa_pdv:false,pocinje_at:sub.pocinje_at,istice_at:sub.istice_at,vrsta:'REDOVNA',period:'MJESECNI',redovna_cijena:'29',ugovorena_cijena:'29',status:'AKTIVNA'}});
  const worker=await tx.korisnik.create({data:{agencija_id:agency.id,rola:'korisnik_agencije',korisnicko_ime:randomUUID(),lozinka_hash:'disabled'}});
  const kind=await tx.plateVrstaObracuna.create({data:{sifra:randomUUID(),naziv:'NET QA',input_type:'NET',algoritam:'NET_TO_GROSS',valid_from:date('2020-01-01')}});
  const ioppd=await tx.plateIoppdSifra.create({data:{sifra:randomUUID(),naziv:'QA',valid_from:date('2020-01-01')}});
@@ -79,7 +82,7 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_PAYROLL_COPY'),date=s=>new 
  const debit=await tx.firmaKonto.create({data:{firma_id:a.firm.id,sifra:'5200',naziv:'QA debit',tip_konta:'analiticko'}}),credit=await tx.firmaKonto.create({data:{firma_id:a.firm.id,sifra:'4500',naziv:'QA credit',tip_konta:'analiticko'}});
  const components=load('src/lib/payroll-posting.ts').payrollPostingComponents.filter(c=>!c.aggregate);
  await tx.plateKontiranjePodesavanje.create({data:{agencija_id:agency.id,firma_id:a.firm.id,poslovna_godina_id:a.years[0].id,kategorija:'REDOVAN_RAD',vrsta_naloga_id:journalType.id,pravila:{create:components.map(c=>({komponenta:c.code,naziv:c.label,grupa:c.group,izvorno_polje:c.sourceField,redosljed:c.order,duguje_konto_id:debit.id,potrazuje_konto_id:credit.id}))}}});
- const actions=sourceLoader({...mocks,'@/lib/auth':{requireAnyRole:async()=>admin},'@/lib/work-context':{readWorkContext:async()=>({firmaId:a.firm.id,poslovnaGodinaId:a.years[0].id})},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url)}}})('src/app/agencija/plate/actions.ts');
+ const actions=sourceLoader({...mocks,'@/lib/auth':{getCurrentUser:async()=>admin,requireAnyRole:async()=>admin},'@/lib/work-context':{readWorkContext:async()=>({firmaId:a.firm.id,poslovnaGodinaId:a.years[0].id})},'next/cache':{revalidatePath(){}},'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url)}}})('src/app/agencija/plate/actions.ts');
  const form=new FormData();form.set('obracun_id',copied.id);await assert.rejects(actions.postPayrollCalculation(form),/obracun_proknjizen/);
  assert.equal((await tx.plateObracun.findUniqueOrThrow({where:{id:copied.id}})).status,'POSTED','copied calculations remain compatible with the ordinary posting workflow');
 

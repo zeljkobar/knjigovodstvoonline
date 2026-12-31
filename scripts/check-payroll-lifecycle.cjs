@@ -13,10 +13,11 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  const firm=await tx.firma.create({data:{agencija_id:agency.id,naziv:'Payroll employer',pib:'12345678',opstina:'FixtureTown'}});
  const year=await tx.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
  const admin=await tx.korisnik.create({data:{agencija_id:agency.id,rola:'admin_agencije',korisnicko_ime:randomUUID(),lozinka_hash:'disabled'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,admin);
  const worker=await tx.korisnik.create({data:{agencija_id:agency.id,rola:'korisnik_agencije',korisnicko_ime:randomUUID(),lozinka_hash:'disabled'}});
  await tx.korisnikFirma.create({data:{korisnik_id:worker.id,firma_id:firm.id}});
  let user=admin;
- const mocks={'server-only':{},'@/lib/prisma':{prisma:transactionProxy(tx)},'@/lib/auth':{requireAnyRole:async roles=>{if(!roles.includes(user.rola))throw Error('ROLE');return user;}},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'next/navigation':{redirect:u=>{throw Error('REDIRECT:'+u);}},'next/cache':{revalidatePath(){}},'next/headers':{headers:async()=>new Map()}};
+ const mocks={'server-only':{},'@/lib/prisma':{prisma:transactionProxy(tx)},'@/lib/auth':{getCurrentUser:async()=>user,requireAnyRole:async roles=>{if(!roles.includes(user.rola))throw Error('ROLE');return user;}},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'next/navigation':{redirect:u=>{throw Error('REDIRECT:'+u);}},'next/cache':{revalidatePath(){}},'next/headers':{headers:async()=>new Map()}};
  const load=sourceLoader(mocks),actions=load('src/app/agencija/plate/actions.ts');
  const scope={agencija_id:agency.id,firma_id:firm.id,poslovna_godina_id:year.id};
  // Independent explicit fixture rules; existing test DB rules are restored by rollback.
@@ -131,7 +132,7 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  assert.match(await call(failing.postPayrollCalculation,args),/knjizenje_greska/);
  reopened=await snapshot();assert.equal(reopened.nalog.status,'DRAFT');assert.equal(reopened.status,'CALCULATED');assert.deepEqual(reopened.nalog.stavke,posted.nalog.stavke,'failed repost restores the draft lines');
  // The journal screen uses its own source scope, even if a different company is selected.
- const explicitJournal=sourceLoader({...mocks,'@/lib/work-context':{readWorkContext:()=>{throw Error('Wrong company context must not be read')}}})('src/app/agencija/nalozi/actions.ts');
+ const explicitJournal=sourceLoader({...mocks,'@/lib/work-context':{readWorkContext:async()=>({firmaId:randomUUID(),poslovnaGodinaId:randomUUID()})}})('src/app/agencija/nalozi/actions.ts');
  user=worker;assert.match(await call(explicitJournal.postJournal,journalArgs),/prava/);user=admin;
  assert.match(await call(explicitJournal.postJournal,journalArgs),/nalog_proknjizen/);await remainsPosted();
  reopened=await snapshot();assert.equal(reopened.nalog.id,posted.nalog.id);assert.equal(reopened.nalog.broj,posted.nalog.broj);assert.equal(await tx.nalog.count({where:{izvorni_dokument_id:calc.id}}),1);

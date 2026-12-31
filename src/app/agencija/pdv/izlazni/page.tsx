@@ -1,3 +1,4 @@
+import { localDate } from "@/lib/report-format";
 import Link from "next/link";
 import { PdvMonthForm } from "../_components";
 import { kifEntryKinds } from "@/lib/kif-pazar";
@@ -19,7 +20,8 @@ export default async function IzlazniPdvPage({ searchParams }: PageProps) {
     firmaId: context.firma.id,
     poslovnaGodinaId: context.poslovnaGodina.id,
     godina: context.poslovnaGodina.godina,
-    mjesec: month
+    mjesec: month,
+    listOnly: "KIF"
   });
   const rows = kifBooks.flatMap((book) =>
     book.entries.map((entry) => ({
@@ -64,7 +66,7 @@ export default async function IzlazniPdvPage({ searchParams }: PageProps) {
               rows.map((row) => (
                 <tr key={row.id}>
                   <td data-label="KIF">{row.bookNumber}</td>
-                  <td data-label="Datum KIF-a">{row.bookDate.toLocaleDateString("sr-Latn-ME")}</td>
+                  <td data-label="Datum KIF-a">{localDate(row.bookDate)}</td>
                   <td data-label="Račun">
                     {row.entry_kind === kifEntryKinds.pazar
                       ? `Pazar · ${row.customer_invoice_number}`

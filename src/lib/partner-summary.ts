@@ -1,11 +1,11 @@
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import { partnerTotals } from "./ledger-totals";
 import { requireAnyRole } from "./auth";
 import { requirePermissionForUser, hasPermission } from "./permissions";
 import { journalStatuses } from "./journals";
 import { prisma } from "./prisma";
 import { readWorkContext } from "./work-context";
-import { decimalToScaled } from "./inventory-calculation";
+import { localAmount } from "./report-format";
 
 export type PartnerSummaryParams = { datum_od?: string; datum_do?: string; konto?: string };
 export type PartnerSummaryRow = {
@@ -23,7 +23,7 @@ export type PartnerSummaryRow = {
 
 // Monetary values in rows and totals are integer cents.
 export function partnerSummaryMoney(value: number) {
-  return (value / 100).toLocaleString("sr-Latn-ME", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return localAmount(value / 100);
 }
 function dateFilter(value?: string) {
   if (!value) return null;
@@ -108,54 +108,9 @@ export async function loadPartnerSummary(params: PartnerSummaryParams = {}, prin
         naziv: true
       }
     }),
-    filterError ? Promise.resolve([]) : prisma.stavkaNaloga.findMany({
-      where: {
-        komitent_id: {
-          not: null
-        },
-        firma_konto: {
-          firma_id: workContext.firmaId,
-          analitika_obavezna: true
-        },
-        ...(selectedAccount && selectedAccount !== "ALL"
-          ? {
-              konto_id: selectedAccount
-            }
-          : {}),
-        nalog: {
-          agencija_id: user.agencija_id,
-          firma_id: workContext.firmaId,
-          poslovna_godina_id: workContext.poslovnaGodinaId,
-          status: journalStatuses.posted,
-          is_deleted: false,
-          ...(dateFrom || dateTo
-            ? {
-                datum: {
-                  ...(dateFrom ? { gte: dateFrom } : {}),
-                  ...(dateTo ? { lte: dateTo } : {})
-                }
-              }
-            : {})
-        }
-      } satisfies Prisma.StavkaNalogaWhereInput,
-      select: {
-        duguje: true,
-        potrazuje: true,
-        firma_konto: {
-          select: {
-            id: true,
-            sifra: true,
-            naziv: true
-          }
-        },
-        komitent: {
-          select: {
-            id: true,
-            naziv: true,
-            pib: true
-          }
-        }
-      }
+    filterError ? Promise.resolve([]) : partnerTotals({
+      agency: user.agencija_id, company: workContext.firmaId, year: workContext.poslovnaGodinaId,
+      account: selectedAccount, dateFrom, dateTo
     })
   ]);
 
@@ -163,40 +118,11 @@ export async function loadPartnerSummary(params: PartnerSummaryParams = {}, prin
     return null;
   }
 
-  const rows = Array.from(
-    lines
-      .reduce((map, line) => {
-        const partner = line.komitent;
-
-        if (!partner) {
-          return map;
-        }
-
-        const key = `${line.firma_konto.id}:${partner.id}`;
-        const existing = map.get(key) ?? {
-          credit: 0,
-          debit: 0,
-          kontoId: line.firma_konto.id,
-          kontoNaziv: line.firma_konto.naziv,
-          kontoSifra: line.firma_konto.sifra,
-          partnerId: partner.id,
-          partnerName: partner.naziv,
-          partnerPib: partner.pib
-        };
-
-        existing.debit += Number(decimalToScaled(line.duguje, 2));
-        existing.credit += Number(decimalToScaled(line.potrazuje, 2));
-        map.set(key, existing);
-
-        return map;
-      }, new Map<string, Omit<PartnerSummaryRow, "balance">>())
-      .values()
-  )
-    .map((row) => ({
-      ...row,
-      balance: row.debit - row.credit
-    }))
-    .filter((row) => row.balance !== 0)
+  const rows = lines.map(line => ({
+    credit: line.credit, debit: line.debit, balance: line.debit - line.credit,
+    kontoId: line.accountId, kontoNaziv: line.accountName, kontoSifra: line.accountCode,
+    partnerId: line.partnerId, partnerName: line.partnerName, partnerPib: line.pib
+  }))
     .sort((first, second) => {
       if (first.kontoSifra !== second.kontoSifra) {
         return first.kontoSifra.localeCompare(second.kontoSifra);

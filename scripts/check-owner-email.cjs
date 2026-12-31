@@ -78,8 +78,10 @@ async function check() {
   (await loginMarker(id, "192.0.2.1", "Firefox")).publish();
   assert.equal(jar.get("sso_alert_browser").options.secure, true);
   process.env.ADMIN_SECURITY_EMAIL_MODE = "preview";
+  const previews = () => db.adminObavjestenje.count({ where: { status: "PREGLED", primalac_hash: null } });
+  const existingPreviews = await previews();
   await log("new_login");
-  assert.equal(await db.adminObavjestenje.count({ where: { status: "PREGLED", primalac_hash: null } }), 1);
+  assert.equal(await previews(), existingPreviews + 1);
   process.env.ADMIN_SECURITY_EMAIL_MODE = "smtp";
   assert.equal(await deliverOwnerAlert(db), false);
   for (const [key, value] of Object.entries({

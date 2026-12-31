@@ -1019,6 +1019,7 @@ model Komitent {
 
   @@index([is_foreign])
   @@index([pib])
+  @@index([pib(ops: raw("gin_trgm_ops"))], type: Gin, map: "komitenti_pib_trgm_idx")
   @@index([scope])
   @@map("komitenti")
 }
@@ -4047,6 +4048,8 @@ model StavkaNaloga {
   updated_by           String?           @db.Uuid
 
   @@index([kuf_entry_id])
+  @@index([konto_id])
+  @@index([komitent_id])
   @@unique([nalog_id, redni_broj])
   @@index([poslovna_jedinica_id])
   @@map("stavke_naloga")

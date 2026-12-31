@@ -9,9 +9,15 @@ const decimal = (v: number) => `${Math.trunc(v / 100)}.${String(v % 100).padStar
 export const settlementDate = (d: Date) => d.toISOString().slice(0,10);
 export const validSettlementDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(s).getTime()) && new Date(s).toISOString().slice(0,10) === s;
 const posted = { status: "POSTED", is_deleted: false };
-const includeLine = { nalog: true, firma_konto: true, komitent: true } as const;
+const ledgerLine = {
+  id: true, nalog_id: true, konto_id: true, komitent_id: true, duguje: true, potrazuje: true,
+  broj_dokumenta: true, datum_dokumenta: true, datum_valute: true,
+  nalog: { select: { id: true, sifra: true, datum: true, source_type: true } },
+  firma_konto: { select: { sifra: true } },
+  komitent: { select: { naziv: true } }
+} as const;
 export async function settlementAccess(tx: Prisma.TransactionClient, scope: SettlementScope, write = false) {
-  const user = await tx.korisnik.findFirst({where:{id:scope.userId,agencija_id:scope.agencyId,aktivan:true,is_deleted:false,rola:{in:["admin_agencije","korisnik_agencije"]},agencija:{aktivan:true,is_deleted:false,is_fiscal_direct_container:false}}});
+  const user = await tx.korisnik.findFirst({where:{id:scope.userId,agencija_id:scope.agencyId,aktivan:true,is_deleted:false,rola:{in:["admin_agencije","korisnik_agencije"]},agencija:{aktivan:true,is_deleted:false,is_fiscal_direct_container:false}},select:{id:true,rola:true}});
   const year = await tx.poslovnaGodina.findFirst({where:{id:scope.yearId,firma_id:scope.companyId,firma:{agencija_id:scope.agencyId,aktivan:true,is_deleted:false}}});
   if (!user || !year) throw Error("Kontekst nije dostupan.");
   if(user.rola !== "admin_agencije") {
@@ -26,11 +32,11 @@ export async function loadSettlementLedger(tx: Prisma.TransactionClient, scope: 
   const end = new Date(cutoff+"T00:00:00Z");
   if(end < year.datum_od || end > year.datum_do) throw Error("Datum mora pripadati izabranoj poslovnoj godini.");
   const filter: Prisma.StavkaNalogaWhereInput = { komitent_id: partnerId || {not:null}, ...(accountId ? {konto_id:accountId}:{}), firma_konto:{firma_id:scope.companyId,analitika_obavezna:true, OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]} };
-  const carry = await tx.prenosOtvorenihStavki.findMany({where:{agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,nalog:{...posted,datum:{lte:end}},izvorna_stavka:filter},include:{izvorna_stavka:{include:includeLine}}});
+  const carry = await tx.prenosOtvorenihStavki.findMany({where:{agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,nalog:{...posted,datum:{lte:end}},izvorna_stavka:filter},select:{nalog_id:true,izvorna_stavka_id:true,izvorna_stavka:{select:ledgerLine}}});
   // A bank proposal can only match a partner on this statement. For opening
   // balances keep the full ledger so the carry reconciliation remains global.
   if (bankPartners && !carry.length) filter.komitent_id = {in: bankPartners};
-  const direct = await tx.stavkaNaloga.findMany({where:{...filter,nalog:{...posted,agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,datum:{lte:end}}},include:includeLine});
+  const direct = await tx.stavkaNaloga.findMany({where:{...filter,nalog:{...posted,agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,datum:{lte:end}}},select:ledgerLine});
   const mappedJournals = new Set(carry.map(c=>c.nalog_id));
   if(carry.length){
     const opening=new Map<string,number>(), detail=new Map<string,number>();
@@ -117,18 +123,31 @@ export async function legacySettlementPairs(tx:Prisma.TransactionClient,scope:Se
   const represented = await tx.zatvaranjeStavki.findMany({where:{agencija_id:scope.agencyId,firma_id:scope.companyId,izvor_ref:{not:null}},select:{izvor_ref:true}});
   const allocations=await tx.bankStatementLineAllocation.findMany({where:{id:{notIn:represented.map(r=>r.izvor_ref!)},agencija_id:scope.agencyId,firma_id:scope.companyId,bank_statement_line:{...(statementId?{bank_statement_id:statementId}:{}),bank_statement:{...posted,statement_date:{lte:new Date(cutoff)},journal:posted}}},include:{kif_entry:true,kuf_entry:true,bank_statement_line:{include:{bank_statement:{include:{journal:{include:{stavke:true}}}}}}}});
   const result:Array<{pair:SettlementPair;date:string;ref:string}>=[];const errors:string[]=[];
+  const filter = invoiceLineFilter(allocations.flatMap<PaymentEntry>(row => row.kif_entry ? [row.kif_entry] : row.kuf_entry ? [row.kuf_entry] : []));
+  const lines = filter ? await tx.stavkaNaloga.findMany({
+    where: { ...filter, nalog: { ...posted, agencija_id: scope.agencyId, firma_id: scope.companyId } },
+    select: { id: true, nalog_id: true, komitent_id: true, broj_dokumenta: true, konto_id: true,
+      duguje: true, potrazuje: true, nalog: { select: { datum: true } } }
+  }) : [];
+  const byDocument = new Map<string, typeof lines>();
+  for (const line of lines) {
+    if (line.komitent_id === null || line.broj_dokumenta === null) continue;
+    const key = invoiceLineKey(line.nalog_id, line.komitent_id, line.broj_dokumenta);
+    const group = byDocument.get(key) ?? [];
+    group.push(line);
+    byDocument.set(key, group);
+  }
   for(const a of allocations){
     const entry=a.kif_entry??a.kuf_entry;if(!entry?.journal_id) {errors.push(a.id);continue;}
-    const partner=a.kif_entry?.kupac_id??a.kuf_entry?.dobavljac_id;
-    const doc=a.kif_entry?.customer_invoice_number??a.kuf_entry?.supplier_invoice_number;
-    const invoice=await tx.stavkaNaloga.findMany({where:{nalog_id:entry.journal_id,komitent_id:partner,broj_dokumenta:doc,nalog:{...posted,agencija_id:scope.agencyId,firma_id:scope.companyId}}});
+    const partner="kupac_id" in entry ? entry.kupac_id : entry.dobavljac_id;
+    const doc="kupac_id" in entry ? entry.customer_invoice_number : entry.supplier_invoice_number;
+    const invoice = byDocument.get(invoiceLineKey(entry.journal_id, partner, doc)) ?? [];
     const invoices=invoice.filter(l=>a.kif_entry?settlementCents(l.duguje)>settlementCents(l.potrazuje):settlementCents(l.potrazuje)>settlementCents(l.duguje));
     if(invoices.length!==1){errors.push(a.id);continue;}
     const i=invoices[0];const payments=(a.bank_statement_line.bank_statement.journal?.stavke??[]).filter(l=>l.komitent_id===partner&&l.konto_id===i.konto_id&&(a.kif_entry?settlementCents(l.potrazuje)>settlementCents(l.duguje):settlementCents(l.duguje)>settlementCents(l.potrazuje)));
     if(payments.length!==1){errors.push(a.id);continue;}
     const payment=payments[0];
-    const invoiceJournal=await tx.nalog.findUniqueOrThrow({where:{id:i.nalog_id}});
-    result.push({ref:a.id,date:settlementDate(new Date(Math.max(a.bank_statement_line.bank_statement.statement_date.getTime(),invoiceJournal.datum.getTime()))),pair:{debitId:a.kif_entry?i.id:payment.id,creditId:a.kif_entry?payment.id:i.id,cents:settlementCents(a.amount)}});
+    result.push({ref:a.id,date:settlementDate(new Date(Math.max(a.bank_statement_line.bank_statement.statement_date.getTime(),i.nalog.datum.getTime()))),pair:{debitId:a.kif_entry?i.id:payment.id,creditId:a.kif_entry?payment.id:i.id,cents:settlementCents(a.amount)}});
   }
   return {result,errors};
 }
@@ -146,21 +165,124 @@ export async function importLegacySettlements(tx:Prisma.TransactionClient,scope:
   }
   return count;
 }
-export async function invoiceSettlementPaid(tx:Prisma.TransactionClient,type:"KIF"|"KUF",id:string) {
-  const e=type==="KIF"?await tx.kifEntry.findUnique({where:{id}}):await tx.kufEntry.findUnique({where:{id}});
-  if(!e)return 0;
-  const legacy=await tx.bankStatementLineAllocation.findMany({where:{...(type==="KIF"?{kif_entry_id:id}:{kuf_entry_id:id}),bank_statement_line:{bank_statement:{...posted,journal:posted}}}});
-  const refs=await tx.zatvaranjeStavki.findMany({where:{izvor_ref:{in:legacy.map(a=>a.id)}},select:{izvor_ref:true}});
-  const represented=new Set(refs.map(r=>r.izvor_ref));
-  let paid=legacy.filter(a=>!represented.has(a.id)).reduce((s,a)=>s+settlementCents(a.amount),0);
-  const doc="customer_invoice_number" in e?e.customer_invoice_number:e.supplier_invoice_number;
-  const partner="kupac_id" in e?e.kupac_id:e.dobavljac_id;
-  if(!e.journal_id)return paid;
-  const lines=await tx.stavkaNaloga.findMany({where:{nalog_id:e.journal_id,komitent_id:partner,broj_dokumenta:doc,firma_konto:{analitika_obavezna:true},nalog:posted}});
-  const debitSide=(type==="KIF") === (settlementCents(e.total_gross)>=0);
-  const ids=lines.filter(l=>debitSide?settlementCents(l.duguje)>settlementCents(l.potrazuje):settlementCents(l.potrazuje)>settlementCents(l.duguje)).map(l=>l.id);
-  const closed=await tx.zatvaranjeStavki.aggregate({where:{firma_id:e.firma_id,agencija_id:e.agencija_id,is_deleted:false,...(debitSide?{duguje_stavka_id:{in:ids}}:{potrazuje_stavka_id:{in:ids}})},_sum:{iznos:true}});
-  paid+=settlementCents(closed._sum.iznos);return paid;
+const invoiceFields = { id: true, journal_id: true, total_gross: true, firma_id: true, agencija_id: true } as const;
+export const kifPaymentFields = { ...invoiceFields, kupac_id: true, customer_invoice_number: true } as const;
+export const kufPaymentFields = { ...invoiceFields, dobavljac_id: true, supplier_invoice_number: true } as const;
+type PaymentEntry = Prisma.KifEntryGetPayload<{ select: typeof kifPaymentFields }>
+  | Prisma.KufEntryGetPayload<{ select: typeof kufPaymentFields }>;
+
+// Narrow the SQL lookup, then match the exact triple using invoiceLineKey.
+// Several partners and documents may share one posting journal.
+function invoiceLineFilter(entries: PaymentEntry[]) {
+  const journals = new Set<string>(), partners = new Set<string>(), documents = new Set<string>();
+  for (const entry of entries) {
+    if (!entry.journal_id) continue;
+    journals.add(entry.journal_id);
+    partners.add("kupac_id" in entry ? entry.kupac_id : entry.dobavljac_id);
+    documents.add("kupac_id" in entry ? entry.customer_invoice_number : entry.supplier_invoice_number);
+  }
+  return journals.size ? {
+    nalog_id: { in: [...journals] }, komitent_id: { in: [...partners] }, broj_dokumenta: { in: [...documents] }
+  } : null;
+}
+
+function invoiceLineKey(journal: string, partner: string, document: string) {
+  return JSON.stringify([journal, partner, document]);
+}
+
+// Input rows are read within the caller's company scope. A payment may close
+// an opening item from a previous year, so do not filter edges by posting year.
+export async function invoiceSettlementTotals(tx: Prisma.TransactionClient, entries: PaymentEntry[]) {
+  const totals = new Map<PaymentEntry, number>();
+  if (!entries.length) return totals;
+  const { firma_id, agencija_id } = entries[0];
+  const scope = { firma_id, agencija_id };
+  if (entries.some(e => e.firma_id !== firma_id || e.agencija_id !== agencija_id)) {
+    throw Error("Računi ne pripadaju istoj firmi.");
+  }
+  for (let offset = 0; offset < entries.length; offset += 500) {
+    const batch = entries.slice(offset, offset + 500);
+    const kif = new Map<string, PaymentEntry>(), kuf = new Map<string, PaymentEntry>();
+    const filter = invoiceLineFilter(batch);
+    for (const entry of batch) {
+      totals.set(entry, 0);
+      const sales = "kupac_id" in entry;
+      (sales ? kif : kuf).set(entry.id, entry);
+    }
+    const [legacy, lines] = await Promise.all([
+      tx.bankStatementLineAllocation.findMany({
+        where: { ...scope, OR: [{ kif_entry_id: { in: [...kif.keys()] } }, { kuf_entry_id: { in: [...kuf.keys()] } }],
+          bank_statement_line: { bank_statement: { ...scope, ...posted, journal: posted } } },
+        select: { id: true, kif_entry_id: true, kuf_entry_id: true, amount: true }
+      }),
+      filter ? tx.stavkaNaloga.findMany({
+        where: { ...filter,
+          firma_konto: { analitika_obavezna: true }, nalog: { ...scope, ...posted } },
+        select: { id: true, nalog_id: true, komitent_id: true, broj_dokumenta: true, duguje: true, potrazuje: true }
+      }) : []
+    ]);
+    const debit = new Map<string, string>(), credit = new Map<string, string>();
+    for (const line of lines) {
+      const amount = settlementCents(line.duguje) - settlementCents(line.potrazuje);
+      if (!amount || line.komitent_id === null || line.broj_dokumenta === null) continue;
+      const key = invoiceLineKey(line.nalog_id, line.komitent_id, line.broj_dokumenta);
+      (amount > 0 ? debit : credit).set(line.id, key);
+    }
+    // Even a cancelled imported allocation remains represented. Count only
+    // live closures, without reviving the original allocation on cancellation.
+    const [refs, closures] = await Promise.all([
+      legacy.length ? tx.zatvaranjeStavki.findMany({
+        where: { ...scope, izvor_ref: { in: legacy.map(a => a.id) } }, select: { izvor_ref: true }
+      }) : [],
+      debit.size || credit.size ? tx.zatvaranjeStavki.findMany({
+        where: { ...scope, is_deleted: false, OR: [
+          { duguje_stavka_id: { in: [...debit.keys()] } }, { potrazuje_stavka_id: { in: [...credit.keys()] } }
+        ] },
+        select: { duguje_stavka_id: true, potrazuje_stavka_id: true, iznos: true }
+      }) : []
+    ]);
+    const represented = new Set(refs.map(r => r.izvor_ref));
+    for (const row of legacy) {
+      if (represented.has(row.id)) continue;
+      const entry = row.kif_entry_id ? kif.get(row.kif_entry_id) : row.kuf_entry_id ? kuf.get(row.kuf_entry_id) : undefined;
+      if (entry) totals.set(entry, totals.get(entry)! + settlementCents(row.amount));
+    }
+    const debits = new Map<string, number>(), credits = new Map<string, number>();
+    for (const row of closures) {
+      const d = row.duguje_stavka_id && debit.get(row.duguje_stavka_id);
+      const c = row.potrazuje_stavka_id && credit.get(row.potrazuje_stavka_id);
+      const amount = settlementCents(row.iznos);
+      if (d) debits.set(d, (debits.get(d) ?? 0) + amount);
+      if (c) credits.set(c, (credits.get(c) ?? 0) + amount);
+    }
+    for (const entry of batch) {
+      if (!entry.journal_id) continue;
+      const sales = "kupac_id" in entry;
+      const key = invoiceLineKey(entry.journal_id, sales ? entry.kupac_id : entry.dobavljac_id,
+        sales ? entry.customer_invoice_number : entry.supplier_invoice_number);
+      const amounts = sales === (settlementCents(entry.total_gross) >= 0) ? debits : credits;
+      totals.set(entry, totals.get(entry)! + (amounts.get(key) ?? 0));
+    }
+  }
+  return totals;
+}
+
+export async function invoiceSettlementPaid(tx: Prisma.TransactionClient, type: "KIF" | "KUF", id: string) {
+  const entry = type === "KIF" ? await tx.kifEntry.findUnique({ where: { id }, select: kifPaymentFields })
+    : await tx.kufEntry.findUnique({ where: { id }, select: kufPaymentFields });
+  return entry ? (await invoiceSettlementTotals(tx, [entry])).get(entry)! : 0;
+}
+
+export async function refreshInvoicePayments(tx: Prisma.TransactionClient, entries: PaymentEntry[], userId: string) {
+  const totals = await invoiceSettlementTotals(tx, entries);
+  for (const entry of entries) {
+    const paid = totals.get(entry)!;
+    const total = Math.abs(settlementCents(entry.total_gross));
+    const payment_status = paid <= 0 ? "UNPAID" : paid < total ? "PARTIALLY_PAID" : paid === total ? "PAID" : "OVERPAID";
+    const data = { payment_status, updated_by: userId };
+    if ("kupac_id" in entry) await tx.kifEntry.update({ where: { id: entry.id }, data });
+    else await tx.kufEntry.update({ where: { id: entry.id }, data });
+  }
 }
 export async function refreshSettlementInvoices(tx:Prisma.TransactionClient,scope:SettlementScope,changedSince?:Date) {
   const changed=changedSince ? await tx.zatvaranjeStavki.findMany({where:{firma_id:scope.companyId,agencija_id:scope.agencyId,OR:[{created_at:{gte:changedSince}},{deleted_at:{gte:changedSince}}]},include:{duguje_stavka:true,potrazuje_stavka:true}}) : null;
@@ -170,9 +292,7 @@ export async function refreshSettlementInvoices(tx:Prisma.TransactionClient,scop
     const baseWhere={firma_id:scope.companyId,agencija_id:scope.agencyId,is_deleted:false,journal_id:{not:null}};
     const whereKif={...baseWhere,...(affected?{OR:affected.filter(l=>l.komitent_id&&l.broj_dokumenta).map(l=>({journal_id:l.nalog_id,kupac_id:l.komitent_id!,customer_invoice_number:l.broj_dokumenta!}))}:{})};
     const whereKuf={...baseWhere,...(affected?{OR:affected.filter(l=>l.komitent_id&&l.broj_dokumenta).map(l=>({journal_id:l.nalog_id,dobavljac_id:l.komitent_id!,supplier_invoice_number:l.broj_dokumenta!}))}:{})};
-    const entries=type==="KIF"?await tx.kifEntry.findMany({where:whereKif,select:{id:true,total_gross:true}}):await tx.kufEntry.findMany({where:whereKuf,select:{id:true,total_gross:true}});
-    for(const e of entries){const paid=await invoiceSettlementPaid(tx,type,e.id);const total=Math.abs(settlementCents(e.total_gross));const payment_status=paid<=0?"UNPAID":paid<total?"PARTIALLY_PAID":paid===total?"PAID":"OVERPAID";
-      const data={payment_status,updated_by:scope.userId};if(type==="KIF")await tx.kifEntry.update({where:{id:e.id},data});else await tx.kufEntry.update({where:{id:e.id},data});
-    }
+    const entries=type==="KIF"?await tx.kifEntry.findMany({where:whereKif,select:kifPaymentFields}):await tx.kufEntry.findMany({where:whereKuf,select:kufPaymentFields});
+    await refreshInvoicePayments(tx,entries,scope.userId);
   }
 }

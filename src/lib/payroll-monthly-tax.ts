@@ -7,6 +7,17 @@ type HistoryLine = {
   porez_cent: number; prirez_cent: number; detalji: Prisma.JsonValue;
 };
 
+// Build once per calculation. Keep the original line order inside each employee.
+export function byPayrollWorker<T extends { radnik_id: string }>(lines: T[]) {
+  const grouped = new Map<string, T[]>();
+  for (const line of lines) {
+    const group = grouped.get(line.radnik_id);
+    if (group) group.push(line);
+    else grouped.set(line.radnik_id, [line]);
+  }
+  return grouped;
+}
+
 export function progressivePayrollLine(line: HistoryLine) {
   const details = line.detalji as Record<string, unknown> | null;
   // Older snapshots predate the explicit marker. Rule-based linear income is separate.
@@ -57,5 +68,9 @@ export function postedMonthlyPayrollLines(tx: Prisma.TransactionClient, calculat
       firma_id: calculation.firma_id, godina: calculation.godina, mjesec: calculation.mjesec,
       is_deleted: false, status: {in: ["POSTED", "LOCKED"]},
       nalog: {is_deleted: false, status: "POSTED"}}
+  }, select: {
+    id: true, radnik_id: true, bruto_cent: true, oporezivi_bruto_cent: true,
+    porez_cent: true, prirez_cent: true, detalji: true,
+    sifra_primanja: true, neto_cent: true, neto_za_isplatu_cent: true
   }});
 }

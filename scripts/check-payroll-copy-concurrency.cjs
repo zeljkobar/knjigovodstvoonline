@@ -9,6 +9,7 @@ let agency,firm,user,kind,ioppd;
  agency=await db.agencija.create({data:{naziv:'Payroll copy concurrent QA'}});
  firm=await db.firma.create({data:{agencija_id:agency.id,naziv:'Payroll copy concurrent QA',opstina:'BAR'}});
  user=await db.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+ await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(db,agency,user);
  const year=await db.poslovnaGodina.create({data:{firma_id:firm.id,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
  kind=await db.plateVrstaObracuna.create({data:{sifra:randomUUID(),naziv:'Copy QA',input_type:'NET',algoritam:'NET_TO_GROSS',valid_from:date('2026-01-01')}});
  ioppd=await db.plateIoppdSifra.create({data:{sifra:randomUUID(),naziv:'Copy QA',valid_from:date('2026-01-01')}});
@@ -29,6 +30,16 @@ let agency,firm,user,kind,ioppd;
  try{await started}finally{release()}
  await closing;const blocked=await copy;assert.equal(blocked[0].ok,false);assert.match(blocked[0].message,/zaključana/);assert.equal(await db.plateObracun.count({where:{firma_id:firm.id,mjesec:10}}),0);
  console.log('PASS payroll copy concurrency: two real requests produce one copy; year closing after preview blocks the stale request');
-})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{try{if(agency)await db.$transaction(async tx=>{
- await tx.plateObracunStavka.deleteMany({where:{agencija_id:agency.id}});await tx.plateObracunRadnik.deleteMany({where:{agencija_id:agency.id}});await tx.plateObracun.deleteMany({where:{agencija_id:agency.id}});await tx.plateRadnik.deleteMany({where:{agencija_id:agency.id}});await tx.plateSifraPrimanja.deleteMany({where:{agencija_id:agency.id}});await tx.auditLog.deleteMany({where:{agencija_id:agency.id}});await tx.aktivnostDogadjaj.deleteMany({where:{agencija_id:agency.id}});if(firm)await tx.poslovnaGodina.deleteMany({where:{firma_id:firm.id}});await tx.korisnik.deleteMany({where:{agencija_id:agency.id}});if(firm)await tx.firma.delete({where:{id:firm.id}});await tx.agencija.delete({where:{id:agency.id}});if(kind)await tx.plateVrstaObracuna.delete({where:{id:kind.id}});if(ioppd)await tx.plateIoppdSifra.delete({where:{id:ioppd.id}});
- });}finally{await db.$disconnect()}});
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
+ try {
+  // Keep immutable audit records and actors in this disposable test database.
+  if(firm){
+   const {purgeCompanyData}=sourceLoader({'@/lib/prisma':{prisma:db}})('src/lib/company-purge.ts');
+   await db.$transaction(tx=>purgeCompanyData(tx,{
+    agencijaId:agency.id,firmaId:firm.id,potvrdaNaziva:firm.naziv,korisnikId:user?.id
+   }),{timeout:30000});
+  }
+  if(kind)await db.plateVrstaObracuna.delete({where:{id:kind.id}});
+  if(ioppd)await db.plateIoppdSifra.delete({where:{id:ioppd.id}});
+ } finally {await db.$disconnect();}
+});

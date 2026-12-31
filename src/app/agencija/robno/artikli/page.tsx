@@ -74,6 +74,7 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
     }),
     prisma.jedinicaMjere.findMany({
       where: { aktivna: true },
+      select: { id: true, naziv: true, sifra: true },
       orderBy: [{ redosljed: "asc" }, { naziv: "asc" }]
     }),
     prisma.pdvStopa.findMany({
@@ -81,6 +82,7 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
         agencija_id: context.user.agencija_id!,
         aktivna: true
       },
+      select: { id: true, naziv: true, procenat: true },
       orderBy: [{ redosljed: "asc" }, { procenat: "asc" }]
     }),
     prisma.artikal.findMany({
@@ -101,7 +103,10 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
             }
           : {})
       },
-      include: {
+      select: {
+        id: true, naziv: true, sifra: true, barkod: true, aktivan: true, usluga: true,
+        posljednja_nabavna_cijena: true, napomena: true, jedinica_mjere_id: true,
+        grupa_artikla_id: true, pdv_stopa_id: true,
         grupa_artikla: { select: { naziv: true } },
         jedinica_mjere: { select: { oznaka: true } },
         pdv_stopa: { select: { procenat: true } },
@@ -115,11 +120,9 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
     ? items.find((item) => item.id === params.uredi) ??
       (await prisma.artikal.findFirst({
         where: { ...scope, id: params.uredi },
-        include: {
-          grupa_artikla: { select: { naziv: true } },
-          jedinica_mjere: { select: { oznaka: true } },
-          pdv_stopa: { select: { procenat: true } },
-          _count: { select: { cijene: true } }
+        select: {
+          id: true, naziv: true, sifra: true, barkod: true, usluga: true, napomena: true,
+          posljednja_nabavna_cijena: true, jedinica_mjere_id: true, grupa_artikla_id: true, pdv_stopa_id: true
         }
       }))
     : null;

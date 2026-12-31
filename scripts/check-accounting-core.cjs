@@ -25,6 +25,7 @@ async function response(action,data) {
   const makeYear=f=>tx.poslovnaGodina.create({data:{firma_id:f,godina:2026,datum_od:date('2026-01-01'),datum_do:date('2026-12-31')}});
   const year=await makeYear(firm.id), foreignYear=await makeYear(other.id);
   const admin=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'admin_agencije'}});
+  await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,admin);
   const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
   const client=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'klijent'}});
   for(const u of [worker,client]) await tx.korisnikFirma.create({data:{firma_id:firm.id,korisnik_id:u.id}});
@@ -40,8 +41,10 @@ async function response(action,data) {
    '@/lib/work-context':{readWorkContext:async()=>context},
    'next/cache':{revalidatePath(){}},'next/headers':{headers:async()=>new Map()},
    'next/navigation':{redirect(url){throw new Error('REDIRECT:'+url);},notFound(){throw new Error('NOT_FOUND');}},
-   'next/link':{__esModule:true,default:({children,...p})=>React.createElement('a',p,children)},
+   'next/link':{__esModule:true,default:({children,...p})=>React.createElement('a',{...p,prefetch:undefined},children)},
    '@/components/AutoSubmitFilterForm':{AutoSubmitFilterForm:({children})=>React.createElement('form',{},children)},
+   '@/components/PartnerFilterSelect':{PartnerFilterSelect:()=>null},
+   '@/components/AccountSearchSelect':{AccountSearchSelect:()=>null},
    '@/components/BalanceLevelCheckboxes':{BalanceLevelCheckboxes:()=>null}
   });
   const journals=load('src/app/agencija/nalozi/actions.ts');
@@ -98,6 +101,14 @@ async function response(action,data) {
   const html=renderToStaticMarkup(await report.BrutoBilansPage({searchParams:Promise.resolve({konto:accounts['2010'].id})}));
   assert.match(html,/121,00/);assert.doesNotMatch(html,/999,00|122,00/);
 
+  const {ledgerTotals,partnerTotals}=load('src/lib/ledger-totals.ts');
+  const ledgerScope={agency:agency.id,company:firm.id,year:year.id};
+  const partnerRows=await partnerTotals({...ledgerScope,codes:['2010'],search:'uyer'});
+  assert.deepEqual(partnerRows.map(r=>[r.partnerId,r.debit,r.credit]),[[partner.id,12100,0]]);
+  assert.deepEqual(await partnerTotals({...ledgerScope,codes:['4300']}),[]);
+  assert.deepEqual(await partnerTotals({...ledgerScope,agency:foreignAgency.id}),[]);
+  assert.deepEqual(await ledgerTotals({...ledgerScope,year:foreignYear.id}),[]);
+  assert.deepEqual(await ledgerTotals({...ledgerScope,agency:foreignAgency.id}),[]);
   const rate=await tx.pdvStopa.create({data:{agencija_id:agency.id,sifra:'R21',naziv:'21%',procenat:'21'}});
   let entryNumber=0,bookNumber=0;
   const makeBook=async(kind,month=6,deleted=false)=>{
@@ -225,6 +236,75 @@ async function response(action,data) {
    assert.equal((await tx.bankStatement.findUniqueOrThrow({where:{id:statement.id}})).status,'POSTED');
   }
   console.log('PASS bank → GL: partial payment, full settlement, overpayment, repeated posting');
+  // Cross the 500-line insert boundary and check that validation precedes every batch.
+  const postBook=load('src/lib/invoice-book-posting.ts').postInvoiceBookInContext;
+  const actor={userId:admin.id,agencyId:agency.id,companyId:firm.id,yearId:year.id};
+  for(const documentType of ['KIF','KUF']){
+   const book=await makeBook(documentType);
+   const params={documentType,bookId:book.id,finalize:true};
+   for(let i=0;i<180;i++) await makeEntry(documentType,book);
+   const required=accounts[documentType==='KIF'?'2010':'4300'].id;
+   await tx.firmaKonto.update({where:{id:required},data:{koristi_radnu_jedinicu:true}});
+   assert.equal((await postBook(params,actor)).reason,'knjizenje_konto');
+   assert.equal(await tx.nalog.count({where:{izvorni_dokument_id:book.id}}),0);
+   await tx.firmaKonto.update({where:{id:required},data:{koristi_radnu_jedinicu:false}});
+   const done=await postBook(params,actor);
+   assert.equal(done.ok,true);
+   assert.equal(done.journalStatus,'POSTED');
+   await makeEntry(documentType,book,-1,-0.21);
+   assert.equal((await postBook(params,actor)).journalId,done.journalId);
+   assert.equal((await postBook(params,actor)).ok,false);
+   const lines=await tx.stavkaNaloga.findMany({where:{nalog_id:done.journalId},orderBy:{redni_broj:'asc'}});
+   assert.equal(lines.length,543);
+   assert.ok(lines.every((l,i)=>l.redni_broj===i+1&&l.komitent_id===partner.id&&(documentType==='KIF'||l.kuf_entry_id)));
+   console.log('PASS',documentType,'missing unit rollback, final posting, append, duplicate, 543 lines');
+  }
+  const { ensureDefaultInvoiceBookTypes }=load('src/lib/invoice-books.ts');
+  const getTypes=()=>tx.racunVrsta.findMany({where:{firma_id:firm.id,agencija_id:agency.id,sistemska:true},orderBy:{id:'asc'}});
+  await ensureDefaultInvoiceBookTypes(firm.id,agency.id,admin.id);
+  const types=await getTypes();
+  assert.ok(types.length);
+  await ensureDefaultInvoiceBookTypes(firm.id,agency.id,admin.id);
+  assert.deepEqual(await getTypes(),types,'unchanged defaults must not be rewritten');
+  // Negative carry, an exact settlement and an opening/closing pair on a separate account.
+  accounts['2099']=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:'2099',naziv:'Card',tip_konta:'analiticko',analitika_obavezna:true}});
+  const cardScope={...ledgerScope,account:accounts['2099'].id};
+  number=(await tx.nalog.aggregate({where:{...scope,vrsta_naloga_id:type.id},_max:{broj:true}}))._max.broj;
+  const credits=Array.from({length:100},()=>['2099','0','0.01',partner.id]);
+  await makeJournal({status:'POSTED'},[...credits,['2099','1','0',partner.id]]);
+  assert.deepEqual(await partnerTotals(cardScope),[]);
+  const card=load('src/app/agencija/nalozi/analiticke-kartice/page.tsx').default;
+  const page=async strana=>renderToStaticMarkup(await card({searchParams:Promise.resolve({
+    konto:cardScope.account,partner:partner.id,datum_od:'2026-06-01',jedinica:'NONE',strana
+  })}));
+  const first=await page('0'), last=await page('9999');
+  assert.match(first,/Stavke 1–100 od 101/);
+  assert.match(first,/datum_od=2026-06-01.*jedinica=NONE.*strana=2#promet/);
+  assert.match(last,/Stavke 101–101 od 101/);
+  assert.match(last,/Preneseni saldo <strong>-1,00/);
+  assert.match(last,/<td>1,00<\/td><td>0,00<\/td><td>0,00<\/td>/);
+  assert.match(last,/Duguje 1,00 · Potražuje 1,00/);
+  for(const sifra of ['OPENING_BALANCE','FINAL_ACCOUNT']){
+    const jt=await tx.vrstaNaloga.findUnique({where:{sifra}}) ??
+      await tx.vrstaNaloga.create({data:{sifra,naziv:sifra,agencija_id:agency.id}});
+    await makeJournal({status:'POSTED',vrsta_naloga_id:jt.id},[['2099','2.10','0',partner.id],['6000','0','2.10']]);
+  }
+  const [withoutClosing]=await ledgerTotals({...cardScope,excludeFinal:true});
+  assert.deepEqual([withoutClosing.pocetnoDuguje,withoutClosing.duguje,withoutClosing.potrazuje],[210,100,100]);
+  assert.equal((await ledgerTotals(cardScope))[0].duguje,310);
+  const reports=load('src/lib/financial-reports.ts');
+  const reportInput={agencijaId:agency.id,firmaId:firm.id,poslovnaGodinaId:year.id};
+  const automatic=await reports.calculateIncomeStatement(reportInput);
+  const target=automatic.rows.find(r=>r.aop && !r.formula && r.tekucaGodina!==0);
+  assert(target,'fixture should contain a non-zero automatic income statement position');
+  await tx.finansijskiIzvjestajKorekcija.create({data:{...scope,tip_sifra:reports.financialReportTypes.incomeStatement,
+    aop:target.aop,kolona:'tekuca_godina',vrijednost:'-23.07',napomena:'Test'}});
+  const corrected=await reports.calculateIncomeStatement(reportInput);
+  const changed=corrected.rows.find(r=>r.aop===target.aop);
+  assert.equal(changed.tekucaGodina,-23.07);
+  assert.equal(changed.manualCorrections.tekuca_godina.automaticValue,target.tekucaGodina);
+  assert.deepEqual(corrected.rows.map(r=>r.prethodnaGodina),automatic.rows.map(r=>r.prethodnaGodina));
+  console.log('PASS report scope, cent totals, opening, closing, partner and card pagination');
   throw rollback;
  },{timeout:120000}); } catch(error){if(error!==rollback)throw error;}
  console.log('PASS all accounting fixtures rolled back');

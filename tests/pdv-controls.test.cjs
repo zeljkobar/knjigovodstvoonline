@@ -16,14 +16,14 @@ async function renderControls(ledgerAmount) {
     '@/lib/pdv-service': {
       normalizePdvMonth: () => 10,
       requirePdvContext: async () => ({agencijaId:'agency', firma:{id:'firm',pdv_obveznik:true}, poslovnaGodina:{id:'year',godina:2026}}),
-      calculatePdvReturn: async () => ({kifBooks:[],kufBooks:[],dateFrom:new Date('2026-10-01'),dateTo:new Date('2026-10-31')})
+      loadPdvBooks: async () => ({kifBooks:[],kufBooks:[],dateFrom:new Date('2026-10-01'),dateTo:new Date('2026-10-31')})
     },
     '@/lib/prisma': {prisma: {
       firma:{findFirst:async()=>null},
       pdvPodesavanja:{findUnique:async()=>({vrsta_naloga_id:'type',pravila:rules})},
       pdvPrijava:{findFirst:async()=>null},
       pdvStopa:{findMany:async()=>[{sifra:'STANDARD',naziv:'Standard',procenat:21}]},
-      stavkaNaloga:{findMany:async args=>{query=args;return [{konto_id:'output',duguje:0,potrazuje:ledgerAmount}];}}
+      stavkaNaloga:{groupBy:async args=>{query=args;return [{konto_id:'output',_sum:{duguje:0,potrazuje:ledgerAmount}}];}}
     }}
   });
   const html = renderToStaticMarkup(await load('src/app/agencija/pdv/kontrole/page.tsx').default({searchParams:Promise.resolve({mjesec:'10'})}));
@@ -35,6 +35,8 @@ test('PDV controls show ledger VAT when KIF/KUF is empty, excluding settlement a
   assert.match(html,/4700 - 4700/);
   assert.match(html,/pdv-reconciliation-error[^>]*>\+17,21 €/);
   assert.match(html,/Odstupanja na kontima: 1/);
+  assert.deepEqual(query.by,['konto_id']);
+  assert.deepEqual(query._sum,{duguje:true,potrazuje:true});
   assert.deepEqual(query.where.konto_id.in,['output']);
   assert.equal(query.where.nalog.status,'POSTED');
   assert.equal(query.where.nalog.is_deleted,false);

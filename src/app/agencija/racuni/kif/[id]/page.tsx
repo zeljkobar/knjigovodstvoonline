@@ -1,7 +1,11 @@
+import { uuidPattern } from "@/lib/dokumentacija";
+import { bookFilter, bookWindow, bookSearch, bookSummary, type BookQuery } from "@/lib/invoice-book-page";
+import { InvoiceBookPager, bookLink } from "@/components/InvoiceBookPager";
+import { bookAmount, localDate } from "@/lib/report-format";
 import { pendingKifInvoices } from "@/lib/office-kif";
 import { effectiveInvoiceType } from "@/lib/posting-template";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
-import { loadInvoiceJournalStatuses, invoiceBookPostingLabel, invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
+import { invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
 import Link from "next/link";
 import {
   createKifEntry,
@@ -39,7 +43,7 @@ type KifBookPageProps = {
   params: Promise<{
     id: string;
   }>;
-  searchParams?: Promise<{
+  searchParams?: Promise<BookQuery & {
     edit?: string;
     pazar_edit?: string;
     unos?: string;
@@ -122,16 +126,13 @@ function inputDate(date = new Date()) {
 }
 
 function displayDate(date: Date) {
-  return date.toLocaleDateString("sr-Latn-ME");
+  return localDate(date);
 }
 
 function decimalText(value: { toString(): string } | number) {
   const numeric = typeof value === "number" ? value : Number(value.toString());
 
-  return numeric.toLocaleString("de-DE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  return bookAmount(numeric);
 }
 
 function decimalInput(value: { toString(): string } | number) {
@@ -263,80 +264,6 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
               }
             }
           }
-        },
-        entries: {
-          where: {
-            is_deleted: false
-          },
-          orderBy: {
-            redni_broj: "desc"
-          },
-          select: {
-            id: true,
-            internal_kif_number: true,
-            customer_invoice_number: true,
-            poslovna_jedinica_id: true,
-            entry_kind: true,
-            pazar_period_type: true,
-            pazar_period_from: true,
-            pazar_period_to: true,
-            pazar_report_number: true,
-            pazar_cash_register: true,
-            pazar_source_provider: true,
-            invoice_date: true,
-            due_date: true,
-            vat_transaction_type: true,
-            is_export: true,
-            export_declaration_number: true,
-            export_declaration_date: true,
-            total_base: true,
-            total_output_vat: true,
-            total_gross: true,
-            status: true,
-            source_type: true,
-            posting_status: true,
-            posting_mode: true,
-            journal_id: true,
-            note: true,
-            fiskalni_izlazni_racun: {
-              select: { id: true, jikr: true }
-            },
-            revenue_account: {
-              select: {
-                sifra: true,
-                naziv: true
-              }
-            },
-            kupac: {
-              select: {
-                id: true,
-                naziv: true,
-                pib: true,
-                is_foreign: true
-              }
-            },
-            tax_lines: {
-              orderBy: {
-                vat_rate_percent: "desc"
-              },
-              select: {
-                id: true,
-                vat_rate_id: true,
-                vat_rate_percent: true,
-                tax_base: true,
-                output_vat_amount: true
-              }
-            },
-            pazar_payments: {
-              orderBy: {
-                payment_method: "asc"
-              },
-              select: {
-                payment_method: true,
-                amount: true
-              }
-            }
-          }
         }
       }
     }),
@@ -362,6 +289,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
     }),
     prisma.konto.findMany({
       where: {
+        sifra: { startsWith: "6" },
         aktivan: true
       },
       select: {
@@ -416,35 +344,128 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
     );
   }
 
+  const scope = { agencija_id: user.agencija_id!, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id };
+  const rowScope = { ...scope, kif_book_id: id, is_deleted: false };
+  const path = "/agencija/racuni/kif/" + id;
+  const filter = bookFilter(query);
+  const editIds = [query?.edit, query?.pazar_edit].filter(
+    (value): value is string => typeof value === "string" && uuidPattern.test(value)
+  );
   const monthStart = new Date(Date.UTC(activeYear.godina, kifBook.mjesec - 1, 1));
   const monthEnd = new Date(Date.UTC(activeYear.godina, kifBook.mjesec, 1));
-  const pendingFiscalInvoices = await prisma.fiskalniIzlazniRacun.findMany({
-    where: {
-      ...pendingKifInvoices({ agencija_id: user.agencija_id, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id }),
-      datum_racuna: { gte: monthStart, lt: monthEnd }
-    },
-    orderBy: [{ datum_racuna: "asc" }, { broj_racuna: "asc" }],
-    select: {
-      id: true, nalog_id: true, interni_broj: true, broj_racuna: true, datum_racuna: true, ukupno_osnovica: true,
-      ukupno_izlazni_pdv: true, ukupno_sa_pdv: true, jikr: true, fiscal_status: true,
-      kupac: { select: { naziv: true, pib: true } }
-    }
-  });
-  const kifJournal = await prisma.nalog.findFirst({
-    where: {
-      firma_id: activeCompany.id,
-      poslovna_godina_id: activeYear.id,
-      source_type: invoicePostingDocumentTypes.kif,
-      izvorni_dokument_id: kifBook.id,
-      is_deleted: false
-    },
-    select: { id: true }
-  });
+  const [pageData, pendingFiscalInvoices, kifJournal, lockedPeriod, effectiveType] = await Promise.all([
+    prisma.$transaction(async tx => {
+      const summary = await bookSummary(tx, scope, id, "KIF");
+      const where = { ...rowScope, ...bookSearch(filter.q).kif };
+      const matched = filter.q ? await tx.kifEntry.count({ where }) : summary.count;
+      const view = bookWindow(filter, matched);
+      const entries = await tx.kifEntry.findMany({
+        where,
+        orderBy: [{ redni_broj: "desc" }, { id: "desc" }],
+        skip: view.skip,
+        take: view.take,
+        select: {
+          id: true,
+          internal_kif_number: true,
+          customer_invoice_number: true,
+          entry_kind: true,
+          pazar_period_type: true,
+          pazar_period_from: true,
+          pazar_period_to: true,
+          pazar_report_number: true,
+          pazar_cash_register: true,
+          invoice_date: true,
+          vat_transaction_type: true,
+          total_base: true,
+          total_output_vat: true,
+          total_gross: true,
+          source_type: true,
+          posting_status: true,
+          posting_mode: true,
+          journal_id: true,
+          note: true,
+          fiskalni_izlazni_racun: {
+            select: { id: true, jikr: true }
+          },
+          revenue_account: {
+            select: {
+              sifra: true,
+              naziv: true
+            }
+          },
+          kupac: {
+            select: {
+              id: true,
+              naziv: true,
+              pib: true,
+              is_foreign: true
+            }
+          },
+          tax_lines: {
+            orderBy: {
+              vat_rate_percent: "desc"
+            },
+            select: {
+              id: true,
+              vat_rate_id: true,
+              vat_rate_percent: true,
+              tax_base: true,
+              output_vat_amount: true
+            }
+          },
+          pazar_payments: {
+            orderBy: {
+              payment_method: "asc"
+            },
+            select: {
+              payment_method: true,
+              amount: true
+            }
+          }
+        }
+      });
+      const editable = editIds.length ? await tx.kifEntry.findMany({
+        where: { ...rowScope, id: { in: editIds } },
+        include: {
+          kupac: { select: { id: true, naziv: true, pib: true, is_foreign: true } },
+          revenue_account: { select: { sifra: true, naziv: true } },
+          fiskalni_izlazni_racun: { select: { id: true } },
+          pazar_payments: { orderBy: { payment_method: "asc" } },
+          tax_lines: { orderBy: { vat_rate_percent: "desc" } }
+        }
+      }) : [];
+      return { ...summary, view, entries, editable };
+    }, { isolationLevel: "RepeatableRead" }),
+    prisma.fiskalniIzlazniRacun.findMany({
+      where: {
+        ...pendingKifInvoices({ agencija_id: user.agencija_id, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id }),
+        datum_racuna: { gte: monthStart, lt: monthEnd }
+      },
+      orderBy: [{ datum_racuna: "asc" }, { broj_racuna: "asc" }],
+      select: {
+        id: true, nalog_id: true, interni_broj: true, broj_racuna: true, datum_racuna: true, ukupno_osnovica: true,
+        ukupno_izlazni_pdv: true, ukupno_sa_pdv: true, jikr: true, fiscal_status: true,
+        kupac: { select: { naziv: true, pib: true } }
+      }
+    }),
+    prisma.nalog.findFirst({
+      where: {
+        ...scope,
+        source_type: invoicePostingDocumentTypes.kif,
+        izvorni_dokument_id: kifBook.id,
+        is_deleted: false
+      },
+      select: { id: true }
+    }),
 
-  const isPdvLocked = Boolean(await prisma.pdvPeriod.findFirst({
-    where: { agencija_id: user.agencija_id!, firma_id: activeCompany.id, status: "LOCKED", datum_od: { lte: kifBook.kif_date }, datum_do: { gte: kifBook.kif_date } },
-    select: { id: true }
-  }));
+    prisma.pdvPeriod.findFirst({
+      where: { agencija_id: user.agencija_id!, firma_id: activeCompany.id, status: "LOCKED", datum_od: { lte: kifBook.kif_date }, datum_do: { gte: kifBook.kif_date } },
+      select: { id: true }
+    }),
+    effectiveInvoiceType(prisma, activeCompany.id, kifBook.racun_vrsta.id)
+  ]);
+  const { entries, view, editable, count: entryCount, unpostedCount, journalStatusesById, postingLabel, totals } = pageData;
+  const isPdvLocked = Boolean(lockedPeriod);
   const isLocked = activeYear.zakljucena || kifBook.status !== "OPEN" || isPdvLocked;
   const revenueAccounts = mergeCompanyAccountPlan(baseAccounts, companyOverrides)
     .filter(
@@ -452,7 +473,6 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
         account.aktivan && account.tip_konta === "analiticko" && account.sifra.startsWith("6")
     )
     .sort((a, b) => a.sifra.localeCompare(b.sifra));
-  const effectiveType = await effectiveInvoiceType(prisma, activeCompany.id, kifBook.racun_vrsta.id);
   if (effectiveType) kifBook.racun_vrsta = effectiveType;
   const fields = invoicePostingFields(kifBook.racun_vrsta.dokument_tip, vatRates);
   const ruleByField = new Map(
@@ -477,12 +497,12 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
   );
   const defaultRevenueAccount = revenueAccountRequired ? "" : fixedRevenueAccounts[0] ?? "";
   const editingEntry = query?.edit
-    ? kifBook.entries.find(
+    ? editable.find(
         (entry) => entry.id === query.edit && entry.entry_kind === kifEntryKinds.invoice && !entry.fiskalni_izlazni_racun
       )
     : null;
   const editingPazar = query?.pazar_edit
-    ? kifBook.entries.find(
+    ? editable.find(
         (entry) =>
           entry.id === query.pazar_edit && entry.entry_kind === kifEntryKinds.pazar
       )
@@ -507,24 +527,6 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
       ? "Konto prihoda je obavezno po šemi"
       : "Konto prihoda je preuzet iz šeme ako je podešen";
   const journalId = kifJournal?.id ?? null;
-  const journalStatusesById = await loadInvoiceJournalStatuses(kifBook.entries, user.agencija_id);
-
-  const unpostedCount = kifBook.entries.filter(
-    (entry) => entry.posting_mode === "KIF_RULES" && entry.posting_status === "UNPOSTED" && !entry.journal_id
-  ).length;
-  const postingLabel = kifBook.entries.length ? invoiceBookPostingLabel(kifBook.entries, journalStatusesById) : "Prazno";
-  const totals = kifBook.entries.reduce(
-    (sum, entry) => ({
-      base: sum.base + Number(entry.total_base.toString()),
-      vat: sum.vat + Number(entry.total_output_vat.toString()),
-      gross: sum.gross + Number(entry.total_gross.toString())
-    }),
-    {
-      base: 0,
-      vat: 0,
-      gross: 0
-    }
-  );
   const defaultMonth = `${activeYear.godina}-${String(kifBook.mjesec).padStart(2, "0")}`;
   const now = new Date();
   const defaultDailyDate =
@@ -651,7 +653,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
               <div className="form-actions">
                 <Link
                   className="secondary-button"
-                  href={`/agencija/racuni/kif/${kifBook.id}`}
+                  href={bookLink(path, view, {}) + "#zapisi"}
                 >
                   Odustani
                 </Link>
@@ -762,7 +764,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
               <option value="">-</option>
               {revenueAccounts.map((account) => (
                 <option key={`${account.source}-${account.id}`} value={account.sifra}>
-                  {account.sifra} - {account.naziv}
+                  {`${account.sifra} - ${account.naziv}`}
                 </option>
               ))}
             </AccountSearchSelect>
@@ -802,7 +804,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
               {editingEntry ? "Sačuvaj izmjenu" : "Unesi u KIF"}
             </button>
             {editingEntry ? (
-              <Link className="secondary-button" href={`/agencija/racuni/kif/${kifBook.id}`}>
+              <Link className="secondary-button" href={bookLink(path, view, {}) + "#zapisi"}>
                 Odustani
               </Link>
             ) : null}
@@ -814,7 +816,7 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
       <section className="metric-grid">
         <div className="metric">
           <span>Zapisa</span>
-          <strong>{kifBook.entries.length}</strong>
+          <strong>{entryCount}</strong>
           <small>{postingLabel}</small>
         </div>
         <div className="metric">
@@ -901,11 +903,12 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
         )}
       </section>
 
-      <section className="admin-panel">
+      <section id="zapisi" style={{ scrollMarginTop: 120 }} className="admin-panel">
         <div className="panel-header">
           <h3>Zapisi u KIF knjizi</h3>
-          <span>{kifBook.entries.length} redova</span>
+          <span>{entryCount} redova</span>
         </div>
+        <InvoiceBookPager path={path} view={view} />
         <div className="table-wrap">
           <table>
             <thead>
@@ -925,12 +928,12 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
               </tr>
             </thead>
             <tbody>
-              {kifBook.entries.length === 0 ? (
+              {entries.length === 0 ? (
                 <tr>
-                  <td colSpan={12}>Nema unesenih računa u ovoj KIF knjizi.</td>
+                  <td colSpan={12}>{view.q ? "Nema računa za zadatu pretragu." : "Nema unesenih računa u ovoj KIF knjizi."}</td>
                 </tr>
               ) : (
-                kifBook.entries.map((entry) => (
+                entries.map((entry) => (
                   <tr key={entry.id}>
                     <td data-label="KIF broj">
                       <strong>{entry.internal_kif_number}</strong>
@@ -1017,8 +1020,8 @@ export default async function KifBookPage({ params, searchParams }: KifBookPageP
                             className="table-button"
                             href={
                               entry.entry_kind === kifEntryKinds.pazar
-                                ? `/agencija/racuni/kif/${kifBook.id}?pazar_edit=${entry.id}#kif-pazar-form`
-                                : `/agencija/racuni/kif/${kifBook.id}?edit=${entry.id}#kif-entry-form`
+                                ? bookLink(path, view, { pazar_edit: entry.id }) + "#kif-pazar-form"
+                                : bookLink(path, view, { edit: entry.id }) + "#kif-entry-form"
                             }
                           >
                             Izmijeni

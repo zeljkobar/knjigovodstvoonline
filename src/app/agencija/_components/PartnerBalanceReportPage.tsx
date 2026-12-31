@@ -1,9 +1,9 @@
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 import Link from "next/link";
 import { PrintButton } from "@/components/PrintButton";
-import { decimalToScaled } from "@/lib/inventory-calculation";
+import { localAmount } from "@/lib/report-format";
 import { requireClientContext } from "@/lib/client-portal";
-import type { Prisma } from "@prisma/client";
+import { partnerTotals } from "@/lib/ledger-totals";
 import { AutoSubmitFilterForm } from "@/components/AutoSubmitFilterForm";
 import {
   invoicePostingDefaultScope,
@@ -11,7 +11,6 @@ import {
   partnerReportAccountPurposes
 } from "@/lib/account-plan";
 import { requireAnyRole } from "@/lib/auth";
-import { journalStatuses } from "@/lib/journals";
 import { hasAllPermissions } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
@@ -78,15 +77,8 @@ function parseDate(value?: string) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function toCents(value: { toString(): string }) {
-  return Number(decimalToScaled(value, 2));
-}
-
 function money(cents: number) {
-  return (cents / 100).toLocaleString("sr-Latn-ME", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+  return localAmount(cents / 100);
 }
 
 function cardHref(row: ReportRow, params?: SearchParams, clientType?: string) {
@@ -209,88 +201,17 @@ export async function PartnerBalanceReportPage({ kind, searchParams, clientType,
     selectedAccounts.map((account) => [account.code, account.scope])
   );
 
-  const lines = selectedCodes.length
-    ? await prisma.stavkaNaloga.findMany({
-        where: {
-          komitent_id: { not: null },
-          ...(partnerQuery
-            ? {
-                komitent: {
-                  is: {
-                    OR: [
-                      { naziv: { contains: partnerQuery, mode: "insensitive" } },
-                      { pib: { contains: partnerQuery, mode: "insensitive" } },
-                      {
-                        foreign_tax_number: {
-                          contains: partnerQuery,
-                          mode: "insensitive"
-                        }
-                      }
-                    ]
-                  }
-                }
-              }
-            : {}),
-          firma_konto: { sifra: { in: selectedCodes } },
-          nalog: {
-            agencija_id: user.agencija_id,
-            firma_id: context.firmaId,
-            poslovna_godina_id: context.poslovnaGodinaId,
-            status: journalStatuses.posted,
-            is_deleted: false,
-            ...(dateFrom || dateTo
-              ? {
-                  datum: {
-                    ...(dateFrom ? { gte: dateFrom } : {}),
-                    ...(dateTo ? { lte: dateTo } : {})
-                  }
-                }
-              : {})
-          }
-        } satisfies Prisma.StavkaNalogaWhereInput,
-        select: {
-          duguje: true,
-          potrazuje: true,
-          firma_konto: { select: { id: true, sifra: true, naziv: true } },
-          komitent: {
-            select: {
-              id: true,
-              naziv: true,
-              pib: true,
-              foreign_tax_number: true
-            }
-          }
-        }
-      })
-    : [];
-
-  const rows = Array.from(
-    lines.reduce((map, line) => {
-      if (!line.komitent) return map;
-
-      const key = `${line.firma_konto.id}:${line.komitent.id}`;
-      const existing = map.get(key) ?? {
-        accountId: line.firma_konto.id,
-        accountName: line.firma_konto.naziv,
-        accountCode: line.firma_konto.sifra,
-        accountScope: scopeByCode.get(line.firma_konto.sifra) ?? "DOMESTIC",
-        partnerId: line.komitent.id,
-        partnerName: line.komitent.naziv,
-        partnerTaxNumber: line.komitent.pib ?? line.komitent.foreign_tax_number,
-        debitCents: 0,
-        creditCents: 0
-      };
-      existing.debitCents += toCents(line.duguje);
-      existing.creditCents += toCents(line.potrazuje);
-      map.set(key, existing);
-      return map;
-    }, new Map<string, Omit<ReportRow, "balanceCents">>()).values()
-  )
-    .map((row) => ({
-      ...row,
-      balanceCents: row.debitCents - row.creditCents
-    }))
-    .filter((row) => row.balanceCents !== 0)
+  const lines = await partnerTotals({
+    agency: user.agencija_id, company: context.firmaId, year: context.poslovnaGodinaId,
+    codes: selectedCodes, search: partnerQuery, dateFrom, dateTo
+  });
+  const rows = lines.map((line): ReportRow => ({
+    accountId: line.accountId, accountName: line.accountName, accountCode: line.accountCode,
+    accountScope: scopeByCode.get(line.accountCode) ?? "DOMESTIC",
+    partnerId: line.partnerId, partnerName: line.partnerName,
+    partnerTaxNumber: line.pib ?? line.foreignTaxNumber,
+    debitCents: line.debit, creditCents: line.credit, balanceCents: line.debit - line.credit
+  }))
     .sort(
       (first, second) =>
         first.accountScope.localeCompare(second.accountScope) ||

@@ -2,6 +2,7 @@ import AnalitickeKarticePage from "../../nalozi/analiticke-kartice/page";
 
 type PageProps = {
   searchParams?: Promise<{
+    strana?: string;
     datum_do?: string;
     datum_od?: string;
     konto?: string;

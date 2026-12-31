@@ -1,3 +1,4 @@
+import { localDate } from "@/lib/report-format";
 import Link from "next/link";
 import { ensurePdvPeriods } from "./actions";
 import { PdvStatusPill } from "./_components";
@@ -28,7 +29,8 @@ export default async function PdvPage({ searchParams }: PdvPageProps) {
     orderBy: {
       mjesec: "asc"
     },
-    include: {
+    select: {
+      mjesec: true, status: true, datum_od: true, datum_do: true,
       prijave: {
         select: {
           status: true,
@@ -100,7 +102,7 @@ export default async function PdvPage({ searchParams }: PdvPageProps) {
                   <td data-label="Mjesec">{monthLabel}</td>
                   <td data-label="Period">
                     {period
-                      ? `${period.datum_od.toLocaleDateString("sr-Latn-ME")} - ${period.datum_do.toLocaleDateString("sr-Latn-ME")}`
+                      ? `${localDate(period.datum_od)} - ${localDate(period.datum_do)}`
                       : "-"}
                   </td>
                   <td data-label="Status">

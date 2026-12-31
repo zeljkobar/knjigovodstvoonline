@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import { accountingReason } from "./accounting-restriction";
-import { contractLimits, countedFirms, countedUsers } from "./agency-capacity";
+import { agencyUsageCounts, contractLimits, countedFirms } from "./agency-capacity";
 import { kinds, shiftDays } from "./agency-subscription-policy";
 import { automationQuota, automations, contractServices } from "./automation-policy";
 import { SYSTEM_EMAIL_FROM_ADDRESS } from "./email";
@@ -82,10 +82,9 @@ async function contractNotice(db: Db, agencija_id: string, contract: Contract, d
 export const agencySummary = cache(async (db: Db, agencija_id: string, date = +podgoricaBusinessDate()) => {
   const day = new Date(date);
   const firm = { agencija_id, ...countedFirms(day) };
-  const [contract, firms, users, seats] = await Promise.all([
+  const [contract, [firms, users], seats] = await Promise.all([
     agreement(db, agencija_id, day, true, null),
-    db.firma.count({ where: firm }),
-    db.korisnik.count({ where: { agencija_id, ...countedUsers } }),
+    agencyUsageCounts(db, agencija_id, date),
     db.firmaAutomatizacija.findMany({ where: { agencija_id, ukljucena: true, firma: firm },
       orderBy: [{ ukljuceno_at: "asc" }, { firma_id: "asc" }], select: { firma_id: true, usluga: true } })
   ]);

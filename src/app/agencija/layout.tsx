@@ -11,6 +11,7 @@ import { AgencyWorkspaceShell } from "@/components/AgencyWorkspaceShell";
 import { cookies } from "next/headers";
 import { requireAgencyWorkspaceUser } from "@/lib/auth";
 import { getAgencyNavigation } from "@/lib/navigation";
+import { companyGrants } from "@/lib/permissions";
 import { permissionKey } from "@/lib/permission-policy";
 import { prisma } from "@/lib/prisma";
 import { canManageSecurity } from "@/lib/two-factor";
@@ -68,41 +69,19 @@ export default async function AgencijaLayout({
     : [null, []];
   const activeFirm =
     firme.find((firma) => firma.id === workContext.firmaId) ?? null;
-  const [poslovneGodine, prava] = activeFirm
-    ? await Promise.all([
-        prisma.poslovnaGodina.findMany({
-          where: {
-            firma_id: activeFirm.id
-          },
-          orderBy: {
-            godina: "desc"
-          },
-          select: {
-            id: true,
-            godina: true,
-            zakljucena: true
-          }
-        }),
-        user.rola === "admin_agencije"
-          ? Promise.resolve([])
-          : prisma.korisnikPravo.findMany({
-              where: {
-                agencija_id: user.agencija_id!,
-                korisnik_id: user.id,
-                firma_id: activeFirm.id,
-                dozvoljeno: true
-              },
-              select: {
-                modul: true,
-                akcija: true
-              }
-            })
-      ])
-    : [[], []];
+  const [poslovneGodine, prava, snapshot] = await Promise.all([
+    activeFirm ? prisma.poslovnaGodina.findMany({
+      where: { firma_id: activeFirm.id },
+      orderBy: { godina: "desc" },
+      select: { id: true, godina: true, zakljucena: true }
+    }) : [],
+    activeFirm && user.agencija_id && user.rola !== "admin_agencije"
+      ? companyGrants(user.agencija_id, user.id, activeFirm.id) : [],
+    user.agencija_id ? accountingSnapshot(prisma, user, activeFirm?.id ?? null) : null
+  ]);
   const permissionKeys = new Set(
     prava.map((pravo) => permissionKey(pravo.modul, pravo.akcija))
   );
-  const snapshot = user.agencija_id ? await accountingSnapshot(prisma, user, activeFirm?.id ?? null) : null;
   const blocked = snapshot?.blocked ?? [];
   const navigation = getAgencyNavigation(user.rola, permissionKeys, blocked);
   const activeYear =

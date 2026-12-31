@@ -1,3 +1,4 @@
+import { localDate } from "@/lib/report-format";
 import type { Prisma } from "@prisma/client";
 import QRCode from "qrcode";
 import { decimalToScaled, scaledToDecimal } from "@/lib/inventory-calculation";
@@ -19,12 +20,15 @@ export function invoiceParty(value: unknown, fallback: Snapshot = {}): Snapshot 
   return Object.keys(party).length ? party : fallback;
 }
 
+const amounts = [2, 3, 4].map(digits => new Intl.NumberFormat("sr-Latn-ME", {
+  minimumFractionDigits: digits, maximumFractionDigits: digits
+}));
 function money(value: { toString(): string }, digits = 2) {
-  return Number(value.toString()).toLocaleString("sr-Latn-ME", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return amounts[digits - 2].format(Number(value.toString()));
 }
 
 function date(value: Date | null) {
-  return value?.toLocaleDateString("sr-Latn-ME") ?? "-";
+  return value ? localDate(value) : "-";
 }
 
 const paymentLabels: Record<string, string> = {

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { Prisma } from "@prisma/client";
 import { accountingChecksEnabled } from "./accounting-restriction";
 import { checkSubscriptionLimit } from "./subscription-limits";
@@ -32,6 +33,11 @@ export const countedUsers: Prisma.KorisnikWhereInput = {
     ] }
   ]
 };
+
+// For the dashboard and its subscription banner only. Limit checks use fresh counts.
+export const agencyUsageCounts = cache(async (db: Db, agency: string, day: number) =>
+  Promise.all([used(db, agency, "firms", new Date(day)), used(db, agency, "users", new Date(day))])
+);
 
 function used(db: Db, agencija_id: string, resource: Resource, day: Date) {
   return resource === "firms"

@@ -10,8 +10,7 @@ import { hasAllPermissions } from "@/lib/permissions";
 import { getDirectPortalContext } from "@/lib/direct-portal";
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
-  const context = await getClientContext();
-  const fiscal = await getDirectPortalContext();
+  const [context, fiscal] = await Promise.all([getClientContext(), getDirectPortalContext()]);
   const visible = await Promise.all(clientSections.map(async (item) => ({ ...item,
     allowed: Boolean(context.firma && await hasAllPermissions(context.user,
       item.modules.map((modul) => ({ firmaId: context.firma!.id, modul, akcija: "view" as const }))))
