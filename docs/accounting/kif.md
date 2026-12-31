@@ -15,8 +15,9 @@ jedan KIF zapis.
 
 U **KIF/KUF → Pregled KIF** izaberite **Obriši** u redu knjige. Provjerite broj računa, ukupan iznos računa, oznaku i status naloga i broj stavki. Unesite razlog, označite potvrdu i izaberite **Obriši knjigu i nalog**. Za knjigu bez naloga dugme glasi **Obriši knjigu**. Ako želite ukloniti samo jedan račun, prvo otvorite knjigu.
 
-- Potrebno je pravo brisanja izlaznih računa. Za povezani nalog potrebno je i pravo brisanja naloga, a za proknjiženi i pravo izmjene. Zaključana godina ili PDV period, plaćanja, raspodjele na izvodima, aktivna zatvaranja i prenosi u početno stanje blokiraju brisanje. Knjige sa izvorno povezanim fiskalnim fakturama, prodajama osnovnih sredstava ili POS obradama su zaštićene. Ne šalje se storno. Ako SEP automatika ponovo obrađuje isti period, može ponovo uvesti obrisani SEP račun.
-- Kod starijih naloga bez veze po stavci provjerava se pripadnost cijelog naloga knjizi. Više naloga, pogrešne veze, neizbalansiran nalog ili promjena podataka poslije pregleda zaustavljaju postupak.
+- Potrebno je pravo brisanja izlaznih računa. Ako knjiga ima zajednički nalog, potrebno je i pravo brisanja naloga, a za proknjiženi zajednički nalog i pravo izmjene. Zaključana godina ili PDV period, plaćanja, raspodjele na izvodima, aktivna zatvaranja i prenosi u početno stanje blokiraju brisanje. Prodaje osnovnih sredstava i POS obrade su zaštićene. Ne šalje se storno. Ako SEP automatika ponovo obrađuje isti period, može ponovo uvesti obrisani SEP račun.
+- Kod starijih naloga bez veze po stavci provjerava se pripadnost cijelog naloga knjizi. Više zajedničkih naloga, pogrešne veze, neizbalansiran nalog ili promjena podataka poslije pregleda zaustavljaju postupak.
+- Za redovne fiskalizovane OFFICE fakture pregled prikazuje koliko ih se vraća u **Čeka KIF** i sve posebne naloge nastale pri izradi faktura. Briše se samo zajednički nalog knjige. Posebni nalozi ostaju povezani s fakturama, sa svim stavkama i postojećim statusom. Izdate fakture zadržavaju broj, IKOF, JIKR i promet zaliha. Ako se neki račun ne može vratiti u red za preuzimanje ili je neki nalog zaštićen, odustaje se od cijele operacije.
 - Knjiga, njeni računi i zajednički nalog uklanjaju se zajedno. Proknjiženi nalog dobija status DELETED i više ne ulazi u izvještaje. Stavke se čuvaju uz obrisani nalog. Brisanje se bilježi sa korisnikom, razlogom i prethodnim stanjem. Knjiga sastavljena samo od nepovezanih nacrta bez istorije brisanja fizički se briše.
 
 ## Brisanje jednog računa iz KIF knjige
@@ -45,7 +46,7 @@ Za fakture bez naloga potrebni su potvrda produkcione fiskalizacije, poreske sta
 Posebni tokovi za avanse, storna, POS i samostalnu fiskalizaciju ostaju odvojeni.
 Mogući duplikat ili neispravna stavka zaustavlja cijeli izbor. Potrebno je provjeriti
 broj, IKOF, kupca i postojeće naloge prije ponavljanja. Prenos ne šalje račun na fiskalizaciju.
-Knjiga sa povezanom fakturom zaštićena je od brisanja.
+Poslije brisanja cijele knjige vraćene fakture možete ponovo preuzeti u odgovarajuću knjigu za isti mjesec. Za fakturu sa oznakom **Ima svoj nalog** dovoljan je prenos u novu knjigu. **Proknjiži KIF** je preskače. Ako je njen nalog bio u nacrtu, ostaje u nacrtu.
 
 ## Veze (obavezno)
 Svaki zapis vezan za: `agencija_id`, `firma_id`, `poslovna_godina_id`,

@@ -1,5 +1,9 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Povratak faktura nakon brisanja KIF-a (31.12.2026.)
+- [x] Vratiti redovne fiskalizovane fakture u Čeka KIF i obrisati samo zajednički nalog knjige. Pri ponovnom prenosu sačuvati posebne naloge faktura i spriječiti dvostruko knjiženje.
+- [ ] Poslije objave provjeriti spisak naloga u potvrdi i odustati bez brisanja stvarne knjige.
+
 ### Brisanje knjige i naloga (31.12.2026.)
 - [x] Uvesti zajedničku potvrdu i transakciju za KIF i KUF, uključujući starije naloge. Provjeriti zastarjelu potvrdu i istovremene pokušaje.
 - [ ] Pri objavi potpisati tačnu reviziju zbog izmjene zaštićenog servisa uvoza. Poslije objave provjeriti pregled i odustajanje bez brisanja stvarne knjige.

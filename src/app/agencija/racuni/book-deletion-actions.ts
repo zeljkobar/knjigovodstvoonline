@@ -51,5 +51,10 @@ export async function deleteInvoiceBook(kind: Kind, bookId: string, form: FormDa
   for (const moduleName of ["racuni", "nalozi", "pdv", "izvjestaji", "izvodi"]) {
     revalidatePath(`/agencija/${moduleName}`, "layout");
   }
+  if (result.preview.fiscalCount) {
+    revalidatePath("/agencija");
+    revalidatePath("/agencija/robno/izlazne-fakture", "layout");
+    revalidatePath("/portal/fakture", "layout");
+  }
   return { success: true };
 }

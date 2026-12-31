@@ -20,6 +20,8 @@ export function BookDeleteButton({ kind, bookId, number }: { kind: "KIF" | "KUF"
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
+  const target = preview?.journal ? "knjigu i nalog" : "knjigu";
+
   function open() {
     setPreview(undefined);
     setError("");
@@ -63,24 +65,37 @@ export function BookDeleteButton({ kind, bookId, number }: { kind: "KIF" | "KUF"
           <input type="hidden" name="revision" value={preview.revision} />
           <dl className="book-delete-summary">
             <dt>Broj računa</dt><dd>{preview.count}</dd>
-            <dt>Pripadajući nalog</dt><dd>{preview.journal?.code ?? "Bez naloga"}</dd>
+            {preview.fiscalCount > 0 && <>
+              <dt>Fakture koje se vraćaju u „Čeka KIF“</dt><dd>{preview.fiscalCount}</dd>
+            </>}
+            <dt>Nalog knjige</dt><dd>{preview.journal?.code ?? "Bez naloga"}</dd>
             {preview.journal && <>
               <dt>Status naloga</dt><dd>{preview.journal.status === "POSTED" ? "Proknjižen" : "Nacrt"}</dd>
               <dt>Broj stavki naloga</dt><dd>{preview.journal.lines}</dd>
             </>}
             <dt>Ukupan iznos računa</dt><dd>{formatGross(preview.gross)}</dd>
           </dl>
-          <p>{preview.journal
-            ? "Brisanjem knjige uklanjate sve njene račune i cijeli pripadajući nalog sa svim stavkama."
-            : "Brisanjem knjige uklanjate i sve račune u njoj."}</p>
+          {preview.preservedJournals.length > 0 && <>
+            <strong>Nalozi faktura koji ostaju sačuvani ({preview.preservedJournals.length})</strong>
+            <ul className="book-delete-journals">
+              {preview.preservedJournals.map(j => <li key={j.invoiceNumber}>
+                <b>{j.code}</b> · {j.status === "POSTED" ? "Proknjižen" : "Nacrt"} · broj stavki {j.lines}
+                <br />Faktura {j.invoiceNumber}
+              </li>)}
+            </ul>
+          </>}
+          <p>Brisanjem uklanjate sve zapise iz knjige{preview.journal ? ` i nalog knjige ${preview.journal.code} sa svim stavkama` : ""}.</p>
+          {preview.fiscalCount > 0 && <p>Izdate fakture ostaju fiskalizovane i vraćaju se u „Čeka KIF“.
+            Pri ponovnom preuzimanju fakture sa svojim nalogom zadržavaju taj nalog.
+            Kroz KIF se knjiže samo fakture bez naloga. Stanje robe se ne mijenja.</p>}
           <label>Razlog brisanja<textarea required maxLength={1000} rows={3} name="reason" disabled={pending} /></label>
           <label className="kuf-delete-confirm"><input type="checkbox" name="confirmed" value="yes" required disabled={pending} />
-            Potvrđujem brisanje cijele knjige{preview.journal ? " i naloga" : ""}.
+            Potvrđujem da želim obrisati cijelu {target}.
           </label>
           <div className="kuf-delete-actions">
             <button type="button" className="secondary-button" disabled={pending} onClick={() => dialog.current?.close()}>Odustani</button>
             <button type="submit" className="danger-button" disabled={pending}>
-              {pending ? "Brisanje…" : preview.journal ? "Obriši knjigu i nalog" : "Obriši knjigu"}
+              {pending ? "Brisanje…" : `Obriši ${target}`}
             </button>
           </div>
         </form>

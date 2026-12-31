@@ -10724,3 +10724,5 @@ button.kuf-delete-icon:focus-visible { outline: 3px solid var(--border, #93c5fd)
   white-space: normal;
 }
 .book-delete-summary dd { margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kuf-delete-dialog .book-delete-journals { white-space: normal; overflow-wrap: anywhere; padding-left: 20px; }
+.book-delete-journals li { margin-block: 8px; }

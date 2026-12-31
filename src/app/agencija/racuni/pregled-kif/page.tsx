@@ -317,7 +317,7 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
                       const statusLabel = book.summary.count ? book.summary.postingLabel : "Otvorena";
                       const open = book.status === "OPEN" && !activeYear.zakljucena && !lockedMonths.has(book.mjesec);
                       const pending = pendingByMonth.get(book.mjesec) ?? 0;
-                      const canDeleteBook = canDelete && open && !book.summary.hasFiscalInvoice;
+                      const canDeleteBook = canDelete && open;
 
                       return (
                         <tr key={book.id}>

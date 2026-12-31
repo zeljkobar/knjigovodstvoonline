@@ -124,7 +124,7 @@ const {sourceLoader,transactionProxy}=require('../tests/helpers/source-loader.cj
  }
  if(process.argv.includes('--office-kif')){
    await require('../tests/helpers/office-kif.cjs')({tx,agency,firm,year,user,book,bookType,ctx,options,
-     unit,vat,stock,draft,fiscal,svc,actionLoad,importKif,finish,requests:()=>sends});
+     unit,vat,stock,draft,fiscal,svc,actionLoad,importKif,finish,denied,requests:()=>sends});
    throw rollback;
  }
  mock.timers.tick(86400000);

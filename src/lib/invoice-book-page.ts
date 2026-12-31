@@ -65,7 +65,6 @@ export async function bookSummaries(tx: Prisma.TransactionClient, scope: Scope, 
   return new Map(ids.map(id => {
     const rows = grouped.get(id)!;
     const postingLabel = rows.length ? invoiceBookPostingLabel(rows, journalStatusesById) : "Prazno";
-    const hasFiscalInvoice = rows.some(row => "source_type" in row && row.source_type === "OUTGOING_INVOICE");
     const canRemoveEntries = rows.every(row => !row.journal_id && row.posting_status === "UNPOSTED" &&
       !("source_type" in row && row.source_type === "OUTGOING_INVOICE"));
     let count = 0, unpostedCount = 0, latest = -1;
@@ -84,6 +83,6 @@ export async function bookSummaries(tx: Prisma.TransactionClient, scope: Scope, 
         journalId = group.journal_id;
       }
     }
-    return [id, { count, unpostedCount, journalId, journalStatusesById, postingLabel, totals, canRemoveEntries, hasFiscalInvoice }] as const;
+    return [id, { count, unpostedCount, journalId, journalStatusesById, postingLabel, totals, canRemoveEntries }] as const;
   }));
 }

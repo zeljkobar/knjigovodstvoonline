@@ -6,18 +6,13 @@ import type { FiskalniIzlazniRacun, FiskalniIzlazniRacunPorez, PdvStopa, Prisma 
 
 type Company = { agencija_id: string; firma_id: string };
 
-// Only an accounting agency can claim a portal invoice. Old invoices were finalized
-// without a KIF queue state. Leave them untouched until a transfer actually succeeds.
-export function officeWithoutJournal(company: Company): Prisma.FiskalniIzlazniRacunWhereInput {
+// Both import and return to the queue require a regular, transferable OFFICE invoice.
+export function officeKifEligibility(company: Company): Prisma.FiskalniIzlazniRacunWhereInput {
   return {
     ...company, agencija: { is_fiscal_direct_container: false },
     is_deleted: false, sales_channel: "OFFICE", document_type: "INVOICE", vrsta_racuna: "NORMAL",
     fiskalizacija_rezim: "SUMMA", fiscal_status: "Fiscalized", fiscal_environment: "Production",
-    OR: [
-      { status: "WAITING_KIF", kif_status: "WAITING_KIF" },
-      { status: "FINALIZED", kif_status: { in: ["NOT_REQUIRED", "ACCOUNTING_PENDING"] } }
-    ],
-    nalog_id: null, kif_entry_id: null, pos_kif_membership: null,
+    pos_kif_membership: null,
     original_invoice_id: null, avansni_racun_id: null, iznos_avansa: 0,
     corrective_invoices: { none: { is_deleted: false } },
     fiscal_error_code: null, iic: { not: null }, jikr: { not: null },
@@ -26,6 +21,19 @@ export function officeWithoutJournal(company: Company): Prisma.FiskalniIzlazniRa
     kupac: { aktivan: true, OR: [
       { scope: "GLOBAL" }, { scope: "AGENCY", agencija_id: company.agencija_id }, { scope: "COMPANY", ...company }
     ] }
+  };
+}
+
+// Only an accounting agency can claim a portal invoice. Old invoices were finalized
+// without a KIF queue state. Leave them untouched until a transfer actually succeeds.
+export function officeWithoutJournal(company: Company): Prisma.FiskalniIzlazniRacunWhereInput {
+  return {
+    ...officeKifEligibility(company),
+    OR: [
+      { status: "WAITING_KIF", kif_status: "WAITING_KIF" },
+      { status: "FINALIZED", kif_status: { in: ["NOT_REQUIRED", "ACCOUNTING_PENDING"] } }
+    ],
+    nalog_id: null, kif_entry_id: null,
   };
 }
 
@@ -67,12 +75,12 @@ export async function officeConflict(tx: Prisma.TransactionClient, x: FiskalniIz
   const { firma_id, agencija_id, broj_racuna: expected } = x;
   const shortNumber = normalizeFiscalInvoiceNumber(expected);
   const conflicts = await tx.$queryRaw<{hit:number}[]>`SELECT 1 AS hit FROM kif_entries
-    WHERE firma_id=${firma_id}::uuid AND agencija_id=${agencija_id}::uuid AND
+    WHERE firma_id=${firma_id}::uuid AND agencija_id=${agencija_id}::uuid AND NOT is_deleted AND
       (upper(trim(fiscal_iic))=${iic} OR source_id=${x.id}::uuid OR
        (invoice_date=${x.datum_racuna}::date AND (customer_invoice_number IN (${expected},${x.interni_broj}) OR
          (kupac_id=${x.kupac_id}::uuid AND (customer_invoice_number=${shortNumber} OR (total_gross=${x.ukupno_sa_pdv} AND nullif(trim(fiscal_iic),'') IS NULL))))))
     UNION ALL SELECT 1 FROM nalozi n LEFT JOIN stavke_naloga l ON l.nalog_id=n.id
-    WHERE n.firma_id=${firma_id}::uuid AND n.agencija_id=${agencija_id}::uuid AND
+    WHERE n.firma_id=${firma_id}::uuid AND n.agencija_id=${agencija_id}::uuid AND NOT n.is_deleted AND
       (n.izvorni_dokument_id=${x.id}::uuid OR (l.datum_dokumenta=${x.datum_racuna}::date AND
         (l.broj_dokumenta IN (${expected},${x.interni_broj}) OR (l.broj_dokumenta=${shortNumber} AND l.komitent_id=${x.kupac_id}::uuid))))
     UNION ALL SELECT 1 FROM fiskalni_izlazni_racuni

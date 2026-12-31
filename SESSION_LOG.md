@@ -1,5 +1,9 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2026-12-31 — Fiskalizovane fakture pri brisanju cijelog KIF-a
+- U jednoj transakciji provjeravaju se vlasništvo i veze svih naloga, vraćaju fakture u Čeka KIF i čuva snimak prethodnih veza. Obrisani zapisi oslobađaju jedinstvenu vezu ka fakturi i ne blokiraju ponovni uvoz.
+- Brisanje obuhvata samo nalog same knjige. Veza fakture i njenog naloga, datum i korisnik knjiženja ostaju nepromijenjeni. Na izolovanoj bazi provjereni su poseban nalog u nacrtu, proknjiženi nalog u mješovitoj knjizi, zatvaranje stavki, zastarjela potvrda i greška audita. Ponovno knjiženje uključilo je samo dvije fakture bez naloga, bez dodatnog fiskalnog zahtjeva ili skidanja robe.
+
 ### 2026-12-31 — KIF i KUF knjiga sa nalogom
 - Pregled i potvrda koriste iste provjere. Pri potvrdi se zaključavaju podaci i ponovo provjeravaju prava, verzija knjige i naloga, PDV periodi, vlasništvo i zavisnosti. Uklanjanje i audit su jedna transakcija. Ručni unos i uvoz ponovo provjeravaju da je knjiga otvorena.
 - Lokalno je prošlo 611 testova i 63 provjere sa bazom. Dodatno su provjereni stvarni dijalozi u Chromiumu, dva istovremena zahtjeva, izmjena iznosa dok zahtjev čeka zaključavanje i povrat svih podataka pri grešci audita.
