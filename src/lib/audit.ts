@@ -84,6 +84,15 @@ export async function auditLogInTransaction(
   }
 }
 
+export async function auditRequestMetadata() {
+  const requestHeaders = await headers();
+  const ipAddress =
+    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    requestHeaders.get("x-real-ip");
+  const userAgent = requestHeaders.get("user-agent");
+  return { ipAddress, userAgent };
+}
+
 export async function auditLog({
   korisnikId,
   agencijaId,
@@ -97,12 +106,7 @@ export async function auditLog({
   napomena,
   upisiAktivnost = true
 }: AuditInput) {
-  const requestHeaders = await headers();
-  const ipAddress =
-    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    requestHeaders.get("x-real-ip");
-  const userAgent = requestHeaders.get("user-agent");
-
+  const metadata = await auditRequestMetadata();
   await prisma.$transaction(async (tx) => {
     await auditLogInTransaction(
       tx,
@@ -119,7 +123,7 @@ export async function auditLog({
         napomena,
         upisiAktivnost
       },
-      { ipAddress, userAgent }
+      metadata
     );
   });
 }

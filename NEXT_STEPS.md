@@ -1,5 +1,10 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Prije prvog stvarnog knjiženja (01.01.2027.)
+- [x] Spriječiti brisanje i izmjenu nacrta poslije istovremenog knjiženja. Provjerena oba redosljeda izvršavanja, stari obrasci i poništavanje transakcije pri grešci audita. Provjera je u redovnom paketu za bazu.
+- [ ] Provjeriti stvarnu instalaciju, njenu posljednju sigurnosnu kopiju i obnovu u izdvojenoj bazi. Prije knjiženja plata za 2027. završiti otvorene provjere iz odjeljka Euro model.
+- [x] Provjeriti firmu, poslovne godine, prenos djelimično zatvorenog računa, robu, fakture, plate, brisanje i obnovu sintetičke baze.
+
 ### Zatvaranja pri brisanju knjige (01.01.2027.)
 - [x] Prikazati broj veza prije potvrde, poništiti zatvaranja zajedničkog naloga i sačuvati ostale raspodjele i posebne naloge faktura.
 - [ ] Poslije objave otvoriti potvrdu za KIF i KUF sa povezanim uplatama, provjeriti brojeve i odustati bez brisanja.

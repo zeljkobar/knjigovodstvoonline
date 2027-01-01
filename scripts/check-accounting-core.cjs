@@ -83,11 +83,23 @@ async function response(action,data) {
   const outsideType=await tx.vrstaNaloga.create({data:{agencija_id:foreignAgency.id,sifra:randomUUID(),naziv:'Other agency'}});
   const outsider=await tx.nalog.create({data:{agencija_id:foreignAgency.id,firma_id:other.id,poslovna_godina_id:foreignYear.id,vrsta_naloga_id:outsideType.id,broj:1,sifra:'FOREIGN',datum:date('2026-06-15'),kreirao_korisnik_id:admin.id}});
   assert.match(await response(journals.postJournal,{nalog_id:outsider.id}),/nalog_greska/);
+  const edit={konto_sifra:['5000','2410'],duguje:['100',''],potrazuje:['','55']};
+  for(const action of [journals.updateDraftJournalLines,journals.deleteJournal]){
+   assert.match(await response(action,{...edit,nalog_id:outsider.id}),/nalog_greska/);
+   assert.match(await response(action,{...edit,nalog_id:original.id}),/nalog_greska/);
+  }
+  assert.equal(await balance('2010'),12100);
   await tx.poslovnaGodina.update({where:{id:year.id},data:{zakljucena:true}});
   assert.match(await response(journals.postJournal,{nalog_id:blocked.id}),/godina_zakljucena/);
   await tx.poslovnaGodina.update({where:{id:year.id},data:{zakljucena:false}});
   const lockedPeriod=await tx.pdvPeriod.create({data:{...scope,mjesec:6,datum_od:date('2026-06-01'),datum_do:date('2026-06-30'),status:'LOCKED'}});
   assert.match(await response(journals.postJournal,{nalog_id:blocked.id}),/pdv_period_zakljucan/);
+  const protectedLines=await tx.stavkaNaloga.findMany({where:{nalog_id:blocked.id},orderBy:{redni_broj:'asc'}});
+  for(const action of [journals.updateDraftJournalLines,journals.deleteJournal]){
+   assert.match(await response(action,{...edit,nalog_id:blocked.id}),/pdv_period_zakljucan/);
+   assert.deepEqual(await tx.stavkaNaloga.findMany({where:{nalog_id:blocked.id},orderBy:{redni_broj:'asc'}}),protectedLines);
+  }
+  assert.equal(await tx.auditLog.count({where:{entitet_id:blocked.id}}),0);
   assert.equal((await tx.nalog.findUniqueOrThrow({where:{id:blocked.id}})).status,'DRAFT');
   assert.match(await response(journals.postJournal,{nalog_id:ordinary.id}),/nalog_proknjizen/);
   await tx.pdvPeriod.update({where:{id:lockedPeriod.id},data:{status:'OPEN'}});
@@ -140,6 +152,20 @@ async function response(action,data) {
    const saved=await tx[kind==='KIF'?'kifEntry':'kufEntry'].findUniqueOrThrow({where:{id:entry.id}});
    const lines=await tx.stavkaNaloga.findMany({where:{nalog_id:saved.journal_id}});
    assert.equal(lines.length,3);assert.equal(lines.reduce((n,l)=>n+Math.round(Number(l.duguje)*100)-Math.round(Number(l.potrazuje)*100),0),0);
+   await tx.$executeRawUnsafe('SAVEPOINT draft_link');
+   await tx.pdvPeriod.update({where:{id:lockedPeriod.id},data:{status:'LOCKED'}});
+   assert.match(await response(journals.deleteJournal,{nalog_id:saved.journal_id}),/pdv_period_zakljucan/);
+   const linked=()=>tx[kind==='KIF'?'kifEntry':'kufEntry'].findUniqueOrThrow({where:{id:entry.id}});
+   assert.deepEqual(await linked(),saved);
+   await tx.pdvPeriod.update({where:{id:lockedPeriod.id},data:{status:'OPEN'}});
+   assert.match(await response(journals.deleteJournal,{nalog_id:saved.journal_id}),/nalog_obrisan/);
+   assert.equal((await linked()).journal_id,null);
+   assert.equal((await linked()).posting_status,'UNPOSTED');
+   assert.equal(await tx.stavkaNaloga.count({where:{nalog_id:saved.journal_id}}),0);
+   assert.equal(await tx.auditLog.count({where:{entitet_id:saved.journal_id,akcija:'delete_draft'}}),1);
+   await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT draft_link');
+   await tx.$executeRawUnsafe('RELEASE SAVEPOINT draft_link');
+   console.log('PASS '+kind+' locked period preserves draft linkage, open period detaches invoice and audits deletion');
    assert.match(await response(invoices.postInvoiceBook,{dokument_tip:kind,book_id:book.id}),/knjizenje_nema/);
    assert.equal(await tx.stavkaNaloga.count({where:{nalog_id:saved.journal_id}}),3);
    const appended=await makeEntry(kind,book,-10,-2.1);

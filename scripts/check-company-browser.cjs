@@ -30,7 +30,12 @@ async function start() {
   for (const file of ["src", "public", "package.json", "tsconfig.json", "next.config.ts"]) {
     fs.cpSync(file, path.join(dir, file), { recursive: true });
   }
-  if (!fs.existsSync(path.join(dir, "node_modules"))) fs.symlinkSync(path.resolve("node_modules"), path.join(dir, "node_modules"), "dir");
+  // A symlink can load two Next request contexts and break cookies() in route handlers.
+  if (!fs.existsSync(path.join(dir, "node_modules"))) {
+    fs.cpSync(path.resolve("node_modules"), path.join(dir, "node_modules"), {
+      recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE
+    });
+  }
   const chrome = process.env.PUPPETEER_EXECUTABLE_PATH || await puppeteer.executablePath();
   server = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "-H", "127.0.0.1", "-p", String(port)], {
     cwd: dir, env: {
@@ -93,6 +98,58 @@ async function download(page, route, kind, target, others) {
   assert.ok(content.includes(target), route + " missing " + target);
   for (const text of others) assert.ok(!content.includes(text), route + " wrong company");
 }
+async function checkDraftPages(page, own, manager) {
+  const other = await login(manager);
+  await choose(page, own);
+  await choose(other, own);
+  const type = await db.vrstaNaloga.findFirstOrThrow({ where: { sifra: "MANUAL", sistemska: true } });
+  const counter = await db.firmaKonto.create({ data: {
+    firma_id: own.scope.firma_id, sifra: "3000", naziv: "QA counter", tip_konta: "analiticko"
+  } });
+  const draft = broj => db.nalog.create({ data: {
+    ...own.scope, vrsta_naloga_id: type.id, broj, sifra: "RACE-" + broj,
+    datum: new Date("2026-01-02"), status: "DRAFT", kreirao_korisnik_id: manager.id,
+    stavke: { create: [
+      { konto_id: own.account.id, redni_broj: 1, duguje: "121.00" },
+      { konto_id: counter.id, redni_broj: 2, potrazuje: "121.00" }
+    ] }
+  } });
+  const edit = 'form:has(.journal-lines-table) button[type="submit"]';
+  const post = 'form[data-journal-post-form] button[type="submit"]';
+  const remove = id => 'form:has([name="nalog_id"][value="' + id + '"]) .table-button-danger';
+  async function open(tab, id, list = false) {
+    await tab.goto(origin + "/agencija/nalozi" + (list ? "?status=DRAFT" : "/" + id), { waitUntil: "networkidle2" });
+    await tab.waitForSelector(list ? remove(id) : post);
+  }
+  async function submit(tab, selector, message) {
+    await tab.click(selector);
+    await tab.waitForFunction(expected => new URL(location.href).searchParams.get("poruka") === expected, {}, message);
+  }
+  for (const deleting of [true, false]) {
+    const { id } = await draft(deleting ? 1 : 2);
+    await open(page, id);
+    await open(other, id, deleting);
+    await submit(page, post, "nalog_proknjizen");
+    await submit(other, deleting ? remove(id) : edit, "nalog_greska");
+    const saved = await db.nalog.findUniqueOrThrow({ where: { id }, include: { stavke: { orderBy: { redni_broj: "asc" } } } });
+    assert.equal(saved.status, "POSTED");
+    assert.deepEqual(saved.stavke.map(line => [line.duguje.toFixed(2), line.potrazuje.toFixed(2)]),
+      [["121.00", "0.00"], ["0.00", "121.00"]]);
+    assert.equal(await db.auditLog.count({ where: { entitet_id: id, akcija: { in: ["delete_draft", "update_lines"] } } }), 0);
+    console.log("PASS browser stale", deleting ? "delete" : "save", "after another session posted");
+  }
+  const { id } = await draft(3);
+  await open(page, id);
+  await open(other, id, true);
+  await submit(page, edit, "stavke_sacuvane");
+  await submit(other, remove(id), "nalog_promijenjen");
+  await open(other, id, true);
+  await submit(other, remove(id), "nalog_obrisan");
+  assert.equal(await db.nalog.count({ where: { id } }), 0);
+  console.log("PASS browser save, stale version and fresh draft deletion");
+  await other.browserContext().close();
+}
+
 async function run() {
   assert.equal(await db.agencija.count(), 0, "Use an empty migrated test database");
   const [a, b] = await Promise.all(["North", "South"].map(naziv => db.agencija.create({ data: { naziv } })));
@@ -128,6 +185,7 @@ async function run() {
   await start();
   const page = await login(manager);
   console.log("PASS browser login");
+  await checkDraftPages(page, own, manager);
   for (const row of [own, sibling]) {
     await choose(page, row);
     for (const route of ["/agencija/nalozi", "/agencija/pdv/podesavanja", "/agencija/izvodi/podesavanja"]) {

@@ -9,9 +9,10 @@ import { redirect } from "next/navigation";
 import { reopenJournalInTransaction } from "@/lib/journal-reopen";
 import { readWorkContext } from "@/lib/work-context";
 import { Prisma } from "@prisma/client";
-import { auditLog, auditLogInTransaction } from "@/lib/audit";
+import { auditLog, auditLogInTransaction, auditRequestMetadata } from "@/lib/audit";
 import { accountOverrideTypes } from "@/lib/account-plan";
-import { requireAnyRole } from "@/lib/auth";
+import { accessibleCompanies } from "@/lib/company-access";
+import { getCurrentUser, requireAnyRole } from "@/lib/auth";
 import { formatJournalCode, journalStatuses } from "@/lib/journals";
 import { openingBalanceJournalType } from "@/lib/opening-balance";
 import { pdvReturnStatuses } from "@/lib/pdv";
@@ -543,67 +544,80 @@ export async function createJournal(formData: FormData) {
   redirectJournalDetail(journal.id, "nalog_kreiran");
 }
 
+class DraftError extends Error {}
+
+// Posting locks the year before the journal. A waiting edit or deletion must
+// use that same order and make its decision only after both locks are held.
+async function lockDraft(
+  tx: Prisma.TransactionClient,
+  user: Awaited<ReturnType<typeof requireAnyRole>>,
+  id: string,
+  action: "update" | "delete",
+  version: string
+) {
+  const agency = user.agencija_id;
+  if (!agency || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    throw new DraftError("nalog_greska");
+  }
+  const scope = {
+    id, agencija_id: agency, is_deleted: false, status: journalStatuses.draft,
+    firma: accessibleCompanies({ ...user, agencija_id: agency })
+  };
+  const source = await tx.nalog.findFirst({
+    where: scope, select: { firma_id: true, poslovna_godina_id: true, updated_at: true }
+  });
+  if (!source) throw new DraftError("nalog_greska");
+
+  await tx.$queryRaw`SELECT id FROM poslovne_godine
+    WHERE id=${source.poslovna_godina_id}::uuid AND firma_id=${source.firma_id}::uuid FOR UPDATE`;
+  await tx.$queryRaw`SELECT id FROM nalozi WHERE id=${id}::uuid AND agencija_id=${agency}::uuid
+    AND firma_id=${source.firma_id}::uuid AND poslovna_godina_id=${source.poslovna_godina_id}::uuid FOR UPDATE`;
+
+  const draftWhere = { ...scope, ...source, bankStatements: { none: {} } };
+  const nalog = await tx.nalog.findFirst({
+    where: draftWhere,
+    select: {
+      id: true, firma_id: true, broj: true, sifra: true, status: true, source_module: true,
+      source_type: true, poslovna_jedinica_id: true, poslovna_godina: { select: { zakljucena: true } }
+    }
+  });
+  if (!nalog || ["IZVODI", "PLATE", "OSNOVNA_SREDSTVA", "PUTNI_NALOZI", "SUPPLIER_RETURN",
+    "agencija.robno.avansni-racuni"].includes(nalog.source_module ?? "") ||
+    ["BANK_STATEMENT", "PAYROLL"].includes(nalog.source_type)) throw new DraftError("nalog_greska");
+  if (nalog.poslovna_godina.zakljucena) {
+    throw new DraftError(action === "delete" ? "nalog_greska" : "godina_zakljucena");
+  }
+  const current = await getCurrentUser(tx);
+  if (!current || current.id !== user.id || current.rola !== user.rola || current.agencija_id !== agency ||
+      !await hasPermission(current, { firmaId: nalog.firma_id, modul: "nalozi", akcija: action }, tx)) {
+    throw new DraftError("prava");
+  }
+  if (version && source.updated_at.toISOString() !== version) throw new DraftError("nalog_promijenjen");
+  if (action === "delete" && nalog.source_type === "CALCULATION") throw new DraftError("nalog_kalkulacija");
+
+  // Check the original VAT accounts and linked documents before detaching anything.
+  await tx.$executeRaw`SELECT pdv_guard_record('nalozi', to_jsonb(n)) FROM nalozi n
+    WHERE n.id=${id}::uuid AND n.firma_id=${nalog.firma_id}::uuid`;
+  return { nalog, draftWhere };
+}
+
+function draftFailure(error: unknown, id?: string): never {
+  const { message, detail } = error instanceof DraftError ? journalError(error) :
+    { message: error instanceof Error && /PDV period je zaključan/i.test(error.message)
+      ? "pdv_period_zakljucan" : "nalog_greska", detail: undefined };
+  if (id && message !== "nalog_greska") redirectJournalDetail(id, message, detail);
+  redirectJournals(message);
+}
+
 export async function updateDraftJournalLines(formData: FormData) {
   await requireAccountingWrite("NALOZI");
   const nalogId = value(formData, "nalog_id");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
-
-  if (!user.agencija_id || !nalogId) {
-    redirectJournals("nalog_greska");
-  }
-
-  const nalog = await prisma.nalog.findFirst({
-    where: {
-      id: nalogId,
-      agencija_id: user.agencija_id,
-      is_deleted: false,
-      ...(user.rola === "admin_agencije"
-        ? {}
-        : {
-            firma: {
-              korisnici: {
-                some: {
-                  korisnik_id: user.id,
-                  is_deleted: false
-                }
-              }
-            }
-          })
-    },
-    select: {
-      id: true,
-      firma_id: true,
-      status: true,
-      source_module: true,
-      bankStatements: { select: { id: true } },
-      poslovna_jedinica_id: true,
-      poslovna_godina: {
-        select: {
-          zakljucena: true
-        }
-      }
-    }
-  });
-
-  if (!nalog || nalog.bankStatements.length > 0 || nalog.status !== journalStatuses.draft || ["IZVODI", "PLATE", "OSNOVNA_SREDSTVA", "PUTNI_NALOZI", "SUPPLIER_RETURN", "agencija.robno.avansni-racuni"].includes(nalog.source_module ?? "")) {
-    redirectJournals("nalog_greska");
-  }
-
-  if (!(await canUseJournals(user, nalog.firma_id, "update"))) {
-    redirectJournalDetail(nalog.id, "prava");
-  }
-
-  if (nalog.poslovna_godina.zakljucena) {
-    redirectJournalDetail(nalog.id, "godina_zakljucena");
-  }
-
   const parsedLines = parseJournalLines(formData);
 
-  if (parsedLines.error) {
-    redirectJournalDetail(nalog.id, parsedLines.error);
-  }
-
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async tx => {
+    const { nalog, draftWhere } = await lockDraft(tx, user, nalogId, "update", value(formData, "verzija_naloga"));
+    if (parsedLines.error) throw new DraftError(parsedLines.error);
     await tx.stavkaNaloga.deleteMany({
       where: {
         nalog_id: nalog.id
@@ -618,11 +632,11 @@ export async function updateDraftJournalLines(formData: FormData) {
       );
 
       if (!account) {
-        throw new Error("konto_nevalidno");
+        throw new DraftError("konto_nevalidno");
       }
 
       if (account.analitika_obavezna && !line.partnerId) {
-        throw new Error(`partner_obavezan:${account.sifra}`);
+        throw new DraftError(`partner_obavezan:${account.sifra}`);
       }
 
       await tx.stavkaNaloga.create({
@@ -645,36 +659,20 @@ export async function updateDraftJournalLines(formData: FormData) {
     }
 
     await tx.nalog.update({
-      where: {
-        id: nalog.id
-      },
+      where: draftWhere,
       data: {
         updated_by: user.id
       }
     });
-  }).catch((error) => {
-    if (error instanceof Error) {
-      const parsedError = journalError(error);
-
-      redirectJournalDetail(nalog.id, parsedError.message, parsedError.detail);
-    }
-
-    redirectJournalDetail(nalog.id, "nalog_greska");
-  });
-
-  await auditLog({
-    korisnikId: user.id,
-    agencijaId: user.agencija_id,
-    firmaId: nalog.firma_id,
-    modul: "agencija.nalozi",
-    akcija: "update_lines",
-    tipEntiteta: "Nalog",
-    entitetId: nalog.id
-  });
+    await auditLogInTransaction(tx, {
+      korisnikId: user.id, agencijaId: user.agencija_id, firmaId: nalog.firma_id,
+      modul: "agencija.nalozi", akcija: "update_lines", tipEntiteta: "Nalog", entitetId: nalog.id
+    }, await auditRequestMetadata());
+  }, { timeout: 30000 }).catch(error => draftFailure(error, nalogId));
 
   revalidatePath("/agencija/nalozi");
-  revalidatePath(`/agencija/nalozi/${nalog.id}`);
-  redirectJournalDetail(nalog.id, "stavke_sacuvane");
+  revalidatePath(`/agencija/nalozi/${nalogId}`);
+  redirectJournalDetail(nalogId, "stavke_sacuvane");
 }
 
 export async function postJournal(formData: FormData) {
@@ -689,7 +687,7 @@ export async function postJournal(formData: FormData) {
       korisnici: { some: { korisnik_id: user.id, is_deleted: false } }
     }) }
   };
-  const source = await prisma.nalog.findFirst({ where: scope, select: { firma_id: true, poslovna_godina_id: true, source_module: true, source_type: true, izvorni_dokument_id: true, bankStatements: { select: { id: true, journal_mode: true } } } });
+  const source = await prisma.nalog.findFirst({ where: scope, select: { firma_id: true, poslovna_godina_id: true, updated_at: true, source_module: true, source_type: true, izvorni_dokument_id: true, bankStatements: { select: { id: true, journal_mode: true } } } });
   if (!source) redirectJournals("nalog_greska");
   if (!(await canUseJournals(user, source.firma_id, "post"))) redirectJournalDetail(nalogId, "prava");
 
@@ -718,8 +716,12 @@ export async function postJournal(formData: FormData) {
     return postPayrollCalculation(payrollForm);
   }
 
+  const version = value(formData, "verzija_naloga");
+  if (version && version !== source.updated_at.toISOString()) redirectJournalDetail(nalogId, "nalog_promijenjen");
   const result = await prisma.$transaction(tx =>
-    postJournalInTransaction(tx, user, scope, source.poslovna_godina_id));
+    postJournalInTransaction(tx, user, {
+      ...scope, firma_id: source.firma_id, poslovna_godina_id: source.poslovna_godina_id, updated_at: source.updated_at
+    }, source.poslovna_godina_id));
 
   if (result) redirectJournalDetail(nalogId, result);
   revalidatePath("/agencija/nalozi");
@@ -846,83 +848,11 @@ export async function deleteJournal(formData: FormData) {
   const reason = nullableValue(formData, "delete_reason") ?? "Obrisano iz pregleda naloga";
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
 
-  if (!user.agencija_id || !nalogId) {
-    redirectJournals("nalog_greska");
-  }
-
-  const nalog = await prisma.nalog.findFirst({
-    where: {
-      id: nalogId,
-      agencija_id: user.agencija_id,
-      is_deleted: false,
-      ...(user.rola === "admin_agencije"
-        ? {}
-        : {
-            firma: {
-              korisnici: {
-                some: {
-                  korisnik_id: user.id,
-                  is_deleted: false
-                }
-              }
-            }
-          })
-    },
-    select: {
-      id: true,
-      firma_id: true,
-      broj: true,
-      sifra: true,
-      status: true,
-      source_module: true,
-      source_type: true,
-      bankStatements: { select: { id: true } },
-      poslovna_godina: {
-        select: {
-          zakljucena: true
-        }
-      }
-    }
-  });
-
-  if (!nalog || nalog.poslovna_godina.zakljucena) {
-    redirectJournals("nalog_greska");
-  }
-
-  if (!(await canUseJournals(user, nalog.firma_id, "delete"))) {
-    redirectJournals("prava");
-  }
-
-  if (nalog.bankStatements.length > 0 || nalog.status !== journalStatuses.draft || ["IZVODI", "PLATE", "OSNOVNA_SREDSTVA", "PUTNI_NALOZI", "SUPPLIER_RETURN", "agencija.robno.avansni-racuni"].includes(nalog.source_module ?? "")) {
-    redirectJournals("nalog_greska");
-  }
-
-  if (nalog.source_type === "CALCULATION") {
-    redirectJournals("nalog_kalkulacija");
-  }
-
-  await auditLog({
-    korisnikId: user.id,
-    agencijaId: user.agencija_id,
-    firmaId: nalog.firma_id,
-    modul: "agencija.nalozi",
-    akcija: "delete_draft",
-    tipEntiteta: "Nalog",
-    entitetId: nalog.id,
-    staraVrijednost: {
-      id: nalog.id,
-      broj: nalog.broj,
-      sifra: nalog.sifra,
-      status: nalog.status,
-      razlog: reason
-    }
-  });
-
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction(async tx => {
+    const { nalog, draftWhere } = await lockDraft(tx, user, nalogId, "delete", value(formData, "verzija_naloga"));
+    const linked = { journal_id: nalog.id, firma_id: nalog.firma_id, agencija_id: draftWhere.agencija_id };
     await tx.kufEntry.updateMany({
-      where: {
-        journal_id: nalog.id
-      },
+      where: linked,
       data: {
         posting_status: "UNPOSTED",
         journal_id: null,
@@ -931,9 +861,7 @@ export async function deleteJournal(formData: FormData) {
     });
 
     await tx.kifEntry.updateMany({
-      where: {
-        journal_id: nalog.id
-      },
+      where: linked,
       data: {
         posting_status: "UNPOSTED",
         journal_id: null,
@@ -942,9 +870,7 @@ export async function deleteJournal(formData: FormData) {
     });
 
     await tx.pdvPrijava.updateMany({
-      where: {
-        journal_id: nalog.id
-      },
+      where: linked,
       data: {
         status: pdvReturnStatuses.draft,
         journal_id: null,
@@ -954,31 +880,14 @@ export async function deleteJournal(formData: FormData) {
       }
     });
 
-    await tx.bankStatement.updateMany({
-      where: {
-        journal_id: nalog.id
-      },
-      data: {
-        status: "NEEDS_REVIEW",
-        journal_id: null,
-        posted_at: null,
-        posted_by: null,
-        updated_by: user.id
-      }
-    });
-
-    await tx.stavkaNaloga.deleteMany({
-      where: {
-        nalog_id: nalog.id
-      }
-    });
-
-    await tx.nalog.delete({
-      where: {
-        id: nalog.id
-      }
-    });
-  });
+    await tx.stavkaNaloga.deleteMany({ where: { nalog_id: nalog.id } });
+    await tx.nalog.delete({ where: draftWhere });
+    await auditLogInTransaction(tx, {
+      korisnikId: user.id, agencijaId: user.agencija_id, firmaId: nalog.firma_id,
+      modul: "agencija.nalozi", akcija: "delete_draft", tipEntiteta: "Nalog", entitetId: nalog.id,
+      staraVrijednost: { id: nalog.id, broj: nalog.broj, sifra: nalog.sifra, status: nalog.status, razlog: reason }
+    }, await auditRequestMetadata());
+  }, { timeout: 30000 }).catch(error => draftFailure(error));
 
   revalidatePath("/agencija/nalozi");
   revalidatePath("/agencija/racuni/kuf");

@@ -35,6 +35,7 @@ if(dbOnly||all) {
   if(!/_test(?:_|$)/i.test(url.pathname)) throw new Error('Naziv testne baze mora sadržati _test.');
   process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;
   process.env.SESSION_SECRET=randomBytes(32).toString('hex');
+  run(['scripts/check-company-lifecycle.cjs']);
   run(['scripts/check-fiscal-licenses.cjs','--office-retry']);
   run(['scripts/check-fiscal-licenses.cjs','--office-kif']);
   run(['scripts/check-fiscal-licenses.cjs','--office-auto']);

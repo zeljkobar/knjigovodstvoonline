@@ -26,8 +26,10 @@ type NaloziPageProps = {
 };
 
 const poruke: Record<string, string> = {
+  pdv_period_zakljucan: "PDV period je zaključan.",
   nalog_obrisan: "Nalog je obrisan.",
   nalog_kalkulacija: "Nalog kalkulacije se ne briše odvojeno od robnog dokumenta.",
+  nalog_promijenjen: "Nalog je u međuvremenu promijenjen. Ponovo pregledajte stavke.",
   nalog_greska: "Nalog nije pronađen ili akcija nije dozvoljena.",
   nalog_proknjizen: "Nalog je proknjižen.",
   prava: "Nemate pravo za ovu akciju nad nalozima."
@@ -209,6 +211,7 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
               datum: true,
               opis: true,
               status: true,
+              updated_at: true,
               vrsta_naloga: {
                 select: {
                   naziv: true,
@@ -379,6 +382,7 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
                                   {canPost ? (
                                     <form action={postJournal}>
                                       <input name="nalog_id" type="hidden" value={nalog.id} />
+                                      <input name="verzija_naloga" type="hidden" value={nalog.updated_at.toISOString()} />
                                       <input name="return_to" type="hidden" value="drafts" />
                                       <button className="table-button" type="submit">
                                         Proknjiži
@@ -388,6 +392,7 @@ export default async function NaloziPage({ searchParams }: NaloziPageProps) {
                                   {canDelete ? (
                                     <form action={deleteJournal}>
                                       <input name="nalog_id" type="hidden" value={nalog.id} />
+                                      <input name="verzija_naloga" type="hidden" value={nalog.updated_at.toISOString()} />
                                       <input name="return_to" type="hidden" value="drafts" />
                                       <input
                                         name="delete_reason"

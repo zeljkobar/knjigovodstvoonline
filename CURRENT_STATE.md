@@ -1,5 +1,10 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2027-01-01 — Provjera prije prvog knjiženja
+- **Obje greške sa nalozima ispravljene su lokalno.** Izmjena i brisanje zaključavaju poslovnu godinu pa nalog, ponovo provjeravaju nacrt i prava, a promjenu i audit čuvaju zajedno. Zastarjeli obrazac ne može izmijeniti ni obrisati proknjižen nalog. Provjera na dvije konekcije je dio `npm run test:db`, a test dvije sesije je u `scripts/check-company-browser.cjs`. Bez migracija i objave.
+- Novi test `scripts/check-company-lifecycle.cjs` obuhvata firmu, dvije godine, prenos, kalkulaciju, fakturu i trajno brisanje. Provjere na lokalnoj bazi samo su čitale podatke. Rezultati i ograničenja su u SESSION_LOG.md.
+- Redovne plate sa PIO ili doprinosom za nezaposlenost za 2027. ostaju u probnom obračunu. Knjiženje je blokirano porukom `euro_nepotvrdjen`.
+
 ### 2027-01-01 — Zatvaranja pri brisanju cijele KIF ili KUF knjige, lokalno
 - Potvrda prikazuje broj zatvaranja i raspodjela. Brisanje oslobađa samo pripadajuće iznose i čuva izvod, njegov nalog i ostale veze. Poništenja, brisanje i audit su u jednoj transakciji.
 - Posebni nalozi faktura zadržavaju zatvaranja. Ponovno preuzimanje fakture u KIF prenosi raspodjele i obnavlja status plaćanja. Pravila za brisanje jednog računa ostaju ista. Nema migracija.

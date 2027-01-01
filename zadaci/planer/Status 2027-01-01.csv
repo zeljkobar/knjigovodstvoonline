@@ -1,2 +1,5 @@
 Modul,Status,Implementirano,Otvoreno,Napomena
+Nalozi,Ispravljeno lokalno,"Zaključavanje godine i naloga, provjera verzije nacrta i audit u istoj transakciji",Objava i provjera instalacije,10 ponavljanja na dvije konekcije i provjera u dvije Chromium sesije
+Firme i godine,Provjereno lokalno,"Kreiranje, prenos salda i otvorenih stavki, brisanje firme i vraćanje testne kopije",Provjeriti obnovu produkcijske kopije,98 direktnih tabela
+Plate,Probni obračun 2027,"Provjereno knjiženje i brisanje za 2026. i blokada za 2027.",Potvrda propisa prije aktivacije,Redovne plate
 KIF i KUF,Lokalno,"Pregled i poništavanje zatvaranja pri brisanju knjige, oslobađanje uplata i očuvanje zasebnih naloga faktura",Provjera poslije objave,PostgreSQL i Chromium

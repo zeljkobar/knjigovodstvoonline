@@ -21,7 +21,8 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
  const scope={agencija_id:agency.id,firma_id:firm.id,poslovna_godina_id:year.id};
  const accounts={};
  for(const code of ['2010','6000','2600']) accounts[code]=await db.firmaKonto.create({data:{firma_id:firm.id,sifra:code,naziv:code,tip_konta:'analiticko',analitika_obavezna:code==='2010'}});
- const load=sourceLoader({'server-only':{},'@/lib/prisma':{prisma:db},'@/lib/auth':{requireAnyRole:async()=>user,getCurrentUser:async()=>user,isDirectFiscalTenantUser:()=>false},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect(url){throw new Error('REDIRECT:'+url);}}});
+ const mocks={'server-only':{},'@/lib/prisma':{prisma:db},'@/lib/auth':{requireAnyRole:async()=>user,getCurrentUser:async()=>user,isDirectFiscalTenantUser:()=>false},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'next/headers':{headers:async()=>new Map()},'next/cache':{revalidatePath(){}},'next/navigation':{redirect(url){throw new Error('REDIRECT:'+url);}}};
+ const load=sourceLoader(mocks);
  const journals=load('src/app/agencija/nalozi/actions.ts');
  const invoices=load('src/app/agencija/racuni/actions.ts');
  const makeJournal=number=>db.nalog.create({data:{...scope,vrsta_naloga_id:type.id,broj:number,sifra:'CQ-'+number,datum:new Date('2026-06-15'),status:'DRAFT',kreirao_korisnik_id:user.id,stavke:{create:[{konto_id:accounts['2010'].id,komitent_id:partner.id,duguje:'121',potrazuje:'0',redni_broj:1},{konto_id:accounts['6000'].id,duguje:'0',potrazuje:'121',redni_broj:2}]}}});
@@ -31,6 +32,8 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
  assert.equal(await db.auditLog.count({where:{entitet_id:journal.id,akcija:'post'}}),1);
  assert.equal(await db.stavkaNaloga.count({where:{nalog_id:journal.id}}),2);
  console.log('PASS concurrent journal posting: exactly one transition and audit');
+ await require('../tests/helpers/journal-draft-races.cjs').checkDraftRaces({db,mocks,load,user,scope,partner,makeJournal});
+ if(process.argv.includes('--draft-race')) return;
  // Hold the year lock in a second transaction, then close the year while posting waits.
  const stale=await makeJournal(2);
  let release,locked;

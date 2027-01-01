@@ -53,6 +53,7 @@ const poruke: Record<string, string> = {
   pdv_period_zakljucan: "PDV period je zaključan.",
   nalog_datum: "Datum naloga je van poslovne godine.",
   poslovna_jedinica_obavezna: "Provjerite poslovnu jedinicu na stavkama naloga.",
+  nalog_promijenjen: "Nalog je u međuvremenu promijenjen. Ponovo pregledajte stavke.",
   nalog_greska: "Akcija nije dozvoljena.",
   nalog_kalkulacija: "Nalog kalkulacije se ne briše odvojeno od robnog dokumenta.",
   stavke_obavezne: "Nalog mora imati bar jednu stavku.",
@@ -470,6 +471,7 @@ export default async function NalogDetailPage({
             requiredAnalyticsAccounts={requiredAnalyticsAccounts}
           >
             <input name="nalog_id" type="hidden" value={nalog.id} />
+            <input name="verzija_naloga" type="hidden" value={nalog.updated_at.toISOString()} />
             <JournalLinesEditor
               accounts={accounts}
               datalistId="konto-options"
@@ -552,6 +554,7 @@ export default async function NalogDetailPage({
             {canPost && !payrollReview && (!isPayrollJournal || canPostPayroll) && nalog.status === journalStatuses.draft && !isProtectedSourceJournal && (!isBankJournal || canPostBank) ? (
               <form action={postJournal} data-journal-post-form="true">
                 <input name="nalog_id" type="hidden" value={nalog.id} />
+                {!isBankJournal && !isPayrollJournal && <input name="verzija_naloga" type="hidden" value={nalog.updated_at.toISOString()} />}
                 {manualBank ? <>
                   <input name="statement_id" type="hidden" value={nalog.bankStatements[0].id} />
                   <input name="statement_version" type="hidden" value={nalog.bankStatements[0].updated_at.toISOString()} />
