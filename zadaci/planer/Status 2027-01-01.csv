@@ -1,4 +1,5 @@
 Modul,Status,Implementirano,Otvoreno,Napomena
+Objava CG 2027,Provjereno lokalno,"Paket migracija 172–193, potpis i proba prije objave","Potvrda za svaku verziju i deploy vlasnika","Privatna kopija, ograničena prava i zaštita povratka starog klijenta"
 Šeme knjiženja,Aktivno lokalno,"CG 2027, 20 grupa i 330 postavki. Admin, agencija i firma sa zasebnim izuzecima. Migracija dodaje BLG za KUF Gotovinu uz očuvanje postojećih izbora.","Otvaranje poslovnih godina i zasebna aktivacija u produkciji","Provjerene promjene i resetovanje na sva tri nivoa, izolacija agencija, banke, kolizije zaliha i revizijski trag."
 Završni račun,Provjereno lokalno,"ZR zatvara klase 5–7 uz ručni porez i prenosi rezultat na 3410 ili 3510. PS objedinjuje ranija salda na 3400 i 3500.","Aktivacija šema i novi obrazac poreza za 2027","Dobit, gubitak, nula, cent, već knjižen porez, promjena plana i paralelni zahtjevi"
 Putni nalozi,Provjereno lokalno,"PN i dnevnice 5296/5298, troškovi 5292/5293/5297/5299, 4632 zbirno, akontacija i razlika","Objava i aktivacija CG 2027","KUF bez dupliciranja, isplatnica i uplatnica BLG ili povezivanje izvoda"

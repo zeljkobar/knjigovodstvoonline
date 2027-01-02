@@ -1,5 +1,10 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2027-01-02 — Priprema potpisane objave CG 2027
+
+- Validator podržava tačan paket 172–193 i provjeru na privatnoj kopiji. Za ovu promjenu servis zaustavlja prethodni klijent prije migracije. Pri neizvjesnom ishodu ili potvrđenoj novoj šemi ne pokreće stari klijent.
+- Pravilo za svaku preporuku objave je u AGENTS.md. Instalacija servisa, odobrenje verzije i proba na VPS-u provjeravaju se odvojeno od lokalnog testa.
+
 ### 2027-01-02 — Lokalna aktivacija CG 2027
 
 - Globalne šeme su aktivne u lokalnoj bazi od 01.01.2027. Migracija `20270102070000_kuf_gotovina_blg` postavlja globalni BLG za KUF Gotovinu samo ako postavka nedostaje. Čuva postojeće izbore, a aktivaciju šema u produkciji potvrđuje admin.

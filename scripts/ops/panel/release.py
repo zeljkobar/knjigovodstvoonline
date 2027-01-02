@@ -3,7 +3,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from control import *
 import portal_approval as approval
-from portal_database import DB, Database, plan
+from portal_database import DB, Database, plan, chart_upgrade
 work=Path('/var/lib/summa-gradnja')
 worker='summa-gradnja'
 stage=Path('/opt/.summa-objave')
@@ -310,12 +310,15 @@ def publish(s,batch,rev,install=False,database=None):
             require(latest(K)==rev and lease.poll() is None,'revision or lease')
             if steps:
                 check_drift(s)
+                if chart_upgrade(steps):
+                    # The old client assumes unique account codes across all periods.
+                    return publish_locked(s,batch,rev,install,chart=(db,expected,steps,lease))
                 progress(s,'migrations')
                 db.apply(DB,expected,steps)
             require(lease.poll() is None and db.history(DB)==expected,'migration confirmation')
         return publish_locked(s,batch,rev,install)
  return publish_locked(s,batch,rev,install)
-def publish_locked(s,batch,rev,install=False):
+def publish_locked(s,batch,rev,install=False,chart=None):
  n=s['site']
  keys=[k for k in paths[n] if (batch/'new'/k).exists()]
  require(keys,'empty')
@@ -326,6 +329,13 @@ def publish_locked(s,batch,rev,install=False):
  save(state/'pending',dict(site=n,batch=batch.name,original=s.copy()))
  try:
     stop(n)
+    if chart:
+        db,expected,steps,lease=chart
+        require(n==K and not active(svc[K]+'.service') and lease.poll() is None,'portal still running')
+        progress(s,'migrations')
+        db.apply(DB,expected,steps)
+        require(lease.poll() is None and db.history(DB)==expected,'migration confirmation')
+        progress(s,'restart')
     for k in keys:
         p=paths[n][k]
         os.rename(p,batch/'old'/k)
@@ -339,6 +349,12 @@ def publish_locked(s,batch,rev,install=False):
     (state/'pending').unlink()
  except BaseException:
     try:
+        if chart:
+            db,expected,steps,_=chart
+            stop(n)
+            # If COMMIT succeeded or its outcome is unknown, retain pending
+            # for the operator. Never run the old client on a multi-plan DB.
+            require(db.history(DB)==expected[:-len(steps)],'chart recovery required')
         rollback(n,batch)
         s.update(read(state/'pending')['original'])
         progress(s,'rollback')
@@ -417,6 +433,42 @@ def main():
         save(row(n),s)
         print('OBJAVA STOP',n,s['phase'],type(e).__name__,traceback.extract_tb(e.__traceback__)[-1].lineno,flush=True)
         sys.exit(1)
+def check_backup():
+ data=read(Path('/var/lib/summa-backup/status.json'))
+ result=next(r for r in data['databases'] if r['database']==DB)
+ meta=result['lastSuccess']
+ file=Path('/var/backups/summa-offsite')/DB/meta['filename']
+ require(result['lastAttempt']['ok'] and result['phase']=='done' and meta['verifiedAt']
+         and 0<=time.time()-dt.datetime.fromisoformat(data['startedAt']).timestamp()<86400
+         and file.stat().st_size==meta['bytes'] and meta['bytes']>1024,'backup')
+ print('BACKUP OK',meta['verifiedAt'],flush=True)
+
+def check_portal(rev):
+ """Verify a signed main and rehearse it without changing the active site."""
+ os.umask(0o077)
+ require(approval.SHA.fullmatch(rev),'revision')
+ with (state/'lock').open('a') as lock, (state/'requests').open('a') as requests:
+    for f in (lock,requests):fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    require(not active(unit) and not (state/'pending').exists(),'deployment busy')
+    s=read(row(K))
+    require(s['site']==K and not s['running'] and s['ready'] and fingerprint(K)==s['signature'],'installed version')
+    require(latest(K)==rev and shutil.disk_usage('/opt').free>12*1024**3,'revision or disk')
+    health(K)
+    pid=ctl('show','knjigovodstvo','-p','MainPID','--value')
+    history=Database().history(DB)
+    print('AKTIVNO',s['currentCommit'],pid.decode(),len(history),'CILJ',rev,flush=True)
+    check_backup()
+    build(s,rev,probe=True)
+    db,expected,steps=portal_plan(s,rev,probe=True)
+    print('GRADNJA I POTPIS OK',len(steps),flush=True)
+    with tempfile.TemporaryDirectory(dir=stage) as scratch:
+        prepare(K,rev,Path(scratch),probe=True)
+    if steps:db.rehearse(expected,steps)
+    require(latest(K)==rev and read(row(K))==s and fingerprint(K)==s['signature'],'version changed')
+    require(ctl('show','knjigovodstvo','-p','MainPID','--value')==pid and db.history(DB)==history,'live state changed')
+    health(K)
+    print('PROBA OK',rev,len(history),len(expected),'PID',pid.decode(),flush=True)
+
 def check_fiscal():
  """Build the currently deployed pair without switching services or issuing invoices."""
  os.umask(0o077)
@@ -438,5 +490,6 @@ def check_fiscal():
 
 if __name__=='__main__':
  if sys.argv[1:]==['--check-fiscal']:check_fiscal()
+ elif len(sys.argv)==3 and sys.argv[1]=='--check-portal':check_portal(sys.argv[2])
  elif not sys.argv[1:]:main()
  else:sys.exit(2)

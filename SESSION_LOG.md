@@ -1,5 +1,9 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2027-01-02 — Provjera objave CG 2027
+
+- Dodat obavezan postupak u AGENTS.md. Servis prepoznaje samo kompletan pregledani paket 22 migracije od 171 do 193. Proba na izolovanom PostgreSQL-u uključuje privatnu obnovu, očuvanje konta 2430, prava aplikacije i grešku na posljednjem upisu u istoriju uz poništenje cijelog paketa. Simuliran je prekid pri zamjeni klijenta. Serverska proba i stvarni deploy su odvojeni koraci.
+
 ### 2027-01-02 — KUF Gotovina na BLG
 
 - Migracija `20270102070000_kuf_gotovina_blg` dodaje globalni izbor CASH_REGISTER za CG 2027 kada nedostaje. Postojeća globalna postavka, izuzeci agencija i firmi i status aktivacije ostaju sačuvani. Nema promjena strukture tabela.

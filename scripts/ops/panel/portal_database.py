@@ -110,6 +110,98 @@ def payroll_guard(after):
         END $guard$;"""
 
 
+# One reviewed, indivisible upgrade from the 171-migration production schema.
+# Pin original Git bytes, including transaction delimiters and line endings.
+CHART_BASE = "75a5f0eb2b30a2211995d4a3142e772bd9df5f7f9dbebd3944b9c8f214f035ae"
+CHART = [
+    ("20270101020000_nasljedjivanje_kontnog_plana", "8b26df361685979fe55090ddf63d4d8ff95a953118112785a58b1e7cdc137f24"),
+    ("20270101140000_mapiranje_konta", "326ac6dcff306ca135c03273005b0872fe594fe31b4a71617acc549ce2f283cd"),
+    ("20270101150000_dopuna_analitike_cg2027", "133a7df2befa388259ff010fefb81e89de6d19e9e74452c38d8d0998ee89d81f"),
+    ("20270101160000_konta_pdv_i_prihodi", "c92b5d97afe2621f8cb667dea347c5220bc29dfd171003f702ccf940381ad17f"),
+    ("20270101170000_seme_knjizenja", "3cd17c67c419882842f8132ffc6341538981dabb06ff4d60302e459377678c97"),
+    ("20270101180000_kif_kuf_pravila", "8e95418577cc7ca1512d9a2e463f3e43472e25f90972371d8ab745fcabebc2c3"),
+    ("20270101190000_kuf_carinska_obaveza", "3e8841d7816bb417852102496498ad527796a5e82aa644e0c8ba81a37d2a1050"),
+    ("20270101200000_periodicno_razduzenje", "c9575ec07ed66227f4cea74626021f235474a3485feab1be39d150d89014888b"),
+    ("20270101210000_avansi_av", "0b05cbe094beec9edb6ee88b9a1a6c7436826110ca3e110cc53d4a621d66c89d"),
+    ("20270101220000_uvozne_kalkulacije", "6ab12359991c857a288430d135a8664e8de4c27fe5ffbfe98e23b3bbc1a657fd"),
+    ("20270101230000_povrat_crveni_storno", "e191245dbd57d1f696c86493c35ff6129eeeef60e4a155ea61e11b3e32e8637f"),
+    ("20270101233000_nivelacija", "7d52651b0761714e3a40125a8b449e4b65c662dd8e888c0ccec40d395eb4a691"),
+    ("20270101234500_prenos_robe", "d41e02c61c971609be80fb57607bef018d2712039e678567f5fdc096a20036fc"),
+    ("20270102001000_popis_robe", "a153979232190ce19ae0831714a606fb93f1346a2005196dad1ca745f38dfbd1"),
+    ("20270102010000_otpis_robe", "7aa6d87d0f617406c6fc31346e26ba936d0ee427e1b30affdbed97e2d531fae3"),
+    ("20270102020000_pdv_zatvaranje", "fc742c54a9cff280c6e957515c05d3e4c3eb375c126687bbb04fbc04e2d7e3d4"),
+    ("20270102021000_pdv_zastita_konta", "e1a41210078a15d014e837140894e951cfc3a4ffa8e4e991ee827c6036232352"),
+    ("20270102030000_izvodi", "a288be643abe5208c8d3485569f36fe12b01b30434ed870d510bbb2efada2571"),
+    ("20270102040000_plate_zbirni_racun", "33368255cbfa4904db96eaa68c8804e3ddc1f23394a82adc3b87cd45776123b8"),
+    ("20270102050000_os_isknjizenja", "b6dcfa1a41c2deba7a172e7c16dfe243cc5c403f2d0e8ab282a7eb560e4b1253"),
+    ("20270102060000_putni_nalozi_isplate", "8bb28b21ee2436ff6242a6640a3dca6127edb77e34b93288033cc437f713bca6"),
+    ("20270102070000_kuf_gotovina_blg", "14108807f48e52ec86c81611b9acd0570a5ad716e2b381a26e9216324c270f47"),
+]
+CHART_TABLES = ("kontni_planovi", "preslikavanja_konta", "uporedne_raspodjele",
+                "seme_knjizenja", "kif_manjkovi", "kif_otpisi", "os_isknjizenja", "putne_isplate")
+
+
+def chart_upgrade(changes):
+    pinned = {n for n, _ in CHART}
+    return any(change[0] in pinned for change in changes)
+
+
+def chart_steps(expected, pending, changes):
+    require(pending == CHART and len(expected) == 171 + len(CHART))
+    base = "\n".join(n+":"+h for n, h in expected[:171]).encode()
+    require(hashlib.sha256(base).hexdigest() == CHART_BASE)
+    steps = []
+    for (name, checksum), (_, raw) in zip(pending, changes):
+        sql = raw.decode("utf-8").strip()
+        if sql.startswith("BEGIN;"):
+            require(sql.endswith("COMMIT;"))
+            sql = sql[len("BEGIN;"):-len("COMMIT;")].strip()
+        require(sql.endswith(";") and chr(92) not in sql)
+        require(not re.search(r"(?im)^\s*(BEGIN|COMMIT|ROLLBACK|START TRANSACTION)\s*;", sql))
+        steps.append((name, checksum, sql))
+    return steps
+
+
+def chart_start():
+    # CREATE needs public as target. Only its owner and the database owner
+    # may create objects there. pg_catalog is searched implicitly before public.
+    return f"""
+    DO $$ BEGIN
+      IF EXISTS (SELECT FROM pg_namespace n,
+        LATERAL aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) p
+        WHERE n.nspname='public' AND p.privilege_type='CREATE'
+          AND p.grantee NOT IN ('{OWNER}'::regrole,'postgres'::regrole,'pg_database_owner'::regrole))
+      THEN RAISE EXCEPTION 'untrusted schema'; END IF;
+    END $$;
+    SET LOCAL search_path=public,pg_temp;
+    LOCK TABLE public.nalozi, public.stavke_naloga IN SHARE ROW EXCLUSIVE MODE;
+    DO $$ BEGIN
+      IF EXISTS (SELECT FROM public.nalozi n JOIN public.stavke_naloga s ON s.nalog_id=n.id
+                 WHERE n.datum >= DATE '2027-01-01')
+      THEN RAISE EXCEPTION 'existing journal lines require mapping'; END IF;
+    END $$;"""
+
+
+def chart_end():
+    relations = ", ".join("public." + name for name in CHART_TABLES)
+    return f"""
+    SET LOCAL search_path=pg_catalog;
+    GRANT SELECT,INSERT,UPDATE,DELETE ON {relations} TO {APP};
+    GRANT USAGE ON SEQUENCE public.kontni_planovi_id_seq TO {APP};
+    DO $$ BEGIN
+      IF (SELECT count(*) FROM public.kontni_planovi) <> 2
+        OR NOT EXISTS (SELECT FROM public.kontni_planovi WHERE id=1 AND datum_do=DATE '2026-12-31')
+        OR NOT EXISTS (SELECT FROM public.kontni_planovi WHERE id=2 AND datum_od=DATE '2027-01-01')
+        OR NOT EXISTS (SELECT FROM public.seme_knjizenja WHERE plan_id=2 AND agencija_id IS NULL
+                       AND firma_id IS NULL AND kljuc='KUF.GOTOVINA.kind' AND vrijednost='CASH_REGISTER')
+        OR NOT EXISTS (SELECT FROM public.vrste_naloga WHERE sifra='CASH_REGISTER' AND sistemska AND aktivan AND prefiks='BLG')
+        OR EXISTS (SELECT FROM public.seme_knjizenja WHERE kljuc='@active')
+        OR EXISTS (SELECT FROM pg_class WHERE relnamespace='public'::regnamespace
+                    AND relkind IN ('r','p') AND relowner<>'{OWNER}'::regrole)
+      THEN RAISE EXCEPTION 'unexpected chart state'; END IF;
+    END $$;"""
+
+
 def statements(expected, changes):
     require(len(changes) < len(expected))
     require(all(re.fullmatch(r"[0-9]{14}_[a-z0-9_]{1,140}", n) and
@@ -118,6 +210,8 @@ def statements(expected, changes):
         return []
     pending = [(name, hashlib.sha256(raw).hexdigest()) for name, raw in changes]
     require(pending == expected[-len(changes):])
+    if chart_upgrade(changes):
+        return chart_steps(expected, pending, changes)
     if any(n in (BRACKETS[0], ACCOUNTS[0]) for n, _ in pending):
         # No partial rollout, reordering or extra changes in this release.
         require(expected[-3:] == [SEP, BRACKETS, ACCOUNTS])
@@ -211,11 +305,23 @@ class Database:
               FROM public._prisma_migrations) IS DISTINCT FROM '{summary}'
               OR EXISTS (SELECT FROM public._prisma_migrations WHERE finished_at IS NULL OR rolled_back_at IS NOT NULL)
               THEN RAISE EXCEPTION 'history changed'; END IF; END $$;"""]
+        chart = chart_upgrade(changes)
+        if chart:
+            parts.append(chart_start())
         for name, checksum, sql in steps:
             parts.extend([sql, f"""INSERT INTO public._prisma_migrations
                 (id,checksum,migration_name,started_at,finished_at,applied_steps_count)
                 VALUES ('{uuid.uuid4()}','{checksum}','{name}',transaction_timestamp(),clock_timestamp(),1);"""])
-        self.query(db, "\n".join(parts + ["COMMIT;"]))
+        if chart:
+            # Larger than the single-argument limit. Only the pinned batch may
+            # use this path. No shell, filenames from callers or psql commands.
+            with tempfile.TemporaryFile() as batch:
+                batch.write("\n".join(parts + [chart_end(), "COMMIT;"]).encode())
+                batch.seek(0)
+                self.run("psql", "-XqAtw", "-v", "ON_ERROR_STOP=1", "-d", db,
+                         "-f", "-", stdin=batch, timeout=600)
+        else:
+            self.query(db, "\n".join(parts + ["COMMIT;"]))
         require(self.history(db) == expected)
         self.roles(db)
 

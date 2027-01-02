@@ -1,6 +1,8 @@
 # NEXT_STEPS.md — šta dalje raditi
 
 ### Kontni planovi po periodima (01.01.2027.)
+- [x] Podrška za potpisani paket 172–193, probu na kopiji, prava aplikacije i bezbjedno zaustavljanje pri neizvjesnom ishodu.
+- [ ] Prije svake objave potvrditi udaljeni commit, CI, traženi potpis i serversku probu po AGENTS.md. Stvarnu objavu pokreće vlasnik.
 - [x] Globalni registar, periodi, nasljeđivanje po agenciji i firmi, novi plan iz Priloga 1, kontrola datuma knjiženja i prenosa.
 - [ ] Prije objave provjeriti sigurnosnu kopiju i postoje li već stavke sa datumom od 01.01.2027. u starom planu. Ako postoje, prethodno usaglasiti njihova konta. Pri objavi primijeniti sve četiri migracije kontnog plana, obnoviti Prisma klijent i prava aplikacijske uloge te ponovo pokrenuti aplikaciju.
 - [x] Učitane posebne analitike i Prilog 2, dodato mapiranje po planovima, raspodjela pri uvozu i prenosu, pregled šema i uporedna konta. Primatech i Epsilon testirani su sa generisanim fajlovima.

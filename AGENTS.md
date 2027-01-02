@@ -146,6 +146,50 @@ Ova pravila su rezultat odluka u specifikaciji i ne smiju se kršiti:
    eksplicitno traži.
 5. Commit tek kad korisnik potvrdi i kad je `tsc --noEmit` čist.
 
+### Obavezna provjera prije svake preporuke za Deploy
+
+1. Za svaku objavu provjeri aktivnu verziju i istoriju migracija na serveru,
+   stanje rezervne kopije, udaljeni `main` i rezultate CI za tačan commit.
+   Uporedi zaštićene fajlove i migracije sa posljednjom odobrenom verzijom.
+2. Kad ima migracija, pokreni planiranje kroz stvarni validator iz
+   `scripts/ops/panel/portal_database.py`. Ako ih ne podržava, pregledaj SQL,
+   prava, kompatibilnost i povratak. Ograniči dopunu na pregledane migracije
+   i njihove kontrolne sume. Testiraj na izdvojenoj kopiji, uključujući
+   odbijanje izmijenjenog SQL-a i poništavanje transakcije pri grešci.
+3. Provjeri verziju validatora koja je zasebno instalirana na serveru.
+   Potrebnu nadogradnju uradi uz ovlašćenje i sačuvaj prethodnu verziju.
+   Sam push aplikacije ne ažurira serverski validator.
+4. Za izmjene zaštićenih fajlova obavezno pribavi odobrenje vlasnika za
+   konačni commit kroz `scripts/ops/panel/approve.py` i provjeri potpisanu
+   oznaku `summa-approved-<puni SHA>` na GitHubu. Ako se main promijeni,
+   ponovi provjere za novi commit. Ne zaobilazi potpis ni 2FA.
+5. Prije poruke da je deploy spreman potvrdi uspješnu probnu gradnju i
+   provjeru na privatnoj kopiji preko instaliranog servisa za tačan commit.
+   Potvrdi da su aktivna aplikacija i produkcijska istorija ostale iste.
+   Ako nešto nije potvrđeno, jasno navedi šta blokira objavu. Uspješni
+   lokalni testovi i push sami nisu potvrda spremnosti. Stvarni Deploy
+   pokreće vlasnik iz panela uz 2FA. Vidi `docs/architecture.md`.
+
+### Automatska koordinacija pomoćnih agenata u Codexu
+
+- Glavni agent za svaki zadatak samostalno procjenjuje koliko je pomoćnih
+  agenata potrebno i koje uloge imaju. Za jednostavne ili usko povezane korake
+  radi sam. Kada paralelan rad ili nezavisna provjera poboljšavaju kvalitet
+  ili skraćuju rad, pokreni pomoćne agente bez dodatnog zahtjeva korisnika.
+  Koristi najmanji potreban broj u okviru dostupnih kapaciteta.
+- Prije podjele provjeri postojeće izmjene i zavisnosti. Svakom pomoćniku
+  zadaj cilj, granice rada, fajlove koje smije mijenjati i način provjere.
+  Pomoćnici rade samo dodijeljeni dio i rezultate vraćaju glavnom agentu.
+  Samo glavni agent pokreće pomoćnike i prilagođava podjelu tokom rada.
+- Ne dozvoli da dva agenta istovremeno mijenjaju isti fajl. Za zajedničke
+  fajlove, Prisma šemu i migracije odredi jednog izvršioca. Uskladi redosljed
+  izmjena i provjera koje koriste istu bazu ili razvojni server.
+- Glavni agent prati napredak, rješava prepreke i preuzima nedovršene djelove.
+  Ako pomoćnici nisu dostupni, nastavi samostalno. Prije završetka pregledaj
+  rezultate i objedinjene izmjene, provjeri relevantna pravila iz ovog vodiča
+  i pokreni odgovarajuće testove. Korisniku predaj jedan izvještaj o urađenom,
+  provjerama i onome što je ostalo neprovjereno.
+
 ### Prije nove funkcionalnosti provjeri
 - Pripada li računovodstvenom jezgru (robno i fiskalizacija NISU u MVP-u)?
 - Zavisi li od KIF/KUF, PDV perioda ili naloga za knjiženje?

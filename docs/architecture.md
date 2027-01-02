@@ -626,6 +626,25 @@ platforme. Serverske akcije evidentiraju zahtjeve za pokretanje.
 
 #### Knjigovodstvo — potpisana objava i migracije
 
+**CG 2027** ima poseban prelaz sa 171 na 193 migracije. Validator u
+`portal_database.py` provjerava otisak prvih 171 migracija, nazive, redosljed i
+SHA-256 svake od 22 naredne. Paket se izvršava samo u cjelini. Servis preuzima
+upravljanje transakcijom, provjerava pouzdanost šeme public, blokira postojeće
+stavke naloga od 01.01.2027. koje traže mapiranje i dodjeljuje prava aplikaciji
+na osam novih tabela i sekvencu. Ne uključuje automatski šeme knjiženja.
+
+Na server se zasebno instaliraju pregledani `portal_database.py` i `release.py`.
+Proba `python3 -IBu /usr/local/lib/summa-objave/release.py --check-portal PUNI_COMMIT`
+provjerava rezervnu kopiju, potpis, paket i migracije na privatnoj kopiji, a
+zatim ponovo provjerava aktivnu verziju, proces i istoriju baze. Probom se
+ne pokreće objava. Pri stvarnom deployu servis prije upisa ovog paketa
+zaustavlja staru aplikaciju zbog promjene jedinstvenosti šifara konta. Ako
+je potvrđena stara istorija, može je ponovo pokrenuti. Ako je baza već prešla
+na novi plan ili ishod nije siguran, ostavlja `pending` i zaustavljen servis.
+Operator tada provjerava istoriju i komplet nove aplikacije. Povratak starog
+koda zahtijeva i odgovarajuće stanje baze. Ovo je izuzetak od redovnog postupka
+povratka opisanog ispod.
+
 Vlasnik pokreće Deploy u administratorskom panelu uz postojeću 2FA potvrdu.
 Socket prihvata samo identitet, projekat i oznaku zahtjeva. Panel nema polje
 za SQL, naziv grane, putanju do programa ili izbor druge baze.
@@ -650,15 +669,15 @@ odstupanje kontrolne sume, uklanjanje ili umetanje ranije migracije prekida posa
 Servis podržava dodavanje kolona ograničenog skupa tipova uz literalne
 podrazumijevane vrijednosti i jednostavne CHECK uslove na novim kolonama.
 
-Lokalna dopuna [servisa za bazu](../scripts/ops/panel/portal_database.py)
-ima jedan izuzetak za podatke. Migracije `20261227124000_payroll_brackets_and_surtax`
+Raniji izuzetak [servisa za bazu](../scripts/ops/panel/portal_database.py)
+odnosi se na plate. Migracije `20261227124000_payroll_brackets_and_surtax`
 i `20261227125500_payroll_missing_surtax_accounts` moraju biti uzastopne,
 odmah iza `20261226093000_sep_ponavljanje`. Primjenjuju se obje zajedno.
 Ako SEP još čeka, ulazi u istu transakciju. Druge istovremene promjene nijesu
 dozvoljene. Servis nezavisno od potpisa provjerava nazive i SHA-256 izvornih
 bajtova iz Gita pri planiranju i ponovo pri svakoj primjeni. Samo za ovaj par
 kvalifikuje reference na dvije javne tabele i uklanja unutrašnji transakcijski
-omotač prve migracije. Za ostale migracije i dalje odbija izmjene podataka.
+omotač prve migracije. Opšte pravilo i dalje odbija izmjene podataka.
 
 Pod zaključavanjem provjerava tip i vlasništvo tabela, okidače, pravila,
 porezne razrede i veze šifara sa opštinama. Poslije izmjena traži očekivane

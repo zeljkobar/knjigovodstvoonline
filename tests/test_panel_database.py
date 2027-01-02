@@ -120,6 +120,79 @@ class Approval(unittest.TestCase):
             plan([(START,'a'*64)],{START:OLD,SEP:SQL})
 
 
+class Chart2027Policy(unittest.TestCase):
+    """Exercise the reviewed release against its actual pre-release history."""
+    @classmethod
+    def setUpClass(cls):
+        cls.files = {p.parent.name: p.read_bytes()
+                     for p in sorted((ROOT/'prisma/migrations').glob('*/migration.sql'))
+                     if p.parent.name <= '20270102070000_kuf_gotovina_blg'}
+        cls.expected = [(name, hashlib.sha256(raw).hexdigest()) for name, raw in cls.files.items()]
+        cls.history = cls.expected[:171]
+        cls.package = list(cls.files.items())[171:]
+
+    def test_complete_package_and_retry(self):
+        self.assertEqual(self.history[-1][0], '20261231212000_kif_journal_line_link')
+        self.assertEqual(self.package[0][0], '20270101020000_nasljedjivanje_kontnog_plana')
+        self.assertEqual(self.package[-1][0], '20270102070000_kuf_gotovina_blg')
+        self.assertEqual(len(self.package), 22)
+        expected, changes = plan(self.history, self.files)
+        self.assertEqual(expected, self.expected)
+        self.assertEqual(changes, self.package)
+        steps = statements(expected, changes)
+        self.assertEqual([(name, checksum) for name, checksum, _ in steps], expected[171:])
+        for name, _, text in steps:
+            with self.subTest(name=name):
+                self.assertTrue(text.strip())
+                # The release service owns the single transaction for SQL and history.
+                self.assertNotRegex(text, r'(?im)^\s*(?:BEGIN|COMMIT|ROLLBACK|START TRANSACTION)\s*;')
+        self.assertEqual(plan(expected, self.files), (expected, []))
+
+    def test_each_file_is_required_and_pinned(self):
+        for i, (name, raw) in enumerate(self.package):
+            with self.subTest(name=name):
+                # Check even when plan() computes a fresh checksum from the edited bytes.
+                for edited in (raw + b'\n', b'ALTER TABLE nalozi ADD COLUMN extra TEXT;'):
+                    with self.assertRaises(Blocked):
+                        plan(self.history, {**self.files, name: edited})
+                with self.assertRaises(Blocked):
+                    plan(self.history, {k:v for k,v in self.files.items() if k != name})
+                # A change after the rehearsal must be rejected again at apply time.
+                modified = self.package.copy()
+                modified[i] = (name, raw + b'\nSELECT 1;')
+                with self.assertRaises(Blocked):
+                    statements(self.expected, modified)
+
+    def test_no_partial_history_or_extra_steps(self):
+        with self.assertRaises(Blocked):
+            plan(self.history[:-1], self.files)
+        with self.assertRaises(Blocked):
+            plan(self.history[:-1], {k:v for k,v in self.files.items() if k != self.history[-1][0]})
+        with self.assertRaises(Blocked):
+            plan(self.history[1:], {k:v for k,v in self.files.items() if k != self.history[0][0]})
+        with self.assertRaises(Blocked):
+            plan([(self.history[0][0], '0'*64)] + self.history[1:], self.files)
+        for i in range(1, len(self.package)):
+            with self.subTest(applied=i), self.assertRaises(Blocked):
+                plan(self.expected[:171+i], self.files)
+        for extra in ('20270101010000_before', '20270101130000_between', '20270102080000_after'):
+            with self.subTest(extra=extra), self.assertRaises(Blocked):
+                plan(self.history, {**self.files, extra: b'ALTER TABLE nalozi ADD COLUMN extra TEXT;'})
+
+    def test_exact_names_and_order(self):
+        files = self.files.copy()
+        name = self.package[-1][0]
+        files[name + '_copy'] = files.pop(name)
+        with self.assertRaises(Blocked):
+            plan(self.history, files)
+        reordered = list(reversed(self.package))
+        with self.assertRaises(Blocked):
+            statements(self.expected, reordered)
+        # Even matching pairs of filenames and hashes cannot be applied out of sequence.
+        with self.assertRaises(Blocked):
+            statements(self.history + list(reversed(self.expected[171:])), reordered)
+
+
 @unittest.skipUnless(os.getenv('SUMMA_TEST_PG')=='1','Dedicated initdb cluster required')
 class TestDatabase(unittest.TestCase):
     def setUp(self):
@@ -183,12 +256,12 @@ class TestDatabase(unittest.TestCase):
     def test_payroll_including_pending_sep(self):
         self.check_payroll(START)
 
-    def check_payroll(self, baseline):
+    def seed_release(self, baseline, last):
         # Build the real pre-release schema and reference data in the disposable
         # cluster. No application connection string or production dump is used.
         db = self.db
         files = {f.parent.name:f.read_bytes() for f in sorted((ROOT/'prisma/migrations').glob('*/migration.sql'))
-                 if f.parent.name <= SURTAX}
+                 if f.parent.name <= last}
         db.query(DB, f"""SET ROLE {OWNER};
             CREATE TABLE _prisma_migrations(id text PRIMARY KEY, migration_name text, checksum text,
               started_at timestamptz, finished_at timestamptz, rolled_back_at timestamptz, applied_steps_count int)""")
@@ -202,8 +275,65 @@ class TestDatabase(unittest.TestCase):
             seed.seek(0)
             sp.run([str(db.bin/'psql'),'-Xqw','-v','ON_ERROR_STOP=1','-d',DB],
                    stdin=seed,stdout=sp.DEVNULL,check=True,**db.options)
+        db.query(DB, f'SET ROLE {OWNER}; GRANT SELECT,UPDATE ON sep_automatika_obrade TO {APP}')
+        return files
+
+    def test_chart2027(self):
+        db = self.db
+        last = '20270102070000_kuf_gotovina_blg'
+        files = self.seed_release('20261231212000_kif_journal_line_link', last)
+        before = db.history(DB)
+        self.assertEqual(len(before), 171)
+        expected, steps = plan(before, files)
+        self.assertEqual(len(steps), 22)
         db.query(DB, f"""SET ROLE {OWNER};
-            GRANT SELECT,UPDATE ON sep_automatika_obrade TO {APP};
+            UPDATE konta SET naziv='Local cash account' WHERE sifra='2430'""")
+        original = db.query(DB, "SELECT id,naziv FROM konta WHERE sifra='2430'")
+        self.assertTrue(original.endswith('|Local cash account'))
+
+        def unchanged():
+            self.assertEqual(db.history(DB), before)
+            self.assertEqual(db.query(DB, "SELECT id,naziv FROM konta WHERE sifra='2430'"), original)
+            self.assertEqual(db.query(DB, """SELECT to_regclass('public.kontni_planovi') IS NULL
+                AND to_regclass('public.putne_isplate') IS NULL AND NOT EXISTS
+                (SELECT FROM pg_attribute WHERE attrelid='public.konta'::regclass AND attname='plan_id')"""), 't')
+
+        db.rehearse(expected, steps)
+        unchanged()
+        self.assertEqual(db.query('postgres',"SELECT count(*) FROM pg_database WHERE datname LIKE 'summa_trial_%'"),'0')
+
+        # The very last history insert fails after executing all migration SQL.
+        db.query(DB, f"""ALTER TABLE _prisma_migrations ADD CONSTRAINT simulate_failure
+            CHECK (migration_name <> '{last}')""")
+        with self.assertRaises(Blocked):
+            db.apply(DB, expected, steps)
+        unchanged()
+        db.query(DB, 'ALTER TABLE _prisma_migrations DROP CONSTRAINT simulate_failure')
+        db.apply(DB, expected, steps)
+        self.assertEqual(db.history(DB), expected)
+        self.assertEqual(plan(expected, files)[1], [])
+        self.assertEqual(db.query(DB, "SELECT id,naziv FROM konta WHERE plan_id=1 AND sifra='2430'"), original)
+        self.assertEqual(db.query(DB, "SELECT id,naziv FROM kontni_planovi ORDER BY id"), '1|CG 2026\n2|CG 2027')
+        self.assertEqual(db.query(DB, f"""SET ROLE {APP};
+            SELECT kljuc,vrijednost FROM seme_knjizenja WHERE plan_id=2
+              AND agencija_id IS NULL AND firma_id IS NULL"""), 'KUF.GOTOVINA.kind|CASH_REGISTER')
+        for table in ('kontni_planovi', 'preslikavanja_konta', 'uporedne_raspodjele', 'seme_knjizenja',
+                      'kif_manjkovi', 'kif_otpisi', 'os_isknjizenja', 'putne_isplate'):
+            with self.subTest(table=table):
+                self.assertEqual(db.query(DB, f"""SELECT
+                    has_table_privilege('{APP}', 'public.{table}', 'SELECT')
+                    AND has_table_privilege('{APP}', 'public.{table}', 'INSERT')
+                    AND has_table_privilege('{APP}', 'public.{table}', 'UPDATE')
+                    AND has_table_privilege('{APP}', 'public.{table}', 'DELETE')
+                    AND NOT has_table_privilege('{APP}', 'public.{table}', 'TRUNCATE,TRIGGER,REFERENCES')"""), 't')
+        self.assertEqual(db.query(DB, f"""SELECT has_sequence_privilege('{APP}', seq, 'USAGE')
+            AND NOT has_sequence_privilege('{APP}', seq, 'UPDATE')
+            FROM (SELECT pg_get_serial_sequence('public.kontni_planovi','id') AS seq) s"""), 't')
+
+    def check_payroll(self, baseline):
+        db = self.db
+        files = self.seed_release(baseline, SURTAX)
+        db.query(DB, f"""SET ROLE {OWNER};
             UPDATE plate_prirez_stope SET prirez_ziro_racun='custom' WHERE djp_sifra='418'""")
         first = db.history(DB)
         expected, steps = plan(first, files)
@@ -262,6 +392,101 @@ class TestDatabase(unittest.TestCase):
 
 
 class Pipeline(unittest.TestCase):
+    def test_probe_never_publishes(self):
+        from unittest.mock import patch, Mock
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            base = folder/'panel'
+            shutil.copytree(ROOT/'scripts/ops/panel', base)
+            (base/'policy.json').write_text('{}')
+            with patch.dict(sys.modules), patch.object(sys,'path',sys.path.copy()):
+                for name in ('release','control','rules'):
+                    sys.modules.pop(name,None)
+                sys.path.insert(0,str(base))
+                import release as r
+            r.state=r.stage=folder
+            r.row=lambda n:folder/(n+'.json')
+            status=dict(site=r.K,currentCommit='a'*40,running=False,ready=True,signature='live')
+            r.save(r.row(r.K),status)
+            r.active=lambda n:False
+            r.latest=lambda n:'b'*40
+            r.health=r.build=r.prepare=r.check_backup=Mock()
+            r.fingerprint=lambda n:'live'
+            r.ctl=lambda *a:b'123'
+            r.shutil=Mock()
+            r.shutil.disk_usage.return_value.free=20*1024**3
+            db=Mock()
+            r.Database=lambda:db
+            db.history.return_value=['old']
+            r.portal_plan=Mock(return_value=(db,['old','new'],['sql']))
+            r.publish=r.stop=r.turn_on=Mock(side_effect=AssertionError())
+            with patch.object(r.os,'umask'):
+                r.check_portal('b'*40)
+                db.rehearse.assert_called_once_with(['old','new'],['sql'])
+                r.portal_plan.assert_called_once_with(status,'b'*40,probe=True)
+                with self.assertRaises(RuntimeError):r.check_portal('c'*40)
+                db.history.side_effect=[['old'],['changed']]
+                with self.assertRaises(RuntimeError):r.check_portal('b'*40)
+            db.apply.assert_not_called()
+            self.assertEqual(r.read(r.row(r.K)),status)
+
+    def test_chart_switch(self):
+        from unittest.mock import patch, Mock
+        from contextlib import nullcontext
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            base = folder/'panel'
+            shutil.copytree(ROOT/'scripts/ops/panel',base)
+            (base/'policy.json').write_text('{}')
+            with patch.dict(sys.modules), patch.object(sys,'path',sys.path.copy()):
+                for name in ('release','control','rules'):
+                    sys.modules.pop(name,None)
+                sys.path.insert(0,str(base))
+                import release as r
+            for failure in ('sql','health','unknown',None):
+                with self.subTest(failure=failure):
+                    batch = folder/str(failure)
+                    (batch/'new').mkdir(parents=True)
+                    (batch/'old').mkdir()
+                    (batch/'new'/'next').write_text('new')
+                    live=batch/'live'
+                    live.write_text('old')
+                    events=[]
+                    r.paths[r.K]={'next':live}
+                    r.state=batch
+                    r.row=lambda n:batch/'status'
+                    r.latest=lambda n:'b'*40
+                    r.active=lambda *a:False
+                    r.sep_lock=lambda:nullcontext(Mock(poll=lambda:None))
+                    r.stop=lambda n:events.append('stop')
+                    r.turn_on=lambda n:events.append('start-'+live.read_text())
+                    r.check_drift=lambda s:None
+                    r.fingerprint=lambda n:'sig'
+                    def retry(n):
+                        if failure=='health':raise RuntimeError('failed')
+                    r.retry=retry
+                    db=Mock()
+                    def apply(*args):
+                        events.append('apply')
+                        if failure in ('sql','unknown'):raise Blocked('error')
+                    db.apply.side_effect=apply
+                    db.history.return_value=['old'] if failure=='sql' else ['old','new']
+                    if failure=='unknown':db.history.side_effect=Blocked('unavailable')
+                    status={'site':r.K}
+                    def switch():
+                        r.publish(status,batch,'b'*40,database=(db,['old','new'],
+                            [('20270101020000_nasljedjivanje_kontnog_plana',b'')]))
+                    if failure:
+                        with self.assertRaises((Blocked, RuntimeError)):switch()
+                    else:switch()
+                    self.assertEqual(events[:2],['stop','apply'])
+                    self.assertEqual('start-old' in events, failure=='sql')
+                    self.assertEqual((batch/'pending').exists(), failure in ('health','unknown'))
+                    if failure in ('health','unknown'):
+                        self.assertEqual(events[-1],'stop')
+                        self.assertEqual(status['phase'],'recovery')
+                    if not failure:self.assertEqual(events[-1],'start-new')
+
     def test_order_and_fail_closed(self):
         from contextlib import nullcontext
         from unittest.mock import patch, Mock
