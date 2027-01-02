@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import { effectiveBankRules } from "@/lib/posting-template";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
 import Link from "next/link";
@@ -38,10 +39,12 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
   }
 
   const selectedRuleId = params?.pravilo ?? null;
-  const inheritedRules = (await effectiveBankRules(prisma, user.agencija_id, firma.id)).filter(rule => rule.inherited);
+  const plan_id = await workPlanId(prisma);
+  const inheritedRules = (await effectiveBankRules(prisma, user.agencija_id, firma.id, plan_id)).filter(rule => rule.inherited);
   const [rules, selectedRule, baseAccounts, companyOverrides] = await Promise.all([
     prisma.bankPostingRule.findMany({
       where: {
+        account: { plan_id },
         agencija_id: user.agencija_id,
         active: true,
         OR: [
@@ -86,6 +89,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
       ? prisma.bankPostingRule.findFirst({
           where: {
             id: selectedRuleId,
+            account: { plan_id },
             agencija_id: user.agencija_id,
             active: true,
             OR: [
@@ -109,7 +113,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
         })
       : null,
     prisma.konto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         aktivan: true,
         tip_konta: "analiticko"
       },
@@ -130,7 +134,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
       }
     }),
     prisma.firmaKonto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         firma_id: firma.id
       },
       select: {
@@ -161,7 +165,7 @@ export default async function PravilaIzvodaPage({ searchParams }: PravilaIzvodaP
       <header className="admin-header">
         <div>
           <h2>Pravila knjiženja</h2>
-          <p>Pravila za automatski izbor konta i partnera pri uvozu izvoda.</p>
+          <p>Pravila za izbor konta i partnera pri uvozu izvoda važe za izabrani kontni plan.</p>
         </div>
       </header>
 

@@ -1,8 +1,32 @@
 # KUF — Knjiga ulaznih faktura
 
+### Troškovi službenog puta
+
+Za račun koji je firma već knjižila u KUF-u ručno uključite „Već knjiženo kroz KUF“ na odgovarajućoj stavci putnog naloga. Broj KUF računa služi za pregled. Oznaka isključuje cijeli iznos stavke iz rashoda PN, obaveze i isplate. Ako je samo dio troška već u KUF-u, unesite dva odvojena iznosa i označite samo taj dio. Ako su svi iznosi isključeni, nema knjiženja praznog PN.
+
+### Nabavka osnovnih sredstava
+
+Prenos u registar koristi proknjižene stavke klase 0 povezane sa konkretnim računom. Kartice dijele iznos na istom kontu do raspoloživog salda računa i naloga. Prenos ne stvara novu obavezu, PDV ili nalog.
+
 > Sažetak iz [`zadaci/06_KIF_KUF...`](../../zadaci/06_KIF_KUF_Knjige_Ulaznih_Izlaznih_Faktura.md)
 > i [`zadaci/KIF_KUF_Uvoz_Izvoz_Preko_Komitenata.md`](../../zadaci/KIF_KUF_Uvoz_Izvoz_Preko_Komitenata.md).
 > Vezano: [`kif.md`](kif.md), [`pdv.md`](pdv.md).
+
+## Carinska obaveza po uvoznom računu
+
+Faktura i carinska deklaracija unose se zajedno. Aktivna šema traži izbor primaoca uplate na svakom novom uvozu. Carina se knjiži dugovno na 5556, a inostranom dobavljaču se potražno knjiži samo iznos fakture na 4340. Redovni uvoz kroz KUF ostaje odvojen od uvozne kalkulacije.
+
+- Kod direktnog plaćanja zbir carine i carinskog PDV-a knjiži se potražno na 4823 bez partnera. Na izvodu se odliv knjiži dugovno na isto konto.
+- Kada je dažbine platio špediter, zbir ide potražno na 4330 uz obaveznu analitiku izabranog špeditera. Špediter se bira za svaki račun.
+- Kod obveznika PDV-a razrada koristi 2740, 2751 i 2750. Kod firme van PDV-a carinski PDV se dodaje vrijednosti na izabranom kontu robe ili troška. Iznos obaveze prema ino dobavljaču ostaje isti.
+
+## Standardne šeme i razrada troškova od 2027.
+
+U planu CG 2027 gotovina koristi nalog BLG, a virmani i kartica UR. Migracija dodaje globalnu postavku za gotovinu samo ako nedostaje. Izuzeci agencije i firme imaju prednost. Ako admin ukloni globalnu postavku za gotovinu, osnovna vrijednost je UR. Virmani koriste 4330 za domaćeg i 4340 za ino dobavljača. Gotovina koristi 2430, a kartica 2421 za obje vrste dobavljača. Tip prometa Uvoz pokreće posebnu šemu carine. Dokumenti već knjiženi na izvornom nalogu ostaju u svom toku.
+
+Novi direktni gotovinski i kartični računi i redovni MAPR uvoz u te knjige dobijaju automatsku oznaku plaćanja. Ona sama ne sprečava brisanje računa ili knjige. Stvarna raspodjela izvoda, zaključavanja i ostale veze provjeravaju se posebno.
+
+Glavni konto se bira na računu. Korisnik može isključiti pamćenje glavnog konta i stope za dobavljača. Razrada dijeli trošak na različita aktivna analitička konta. Zbir iznosa u centima mora biti jednak bruto iznosu umanjenom za odbitni PDV. Firma van PDV-a zadržava podatke sa računa, a čitav iznos ide na trošak bez posebne stavke ulaznog PDV-a.
 
 ## Šta je KUF
 Evidencija **ulaznih** faktura firme po firmi i poslovnoj godini. KUF nije isto
@@ -91,15 +115,13 @@ KUF dokument čuva konačni tip prometa. Dozvoljene vrijednosti za KUF:
   konto i posebnu poziciju PDV prijave). Ako firma nije PDV obveznik, carinski
   PDV nije odbitan i ide u trošak / nabavnu vrijednost.
 
-## Uvoz (konfigurabilna šema)
-KUF ima posebnu šemu za uvoz sa 5 konta, gdje se po stavci bira smjer (D/P) i
-partner:
-- konto robe/troška, carina (zasebna stavka **troška**), carinski PDV,
-  ino dobavljač, dobavljač carina (carinska obaveza).
-- Carinska obaveza se knjiži na poseban partner („CARINA”).
-- Planirani robni tok: `Uvozna kalkulacija → KUF + carinski PDV + lager + nalog`.
-  KUF šema za uvoz postoji; robni dokument uvozne kalkulacije još nije
-  implementiran i njegova stranica je placeholder.
+## Uvozna kalkulacija iz robnog
+
+- U Robno → Nabavka → Uvozne kalkulacije unijeti JCI jednom. Dodati svaku ino fakturu sa dobavljačem, brojem, datumom, valutom, kursom u EUR za jedinicu valute i stavkama nakon rabata. Fakture mogu biti iz ranijeg mjeseca. Datum kalkulacije mora biti u mjesecu JCI i od datuma JCI nadalje.
+- Za uključivanje carine u nabavku izabrati raspodjelu srazmjerno vrijednosti robe u EUR ili ručni iznos po stavci. Ručni zbir mora odgovarati JCI. Alternativa je direktan trošak na 5556. Zavisne troškove već knjižene na trošak u KUF-u ostaviti prazne. Polja za uključivanje u nabavku koriste prelazni konto 1300.
+- Završavanje ažurira lager i kreira nacrt UK. Svaki dobavljač na 4340 dobija samo svoju fakturu. Dažbine se evidentiraju jednom na 4823 ili na 4330 uz špeditera. Kod obveznika su konta carinskog PDV-a 2740, 2751 i 2750 za 21%, 15% i 7%. Kod firme van PDV-a carinski PDV povećava nabavnu vrijednost.
+- U knjizi mjeseca JCI preuzeti cijelu kalkulaciju. Svaka faktura dobija svoj red SOURCE_DOCUMENT sa istim nalogom UK. Osnovica i PDV po stopama dijele se prema vrijednosti faktura u EUR uz raspodjelu ostatka do centa. Zbir odgovara JCI. Iznos za plaćanje dobavljaču isključuje dažbine. Za glavnu knjigu potrebno je proknjižiti UK u Nalozima.
+- Poništavanje polazi od kalkulacije i obuhvata sve njene fakture, UK i lager. Zaključan period, povezana plaćanja i kasniji zavisni prometi blokiraju poništavanje.
 
 ## Knjiženje
 - Cijela knjiga se knjiži **odjednom u jedan nalog** po šemi.
@@ -123,20 +145,14 @@ partner:
   godine i PDV perioda pod zaključavanjem, uključujući posljednji dan mjeseca,
   te vraća poruku na formu umjesto Prisma greške. Datum mora odgovarati mjesecu/godini.
 
-## Povrat dobavljaču — robni izvor
+## Povrat dobavljaču
 
-Domaći povrat pod `Robno / Nabavka / Povrat dobavljaču` pri knjiženju kreira
-negativan KUF račun u izabranoj knjizi mjeseca povrata. Osnovice, ulazni PDV,
-odbitni/neodbitni dio i bruto imaju negativan znak. Dokument nosi
-`source_type=SUPPLIER_RETURN`, `posting_mode=SOURCE_DOCUMENT` i vezu na svoj
-POSTED nalog; ne ulazi ponovo u standardni KUF nalog. PDV obračun koristi te
-poreske stavke. Firma van PDV-a nema odbitni dio. Izvorni pozitivni račun se
-ne mijenja, niti se automatski raspoređuju postojeća plaćanja.
+U Robno → Nabavka → Povrat dobavljaču izabrati knjigu mjeseca povrata. Količina i cijena odobrenja se unose pozitivno. Program kreira negativan KUF sa vezom na proknjiženi POV u istoj transakciji sa izlazom robe. KUF koristi SOURCE_DOCUMENT i ne pravi drugi nalog za taj račun.
 
-Samostalan povrat ili opcione veze na kalkulaciju/račun/stavku su podržani.
-Direktno brisanje negativnog izvornog zapisa nije dozvoljeno; proknjiženi povrat
-ostaje zaključan. Inostrani povrat sa carinskom korekcijom i namjenski storno
-povrata ostaju otvoreni. KUF šema uvoza sama po sebi ne pokriva taj robni tok.
+- Kod domaće nabavke izabrati izvorni KUF ili povezanu kalkulaciju. Po stopi se koriste preostala osnovica, PDV i pravo na odbitak uz prethodna odobrenja. Za samostalan povrat bez izvornog računa program pretpostavlja pun odbitak kod obveznika i nulti kod firme van PDV-a.
+- Za ino dobavljača cijene su u EUR i domaća stopa je nula. Samo odobrenje umanjuje obavezu za robu. Ako postoji carinska isprava, izabrati originalnu uvoznu fakturu, uključiti korekciju i unijeti broj, datum, osnovicu i smanjenja carine i PDV-a po stopama. Unosi se dio koji pripada izabranoj fakturi. Isprava je iz mjeseca povrata i mora biti izdata najkasnije na datum povrata. Obaveza se umanjuje prema izabranoj carini ili špediteru sa izvornog uvoza. Tretman carine preuzima se iz UK.
+- Crveni storno ima negativne iznose na istim stranama kao nabavka. Dobavljač, RUC i ukalkulisani PDV su potražno, roba i odbitni PDV dugovno. Kod razlike odobrenja i lagera provjeriti prikazani iznos rashoda ili prihoda i potvrditi ponovno knjiženje. Do potvrde nema promjene na lageru, nalogu ili KUF-u.
+- Za poništavanje otvoriti proknjiženi povrat i unijeti razlog. Potrebna su prava brisanja za robno, naloge i KUF. Poništavanje vraća robu, čuva trag u kartici, uklanja nalog i negativan račun iz aktivnih evidencija. Izvorni račun ostaje nepromijenjen. Osvježiti obračun PDV-a. Zaključan period, naknadni promet iste robe, plaćanje, zatvaranje ili prenos sprečavaju brisanje.
 
 ## Štampa
 Čista HTML/CSS print stranica knjige bez menija.

@@ -9,7 +9,7 @@ import { advanceInvoicePostingScope, buildAdvancePostingLines } from "./advance-
 import { decimalToScaled } from "./inventory-calculation";
 import { scaledToDecimal } from "./inventory-calculation";
 import { effectiveDefaultAccounts, templateAccount } from "./posting-template";
-import { formatJournalCode, standardJournalTypes } from "./journals";
+import { formatJournalCode, advanceJournalType } from "./journals";
 import type { InvoicePostingRule } from "./outgoing-invoice";
 import type { OutgoingInvoiceServiceContext } from "./outgoing-invoice-service";
 const scope = (c: OutgoingInvoiceServiceContext) => ({ agencija_id: c.agencijaId, firma_id: c.firmaId, is_deleted: false });
@@ -57,7 +57,7 @@ export async function finishAdvanceAccounting(c: OutgoingInvoiceServiceContext, 
       fail("Avansni dokument nije dostupan.");
     const year = await guard(tx, c, source.datum_racuna);
     await lock(tx, id);
-    const invoice = await tx.fiskalniIzlazniRacun.findFirstOrThrow({ where: { id, ...scope(c) }, include: { poreske_stavke: true } });
+    const invoice = await tx.fiskalniIzlazniRacun.findFirstOrThrow({ where: { id, ...scope(c) }, include: { poreske_stavke: true, kupac: {select:{is_foreign:true}} } });
     if (invoice.fiscal_status !== "Fiscalized" || !invoice.fiscal_api_invoice_id || !invoice.iic || !invoice.jikr)
       fail("Prvo je potrebna uspješna fiskalizacija avansnog dokumenta.");
     if (invoice.nalog_id) {
@@ -82,8 +82,16 @@ export async function finishAdvanceAccounting(c: OutgoingInvoiceServiceContext, 
         fail("Nalog izvornog avansa nije dostupan.");
       rules = snapshot.rules;
     }
-    else
-      rules = await effectiveDefaultAccounts(tx, { where: { firma_id: c.firmaId, dokument_tip: advanceInvoicePostingScope.documentType, podvrsta: advanceInvoicePostingScope.subtype } });
+    else {
+      rules = await effectiveDefaultAccounts(tx, { where: { firma_id: c.firmaId, dokument_tip: advanceInvoicePostingScope.documentType, podvrsta: advanceInvoicePostingScope.subtype } }, invoice.datum_racuna);
+      // Preserve the actual account for later partial or full settlements.
+      const foreign = rules.find(r => r.namjena === "ADVANCE_FOREIGN_CUSTOMER");
+      if (foreign) {
+        rules = rules.filter(r => r !== foreign).map(r =>
+          invoice.kupac.is_foreign && r.namjena === "ADVANCE_CUSTOMER"
+            ? {...foreign, namjena:"ADVANCE_CUSTOMER"} : r);
+      }
+    }
     const taxes = invoice.poreske_stavke.map(t => ({ code: t.vat_rate_code, base: t.tax_base.toString(), vat: t.output_vat_amount.toString() }));
     const sum = (key: "tax_base" | "output_vat_amount" | "total_with_vat") => invoice.poreske_stavke.reduce((s, t) => s + decimalToScaled(t[key], 2), BigInt(0));
     if (sum("tax_base") !== decimalToScaled(invoice.ukupno_osnovica, 2) || sum("output_vat_amount") !== decimalToScaled(invoice.ukupno_izlazni_pdv, 2) || sum("total_with_vat") !== decimalToScaled(invoice.ukupno_sa_pdv, 2))
@@ -93,15 +101,15 @@ export async function finishAdvanceAccounting(c: OutgoingInvoiceServiceContext, 
       fail("Dopunite šemu avansnih računa: kupac, primljeni avansi i izlazni PDV; duguje i potražuje moraju biti jednaki.");
     const accounts: Array<NonNullable<Awaited<ReturnType<typeof templateAccount>>>> = [];
     for (const line of lines) {
-      const account = await templateAccount(tx, c.firmaId, line.code, true);
+      const account = await templateAccount(tx, c.firmaId, line.code, true, invoice.datum_racuna);
       if (!account?.aktivan || account.override_type === "DEACTIVATED" || account.tip_konta !== "analiticko" || account.sifra.length < 4)
         fail("Konto iz šeme avansa nije dostupno analitičko konto.");
       accounts.push(account);
     }
-    const type = await tx.vrstaNaloga.findFirst({ where: { sifra: standardJournalTypes[2][0], aktivan: true, ...journalTypeScope(c.agencijaId, c.firmaId) } });
+    const type = await tx.vrstaNaloga.findFirst({ where: { sifra: advanceJournalType[0], sistemska: true, aktivan: true, ...journalTypeScope(c.agencijaId, c.firmaId) } });
     if (!type)
-      fail("Nedostaje dostupna vrsta naloga Izlazni računi.");
-    await tx.$executeRaw `SELECT pg_advisory_xact_lock(hashtext(${`${c.firmaId}:${c.poslovnaGodinaId}:${type.id}:journal-number`}))`;
+      fail("Nedostaje vrsta naloga AV za avansne račune.");
+    await tx.$executeRaw `SELECT pg_advisory_xact_lock(hashtext(${`journal-number:${c.firmaId}:${c.poslovnaGodinaId}:${type.id}`}))`;
     const last = await tx.nalog.findFirst({ where: { firma_id: c.firmaId, poslovna_godina_id: c.poslovnaGodinaId, vrsta_naloga_id: type.id }, orderBy: { broj: "desc" }, select: { broj: true } });
     const number = (last?.broj ?? 0) + 1;
     const journal = await tx.nalog.create({ data: { agencija_id: c.agencijaId, firma_id: c.firmaId, poslovna_godina_id: c.poslovnaGodinaId, poslovna_jedinica_id: invoice.poslovna_jedinica_id, vrsta_naloga_id: type.id, broj: number, sifra: formatJournalCode(type.prefiks, year.godina, number), datum: invoice.datum_racuna, opis: `${invoice.document_type === "ADVANCE_SETTLEMENT" ? "Umanjenje avansa" : "Avansni račun"} ${invoice.broj_racuna}`, status: "DRAFT", source_type: "OUTGOING_INVOICE", source_module: "agencija.robno.avansni-racuni", izvorni_dokument_id: id, kreirao_korisnik_id: c.userId, created_by: c.userId, updated_by: c.userId, stavke: { create: lines.map((line, index) => ({ konto_id: accounts[index].id, komitent_id: accounts[index].analitika_obavezna ? invoice.kupac_id : null, poslovna_jedinica_id: invoice.poslovna_jedinica_id, duguje: line.direction === "D" ? scaledToDecimal(line.amount, 2) : "0.00", potrazuje: line.direction === "P" ? scaledToDecimal(line.amount, 2) : "0.00", redni_broj: index + 1, broj_dokumenta: invoice.broj_racuna, datum_dokumenta: invoice.datum_racuna, datum_valute: invoice.datum_valute, opis: invoice.interni_broj, created_by: c.userId, updated_by: c.userId })) } } });

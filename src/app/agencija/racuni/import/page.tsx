@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import { InvoiceImportClient } from "@/components/InvoiceImportClient";
 import { mergeCompanyAccountPlan } from "@/lib/account-plan";
 import { requireAnyRole } from "@/lib/auth";
@@ -174,7 +175,7 @@ export default async function RacuniImportPage() {
       }
     }) : Promise.resolve([]),
     prisma.konto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         aktivan: true,
         tip_konta: "analiticko"
       },
@@ -195,7 +196,7 @@ export default async function RacuniImportPage() {
       }
     }),
     prisma.firmaKonto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         firma_id: activeCompany.id
       },
       orderBy: {

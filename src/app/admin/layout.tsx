@@ -32,6 +32,9 @@ export default async function AdminLayout({
           <SidebarLink href="/admin/fiskalizacija/aplikacije" section="api" label="API aplikacije" />
           <span className="sidebar-heading">Sistem</span>
           <SidebarLink href="/admin/radna-mjesta" section="nalozi" label="Radna mjesta" />
+          <SidebarLink href="/admin/kontni-plan" section="nalozi" label="Globalni kontni plan" />
+          <SidebarLink href="/admin/mapiranje-konta" section="nalozi" label="Mapiranje kontnih planova" />
+          <SidebarLink href="/admin/seme-knjizenja" section="nalozi" label="Šeme knjiženja" />
           <SidebarLink href="/admin/globalni-partneri" section="partneri" label="Globalni partneri" />
           {canManageSecurity(user) && <SidebarLink href="/admin/bezbjednost" section="bezbjednost" label="Bezbjednost naloga" />}
           <SidebarLink href="/admin/sajt" section="podesavanja" label="Admin sajta" />

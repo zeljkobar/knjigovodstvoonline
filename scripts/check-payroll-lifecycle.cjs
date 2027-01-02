@@ -46,6 +46,7 @@ async function call(fn,o){try{await fn(form(o));throw Error('No redirect');}catc
  const line=await tx.plateObracunStavka.findFirstOrThrow({where:{obracun_id:calc.id}});
  assert.equal(line.bruto_cent,100000);assert.equal(line.neto_cent,86800);assert.equal(line.porez_cent,2700);assert.equal(line.prirez_cent,351);
  const document=load('src/lib/payroll-documents.ts'),docArgs={agencijaId:agency.id,firmaId:firm.id,poslovnaGodinaId:year.id,obracunId:calc.id};
+ await require("../tests/helpers/payroll-liabilities.cjs")({tx,load,scope,args,calc,line,call,actions,docArgs,document,date,emp,income});
  let doc=await document.getPayrollDocumentData(docArgs);assert.equal(doc.totals.netoCent,86800);assert.equal(doc.isPreview,true);
  const i=load('src/lib/payroll-ioppd.ts'),query={agencijaId:agency.id,firmaId:firm.id,poslovnaGodinaId:year.id,godina:2026,mjesec:6};
  const monthly=await i.getIoppdCalculationsForMonth(query),report=i.buildIoppdMonthData(2026,6,monthly);

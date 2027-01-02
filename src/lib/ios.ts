@@ -1,3 +1,4 @@
+import { planIdFor } from "@/lib/chart-period";
 import "server-only";
 import { requireAnyRole } from "./auth";
 import { readWorkContext } from "./work-context";
@@ -53,7 +54,7 @@ export async function loadIosReport(params: IosParams = {}, print = false) {
     }).filter(r=>params.nulti==="1"||r.items.length>0).sort((a,b)=>a.partner.naziv.localeCompare(b.partner.naziv,"sr-Latn"));
     if(print && selected.some(id=>!reports.some(r=>r.partner.id===id)))throw Error("Izabrani partner nema dostupnih otvorenih stavki za ove filtere. Osvježite pregled ili uključite partnere bez otvorenih stavki.");
     const company=await tx.firma.findFirstOrThrow({where:{id:scope.companyId,agencija_id:scope.agencyId,is_deleted:false,aktivan:true},select:{naziv:true,pib:true,adresa:true,grad:true}});
-    const accounts=await tx.firmaKonto.findMany({where:{firma_id:scope.companyId,analitika_obavezna:true,OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]},select:{id:true,sifra:true,naziv:true},orderBy:{sifra:"asc"}});
+    const accounts=await tx.firmaKonto.findMany({where:{ plan_id: await planIdFor(tx, scope.yearId),firma_id:scope.companyId,analitika_obavezna:true,OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]},select:{id:true,sifra:true,naziv:true},orderBy:{sifra:"asc"}});
     if(print)await auditLogInTransaction(tx,{korisnikId:user.id,agencijaId:scope.agencyId,firmaId:scope.companyId,modul:"izvjestaji",akcija:"ios_pregled_stampe",tipEntiteta:"Firma",entitetId:scope.companyId,novaVrijednost:{datum:date,partnerIds:reports.map(r=>r.partner.id),brojObrazaca:reports.length,konto:params.konto??null}});
     return {company,year,date,reports,accounts};
   },{isolationLevel:"RepeatableRead",timeout:60000});

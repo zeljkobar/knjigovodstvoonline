@@ -7,7 +7,7 @@ import Link from "next/link";
 import { requireAnyRole } from "@/lib/auth";
 import { normalizeFiscalInvoiceNumber } from "@/lib/invoice-number";
 import { requirePermissionForUser } from "@/lib/permissions";
-import { kifEntryKinds } from "@/lib/kif-pazar";
+import { isTapeBook, kifEntryKinds } from "@/lib/kif-pazar";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 
@@ -149,7 +149,7 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
       internal_kif_number: true,
       racun_vrsta: {
         select: {
-          naziv: true
+          naziv: true, sifra: true, sistemska: true, dokument_tip: true
         }
       },
       mjesec: true,
@@ -230,6 +230,7 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
     });
     return { ...summary, entries, view };
   }, { isolationLevel: "RepeatableRead" });
+  const tape = isTapeBook(kifBook.racun_vrsta);
   const bookStatusLabel = count ? postingLabel : "Otvorena";
   const isPdvLocked = Boolean(await prisma.pdvPeriod.findFirst({
     where: { agencija_id: user.agencija_id!, firma_id: activeCompany.id, status: "LOCKED", datum_od: { lte: kifBook.kif_date }, datum_do: { gte: kifBook.kif_date } },
@@ -267,6 +268,11 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
           <strong>{count}</strong>
           <small>{bookStatusLabel}</small>
         </div>
+        {tape ? <div className="metric">
+          <span>Ukupno</span>
+          <strong>{decimalText(totals.gross)}</strong>
+          <small>2020 Kupac · 2419 Pazar</small>
+        </div> : <>
         <div className="metric">
           <span>Osnovica</span>
           <strong>{decimalText(totals.base)}</strong>
@@ -276,7 +282,7 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
           <span>PDV / Ukupno</span>
           <strong>{decimalText(totals.vat)} / {decimalText(totals.gross)}</strong>
           <small>izlazni PDV i bruto iznos</small>
-        </div>
+        </div></>}
       </section>
 
       <section id="zapisi" style={{ scrollMarginTop: 120 }} className="admin-panel">
@@ -292,12 +298,12 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
                 <th>KIF broj</th>
                 <th>Kupac</th>
                 <th>Račun</th>
-                <th>Konto prihoda</th>
+                {!tape && <th>Konto prihoda</th>}
                 <th>Datum</th>
-                <th className="amount">Osnovica</th>
-                <th className="amount">PDV</th>
+                {!tape && <th className="amount">Osnovica</th>}
+                {!tape && <th className="amount">PDV</th>}
                 <th className="amount">Ukupno</th>
-                <th>Razrada</th>
+                {!tape && <th>Razrada</th>}
                 <th>Status</th>
                 <th>Akcija</th>
               </tr>
@@ -305,7 +311,7 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
             <tbody>
               {entries.length === 0 ? (
                 <tr>
-                  <td colSpan={11}>{view.q ? "Nema računa za zadatu pretragu." : "Nema unesenih računa u ovoj KIF knjizi."}</td>
+                  <td colSpan={tape ? 7 : 11}>{view.q ? "Nema računa za zadatu pretragu." : "Nema unesenih računa u ovoj KIF knjizi."}</td>
                 </tr>
               ) : (
                 entries.map((entry) => {
@@ -332,15 +338,20 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
                         </small>
                       ) : null}
                     </td>
+                    {!tape && <>
                     <td data-label="Konto prihoda">
                       {entry.revenue_account
                         ? `${entry.revenue_account.sifra} - ${entry.revenue_account.naziv}`
                         : "-"}
                     </td>
+                    </>}
                     <td data-label="Datum">{displayDate(entry.invoice_date)}</td>
+                    {!tape && <>
                     <td className="amount" data-label="Osnovica">{decimalText(entry.total_base)}</td>
                     <td className="amount" data-label="PDV">{decimalText(entry.total_output_vat)}</td>
+                    </>}
                     <td className="amount" data-label="Ukupno">{decimalText(entry.total_gross)}</td>
+                    {!tape && <>
                     <td data-label="Razrada">
                       {entry.tax_lines.map((line) => (
                         <small key={line.id}>
@@ -349,6 +360,7 @@ export default async function PregledKifDetailPage({ params, searchParams }: Pre
                         </small>
                       ))}
                     </td>
+                    </>}
                     <td data-label="Status">
                       <span className={statusClass(entryStatus)}>{entryStatus}</span>
                     </td>

@@ -1,12 +1,13 @@
 "use server";
+import { requireLegacyScheme } from "@/lib/legacy-scheme";
 
+import { workPlanId, postingAccount } from "@/lib/chart-period";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auditLog, auditLogInTransaction } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
-import { accountOverrideTypes } from "@/lib/account-plan";
 import {
   calculationPostingFields,
   calculationPostingScope
@@ -45,6 +46,7 @@ function text(value: FormDataEntryValue | null) {
 export async function saveSupplierReturnSettings(formData: FormData) {
   await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const context = await getInventoryContext("manage");
   const work = await readWorkContext();
   const path = "/agencija/robno/podesavanja";
@@ -76,6 +78,7 @@ export async function saveSupplierReturnSettings(formData: FormData) {
 export async function saveCalculationPostingSettings(formData: FormData) {
   await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
   const firmaId = text(formData.get("firma_id"));
@@ -97,12 +100,7 @@ export async function saveCalculationPostingSettings(formData: FormData) {
     keys.add(key);
   }
   const codes=[...new Set(entries.map(r=>r.sifra_konta).filter(Boolean))];
-  const [base,company]=await Promise.all([
-    prisma.konto.findMany({where:{sifra:{in:codes},tip_konta:"analiticko",aktivan:true},select:{sifra:true}}),
-    prisma.firmaKonto.findMany({where:{firma_id:firmaId,sifra:{in:codes}},select:{sifra:true,aktivan:true,tip_konta:true,override_type:true}})
-  ]);
-  const valid=new Set(base.map(r=>r.sifra));
-  for(const row of company) {if(row.aktivan && row.tip_konta==="analiticko" && row.override_type!==accountOverrideTypes.deactivated)valid.add(row.sifra);else valid.delete(row.sifra);}
+  const valid = await availableAccounts(firmaId, codes, true);
   if(entries.some(r=>r.sifra_konta && (r.sifra_konta.length<4 || !valid.has(r.sifra_konta))))redirect(`${returnPath}?poruka=neispravna_konta`);
   await prisma.$transaction(async tx=>{
     await tx.$queryRaw`SELECT id FROM firme WHERE id=${firmaId}::uuid FOR UPDATE`;
@@ -128,6 +126,7 @@ export async function saveAdvanceInvoicePostingSettings(formData: FormData) {
 
 async function saveSalesPostingSettings(formData: FormData, advance: boolean) {
   await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
   const firmaId = text(formData.get("firma_id"));
@@ -152,12 +151,7 @@ async function saveSalesPostingSettings(formData: FormData, advance: boolean) {
     keys.add(key);
   }
   const codes=[...new Set(entries.map(r=>r.sifra_konta).filter(Boolean))];
-  const [base,company]=await Promise.all([
-    prisma.konto.findMany({where:{sifra:{in:codes},tip_konta:"analiticko",aktivan:true},select:{sifra:true}}),
-    prisma.firmaKonto.findMany({where:{firma_id:firmaId,sifra:{in:codes}},select:{sifra:true,aktivan:true,tip_konta:true,override_type:true}})
-  ]);
-  const valid=new Set(base.map(r=>r.sifra));
-  for(const row of company) {if(row.aktivan && row.tip_konta==="analiticko" && row.override_type!==accountOverrideTypes.deactivated)valid.add(row.sifra);else valid.delete(row.sifra);}
+  const valid = await availableAccounts(firmaId, codes, true);
   if(entries.some(r=>r.sifra_konta && (r.sifra_konta.length<4 || !valid.has(r.sifra_konta))))redirect(`${returnPath}?poruka=neispravna_konta`);
   await prisma.$transaction(async tx=>{
     await tx.$queryRaw`SELECT id FROM firme WHERE id=${firmaId}::uuid FOR UPDATE`;
@@ -173,18 +167,15 @@ async function saveSalesPostingSettings(formData: FormData, advance: boolean) {
 export async function saveInventoryTransferPostingSettings(formData: FormData) {
   await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
   const firmaId = text(formData.get("firma_id"));
   if (!context.allowed || !context.firma || !context.user.agencija_id || context.firma.id !== firmaId) redirect(`${returnPath}?poruka=prava`);
-  const entries = inventoryTransferPostingFields.map((field) => ({ ...field, accountCode: text(formData.get(`konto_${field.purpose}`)), direction: text(formData.get(`smjer_${field.purpose}`)) }));
+  const entries = inventoryTransferPostingFields.slice(0,context.firma.pdv_obveznik?4:3).map((field) => ({ ...field, accountCode: text(formData.get(`konto_${field.purpose}`)), direction: text(formData.get(`smjer_${field.purpose}`)) }));
   const codes = [...new Set(entries.map((entry) => entry.accountCode).filter(Boolean))];
-  const [base, company] = await Promise.all([
-    prisma.konto.findMany({ where: { sifra: { in: codes }, tip_konta: "analiticko", analitika_obavezna: false, aktivan: true }, select: { sifra: true } }),
-    prisma.firmaKonto.findMany({ where: { firma_id: firmaId, sifra: { in: codes }, tip_konta: "analiticko", analitika_obavezna: false, aktivan: true, override_type: { not: accountOverrideTypes.deactivated } }, select: { sifra: true } })
-  ]);
-  const valid = new Set([...base, ...company].map((item) => item.sifra));
-  if (entries.some((entry) => !entry.accountCode || !valid.has(entry.accountCode)) || entries[0].direction !== "D" || entries[1].direction !== "P") redirect(`${returnPath}?poruka=neispravna_konta`);
+  const valid = await availableAccounts(firmaId, codes, false);
+  if (entries.some((entry) => !entry.accountCode || !valid.has(entry.accountCode)) || entries.some(e=>e.direction!==e.defaultDirection||!e.accountCode.startsWith("13"))||codes.length!==entries.length) redirect(`${returnPath}?poruka=neispravna_konta`);
   await prisma.$transaction(async (tx) => {
     for (const entry of entries) {
       const key = { firma_id: firmaId, namjena: entry.purpose, dokument_tip: inventoryTransferPostingScope.documentType, podvrsta: inventoryTransferPostingScope.subtype, pdv_stopa_sifra: inventoryTransferPostingScope.vatRate };
@@ -200,19 +191,16 @@ export async function saveInventoryTransferPostingSettings(formData: FormData) {
 export async function saveInventoryCountPostingSettings(formData: FormData) {
   await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
   const firmaId = text(formData.get("firma_id"));
   if (!context.allowed || !context.firma || !context.user.agencija_id || context.firma.id !== firmaId) redirect(`${returnPath}?poruka=prava`);
-  const entries = inventoryCountPostingFields.map((field) => ({ ...field, accountCode: text(formData.get(`konto_${field.purpose}`)), direction: text(formData.get(`smjer_${field.purpose}`)) }));
+  const entries = inventoryCountPostingFields.slice(0,context.firma.pdv_obveznik?10:6).map((field) => ({ ...field, accountCode: text(formData.get(`konto_${field.purpose}`)), direction: text(formData.get(`smjer_${field.purpose}`)) }));
   const codes = [...new Set(entries.map((entry) => entry.accountCode).filter(Boolean))];
-  const [base, company] = await Promise.all([
-    prisma.konto.findMany({ where: { sifra: { in: codes }, tip_konta: "analiticko", analitika_obavezna: false, aktivan: true }, select: { sifra: true } }),
-    prisma.firmaKonto.findMany({ where: { firma_id: firmaId, sifra: { in: codes }, tip_konta: "analiticko", analitika_obavezna: false, aktivan: true, override_type: { not: accountOverrideTypes.deactivated } }, select: { sifra: true } })
-  ]);
-  const valid = new Set([...base, ...company].map((item) => item.sifra));
+  const valid = await availableAccounts(firmaId, codes, false);
   const directionsValid = entries.every((entry) => entry.direction === entry.defaultDirection);
-  const accountClassesValid = entries.every((entry) => entry.purpose !== "STOCK_COUNT_SURPLUS_INCOME" || entry.accountCode.startsWith("6")) && entries.every((entry) => entry.purpose !== "STOCK_COUNT_SHORTAGE_EXPENSE" || entry.accountCode.startsWith("5"));
+  const accountClassesValid = entries.every(e=>e.accountCode.startsWith(e.defaultCode.slice(0,["5","6"].includes(e.defaultCode[0])?1:2))) && new Set(entries.slice(4).map(e=>e.accountCode)).size===entries.length-4;
   if (entries.some((entry) => !entry.accountCode || !valid.has(entry.accountCode)) || !directionsValid || !accountClassesValid) redirect(`${returnPath}?poruka=neispravna_konta_popisa`);
   await prisma.$transaction(async (tx) => {
     for (const entry of entries) {
@@ -229,19 +217,16 @@ export async function saveInventoryCountPostingSettings(formData: FormData) {
 export async function saveInventoryWriteOffPostingSettings(formData: FormData) {
   await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
   const firmaId = text(formData.get("firma_id"));
   if (!context.allowed || !context.firma || !context.user.agencija_id || context.firma.id !== firmaId) redirect(`${returnPath}?poruka=prava`);
-  const entries = inventoryWriteOffPostingFields.map((field) => ({ ...field, accountCode: text(formData.get(`konto_${field.purpose}`)), direction: text(formData.get(`smjer_${field.purpose}`)) }));
+  const entries = inventoryWriteOffPostingFields.slice(0,context.firma.pdv_obveznik?9:5).map((field) => ({ ...field, accountCode: text(formData.get(`konto_${field.purpose}`)), direction: text(formData.get(`smjer_${field.purpose}`)) }));
   const codes = [...new Set(entries.map((entry) => entry.accountCode).filter(Boolean))];
-  const [base, company] = await Promise.all([
-    prisma.konto.findMany({ where: { sifra: { in: codes }, tip_konta: "analiticko", analitika_obavezna: false, aktivan: true }, select: { sifra: true } }),
-    prisma.firmaKonto.findMany({ where: { firma_id: firmaId, sifra: { in: codes }, tip_konta: "analiticko", analitika_obavezna: false, aktivan: true, override_type: { not: accountOverrideTypes.deactivated } }, select: { sifra: true } })
-  ]);
-  const valid = new Set([...base, ...company].map((item) => item.sifra));
+  const valid = await availableAccounts(firmaId, codes, false);
   const directionsValid = entries.every((entry) => entry.direction === entry.defaultDirection);
-  const accountClassesValid = entries.every((entry) => entry.purpose !== "WRITE_OFF_EXPENSE" || entry.accountCode.startsWith("5"));
+  const accountClassesValid = entries.every((entry) => entry.accountCode.startsWith(entry.defaultCode.startsWith("5")?"5":entry.defaultCode.slice(0,2)));
   if (entries.some((entry) => !entry.accountCode || !valid.has(entry.accountCode)) || !directionsValid || !accountClassesValid) redirect(`${returnPath}?poruka=neispravna_konta_otpisa`);
   await prisma.$transaction(async (tx) => {
     for (const entry of entries) {
@@ -258,19 +243,16 @@ export async function saveInventoryWriteOffPostingSettings(formData: FormData) {
 export async function saveInventoryPriceAdjustmentPostingSettings(formData: FormData) {
   await requireAccountingWrite("ROBNO");
   await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const returnPath = "/agencija/robno/podesavanja";
   const context = await getInventoryContext("manage");
   const firmaId = text(formData.get("firma_id"));
   if (!context.allowed || !context.firma || !context.user.agencija_id || context.firma.id !== firmaId) redirect(`${returnPath}?poruka=prava`);
-  const entries = inventoryPriceAdjustmentPostingFields.map((field) => ({ ...field, accountCode: text(formData.get(`konto_${field.purpose}`)), direction: text(formData.get(`smjer_${field.purpose}`)) }));
+  const entries = inventoryPriceAdjustmentPostingFields.slice(0,context.firma.pdv_obveznik?3:2).map((field) => ({ ...field, accountCode: text(formData.get(`konto_${field.purpose}`)), direction: text(formData.get(`smjer_${field.purpose}`)) }));
   const codes = [...new Set(entries.map((entry) => entry.accountCode).filter(Boolean))];
-  const [base, company] = await Promise.all([
-    prisma.konto.findMany({ where: { sifra: { in: codes }, tip_konta: "analiticko", analitika_obavezna: false, aktivan: true }, select: { sifra: true } }),
-    prisma.firmaKonto.findMany({ where: { firma_id: firmaId, sifra: { in: codes }, tip_konta: "analiticko", analitika_obavezna: false, aktivan: true, override_type: { not: accountOverrideTypes.deactivated } }, select: { sifra: true } })
-  ]);
-  const valid = new Set([...base, ...company].map((item) => item.sifra));
+  const valid = await availableAccounts(firmaId, codes, false);
   const directionsValid = entries.every((entry) => entry.direction === entry.defaultDirection);
-  if (entries.some((entry) => !entry.accountCode || !valid.has(entry.accountCode)) || !directionsValid) redirect(`${returnPath}?poruka=neispravna_konta_nivelacije`);
+  if (entries.some((entry) => !entry.accountCode || !valid.has(entry.accountCode)) || !directionsValid || codes.length!==entries.length) redirect(`${returnPath}?poruka=neispravna_konta_nivelacije`);
   await prisma.$transaction(async (tx) => {
     for (const entry of entries) {
       const key = { firma_id: firmaId, namjena: entry.purpose, dokument_tip: inventoryPriceAdjustmentPostingScope.documentType, podvrsta: inventoryPriceAdjustmentPostingScope.subtype, pdv_stopa_sifra: inventoryPriceAdjustmentPostingScope.vatRate };
@@ -281,4 +263,10 @@ export async function saveInventoryPriceAdjustmentPostingSettings(formData: Form
   revalidatePath(returnPath);
   revalidatePath("/agencija/robno/nivelacija");
   redirect(`${returnPath}?poruka=nivelacija_sacuvano`);
+}
+
+async function availableAccounts(firm: string, codes: string[], allowPartner: boolean) {
+  const plan = await workPlanId(prisma);
+  const rows = await Promise.all(codes.map(code => postingAccount(prisma, firm, code, plan, false)));
+  return new Set(rows.flatMap(row => row && (allowPartner || !row.analitika_obavezna) ? [row.sifra] : []));
 }

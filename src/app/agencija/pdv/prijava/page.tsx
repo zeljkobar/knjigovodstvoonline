@@ -2,7 +2,7 @@ import { moduleDenied } from "@/lib/module-access";
 import { lockPdvPeriod, reopenPdvPeriod, postPdvReturn, refreshPdvReturn, savePdvReturn } from "../actions";
 import { PdvMonthForm, PdvReturnActions, PdvStatusPill } from "../_components";
 import { PdvReturnForm } from "@/components/PdvReturnForm";
-import { money, pdvMonths } from "@/lib/pdv";
+import { money, pdvMonths, inconsistentImportDeduction, importDeductionWarning } from "@/lib/pdv";
 import { findOrCreatePdvPeriod, normalizePdvMonth, requirePdvContext } from "@/lib/pdv-service";
 import { prisma } from "@/lib/prisma";
 import { IrmsVatTransfer } from "@/components/IrmsVatTransfer";
@@ -79,7 +79,8 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
   const status =
     prijava?.status === "POSTED" && !activeJournal ? period.status : prijava?.status ?? period.status;
   const frozen = period.status === "LOCKED" || context.poslovnaGodina.zakljucena;
-  const canPost = Boolean(prijava && !activeJournal && !frozen);
+  const invalidImport = prijava && inconsistentImportDeduction(prijava.stavke);
+  const canPost = Boolean(prijava && !activeJournal && !frozen && !invalidImport);
   const versions = await prisma.pdvVerzija.findMany({where:{pdv_period_id:period.id},orderBy:{broj:"desc"}});
 
   return (
@@ -92,6 +93,9 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
         <PdvStatusPill status={status} />
       </header>
 
+      {invalidImport && <p className="admin-message" role="alert">{importDeductionWarning}
+        {activeJournal && " Prijava već ima nalog. Administrator agencije može je vratiti u pripremu nakon provjere."}
+      </p>}
       {params?.info ? <p className="admin-message" role="status">{params.info}</p> : null}
       {params?.poruka && poruke[params.poruka] ? (
         <p className="admin-message">{poruke[params.poruka]}</p>
@@ -183,7 +187,7 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
                   <h3>Obrazac PDV prijave</h3>
                   <p>Polja se mogu dopuniti ručno; zbirna polja i PDV po stopama se preračunavaju automatski.</p>
                 </div>
-                <PdvReturnActions month={month} prijavaId={prijava.id} canPost={canPost} canSave={!frozen && !activeJournal} />
+                <PdvReturnActions month={month} prijavaId={invalidImport ? undefined : prijava.id} canPost={canPost} canSave={!frozen && !activeJournal} />
               </div>
 
               {!frozen && !activeJournal ? <label className="pdv-reason">Razlog ručne korekcije<input name="razlog" minLength={5} maxLength={1000} placeholder="Obavezno ako mijenjate obračunate iznose" /></label> : null}
@@ -202,7 +206,7 @@ export default async function PdvPrijavaPage({ searchParams }: PageProps) {
               />
             </section>
           </form>
-          {context.user.rola==="admin_agencije"?<IrmsVatTransfer key={`${context.firma.id}:${prijava.id}:${prijava.updated_at.toISOString()}`} input={{firmId:context.firma.id,yearId:context.poslovnaGodina.id,returnId:prijava.id,month}} disabled={frozen}/>:null}
+          {context.user.rola==="admin_agencije"?<IrmsVatTransfer key={`${context.firma.id}:${prijava.id}:${prijava.updated_at.toISOString()}`} input={{firmId:context.firma.id,yearId:context.poslovnaGodina.id,returnId:prijava.id,month}} disabled={frozen || Boolean(invalidImport)}/>:null}
         </>
       )}
     </div>

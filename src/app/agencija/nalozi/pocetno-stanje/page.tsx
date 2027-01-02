@@ -1,10 +1,11 @@
+import { openingSource, resultMappingCode } from "@/lib/opening-result";
+import { Allocate } from "@/components/chart/Allocate";
+import { decimal } from "@/lib/chart-allocation";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import Link from "next/link";
 import { requireAnyRole } from "@/lib/auth";
-import { journalStatusLabel, journalStatuses } from "@/lib/journals";
+import { journalStatusLabel } from "@/lib/journals";
 import {
-  accountClassFilter,
-  buildOpeningBalanceLines,
   openingBalanceJournalType,
   openingBalanceTotals
 } from "@/lib/opening-balance";
@@ -27,8 +28,12 @@ const messages: Record<string, string> = {
   pocetno_postoji: "Za ovu firmu i godinu već postoji nalog početnog stanja.",
   prethodna_godina: "Prethodna poslovna godina nije otvorena za ovu firmu.",
   prava: "Nemate pravo za kreiranje naloga ove firme.",
+  pdv_zakljucan:"PDV period početnog stanja je zaključan.",
+  drugi_plan: "Provjerite važenje plana, izbor konta, analitiku i zbir raspodjele. Otvorene stavke istog partnera i konta prenose se zajedno.",
   saldo_nebalansiran:
     "Konta klasa 0–4 nijesu izbalansirana. Prvo završite zaključna knjiženja prethodne godine.",
+  rezultat_konto: "Provjerite konta dobiti i gubitka, mapiranje i šemu završnog računa za obje godine.",
+  zakljucenje_nepotpuno: "Prije prenosa zatvorite sva konta klasa 5, 6 i 7 prethodne godine.",
   vrsta_naloga: "Nedostaje aktivna sistemska vrsta naloga Početno stanje."
 };
 
@@ -87,6 +92,7 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
     select: {
       id: true,
       godina: true,
+      datum_od: true,
       zakljucena: true,
       firma: {
         select: {
@@ -112,6 +118,7 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
       select: {
         id: true,
         godina: true,
+        datum_do: true,
         zakljucena: true
       }
     }),
@@ -149,46 +156,13 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
       akcija: "create"
     })
   ]);
-  const sourceLines = sourceYear
-    ? await prisma.stavkaNaloga.findMany({
-        where: {
-          nalog: {
-            firma_id: targetYear.firma.id,
-            poslovna_godina_id: sourceYear.id,
-            status: journalStatuses.posted,
-            is_deleted: false
-          },
-          firma_konto: {
-            firma_id: targetYear.firma.id
-          },
-          OR: accountClassFilter(["0", "1", "2", "3", "4", "5", "6"])
-        },
-        select: {
-          duguje: true,
-          potrazuje: true,
-          komitent_id: true,
-          komitent: {
-            select: {
-              naziv: true
-            }
-          },
-          firma_konto: {
-            select: {
-              id: true,
-              sifra: true,
-              naziv: true
-            }
-          }
-        }
-      })
-    : [];
-  const openingLines = buildOpeningBalanceLines(
-    sourceLines.filter((line) => /^[0-4]/.test(line.firma_konto.sifra))
-  );
-  const unclosedResultLines = buildOpeningBalanceLines(
-    sourceLines.filter((line) => /^[56]/.test(line.firma_konto.sifra))
-  );
+  const source = sourceYear
+    ? await openingSource(prisma, user.agencija_id, targetYear.firma.id, sourceYear, targetYear.datum_od, false)
+    : null;
+  const openingLines = source?.lines ?? [];
+  const unclosedResultLines = source?.unclosed ?? [];
   const totals = openingBalanceTotals(openingLines);
+  const mapping = source?.mapping;
   const difference = totals.debitCents - totals.creditCents;
   const canGenerate =
     !targetYear.zakljucena &&
@@ -196,6 +170,8 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
     Boolean(sourceYear) &&
     Boolean(journalType) &&
     !existingJournal &&
+    !source?.invalid &&
+    !(source?.enabled && unclosedResultLines.length) &&
     openingLines.length > 0 &&
     totals.debitCents > 0 &&
     difference === 0;
@@ -240,7 +216,7 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
 
         <div className="stats-grid">
           <article className="stat-card">
-            <span>Stavki za prenos</span>
+            <span>{mapping ? "Izvornih salda" : "Stavki za prenos"}</span>
             <strong>{openingLines.length}</strong>
           </article>
           <article className="stat-card">
@@ -287,6 +263,17 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
           </p>
         ) : null}
 
+        {source?.invalid ? (
+          <p className="admin-message">{messages.rezultat_konto}</p>
+        ) : source?.transfers.length ? (
+          <p className="admin-message">
+            Prenos rezultata u početnom stanju za {targetYear.godina}. godinu
+            {source.transfers.map(row =>
+              ` · ${row.source} → ${row.target} (${money(row.debitCents || row.creditCents)} €)`
+            ).join("")}. Iznos se sabira sa saldom ranijih godina na istom kontu.
+          </p>
+        ) : null}
+
         {sourceYear && openingLines.length === 0 ? (
           <p className="admin-message">
             U {sourceYear.godina}. godini nema salda na kontima klasa 0–4 za prenos.
@@ -296,15 +283,14 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
         {difference !== 0 ? (
           <p className="admin-message">
             Salda klasa 0–4 nijesu izbalansirana za {money(Math.abs(difference))}. Prvo
-            završite zatvaranje konta klasa 5 i 6 u prethodnoj godini.
+            završite zaključna knjiženja u prethodnoj godini.
           </p>
         ) : null}
 
         {unclosedResultLines.length > 0 ? (
           <p className="admin-message">
-            Klase 5 i 6 nijesu zatvorene. Saldo imaju konta{" "}
+            {source?.enabled ? messages.zakljucenje_nepotpuno : "Klase 5 i 6 nijesu zatvorene."} Saldo imaju konta{" "}
             {Array.from(new Set(unclosedResultLines.map((line) => line.accountCode))).join(", ")}.
-            Ta konta se neće prenijeti; provjerite zaključna knjiženja prethodne godine.
           </p>
         ) : null}
 
@@ -320,6 +306,34 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
           <form action={generateOpeningBalance}>
             <input name="firma_id" type="hidden" value={targetYear.firma.id} />
             <input name="poslovna_godina_id" type="hidden" value={targetYear.id} />
+            {source && mapping && <>
+              <h3>Raspodjela prema novom planu</h3>
+              <p>Za svako saldo provjerite ciljnu analitiku. Otvorene stavke istog konta i partnera prenose se zajedno.</p>
+              <input type="hidden" name="verzija" value={mapping.revision}/>
+              <div className="table-wrap"><table><thead><tr><th>Izvor</th><th>Saldo</th><th>Ciljna konta i iznosi</th></tr></thead>
+                <tbody>{mapping.rows.map(({line,key,hint,map,single})=>{
+                  const route = source.routes.get(line.accountCode);
+                  const amount = line.debitCents || line.creditCents;
+                  return <tr key={key}>
+                  <td>{line.accountCode} · {line.accountName}<br/>{line.partnerName}</td>
+                  <td>{money(line.debitCents||line.creditCents)} {line.debitCents?"D":"P"}</td>
+                  <td>{route ? <>
+                    {route.prior} · {map.usable.get(route.prior)?.name}
+                    <input type="hidden" name={key} value={JSON.stringify([{
+                      code: resultMappingCode(map, line.accountCode, route), amount: decimal(amount)
+                    }])} />
+                  </> : <Allocate name={key} total={amount} single={single} hint={hint}
+                    accounts={map.accounts.filter(a =>
+                      !a.unit && (!a.partner || !!line.partnerId) && (!single || (a.partner && /^[24]/.test(a.code))) &&
+                      (!source.enabled || (/^[0-4]/.test(a.code) && a.code !== source.to.profit && a.code !== source.to.loss))
+                    )}/>}</td>
+                </tr>})}</tbody>
+              </table></div>
+              <label className="single-checkbox">
+                <input type="checkbox" required name="potvrda_plana" value={source.targetPlan} />
+                Provjerio/la sam sva ciljna konta, partnere i iznose raspodjele.
+              </label>
+            </>}
             <button className="primary-button" disabled={!canGenerate} type="submit">
               Kreiraj nalog početnog stanja
             </button>
@@ -331,7 +345,7 @@ export default async function PocetnoStanjePage({ searchParams }: PageProps) {
         <section className="admin-panel">
           <div className="panel-header">
             <div>
-              <h2>Predlog stavki</h2>
+              <h2>{mapping ? "Salda prije raspodjele" : "Predlog stavki"}</h2>
               <span>Nalog će biti kreiran kao nacrt za pregled i knjiženje.</span>
             </div>
           </div>

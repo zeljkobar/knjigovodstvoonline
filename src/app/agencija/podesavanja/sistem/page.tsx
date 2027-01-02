@@ -6,7 +6,7 @@ import { canManageSecurity } from "@/lib/two-factor";
 const groups = [
   { title: "Agencija i pristup", paths: ["agencija", "bezbjednost", "pretplata", "uputstva-administratora"] },
   { title: "Pošta i automatizacija", paths: ["mail-nalozi", "email", "sep", "sep-automatika", "automatizacije"] },
-  { title: "Knjigovodstvo", paths: ["kontni-plan", "podrazumijevana-konta", "pdv-stope", "vrste-naloga"] },
+  { title: "Knjigovodstvo", paths: ["kontni-plan", "mapiranje-konta", "seme-knjizenja", "podrazumijevana-konta", "pdv-stope", "vrste-naloga"] },
   { title: "Poslovanje", paths: ["sifarnici", "poslovne-jedinice", "magacini", "fiskalizacija"] }
 ];
 

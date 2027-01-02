@@ -201,7 +201,7 @@ export const subNavigation: Record<string, SubNavigationItem[]> = {
     { href: "/agencija/firme/klijenti", label: "Klijentski korisnici" },
     { href: "/agencija/firme/bankovni-racuni", label: "Bankovni računi" },
     { href: "/agencija/firme/ugovori", label: "Ugovor i cijena" },
-    { href: "/agencija/firme/kontni-plan", label: "Kontni plan" },
+    { href: "/agencija/firme/kontni-plan", label: "Kontni plan firme" },
     { href: "/agencija/firme/podesavanja", label: "Podešavanja firme" }
   ],
   nalozi: [
@@ -349,6 +349,7 @@ export const subNavigation: Record<string, SubNavigationItem[]> = {
     { href: "/agencija/zavrsni-racun", label: "Priprema" },
     { href: "/agencija/zavrsni-racun/kontrole", label: "Kontrole" },
     { href: "/agencija/zavrsni-racun/bruto-bilans", label: "Bruto bilans" },
+    { href: "/agencija/zavrsni-racun/obracun-zaliha", label: "Obračun zaliha" },
     { href: "/agencija/zavrsni-racun/zakljucna-knjizenja", label: "Zaključna knjiženja" },
     { href: "/agencija/zavrsni-racun/obrasci", label: "Obrasci" },
     { href: "/agencija/zavrsni-racun/porez-na-dobit", label: "Porez na dobit" },
@@ -383,7 +384,9 @@ export const subNavigation: Record<string, SubNavigationItem[]> = {
     { href: "/agencija/podesavanja/automatizacije", label: "Automatizacije i kvote", roles: adminOnly },
     { href: "/agencija/podesavanja/sep-automatika", label: "SEP automatika", roles: adminOnly },
     { href: "/agencija/podesavanja/agencija", label: "Agencija", roles: adminOnly },
-    { href: "/agencija/podesavanja/kontni-plan", label: "Kontni plan" },
+    { href: "/agencija/podesavanja/kontni-plan", label: "Kontni plan agencije" },
+    { href: "/agencija/podesavanja/mapiranje-konta", label: "Mapiranje kontnih planova" },
+    { href: "/agencija/podesavanja/seme-knjizenja", label: "Šeme knjiženja" },
     { href: "/agencija/podesavanja/podrazumijevana-konta", label: "Podrazumijevana konta" },
     { href: "/agencija/podesavanja/pdv-stope", label: "PDV stope" },
     { href: "/agencija/podesavanja/vrste-naloga", label: "Vrste naloga" },

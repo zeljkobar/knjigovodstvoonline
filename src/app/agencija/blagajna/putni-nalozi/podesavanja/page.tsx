@@ -1,3 +1,5 @@
+import { activeScheme } from "@/lib/posting-schemes";
+import { workPlanId } from "@/lib/chart-period";
 import TravelInputForm from "../TravelInputForm";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { effectiveTravelSettings } from "@/lib/posting-template";
@@ -6,7 +8,7 @@ import { AccountSearchSelect } from "@/components/AccountSearchSelect";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { travelAmount, travelDefaults, travelPostingFields, type TravelSettings } from "@/lib/travel-orders";
+import { travelAmount, travelDefaults, managedTravelFields, travelPostingFields, type TravelSettings } from "@/lib/travel-orders";
 import { travelContext, travelPath } from "../context";
 import { saveTravelConfiguration } from "../actions";
 import { travelCountries, travelCountrySource } from "@/lib/travel-countries";
@@ -15,15 +17,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     p = await searchParams;
   if (c.user.rola !== "admin_agencije") redirect(travelPath);
   const localRow = await prisma.putniPodesavanje.findUnique({ where: { firma_id: c.firma.id } });
-  const row = await effectiveTravelSettings(prisma, c.firma.id),
+  const row = await effectiveTravelSettings(prisma, c.firma.id,c.godina.id),
     s = row ? (row.podaci as unknown as TravelSettings) : travelDefaults;
   const [baseAccounts, overrides, types] = await Promise.all([
     prisma.konto.findMany({
-      where: { aktivan: true, tip_konta: "analiticko" },
+      where: { plan_id: await workPlanId(prisma), aktivan: true, tip_konta: "analiticko" },
       select: { sifra: true, naziv: true },
     }),
     prisma.firmaKonto.findMany({
-      where: { firma_id: c.firma.id },
+      where: { plan_id: await workPlanId(prisma), firma_id: c.firma.id },
       select: { sifra: true, naziv: true, aktivan: true, override_type: true, tip_konta: true },
     }),
     prisma.vrstaNaloga.findMany({
@@ -172,7 +174,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </div>
           </details>
         </fieldset>
-        <fieldset className="admin-panel" disabled={c.godina.zakljucena}>
+        {await activeScheme(prisma,c.firma.id,c.godina.id) ? <section className="admin-panel">
+          <h2>Šema knjiženja · {types.find(t=>t.id===s.knjizenje?.vrstaNaloga)?.prefiks}</h2>
+          <p>Konta se preuzimaju iz šema knjiženja za izabranu godinu.</p>
+          {[...travelPostingFields,...managedTravelFields].map(([key,label])=>
+            <p key={key}>{key==="dnevnice"?"Domaće dnevnice — duguje":label} · <strong>{s.knjizenje?.[key]}</strong></p>)}
+        </section> : <fieldset className="admin-panel" disabled={c.godina.zakljucena}>
           <h2>Šema knjiženja</h2>
           <p>
             Troškovi duguju, a puna obaveza prema zaposlenom potražuje. Akontacija i isplata knjiže se zasebno.
@@ -206,7 +213,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </label>
             ))}
           </div>
-        </fieldset>
+        </fieldset>}
         {!c.godina.zakljucena ? (
           <button type="submit">Sačuvaj podešavanja</button>
         ) : (

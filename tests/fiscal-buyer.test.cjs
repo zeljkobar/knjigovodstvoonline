@@ -71,7 +71,7 @@ function officeFixture(remoteExists, invoiceType = 'NORMAL') {
   class ApiError extends Error { constructor(code, message) { super(message); this.code = code; } }
   const firm = { id: 'firm', pib: '00123456', fiscalCompanyLink: { fiscal_api_company_id: 'company' } };
   const day = new Date('2026-12-18T12:00:00Z');
-  const invoice = { id: 'invoice', firma: firm, kupac: slovak, status: 'DRAFT', fiscal_status: 'FiscalizationFailed', fiscal_environment: 'Production',
+  const invoice = { id: 'invoice', poslovna_godina: {periodicno_razduzenje:false}, firma: firm, kupac: slovak, status: 'DRAFT', fiscal_status: 'FiscalizationFailed', fiscal_environment: 'Production',
     fiscal_api_invoice_id: remoteExists ? 'existing' : null, idempotency_key: 'stable-key', issued_at: day,
     fiskalizacija_rezim: 'SUMMA', vrsta_racuna: invoiceType, valuta: 'EUR', ukupno_sa_pdv: '500', nacin_placanja: 'BANK_TRANSFER',
     datum_racuna: day, datum_prometa: day, datum_valute: day, interni_broj: 'IF-2',

@@ -22,6 +22,7 @@ export type PartnerResult = {
 
 type PartnerSearchInputProps = {
   companyOnly?: boolean;
+  linkToInvoice?: boolean;
   disabled?: boolean;
   initialPartner?: PartnerResult | null;
   label?: string;
@@ -39,6 +40,7 @@ function normalizePib(value: string) {
 
 export function PartnerSearchInput({
   companyOnly = false,
+  linkToInvoice = true,
   disabled = false,
   initialPartner = null,
   label = "Partner",
@@ -130,6 +132,7 @@ export function PartnerSearchInput({
     setQuery(partner.label);
     setResults([]);
     setStatus("");
+    if (!linkToInvoice) return;
     document.dispatchEvent(
       new CustomEvent("partner-selected", {
         detail: {
@@ -142,7 +145,7 @@ export function PartnerSearchInput({
         }
       })
     );
-  }, [onPartnerChange]);
+  }, [onPartnerChange, linkToInvoice]);
 
   useEffect(() => {
     async function handleFiscalSupplier(event: Event) {
@@ -181,9 +184,10 @@ export function PartnerSearchInput({
       }
     }
 
+    if (!linkToInvoice) return;
     document.addEventListener("fiscal-supplier-detected", handleFiscalSupplier);
     return () => document.removeEventListener("fiscal-supplier-detected", handleFiscalSupplier);
-  }, [disabled, searchEndpoint, selectPartner]);
+  }, [disabled, searchEndpoint, selectPartner, linkToInvoice]);
 
   function openCreateModal() {
     if (disabled) {

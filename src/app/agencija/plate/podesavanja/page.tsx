@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { effectivePayrollSettings } from "@/lib/posting-template";
 import { PostingTemplateNotice } from "@/components/PostingTemplateNotice";
@@ -152,10 +153,13 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
           }
         })
       : [];
-  const [postingSettings, journalTypes, baseAccounts, companyAccounts] =
-    activeSection === "knjizenje"
+  const postingSettings = activeSection === "knjizenje"
+    ? await effectivePayrollSettings(prisma, context.firma.id, context.godina.id, postingCategory)
+    : null;
+  const managed = postingSettings && "managed" in postingSettings && postingSettings.managed;
+  const [journalTypes, baseAccounts, companyAccounts] =
+    activeSection === "knjizenje" && !managed
       ? await Promise.all([
-          effectivePayrollSettings(prisma, context.firma.id, context.godina.id, postingCategory),
           prisma.vrstaNaloga.findMany({
             where: {
               aktivan: true,
@@ -166,7 +170,7 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
             }
           }),
           prisma.konto.findMany({
-            where: {
+            where: { plan_id: await workPlanId(prisma),
               aktivan: true
             },
             orderBy: {
@@ -186,7 +190,7 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
             }
           }),
           prisma.firmaKonto.findMany({
-            where: {
+            where: { plan_id: await workPlanId(prisma),
               firma_id: context.firma.id
             },
             orderBy: {
@@ -208,7 +212,7 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
             }
           })
         ])
-      : [null, [], [], []];
+      : [[], [], []];
   const postingAccounts = mergeCompanyAccountPlan(baseAccounts, companyAccounts).filter(
     (account) => account.aktivan
   );
@@ -222,7 +226,7 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
 
   return (
     <div className="admin-stack">
-      {context.firma.id ? <PostingTemplateNotice companyId={context.firma.id!}/> : null}
+      {context.firma.id && !managed ? <PostingTemplateNotice companyId={context.firma.id!}/> : null}
       <header className="admin-header">
         <div>
           <h2>Podešavanja plata</h2>
@@ -475,11 +479,14 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
                 : "Početni predlog"}
             </span>
           </div>
-          <p className="muted-text">
+          {managed ? <p className="muted-text">
+            Porez i doprinosi se knjiže zbirno za račun 820-30000-74. Prirez, sindikat i komora imaju zasebne obaveze.{" "}
+            <Link href={`/agencija/podesavanja/seme-knjizenja?plan=${postingSettings.planId}&nivo=company&modul=PAY`}>Uredi šemu plata za firmu</Link>
+          </p> : <p className="muted-text">
             Svaka komponenta ima svoje duguje i potražuje konto. Početni predlog za redovan
             rad prati kontiranje iz stare baze, prilagođeno našem kontnom planu. Zbirne stavke
             su isključene da se iznosi ne bi knjižili dvaput.
-          </p>
+          </p>}
 
           <nav className="payroll-posting-categories" aria-label="Kategorije knjiženja plata">
             {payrollCategoryOptions.map((category) => (
@@ -493,7 +500,15 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
             ))}
           </nav>
 
-          <form key={`${context.firma.id}:${context.godina.id}:${postingCategory}`} className="payroll-posting-form" action={savePayrollPostingSettings}>
+          {managed ? <div className="table-wrap payroll-posting-table">
+            <table>
+              <thead><tr><th>Komponenta obračuna</th><th>Duguje</th><th>Potražuje</th></tr></thead>
+              <tbody>{postingSettings.pravila.map(rule => <tr key={rule.komponenta}>
+                <td>{rule.naziv}{!rule.aktivan && " (isključeno)"}</td>
+                <td>{rule.duguje_konto?.sifra ?? "—"}</td><td>{rule.potrazuje_konto?.sifra ?? "—"}</td>
+              </tr>)}</tbody>
+            </table>
+          </div> : <form key={`${context.firma.id}:${context.godina.id}:${postingCategory}`} className="payroll-posting-form" action={savePayrollPostingSettings}>
             <input name="kategorija" type="hidden" value={postingCategory} />
             <div className="admin-form compact-form payroll-posting-header">
               <label>
@@ -610,7 +625,7 @@ export default async function PayrollSettingsPage({ searchParams }: PageProps) {
               redove. Time se sprečava dvostruko knjiženje bruto iznosa ili doprinosa.
             </p>
             <button type="submit">Sačuvaj podešavanje za ovu kategoriju</button>
-          </form>
+          </form>}
         </section>
       ) : null}
 

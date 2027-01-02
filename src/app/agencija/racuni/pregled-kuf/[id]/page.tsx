@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import { bookFilter, bookWindow, bookSearch, bookSummary } from "@/lib/invoice-book-page";
 import { InvoiceBookPager } from "@/components/InvoiceBookPager";
 import { bookAmount, localDate } from "@/lib/report-format";
@@ -185,7 +186,7 @@ export default async function PregledKufDetailPage({ params, searchParams }: Pre
     });
     suppliers.sort((a,b) => a.naziv.localeCompare(b.naziv, "sr-Latn"));
     const accounts = await tx.firmaKonto.findMany({
-      where: { firma_id: activeCompany.id, kufExpenseEntries: { some: rowScope } },
+      where: { plan_id: await workPlanId(tx), firma_id: activeCompany.id, kufExpenseEntries: { some: rowScope } },
       select: { sifra: true, naziv: true }
     });
     accounts.sort((a,b) => a.sifra.localeCompare(b.sifra));

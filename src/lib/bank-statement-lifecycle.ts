@@ -53,7 +53,7 @@ export async function assertBankJournalOwnership(
     is_deleted: false, source_module: "IZVODI", source_type: "BANK_STATEMENT",
     izvorni_dokument_id: statement.id
   }, include: { stavke: true, _count: { select: {
-    bankStatements: true, pdvPrijave: true, plateObracuni: true,
+    bankStatements: true, putneIsplate: true, pdvPrijave: true, plateObracuni: true,
     posAccountingBatches: true, prenosiRobe: true, popisiRobe: true,
     otpisiRobe: true, nivelacijeCijena: true, osPromjene: true
   } }, osObracun: { select: { id: true } }, putniNalog: { select: { id: true } },

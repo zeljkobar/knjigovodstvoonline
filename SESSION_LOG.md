@@ -1,5 +1,138 @@
 # SESSION_LOG.md — bilješke poslije većih sesija
 
+### 2027-01-02 — KUF Gotovina na BLG
+
+- Migracija `20270102070000_kuf_gotovina_blg` dodaje globalni izbor CASH_REGISTER za CG 2027 kada nedostaje. Postojeća globalna postavka, izuzeci agencija i firmi i status aktivacije ostaju sačuvani. Nema promjena strukture tabela.
+- Provjeren je prazan sistem, ponovni upis, čuvanje ranijeg izbora, knjiženje i brisanje za domaćeg i ino dobavljača te povratak na UR pri uklanjanju globalnog izuzetka. Migracija je primijenjena i lokalno uz obnovu Prisma klijenta, provjeru prava i restart razvojnog servera.
+
+### 2027-01-02 — Lokalna aktivacija i provjera nasljeđivanja
+
+- Lokalno aktiviran CG 2027 uz revizijski trag i postojeći BLG za KUF Gotovinu. Provjereni su prelaz iz 2026. i svih 2.970 vrijednosti za devet firmi. Lokalno nisu otvarane godine niti knjiženi probni dokumenti.
+- Na izdvojenom PostgreSQL-u provjerene su dvije agencije i četiri firme, uključujući firmu dodatu nakon izmjene šeme. Dodata je provjera svih 20 grupa, izuzetaka, resetovanja, prava i revizijskog traga. Proširena provjera se pokreće opcijom `--all-fields` skripte `scripts/check-scheme-inheritance.cjs` na zasebnoj testnoj bazi.
+- Ispravljeni su nezavisno nasljeđivanje konta i vrsta naloga banaka i identifikator obrisanog izuzetka u revizijskom tragu. Provjerene su kolizije konta za NIV, POP i OTP i knjiženje i brisanje gotovinskih računa sa BLG i UR.
+- Prošlo je 645 testova, 69 integracionih provjera na novoj bazi sa 192 migracije i proširena provjera sa 2.147 uspješnih akcija i odgovarajućim revizijskim zapisima. Lokalna aplikacijska uloga nema pristup istoriji migracija. Poređenje 2.833 kolone prema tabeli, nazivu, tipu i dozvoli za NULL nije pokazalo razlike.
+
+### 2027-01-02 — Grupa 20, ZR i prenos rezultata
+
+- Dodat pregled prihoda, rashoda, ručnog poreza i neto rezultata. Jedan nacrt ZR uz ponovnu provjeru salda, kontrolu duplog poreza, audit, obnovu i zaštitu prenosa. PS objedinjuje rezultate sa ranijim saldima. Kontrole prikazuju naknadni promet.
+- Na izdvojenom PostgreSQL-u provjereni su 2026 → 2027 uz mapiranje i 2027 → 2028 uz dobit, gubitak, nulu, razliku od centa, već knjižen porez, obavezne partnere i jedinice, izmjene šeme, zaključavanja i promjene prometa. Tri paralelna zahtjeva dala su po jedan ZR i PS i po jedno knjiženje. Provjereni su i prikazi ZR, kontrola i PS.
+- Prošlo je 645 testova iz npm test i 68 poziva paketa za bazu prema docs/architecture.md na svježoj testnoj bazi. Stariji testovi van grupe 20 nemaju svi pripremljene pretplate za režim uključene provjere. Posebni test scripts/check-final-closing.cjs prolazi i sa uključenom provjerom. Završne ciljane provjere ponovljene su nakon odvajanja provjera ZR od učitavanja šema.
+
+### 2027-01-02 — Grupa 19, putni nalozi
+
+- Dodati PN i 5298, raspored troškova po vrsti, isključenje KUF-a, obračun akontacije i ostatka, povrat viška, povezivanje banke, blagajnički nalozi i štampa. Postojeći redosljed sistemskih vrsta očuvan zbog čitanja završnog naloga u izvještajima.
+- Test u izdvojenoj bazi je potvrdio da se hotel 100 € + 21 € PDV-a iz KUF-a ne ponavlja u PN i da PDV ostaje isti. Provjereni domaći i strani put, zbirna obaveza, gotovina, izvod, kontrola perioda i ponovljenih isplata, nasljeđivanje, štampa i trajno brisanje. Provjerena rezervna kopija, lokalna migracija i restart.
+
+### 2027-01-02 — Grupa 18, osnovna sredstva
+
+- Dodati nalog OS, grupna prodaja i rashodovanje, ugovor, štampa, storno, amortizacija do dana prije isknjiženja, povezivanje KUF-a i uvoz početnog stanja.
+- U izdvojenoj bazi provjerene dvije kartice iz zajedničkog SEP naloga, pojedinačni dobitak i gubitak, mješovita prodaja uz nepromijenjenu PDV prijavu, direktna prodaja iz kartice, zaključavanja, poništavanje, KUF, razlika od centa u PS i trajno brisanje firme. Lokalna baza je sačuvana prije migracije i server ponovo pokrenut.
+
+### 2027-01-01 — Grupa 17, plate
+
+- Povezana šema knjiženja plata sa virmanima i predlogom za odliv na 820-30000-74. Provjereni su iznosi po obavezama, gotovina, dva mjesta uplate prireza, dupli mjesečni doprinos, odstupanje od centa, sačuvane ispravke štampe i uplata 200 € na izvodu.
+- U izdvojenoj bazi nova šema je u transakciji provjerena na potvrđenom periodu 2026. Za redovan rad zbirni virman iznosio je 164,17 € sa doprinosom od 25,17 €. Za tri vrste ugovora korišćene su kontrolne stavke od 1.000 € po obračunu. Testovi šeme i izvoda obuhvataju i 2027. godinu.
+- Prošla su 644 testa i 66 provjera baze, TypeScript, ESLint izmijenjenih fajlova i provjera pokrivenosti brisanja firme.
+- Nakon rezervne kopije lokalne baze primijenjena je migracija, obnovljen Prisma klijent i ponovo pokrenut lokalni server. Produkcija i aktivacija plana ostaju odvojeni koraci.
+
+### 2027-01-01 — Grupa 16, izvodi
+
+- Dodata posebna numeracija po banci i odvojena pravila po planovima. Lokalna migracija poslije provjerene kopije sačuvala je svih šest podešavanja u starom planu. Lokalni server je ponovo pokrenut.
+- U izdvojenoj bazi provjerena dva XML izvoda istog broja, prenos 123,45 u oba smjera i zatvaranje 24192, ponovni uvoz, POS bez razdvajanja, zasebna provizija, pazar, gotovina i zabrana duplih konta i vrsta. Prošli su testovi kontnih planova, prethodne godine, šema, kompletni npm test i test:db, provjera tipova i ESLint za izmijenjene fajlove.
+
+### 2027-01-01 — Grupa 15, PDV prijava
+
+- Nalog PDV zatvara izvorna konta po stopama. Obaveza i kredit koriste 4790. Za dati avans koristi se konto povezanog KUF knjiženja, uz posebnu analitiku 2731 za 15%. Dodata je provjera ručnih polja 21 i 22.
+- U testu redovne nabavke i datog avansa šest konta je zatvoreno na nulu, a kredit na 4790 je 85 €. Provjereni su i različiti mjeseci avansa i konačne fakture, uvoz, POP i OTP, XML, zabrana ponavljanja, otključavanje, uplata na 4790 i zaštita ulaznog PDV-a.
+- Prošlo je 640 testova i svih 66 provjera baze u čistom testnom okruženju. TypeScript, ESLint izmijenjenih fajlova i pokrivenost brisanja firme su prošli. Napravljena je lokalna rezervna kopija, primijenjene su dvije migracije, obnovljeni Prisma klijent, prava i razvojni server. Aktivacija CG 2027 ostaje za kasnije.
+
+### 2027-01-01 — Grupa 14, otpis robe
+
+- Dodati robni i zbirni OTP, puni, djelimičan i neoporeziv tretman, zapisnik sa komisijom i kontrolisano poništavanje kroz dokument.
+- Na izdvojenoj bazi provjereni su 500 € otpisa sa 100 € osnovice, tri stope u prijavi i XML-u, zajedničko zatvaranje sa POP, poništavanje, promjena lagera na drugoj stavci, snimci, štampa i brisanje firme. Prošlo je 636 testova i 66 provjera baze.
+- Sačuvana je rezervna kopija lokalne baze, primijenjena migracija 20270102010000_otpis_robe i obnovljeni Prisma klijent, prava i razvojni server. Aktivacija šema ostaje za kasnije.
+
+### 2027-01-01 — Grupa 13, popis robe
+
+- Dodati POP za MP i VP, zbirne razlike bez artikala, posebna evidencija KIF-a i izdvojena konta izlaznog PDV-a na manjak.
+- Na izdvojenom PostgreSQL-u provjereni su lager, prosječna stopa, višak, izuzeće, neobveznik, štampa, PDV redovi i XML, redovni KIF i manjak u istom mjesecu, zaključavanje, ponovno otvaranje, poništavanje i trajno brisanje firme. Prošlo je 630 testova i 66 provjera baze.
+- Poslije provjere rezervne kopije primijenjena je lokalna migracija 20270102001000_popis_robe, obnovljena prava i Prisma klijent i ponovo pokrenut server. Globalna aktivacija ostaje za poslije pregleda grupa.
+
+### 2027-01-01 — Grupa 12, prenos robe
+
+- Uvedeno direktno knjiženje PRN između VP i MP, crveni storno povrata, prenos po jedinicama i kontima, obračun promjene MP cijene i zbirni prenos bez robnog.
+- U izdvojenoj bazi provjereni su nasljeđivanje, cijene, sva četiri smjera, djelimičan i puni prenos, zaključavanja, odbijanje ponovljenog knjiženja i greške na drugoj stavci, vraćanje oba lagera, zbirna knjiženja bez modula Robno, nepromijenjena PDV prijava i trajno brisanje firme. Prošlo je 625 testova i 66 provjera baze.
+- Lokalna baza je sačuvana prije migracije 20270101234500_prenos_robe. Poslije migracije obnovljeni su klijent i prava i pokrenut razvojni server. Aktivacija šema ostaje za kasnije.
+
+### 2027-01-01 — Grupa 11, nivelacija i cjenovnik
+
+- Uvedeni su crveni storno sniženja, direktno knjiženje NIV, potvrda ispod nabavne, izmjena veleprodajnog cjenovnika, zbirni obračun bez robnog i poništavanje uz kontrolu zavisnosti. Svi upisi i audit su u istoj transakciji.
+- U izdvojenoj bazi provjereni su mješoviti iznosi, zaključavanja, greška na drugom artiklu, vraćanje ranije cijene, PDV prije i poslije, salda za obračun zaliha, zaštita naloga, štampa i trajno brisanje firme. Ugovor bez modula Robno provjeren je uz uključenu kontrolu pretplate. Prošli su 621 test i 66 provjera baze. Test administratorske pošte prošao je zasebno i u ponovljenom kompletnom prolazu poslije dva neuspjeha.
+- Poslije rezervne kopije lokalno su primijenjeni migracija i prava, obnovljen je klijent i pokrenut razvojni server. Broj postojećih naloga, KUF računa i nivelacija ostao je isti.
+
+### 2027-01-01 — Grupa 10 i crveni storno POV
+
+- Usklađene strane povrata sa kalkulacijama. Uvedeni su potvrda razlike, odbitak prema izvornom KUF-u, ino povrat uz opcionu carinsku korekciju i kontrolisano brisanje sa obnovom lagera. Ispravljen prikaz negativnog prometa u Bilansima.
+- Primijenjena lokalna migracija 20270101230000_povrat_crveni_storno poslije rezervne kopije, obnovljen Prisma klijent i restartovan server. Provjereni su iznosi po stranama naloga, saldo dobavljača, bruto bilans, PDV u drugom mjesecu, špediter i direktna carina, povrat po drugoj fakturi UK, prava, zaključavanja, zavisni promet, audit i trajno brisanje firme u testnoj bazi.
+
+### 2027-01-01 — Grupa 9 i nalozi UK
+
+- Dodata je uvozna kalkulacija sa više ino faktura po JCI, izborom tretmana carine i primaoca uplate, zaduženjem lagera, jednim nalogom UK i grupnim prenosom u KUF. Usklađeni su tretman firme van PDV-a i konto 1300 u šemi kalkulacija CG 2027.
+- Lokalna migracija 20270101220000_uvozne_kalkulacije poslije rezervne kopije, regenerisan klijent i ponovo pokrenut razvojni server. Na izdvojenom PostgreSQL-u provjereni su obračuni, štampa, različiti mjeseci fakture i JCI, zaključavanje, duplikati, PDV, poništavanje i brisanje firme. Prošli su npm test i test:db.
+
+### 2027-01-01 — Grupa 8 i nalozi AV
+
+- Uveden je AV za avans i umanjenje uz IR za punu prodaju. Lokalna kopija baze sačuvana je prije migracije 20270101210000_avansi_av. Broj naloga ostao je 252. Razvojni server je restartovan, a aktivacija globalnih šema čeka završetak pregleda grupa.
+- Na izdvojenom PostgreSQL serveru provjereni su domaći i ino kupac, tri stope, isti mjesec, djelimično korišćenje, zaključan januar, februarsko umanjenje uz promijenjenu šemu i nedostajući dokumenti. Za račun 363 € i avans 242 € prijave i XML daju 42 € u januaru i 21 € u februaru. Provjerene su kartice 4350, 4700 i 4720, jednokratni prihod i kontrola zastarjelog XML-a.
+- Prošlo je 619 testova i 66 skripti provjere baze, provjera tipova, ESLint izmijenjenog koda i pokrivenost brisanja firme. Fiskalni servis i prenos u IRMS simulirani su bez slanja stvarnih dokumenata.
+
+### 2027-01-01 — Grupa 7 i obračun zaliha
+
+- Napravljena je lokalna kopija baze, primijenjena migracija i ponovo pokrenut razvojni server. Bez izmjena postojećih naloga i bez aktivacije šema.
+- Na zasebnom PostgreSQL serveru provjerene su stvarne akcije fakture uz domaćeg i ino kupca, MP uz popust, VP, faktura bez lagera, traka, kupac iz trake i uplata po izvodu. Provjereni su iznosi naloga, nepromijenjena PDV prijava, ručna dopuna traka, popis, preklapanje, zaključavanje, zastarjeli pregled i poništavanje.
+
+- Kod tri istovremena zahtjeva za isti godišnji obračun veleprodaje nastao je jedan nalog od 750 €. Odbijeno pravo knjiženja i simulirani prekid audita ostavili su bazu bez naloga obračuna. Prošlo je 619 testova, provjera tipova, ESLint izmijenjenih modula i pokrivenost brisanja firme. Test slanja obavještenja administratoru povremeno pada na provjeri pauziranja poslije simulirane SMTP greške. U uspješnom prolazu istog testa korišćena je svježa izdvojena baza.
+
+### 2027-01-01 — KIF_TRAKA
+
+- Provjeren prikaz šeme, ručni unos i izmjena, nalog za pazar i kupca, simulirani SEP i ponovni uvoz na izdvojenom PostgreSQL serveru. Račun 121 € u traci ostavlja prihod 100 € i PDV 21 € samo na pazaru. Bez migracije i bez promjene izabrane SEP knjige.
+
+### 2027-01-01 — Carinska obaveza i odbitak uvoznog PDV-a
+
+- Ispravljena dva obračuna. U aktivnoj šemi na računu se bira direktno plaćanje carini ili izabrani špediter firme. Provjerena kopija lokalne baze, primijenjena migracija i restartovan server. Istorijski podaci ostali su sačuvani.
+- U izolovanoj bazi testirani unos i izmjena uvoza, provjera partnera, obje vrste obaveza sa i bez prava na odbitak, izvod, PDV prijava, XML, nalog, blokada neusaglašene prijave i trajno brisanje firme. Preglednik je provjerio 301 stavku u 20 grupa i promjenu izbora na KUF računu.
+
+### 2027-01-01 — Dogovorene grupe 1–4
+
+- Provjerena lokalna kopija, primijenjena migracija za 6128, automatsko plaćanje i razradu KUF-a, obnovljen Prisma klijent i restartovan server. Nema aktivacije šema ni promjena prethodnih knjiženja.
+- Na odvojenom PostgreSQL serveru provjereni redovni virmani, gotovina i kartica za obje vrste dobavljača, MAPR, izmjena razrade, odbitak PDV-a, brisanje i KIF po vrsti prometa. Chrome je provjerio nasljeđivanje, 20 grupa, 300 stavki i opcioni prikaz razrade.
+
+### 2027-01-01 — Globalne šeme i izuzeci
+
+- Prije lokalne migracije provjerena kopija. Dodate šeme na tri nivoa, pregled izvora i preuzimanje razlika iz firme. Artikli i fakture razlikuju robu, proizvod i uslugu. Knjiženja razdvajaju stopu 0% i oslobođenje, kao i carinski PDV po stopama.
+- Izdvojeni PostgreSQL i Chrome provjerili su aktivaciju, promjene, povratak, izolaciju, nevažeće verzije, različite periode, 20 grupa i 298 stavki. Provjereni su knjiženje mješovite KIF fakture, KUF, carina sa tri stope i odvojenim partnerom, konta kalkulacije i avansa, prenos izuzetaka i trajno brisanje firme. Prošli su paket od 611 testova, 66 provjera baze i dopunske ciljane provjere. Na lokalnoj radnoj bazi nema aktivnih šema ni novih naloga iz provjera.
+
+### 2027-01-01 — Dopuna CG 2027 prema dogovoru o osam šifara
+- Poslije provjerene sigurnosne kopije lokalno primijenjena migracija `20270101160000_konta_pdv_i_prihodi`. Dodato 25 analitičkih konta i precizirana dva naziva uvoznog PDV-a. Uz 98 pravila Priloga 2 dodato je šest predloga i dva ručna izbora. Šifre 6112 i 6113 mogu se razdijeliti prema stvarnoj vrsti i stopi prometa.
+- Provjera devet firmi potvrdila je da su 0231 i 2421 dostupni. U šemama još 19 veza koristi stare šifre 274, 4398, 522 i 5507 sa predloženom zamjenom, a sedam veza koristi 6112 ili 6113. Zajedničke šeme nijesu prepisane. Kontrolni zbirovi CG 2026, starih veza, obrazaca, šema, pravila Priloga 2, naloga i 3.690 stavki su nepromijenjeni.
+- Prošlo 611 testova i 66 provjera baze, uključujući probni uvoz iz Primatecha, odbijanje pogrešnog izbora i raspodjelu do centa. Provjereni i prikaz u Chromiumu, probne šeme faktura i storna, ponovna migracija sa prilagođavanjima, tipovi, Prisma i obuhvat brisanja firme. ESLint prijavljuje tri ranija upozorenja u IRMS proširenju. Razvojni server je ponovo pokrenut. Bez objave.
+
+### 2027-01-01 — Dopuna analitike CG 2027
+- Upoređeno svih 1.559 starih stavki. Dodato 591 četvorocifreno analitičko konto i precizirana četiri generisana naziva PDV konta. CG 2027 sada ima 1.433 stavke. Pravila iz Priloga 2 ostala su sačuvana. Pri više mogućnosti lična prilagođavanja i drugačija podjela kursnih razlika zahtijevaju provjeru.
+- U devet lokalnih firmi broj različitih šifara bez aktivne analitike u podešavanjima smanjen je sa 47 na 8. Ostaju 0231, 2421, 274, 4398, 522, 5507, 6112 i 6113. Šeme i raniji obrasci nijesu mijenjani.
+- Prošlo 611 testova, 65 provjera baze, test izbora PDV konta u Chromiumu, ponovna primjena na probnoj bazi sa prilagođenim nazivom i isključenim kontom, provjera tipova, Prisma šeme i trajnog brisanja firme. ESLint ima tri ranija upozorenja u IRMS proširenju.
+- Lokalna migracija je primijenjena nakon provjere kopije. Potvrđeni su svi dodati nazivi i roditelji, kontrolni zbirovi starog plana i veza firmi, sintetike CG 2027, pravila, šablona, pozicija, podrazumijevanih konta i 3.690 stavki naloga. Razvojni server ponovo je pokrenut. Bez objave.
+
+### 2027-01-01 — Prilog 2, prenos i uporedni podaci
+- Dopunjen CG 2027 na 842 stavke. Uvezeno 98 pravila. Dodata prilagođavanja po agenciji i firmi, kontrola raspodjele, veza sa izvornim dokumentima, pregled šema i preračun uporednih podataka.
+- Izdvojeni PostgreSQL i Chromium pokrivaju izmjenu pravila, prava, izolaciju, zastarjeli pregled, pogrešan cent, prenos 2010 na 2011, razdvajanje 4300 na 4300 i 4350, obrasce, blokade, audit i trajno brisanje. Test brisanja puni obje nove tabele i provjerava svih 100 direktnih tabela.
+- Prošlo je 611 testova, 65 provjera baze, Chromium sa probnim 2FA nalogom, provjera tipova, Prisma šeme, prava i pokrivenosti brisanja. Ponovljeni puni prolaz baze nakon generisanja klijenta je čist. ESLint prijavljuje tri ranija upozorenja IRMS proširenja.
+- Nakon provjerene kopije primijenjena lokalna migracija i obnovljena prava. Kontrolni zbirovi 3.690 stavki naloga i starog plana ostali su isti. Pregled 9 aktivnih lokalnih firmi je samo čitao podatke. Stvarni Primatech izvoz i produkcijska objava ostaju otvoreni.
+
+### 2027-01-01 — Planovi po periodima i nasljeđivanje
+- Uveden globalni registar sa pravima administratora, provjerom verzije, auditom, odvojenim izmjenama agencije i firme te zaštitom na stavkama i nalozima. Aktivni plan se bira prema datumu dokumenta, a u postavkama prema početku izabrane godine.
+- U izolovanom PostgreSQL-u upoređeno svih 812 šifara i naziva sa izvodom iz Priloga 1. Testirani granice perioda, prenos sa otvorenim stavkama, kopiranje, zabrana izmjene istorije i aplikacijska uloga. Pokrenuti `npm test`, `npm run test:db`, provjera brisanja firme i `scripts/check-company-browser.cjs --chart-only` sa testnim 2FA nalogom. Bez izmjena produkcije.
+
 ### 2027-01-01 — Zaštita nacrta pri istovremenom knjiženju
 - Prije izmjene ponovo potvrđeni nestanak proknjiženog naloga i razlika 45,00 € nakon izmjene. Izmjena i brisanje sada u istoj transakciji zaključavaju godinu pa nalog, provjeravaju status, verziju, prava, izvore i PDV veze i čuvaju audit zajedno sa promjenom. Obrasci za redovno knjiženje, izmjenu i brisanje šalju verziju prikazanog nacrta.
 - U redovni paket za bazu uključen je test sa dvije PostgreSQL konekcije. Dodatnih 10 ponavljanja uz ograničenu aplikacijsku ulogu i uključenu provjeru pretplate prošlo je u oba redosljeda. Odbijeni su izmjena i brisanje poslije knjiženja čak i bez verzije iz obrasca. Provjereni su izvorne stavke, jedan audit knjiženja, duplo brisanje, zaključavanje godine, opoziv prava tokom čekanja i vraćanje podataka pri grešci audita.

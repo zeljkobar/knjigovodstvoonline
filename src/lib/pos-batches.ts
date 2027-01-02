@@ -2,7 +2,7 @@ import { accountingPaused, deferredAccounting } from "@/lib/fiscal-sale-subscrip
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
 import { decimalToScaled, scaledToDecimal } from "@/lib/inventory-calculation";
-import { kifEntryKinds, pazarPaymentMethods, pazarPeriodTypes } from "@/lib/kif-pazar";
+import { tapeBookType, kifEntryKinds, pazarPaymentMethods, pazarPeriodTypes } from "@/lib/kif-pazar";
 import { prisma } from "@/lib/prisma";
 
 export const posBatchModes = [pazarPeriodTypes.daily, pazarPeriodTypes.monthly] as const;
@@ -44,7 +44,7 @@ export async function generatePosKifBatch(input: {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pos-kif-batch:${input.firmaId}:${input.mode}:${period.from.toISOString()}`}))`;
     const [year, book, settings, businessUnit, invoices] = await Promise.all([
       tx.poslovnaGodina.findFirst({ where: { id: input.poslovnaGodinaId, firma_id: input.firmaId }, select: { zakljucena: true } }),
-      tx.kifBook.findFirst({ where: { agencija_id: input.agencijaId, firma_id: input.firmaId, poslovna_godina_id: input.poslovnaGodinaId, mjesec: period.from.getUTCMonth() + 1, status: "OPEN", is_deleted: false }, orderBy: { created_at: "asc" }, select: { id: true } }),
+      tx.kifBook.findFirst({ where: { NOT: { racun_vrsta: tapeBookType }, agencija_id: input.agencijaId, firma_id: input.firmaId, poslovna_godina_id: input.poslovnaGodinaId, mjesec: period.from.getUTCMonth() + 1, status: "OPEN", is_deleted: false }, orderBy: { created_at: "asc" }, select: { id: true } }),
       tx.posPodesavanje.findUnique({ where: { firma_id: input.firmaId }, select: { racunovodstvena_integracija: true } }),
       input.businessUnitId
         ? tx.poslovnaJedinica.findFirst({ where: { id: input.businessUnitId, agencija_id: input.agencijaId, firma_id: input.firmaId, aktivna: true, is_deleted: false }, select: { id: true } })

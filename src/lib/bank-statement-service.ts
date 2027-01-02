@@ -1,3 +1,6 @@
+import { activeScheme } from "@/lib/posting-schemes";
+import { payrollTaxAccount, payrollCreditKeys } from "@/lib/payroll-liabilities";
+import { planIdFor, postingAccount } from "@/lib/chart-period";
 import { memoryChoices, rememberLine, ruleData, ruleKey, validateRulePartner, writeRule } from "./bank-rule-write";
 import { postingBatchSize, type PostingBatch, type PostingIssue, type PostingSettlement } from "./bank-posting-batch";
 import { manualBankMessages } from "./bank-manual-journal-input";
@@ -24,10 +27,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { auditLog, auditLogInTransaction } from "@/lib/audit";
-import { accountOverrideTypes } from "@/lib/account-plan";
 import { requireAnyRole, requireRole } from "@/lib/auth";
 import {
-  rankedRules, describeChoice, matchInput, rulesOverlap, compareRules, ruleAdvantage, ruleSummary, bankStatementRuleMatchesLine,
+  bankSuggestion, rankedRules, describeChoice, matchInput, rulesOverlap, compareRules, ruleAdvantage, ruleSummary, bankStatementRuleMatchesLine,
   bankStatementAmountBlockers,
   bankStatementAmountsReady,
 } from "@/lib/bank-statement-rules";
@@ -123,84 +125,7 @@ function decimalToCents(value: Prisma.Decimal | number | string | null | undefin
   return Math.round(Number(value ?? 0) * 100);
 }
 
-async function resolveCompanyAccount(
-  tx: Prisma.TransactionClient | typeof prisma,
-  firmaId: string,
-  accountCode: string | null
-) {
-  const cleanCode = String(accountCode ?? "").trim();
 
-  if (!cleanCode) {
-    return null;
-  }
-
-  const companyAccount = await tx.firmaKonto.findUnique({
-    where: {
-      firma_id_sifra: {
-        firma_id: firmaId,
-        sifra: cleanCode
-      }
-    },
-    select: {
-      id: true,
-      sifra: true,
-      analitika_obavezna: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
-
-  if (companyAccount) {
-    return companyAccount.aktivan &&
-      companyAccount.override_type !== accountOverrideTypes.deactivated
-      ? companyAccount
-      : null;
-  }
-
-  const baseAccount = await tx.konto.findUnique({
-    where: {
-      sifra: cleanCode
-    },
-    select: {
-      id: true,
-      sifra: true,
-      naziv: true,
-      tip_konta: true,
-      analitika_obavezna: true,
-      sinteticki_konto: true,
-      normalni_saldo: true,
-      koristi_radnu_jedinicu: true,
-      aktivan: true
-    }
-  });
-
-  if (!baseAccount?.aktivan) {
-    return null;
-  }
-
-  return tx.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: baseAccount.id,
-      sifra: baseAccount.sifra,
-      naziv: baseAccount.naziv,
-      tip_konta: baseAccount.tip_konta,
-      analitika_obavezna: baseAccount.analitika_obavezna,
-      sinteticki_konto: baseAccount.sinteticki_konto,
-      normalni_saldo: baseAccount.normalni_saldo,
-      koristi_radnu_jedinicu: baseAccount.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink,
-      aktivan: true
-    },
-    select: {
-      id: true,
-      sifra: true,
-      analitika_obavezna: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
-}
 
 function normalizeAccountNumber(input: string | null | undefined) {
   return String(input ?? "").replace(/\D/g, "");
@@ -2015,6 +1940,7 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
   const fail: (code: string) => never = (code) => {
     if (mail) {
       const messages: Record<string, string> = {
+        izvod_banka_podesavanja: "Provjerite konta i vrste naloga u podešavanjima izvoda.",
         izvod_obavezno: "Za račun firme podesite konto banke u Podešavanjima izvoda.",
         godina_zakljucena: "Poslovna godina je zaključana.", izvod_prazan: "Prilog je prazan.",
         izvod_nema_broj: "Parser nije pronašao broj izvoda.", izvod_nema_datum: "Parser nije pronašao datum izvoda.",
@@ -2063,7 +1989,7 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
     fail("godina_zakljucena");
   }
 
-  const [companyBankAccount, bankAccountKonto, businessUnit] = await Promise.all([
+  const [companyBankAccount, businessUnit] = await Promise.all([
     prisma.firmaBankovniRacun.findFirst({
       where: {
         id: companyBankAccountId,
@@ -2078,9 +2004,6 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
         broj_racuna: true
       }
     }),
-    bankAccountKontoCode
-      ? resolveCompanyAccount(prisma, firma.id, bankAccountKontoCode)
-      : null,
     requestedBusinessUnitId
       ? prisma.poslovnaJedinica.findFirst({
           where: {
@@ -2096,19 +2019,8 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
   ]);
   if (requestedBusinessUnitId && !businessUnit) fail("izvod_obavezno");
 
-  const bankSetting = companyBankAccount
-    ? await effectiveBankSetting(prisma, firma.id, companyBankAccount.id, true)
-    : null;
-  const effectiveBankAccountKonto = bankAccountKonto
-    ? bankAccountKonto
-    : bankSetting?.bank_account_konto_id
-      ? { id: bankSetting.bank_account_konto_id }
-      : null;
-
-  if (!companyBankAccount || !effectiveBankAccountKonto) {
-    fail("izvod_obavezno");
-  }
-
+  if (!companyBankAccount) fail("izvod_obavezno");
+  let selectedBankAccount: { id: string; plan_id: number } | null = null;
   const manualOverridesAllowed = uploadedStatements.length === 1;
   const importedStatementIds: string[] = [];
   const duplicateIds: string[] = [];
@@ -2167,6 +2079,22 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
     }
 
     const validStatementDate = statementDate;
+    const plan = await planIdFor(prisma, validStatementDate);
+    const scheme = await activeScheme(prisma,firma.id,plan);
+    const bankSetting = await effectiveBankSetting(prisma, firma.id, companyBankAccount.id, true, validStatementDate);
+    if (scheme && (!bankSetting?.journal_type || !bankSetting.bank_account_konto ||
+        (bankAccountKontoCode && bankAccountKontoCode !== bankSetting.bank_account_konto.sifra))) {
+      invalidCount++;
+      firstInvalidMessage ??= "izvod_banka_podesavanja";
+      continue;
+    }
+    const effectiveBankAccountKonto = await postingAccount(prisma, firma.id,
+      bankAccountKontoCode || bankSetting?.bank_account_konto?.sifra, plan);
+    if (!effectiveBankAccountKonto) {
+      invalidCount++;
+      firstInvalidMessage ??= "izvod_obavezno";
+      continue;
+    }
     const validOpeningBalance = openingBalance;
     const validClosingBalance = closingBalance;
     const parsedLines = parsedStatement.lines;
@@ -2179,7 +2107,7 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
       normalizedLineAccounts
     );
     const [rules, ownBankAccounts, ownBankSettings] = await Promise.all([
-      effectiveBankRules(prisma, user.agencija_id!, firma.id),
+      effectiveBankRules(prisma, user.agencija_id!, firma.id, plan),
       prisma.firmaBankovniRacun.findMany({
         where: {
           agencija_id: user.agencija_id,
@@ -2194,6 +2122,7 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
       }),
       prisma.bankStatementAccountSetting.findMany({
         where: {
+          plan_id: plan,
           agencija_id: user.agencija_id,
           firma_id: firma.id
         },
@@ -2209,10 +2138,11 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
         }
       })
     ]);
+    const bankKey = (n: string | null) => normalizeStatementAccount(n) || normalizeAccountNumber(n);
     const ownBankAccountByNormalized = new Map(
       ownBankAccounts
         .filter((account) => account.id !== companyBankAccount.id)
-        .map((account) => [normalizeAccountNumber(account.broj_racuna), account])
+        .map((account) => [bankKey(account.broj_racuna), account])
         .filter(([normalized]) => Boolean(normalized)) as [string, (typeof ownBankAccounts)[number]][]
     );
     const ownBankSettingByAccountId = new Map(
@@ -2220,6 +2150,15 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
         .filter((setting) => setting.bank_account_konto)
         .map((setting) => [setting.company_bank_account_id, setting.bank_account_konto])
     );
+    const hasTransfer = scheme && normalizedLineAccounts.some(n => ownBankAccountByNormalized.has(bankKey(n)));
+    const clearing = hasTransfer
+      ? await postingAccount(prisma, firma.id, scheme.get("BANK.transfer"), plan) : null;
+    if (hasTransfer &&
+        (!clearing || clearing.analitika_obavezna || clearing.koristi_radnu_jedinicu || clearing.id === effectiveBankAccountKonto.id)) {
+      invalidCount++;
+      firstInvalidMessage ??= "izvod_banka_podesavanja";
+      continue;
+    }
     const totalInflow =
       parsedStatement.totalInflow ?? parsedLines.reduce((sum, line) => sum + line.inflow, 0);
     const totalOutflow =
@@ -2229,17 +2168,24 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
     const statementLines = await Promise.all(parsedLines.map(async (line, index) => {
       const direction = line.inflow > 0 ? "INFLOW" : "OUTFLOW";
       const ownCounterpartyAccount = line.normalizedAccountNumber
-        ? ownBankAccountByNormalized.get(line.normalizedAccountNumber)
+        ? ownBankAccountByNormalized.get(bankKey(line.normalizedAccountNumber))
         : null;
       const ownTransferAccount = ownCounterpartyAccount
-        ? ownBankSettingByAccountId.get(ownCounterpartyAccount.id) ?? null
+        ? scheme ? clearing : await postingAccount(prisma, firma.id, ownBankSettingByAccountId.get(ownCounterpartyAccount.id)?.sifra, plan)
         : null;
       const ranked = ownTransferAccount ? [] : rankedRules(rules, direction, line, firma.id);
       const rule = ranked[0];
       decisions[index + 1] = ownTransferAccount ? "Prenos između sopstvenih računa" : describeChoice(ranked, firma.id);
+      // Generic suggestions never mark lines ready or override a learned/local rule.
+      const payrollPayment = direction === "OUTFLOW" &&
+        normalizeStatementAccount(line.accountNumber) === normalizeStatementAccount(payrollTaxAccount);
+      const suggestion = scheme && !rule && !ownTransferAccount
+        ? payrollPayment ? "payroll" : bankSuggestion(direction, line.description) : null;
       const ruleAccount = rule
-        ? await resolveCompanyAccount(prisma, firma.id, rule.account_code ?? rule.account.sifra)
-        : null;
+        ? await postingAccount(prisma, firma.id, rule.account_code ?? rule.account.sifra, plan)
+        : suggestion && scheme ? await postingAccount(prisma,firma.id,scheme.get(suggestion === "payroll" ? payrollCreditKeys.TAX : "BANK."+suggestion),plan):null;
+      if (suggestion && ruleAccount) decisions[index+1] = suggestion === "payroll"
+        ? "Zbirni račun Poreske uprave · provjerite konto" : "Predlog šeme izvoda · provjerite konto";
       const partnerId = ownTransferAccount
         ? null
         : rule?.partner_id ?? (line.normalizedAccountNumber ? partnerByAccount.get(line.normalizedAccountNumber) : null) ?? null;
@@ -2370,6 +2316,8 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
     }
 
     importedStatementIds.push(statement.id);
+    if (!scheme && bankAccountKontoCode && (!bankSetting?.inherited || bankSetting.bank_account_konto?.sifra !== bankAccountKontoCode))
+      selectedBankAccount = { id: effectiveBankAccountKonto.id, plan_id: plan };
 
     await operationAudit({
       korisnikId: user.id,
@@ -2395,9 +2343,10 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
     );
   }
 
-  if (bankAccountKontoCode && (!bankSetting?.inherited || bankSetting.bank_account_konto?.sifra !== bankAccountKontoCode)) await prisma.bankStatementAccountSetting.upsert({
+  if (selectedBankAccount) await prisma.bankStatementAccountSetting.upsert({
     where: {
-      firma_id_company_bank_account_id: {
+      firma_id_plan_id_company_bank_account_id: {
+        plan_id: selectedBankAccount.plan_id,
         firma_id: firma.id,
         company_bank_account_id: companyBankAccount.id
       }
@@ -2405,14 +2354,15 @@ async function executeBankStatementImport(formData: FormData, mail?: { firmaId: 
     create: {
       agencija_id: user.agencija_id,
       firma_id: firma.id,
+      plan_id: selectedBankAccount.plan_id,
       company_bank_account_id: companyBankAccount.id,
-      bank_account_konto_id: effectiveBankAccountKonto.id,
+      bank_account_konto_id: selectedBankAccount.id,
       last_used_at: new Date(),
       created_by: user.id,
       updated_by: user.id
     },
     update: {
-      bank_account_konto_id: effectiveBankAccountKonto.id,
+      bank_account_konto_id: selectedBankAccount.id,
       last_used_at: new Date(),
       updated_by: user.id
     }
@@ -2540,11 +2490,11 @@ export async function updateBankStatementLines(formData: FormData) {
       const postingStatus = ignoredIds.has(lineId) ? lineStatuses.ignored : lineStatuses.needsReview;
       const debitAccount =
         lineDirection === "OUTFLOW"
-          ? await resolveCompanyAccount(tx, firma.id, debitAccountCodes[index] ?? null)
+          ? await postingAccount(tx, firma.id, debitAccountCodes[index] ?? null, current.statement.statement_date)
           : null;
       const creditAccount =
         lineDirection === "INFLOW"
-          ? await resolveCompanyAccount(tx, firma.id, creditAccountCodes[index] ?? null)
+          ? await postingAccount(tx, firma.id, creditAccountCodes[index] ?? null, current.statement.statement_date)
           : null;
       const selectedAccount = lineDirection === "INFLOW" ? creditAccount : debitAccount;
       const lineStatus = postingStatus === lineStatuses.ignored ? lineStatuses.ignored
@@ -2732,7 +2682,6 @@ export async function updateBankStatementLines(formData: FormData) {
 async function applyRulesToStatement(
   actor: BankStatementActor,
   scope: { id: string; firma_id: string; poslovna_godina_id: string; updated_at: Date },
-  rules: Awaited<ReturnType<typeof effectiveBankRules>>,
   batch: boolean
 ) {
   return prisma.$transaction(async (tx) => {
@@ -2744,6 +2693,7 @@ async function applyRulesToStatement(
     }
     if (!batch) await syncLegacyBankStatementDraft(tx, actor, current);
 
+    const rules = await effectiveBankRules(tx, actor.agencyId, scope.firma_id, statement.statement_date);
     // Read only after locking, so a saved manual selection cannot be overwritten.
     const account = { select: { id: true, analitika_obavezna: true } };
     const lines = await tx.bankStatementLine.findMany({
@@ -2763,7 +2713,7 @@ async function applyRulesToStatement(
       const currentAccount = line.direction === "INFLOW" ? line.credit_account : line.debit_account;
       const resolvedRuleAccount = currentAccount
         ? null
-        : await resolveCompanyAccount(tx, scope.firma_id, rule.account_code ?? rule.account.sifra);
+        : await postingAccount(tx, scope.firma_id, rule.account_code ?? rule.account.sifra, statement.statement_date);
       const selectedAccount = currentAccount ?? resolvedRuleAccount;
       const partnerId = line.partner_id ?? rule.partner_id ?? null;
 
@@ -2850,8 +2800,7 @@ export async function reapplyPendingBankRules(companyId: string, yearId: string)
   if (poslovnaGodina.zakljucena) redirectStatements("godina_zakljucena");
 
   const actor = { userId: user.id, agencyId: user.agencija_id };
-  const [statements, rules] = await Promise.all([
-    prisma.bankStatement.findMany({
+  const statements = await prisma.bankStatement.findMany({
       where: {
         agencija_id: actor.agencyId, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id,
         is_deleted: false, status: { not: bankStatementStatuses.posted },
@@ -2859,9 +2808,7 @@ export async function reapplyPendingBankRules(companyId: string, yearId: string)
       },
       select: { id: true, firma_id: true, poslovna_godina_id: true, updated_at: true, journal_mode: true },
       orderBy: [{ statement_date: "asc" }, { id: "asc" }]
-    }),
-    effectiveBankRules(prisma, actor.agencyId, firma.id)
-  ]);
+    });
 
   // Keep locks short even when the queue spans many months. Each statement
   // commits its lines, rule usage, readiness and audit together.
@@ -2872,7 +2819,7 @@ export async function reapplyPendingBankRules(companyId: string, yearId: string)
       continue;
     }
     try {
-      const counts = await applyRulesToStatement(actor, statement, rules, true);
+      const counts = await applyRulesToStatement(actor, statement, true);
       result.statements++;
       result.checked += counts.checked;
       result.applied += counts.applied;
@@ -2927,10 +2874,9 @@ export async function reapplyBankStatementRules(formData: FormData) {
     redirectStatements("izvod_greska", statementId);
   }
 
-  const rules = await effectiveBankRules(prisma, agencijaId, firma.id);
 
   const { applied: appliedCount } = await applyRulesToStatement(
-    { userId: user.id, agencyId: agencijaId }, statement, rules, false
+    { userId: user.id, agencyId: agencijaId }, statement, false
   ).catch(error => {
     if (error instanceof BankStatementError) redirectStatements(error.message, statement.id);
     throw error;
@@ -3083,7 +3029,10 @@ export async function saveBankStatementAccountSettings(formData: FormData) {
   const bankAccountKontoCodes = formData.getAll("bank_account_konto_code").map((item) => String(item).trim() || null);
   const journalTypeIds = formData.getAll("journal_type_id").map((item) => String(item).trim() || null);
 
-  if (!user.agencija_id || !firma || !poslovnaGodina) {
+  if (!user.agencija_id || !firma || !poslovnaGodina ||
+      value(formData, "firma_id") !== firma.id || value(formData, "godina_id") !== poslovnaGodina.id ||
+      !companyBankAccountIds.length || new Set(companyBankAccountIds).size !== companyBankAccountIds.length ||
+      companyBankAccountIds.length !== bankAccountKontoCodes.length || companyBankAccountIds.length !== journalTypeIds.length) {
     redirect("/agencija/izvodi/podesavanja?poruka=podesavanja_greska");
   }
   const agencijaId = user.agencija_id;
@@ -3093,12 +3042,19 @@ export async function saveBankStatementAccountSettings(formData: FormData) {
   }
 
   await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM firme WHERE id=${firma.id}::uuid AND agencija_id=${agencijaId}::uuid FOR NO KEY UPDATE`;
+    await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${poslovnaGodina.id}::uuid AND firma_id=${firma.id}::uuid FOR UPDATE`;
+    if (!await tx.poslovnaGodina.findFirst({ where: { id: poslovnaGodina.id, firma_id: firma.id, zakljucena: false } }))
+      redirect("/agencija/izvodi/podesavanja?poruka=godina_zakljucena");
+    const plan_id = await planIdFor(tx, poslovnaGodina.id);
+    const scheme = await activeScheme(tx, firma.id, plan_id);
+    const invalidBank = "/agencija/izvodi/podesavanja?poruka=banka_konto";
+    if ((value(formData, "bank_mode") || "legacy") !== (scheme ? "scheme" : "legacy"))
+      redirect("/agencija/izvodi/podesavanja?poruka=podesavanja_greska");
     for (let index = 0; index < companyBankAccountIds.length; index += 1) {
       const companyBankAccountId = companyBankAccountIds[index];
 
-      if (!companyBankAccountId) {
-        continue;
-      }
+      if (!companyBankAccountId) redirect(invalidBank);
 
       const companyBankAccount = await tx.firmaBankovniRacun.findFirst({
         where: {
@@ -3113,12 +3069,23 @@ export async function saveBankStatementAccountSettings(formData: FormData) {
         }
       });
 
-      if (!companyBankAccount) {
+      if (!companyBankAccount) redirect(invalidBank);
+
+      // Null means this field follows the scheme, independently of the other field.
+      // A concrete choice stays local even when it currently equals the default.
+      const inheritAccount = bankAccountKontoCodes[index] === "@scheme";
+      const inheritKind = journalTypeIds[index] === "@scheme";
+      if (!scheme && (inheritAccount || inheritKind)) redirect(invalidBank);
+      if (inheritAccount && inheritKind) {
+        await tx.bankStatementAccountSetting.updateMany({
+          where: { plan_id, firma_id: firma.id, agencija_id: agencijaId, company_bank_account_id: companyBankAccount.id,
+            OR: [{bank_account_konto_id: {not: null}}, {journal_type_id: {not: null}}] },
+          data: { bank_account_konto_id: null, journal_type_id: null, updated_by: user.id }
+        });
         continue;
       }
-
-      const bankAccountKonto = await resolveCompanyAccount(tx, firma.id, bankAccountKontoCodes[index] ?? null);
-      const journalTypeId = journalTypeIds[index] ?? null;
+      const bankAccountKonto = inheritAccount ? null : await postingAccount(tx, firma.id, bankAccountKontoCodes[index] ?? null, plan_id);
+      const journalTypeId = inheritKind ? null : journalTypeIds[index] ?? null;
       const journalType = journalTypeId
         ? await tx.vrstaNaloga.findFirst({
             where: {
@@ -3132,9 +3099,11 @@ export async function saveBankStatementAccountSettings(formData: FormData) {
           })
         : null;
 
+      if (scheme && ((!inheritAccount && !bankAccountKonto) || (!inheritKind && !journalType))) redirect(invalidBank);
       await tx.bankStatementAccountSetting.upsert({
         where: {
-          firma_id_company_bank_account_id: {
+          firma_id_plan_id_company_bank_account_id: {
+            plan_id,
             firma_id: firma.id,
             company_bank_account_id: companyBankAccount.id
           }
@@ -3143,6 +3112,7 @@ export async function saveBankStatementAccountSettings(formData: FormData) {
           agencija_id: agencijaId,
           firma_id: firma.id,
           company_bank_account_id: companyBankAccount.id,
+          plan_id,
           bank_account_konto_id: bankAccountKonto?.id ?? null,
           journal_type_id: journalType?.id ?? null,
           created_by: user.id,
@@ -3154,6 +3124,12 @@ export async function saveBankStatementAccountSettings(formData: FormData) {
           updated_by: user.id
         }
       });
+    }
+    if (scheme) {
+      for (const id of companyBankAccountIds) {
+        const validated = await effectiveBankSetting(tx, firma.id, id, false, plan_id);
+        if (!validated?.bank_account_konto || !validated.journal_type) redirect(invalidBank);
+      }
     }
   });
 
@@ -3184,7 +3160,7 @@ async function readRuleForm(form: FormData) {
   const code = value(form, "account_code");
   if (!code) throw new BankStatementError("konto_nevalidno");
   const id = value(form, "rule_id");
-  const old = id ? await prisma.bankPostingRule.findFirst({ where: { id, active: true, agencija_id: actor.agencyId,
+  const old = id ? await prisma.bankPostingRule.findFirst({ where: { account: { plan_id: await planIdFor(prisma, poslovnaGodina.id) }, id, active: true, agencija_id: actor.agencyId,
     OR: [{ firma_id: null }, { firma_id: firma.id }] } }) : null;
   if (id && !old) throw new BankStatementError("pravilo_obavezno");
   return { actor, data, code, year: poslovnaGodina, editId: old?.firma_id === data.firma_id ? old.id : undefined };
@@ -3197,11 +3173,10 @@ export async function previewBankPostingRule(form: FormData) {
     await assertBankStatementAccess(prisma, actor, companyId, ["view"]);
     await validateRulePartner(prisma, actor, data);
     // Preview must not materialise an account in the company plan.
-    const local = await prisma.firmaKonto.findUnique({ where: { firma_id_sifra: { firma_id: companyId, sifra: code } } });
-    const account = local ?? await prisma.konto.findUnique({ where: { sifra: code } });
-    if (!account?.aktivan || account.tip_konta !== "analiticko" || local?.override_type === accountOverrideTypes.deactivated)
+    const account = await postingAccount(prisma, companyId, code, year.id, false);
+    if (!account)
       throw new BankStatementError("konto_nevalidno");
-    const all = await effectiveBankRules(prisma, agencyId, companyId);
+    const all = await effectiveBankRules(prisma, agencyId, companyId, year.id);
     const same = all.find(r => !r.inherited && r.id !== editId && ruleKey(r) === ruleKey(data));
     if (editId && same) return { error: "Pravilo sa istim uslovima već postoji. Otvorite ga preko opcije Ispravi." };
     const previous = all.find(r => r.id === (editId ?? same?.id));
@@ -3215,11 +3190,12 @@ export async function previewBankPostingRule(form: FormData) {
     });
     if (account.analitika_obavezna && !data.partner_id) warnings.unshift("Konto zahtijeva partnera. Ako ga uvoz ne prepozna, stavka će čekati provjeru.");
     if (previous) warnings.unshift("Ažurira se postojeće pravilo · " + ruleSummary(previous));
-    const [banks, settings] = await Promise.all([
+    const [banks, settings, managed] = await Promise.all([
       prisma.firmaBankovniRacun.findMany({ where: { agencija_id: agencyId, firma_id: companyId, aktivan: true, is_deleted: false } }),
-      prisma.bankStatementAccountSetting.findMany({ where: { agencija_id: agencyId, firma_id: companyId, bank_account_konto_id: { not: null } } })
+      prisma.bankStatementAccountSetting.findMany({ where: { agencija_id: agencyId, firma_id: companyId, plan_id: account.plan_id, bank_account_konto_id: { not: null } } }),
+      activeScheme(prisma, companyId, account.plan_id)
     ]);
-    const own = new Map(banks.filter(b => settings.some(s => s.company_bank_account_id === b.id)).map(b => [normalizeAccountNumber(b.broj_racuna), b.id]));
+    const own = new Map(banks.filter(b => managed || settings.some(s => s.company_bank_account_id === b.id)).map(b => [normalizeStatementAccount(b.broj_racuna) || normalizeAccountNumber(b.broj_racuna), b.id]));
     let matches = 0, wins = 0, transfers = 0;
     const accounts = new Map<string, number>();
     let cursor = "";
@@ -3237,7 +3213,7 @@ export async function previewBankPostingRule(form: FormData) {
         const line = matchInput(row);
         if (!bankStatementRuleMatchesLine(candidate, row.direction, line)) continue;
         matches++;
-        const bank = own.get(line.normalizedAccountNumber ?? "");
+        const bank = own.get(normalizeStatementAccount(line.normalizedAccountNumber) || line.normalizedAccountNumber || "");
         if (bank && bank !== row.bank_statement.company_bank_account_id) { transfers++; continue; }
         const winner = rankedRules([candidate, ...others], row.direction, line, companyId)[0];
         if (winner === candidate) wins++;
@@ -3260,7 +3236,7 @@ export async function createBankPostingRule(form: FormData) {
       await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${year.id}::uuid FOR UPDATE`;
       if (!await tx.poslovnaGodina.findFirst({ where: { id: year.id, firma_id: actor.companyId, zakljucena: false } }))
         throw new BankStatementError("godina_zakljucena");
-      const account = await resolveCompanyAccount(tx, actor.companyId, code);
+      const account = await postingAccount(tx, actor.companyId, code, year.id);
       if (!account || !await tx.firmaKonto.findFirst({ where: { id: account.id, firma_id: actor.companyId, tip_konta: "analiticko" } }))
         throw new BankStatementError("konto_nevalidno");
       await writeRule(tx, actor, data, account, editId);
@@ -3289,6 +3265,7 @@ export async function deleteBankPostingRule(formData: FormData) {
   const rule = await prisma.bankPostingRule.findFirst({
     where: {
       id: ruleId,
+      account: { plan_id: await planIdFor(prisma, poslovnaGodina.id) },
       agencija_id: user.agencija_id,
       active: true,
       OR: [
@@ -3358,6 +3335,7 @@ export const postingMessages: Record<string, string> = {
   izvodi_sukob: "Druga obrada je promijenila podatke. Osvježite pregled i provjerite statuse.",
   ...manualBankMessages,
   izvod_promet_greska: "Promet ili stanje ne odgovaraju stavkama izvoda.",
+  izvod_banka_podesavanja: "Provjerite konto i vrstu naloga banke u podešavanjima izvoda.",
   izvod_bez_konta: "Nedostaje konto banke.",
   izvod_stavke: "Stavka nije uparena i sačuvana za knjiženje.",
   partner_obavezan: "Nedostaje obavezni partner za izabrano konto.",
@@ -3568,7 +3546,10 @@ async function postGroup(
       if (statement.journal_id) await tx.$queryRaw`SELECT id FROM nalozi WHERE id=${statement.journal_id}::uuid FOR UPDATE`;
       const draftJournal = statement.journal_id ? await assertBankJournalOwnership(tx, statement) : null;
       if (draftJournal && draftJournal.status !== "DRAFT") throw new BankStatementError("izvod_greska");
-      const bankSetting = await effectiveBankSetting(tx, firmaId, statement.company_bank_account_id, true);
+      const bankSetting = await effectiveBankSetting(tx, firmaId, statement.company_bank_account_id, true, statement.statement_date);
+      if (!draftJournal && bankSetting && "managed" in bankSetting &&
+          (!bankSetting.journal_type || bankSetting.bank_account_konto_id !== statement.bank_account_konto_id))
+        throw new BankStatementError("izvod_banka_podesavanja");
       const journalType = draftJournal
         ? await tx.vrstaNaloga.findFirstOrThrow({
             where: { id: draftJournal.vrsta_naloga_id, ...journalTypeScope(agencijaId, firmaId) }
@@ -3597,7 +3578,7 @@ async function postGroup(
       if (periods.some(p => p.status === "LOCKED")) throw new BankStatementError("pdv_period_zakljucan");
       if (statement.statement_date < yearStart || statement.statement_date > yearEnd) throw new BankStatementError("nalog_datum");
       const accountIds = [...new Set([statement.bank_account_konto_id, ...activeLines.map(line => line.direction === "INFLOW" ? line.credit_account_id! : line.debit_account_id!)])];
-      const validAccounts = await tx.firmaKonto.findMany({ where: { id: { in: accountIds }, firma_id: firmaId, aktivan: true, tip_konta: "analiticko", override_type: { not: "DEACTIVATED" } } });
+      const validAccounts = await tx.firmaKonto.findMany({ where: { id: { in: accountIds }, firma_id: firmaId, plan_id: await planIdFor(tx, statement.statement_date), aktivan: true, tip_konta: "analiticko", override_type: { not: "DEACTIVATED" } } });
       if (validAccounts.length !== accountIds.length) throw new BankStatementError("konto_nevalidno");
       if (validAccounts.some(account => account.koristi_radnu_jedinicu)) {
         if (!statement.poslovna_jedinica_id || !await tx.poslovnaJedinica.findFirst({ where: { id: statement.poslovna_jedinica_id, firma_id: firmaId, agencija_id: agencijaId, aktivna: true, is_deleted: false } })) throw new BankStatementError("poslovna_jedinica_obavezna");

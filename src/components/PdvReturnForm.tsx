@@ -1,5 +1,6 @@
 "use client";
 
+import { parseScaledInteger, scaledToDecimal } from "@/lib/inventory-calculation";
 import { useMemo, useState } from "react";
 
 type PdvReturnRow = {
@@ -41,18 +42,16 @@ function initialValue(row: PdvReturnRow) {
   return row.rucna_vrijednost ?? row.sistemska_vrijednost ?? "0";
 }
 
-function parseValue(value: string) {
+function parseCents(value: string) {
   const trimmed = value.trim();
   const normalized = trimmed.includes(",")
     ? trimmed.replace(/\./g, "").replace(",", ".")
     : trimmed;
-  const parsed = Number(normalized);
-
-  return Number.isFinite(parsed) ? parsed : 0;
+  return Number(parseScaledInteger(normalized, 2) ?? BigInt(0));
 }
 
 function formatValue(value: number) {
-  return value.toFixed(2);
+  return scaledToDecimal(BigInt(value), 2);
 }
 
 function valueKey(row: Pick<PdvReturnRow, "sifra" | "kolona">) {
@@ -60,12 +59,12 @@ function valueKey(row: Pick<PdvReturnRow, "sifra" | "kolona">) {
 }
 
 function vatFromGross(gross: number, rate: number) {
-  return Math.round((gross * rate * 100) / (100 + rate)) / 100;
+  return Math.round((gross * rate) / (100 + rate));
 }
 
 function recalculate(values: Record<string, string>, changedCode: string) {
   const next = { ...values };
-  const get = (code: string, column: string) => parseValue(next[`${code}_${column}`] ?? "0");
+  const get = (code: string, column: string) => parseCents(next[`${code}_${column}`] ?? "0");
   const set = (code: string, column: string, value: number) => {
     next[`${code}_${column}`] = formatValue(value);
   };
@@ -76,10 +75,10 @@ function recalculate(values: Record<string, string>, changedCode: string) {
     set("18", "OUTPUT", vatFromGross(get("12", "OUTPUT"), 7));
   }
 
-  const outputTotal = get("16", "OUTPUT") + get("17", "OUTPUT") + get("18", "OUTPUT") + get("21", "OUTPUT");
+  const outputTotal = get("16", "OUTPUT") + get("17", "OUTPUT") + get("18", "OUTPUT") + get("21", "INPUT");
   const inputTotal = get("19", "INPUT") + get("20", "INPUT") + get("21", "INPUT") + get("22", "INPUT");
   const nonDeductible = get("26", "INPUT");
-  const deductible = Math.max(inputTotal - nonDeductible, 0);
+  const deductible = inputTotal - nonDeductible;
   const payable = Math.max(outputTotal - deductible, 0);
   const credit = Math.max(deductible - outputTotal, 0);
 
@@ -101,7 +100,7 @@ export function PdvReturnForm({ locked, month, prijavaId, rows }: PdvReturnFormP
       result[valueKey(row)] = initialValue(row);
     }
 
-    return recalculate(result, "");
+    return result;
   });
 
   function updateValue(row: PdvReturnRow, nextValue: string) {
@@ -117,6 +116,8 @@ export function PdvReturnForm({ locked, month, prijavaId, rows }: PdvReturnFormP
   }
 
   function inputFor(row: PdvReturnRow | undefined, column: "OUTPUT" | "INPUT") {
+    if (row?.sifra === "21" && column === "OUTPUT")
+      return <input className="pdv-return-input" aria-label="Izlazni PDV na ino usluge" readOnly value={values[valueKey(row)]} />;
     if (!row || row.kolona !== column) {
       return <span className="pdv-empty-cell" />;
     }
@@ -138,7 +139,7 @@ export function PdvReturnForm({ locked, month, prijavaId, rows }: PdvReturnFormP
 
   function checkboxFor(row: PdvReturnRow) {
     const key = valueKey(row);
-    const checked = parseValue(values[key] ?? "0") > 0;
+    const checked = parseCents(values[key] ?? "0") > 0;
 
     return (
       <label className="pdv-return-check">

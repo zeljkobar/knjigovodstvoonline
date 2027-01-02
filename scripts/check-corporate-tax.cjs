@@ -126,8 +126,9 @@ const db=new PrismaClient(),rollback=Error('ROLLBACK_CORPORATE_TAX'),date=s=>new
  await assert.rejects(()=>accountSettings.saveTaxAccountSettings({agencyId:agency.id,revision:2,rules:legacyRules.filter(r=>r.key!=='x16_37')}),/sve pozicije/);
  for(const code of ['4500','4501','4509','2410','5200','4600'])accounts[code]=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:code,naziv:code,tip_konta:'analiticko'}});
  const jt={};for(const code of ['OPENING_BALANCE','PAYROLL','BANK_STATEMENT','FINAL_ACCOUNT','CORRECTION'])jt[code]=await tx.vrstaNaloga.findUniqueOrThrow({where:{sifra:code}});
+ const nextAccounts={};for(const code of ['4500','5200'])nextAccounts[code]=await tx.firmaKonto.create({data:{firma_id:company.id,plan_id:2,sifra:code,naziv:code,tip_konta:'analiticko'}});
  const liabilityJournal=(kind,lines,extra={})=>tx.nalog.create({data:{...scope,vrsta_naloga_id:jt[kind]?.id??type.id,broj:++number,datum:year.datum_do,status:'POSTED',...extra,
-  stavke:{create:lines.map(([code,debit,credit],index)=>({konto_id:accounts[code].id,duguje:debit,potrazuje:credit,redni_broj:index+1}))}}});
+  stavke:{create:lines.map(([code,debit,credit],index)=>({konto_id:(extra.datum?.getUTCFullYear()===2027?nextAccounts:accounts)[code].id,duguje:debit,potrazuje:credit,redni_broj:index+1}))}}});
  await liabilityJournal('OPENING_BALANCE',[['4500','0','10000'],['1000','10000','0']],{datum:year.datum_od});
  await liabilityJournal('PAYROLL',[['4500','0','60000'],['5200','60000','0']]);
  const firstPayment=await liabilityJournal('BANK_STATEMENT',[['4500','6000','0'],['2410','0','6000']]);

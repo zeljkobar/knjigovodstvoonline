@@ -24,7 +24,8 @@ export function bookSearch(q: string) {
       { pazar_report_number: text }, { pazar_cash_register: text }, { revenue_account: { sifra: text } },
       { fiskalni_izlazni_racun: { jikr: text } }] } : {},
     kuf: q ? { OR: [{ internal_kuf_number: text }, { supplier_invoice_number: text }, { dobavljac: partner },
-      { note: text }, { expense_account: { sifra: text } }, { fiscal_fic: text }, { fiscal_iic: text }] } : {}
+      { note: text }, { expense_account: { sifra: text } },
+      { razrada_troskova: { array_contains: [{ sifra: q }] } }, { fiscal_fic: text }, { fiscal_iic: text }] } : {}
   };
 }
 

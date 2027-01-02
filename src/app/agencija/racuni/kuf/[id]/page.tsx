@@ -1,3 +1,9 @@
+import {snapshotOf} from "@/lib/import-calculation";
+import { KufImportCreditor } from "@/components/KufImportCreditor";
+import { KufCostSplit } from "@/components/KufCostSplit";
+import { validKufCosts } from "@/lib/kuf-costs";
+import { activeScheme } from "@/lib/posting-schemes";
+import { planIdFor } from "@/lib/chart-period";
 import { bookFilter, bookWindow, bookSearch, bookSummary, type BookQuery } from "@/lib/invoice-book-page";
 import { InvoiceBookPager, bookLink } from "@/components/InvoiceBookPager";
 import { bookAmount, localDate } from "@/lib/report-format";
@@ -48,8 +54,12 @@ const poruke: Record<string, string> = {
   kuf_izmijenjen: "Račun je izmijenjen.",
   kuf_obrisan: "Račun je obrisan iz KUF-a.",
   kuf_kontekst: "Izaberite aktivnu firmu i poslovnu godinu.",
+  pdv_razrada:"Provjerite stopu i iznose carinskog PDV-a. Zbir razrade ne smije preći ukupni PDV.",
   kuf_obavezno: "Dobavljač, konto troška, ukupan iznos, broj računa, datum računa i datum prijema su obavezni.",
   kuf_iznosi: "Provjerite osnovice i PDV iznose.",
+  kuf_carinska_obaveza: "Izaberite Upravu carina ili dostupnog špeditera koji se razlikuje od dobavljača. Provjerite da li je šema aktivna.",
+  kuf_vezan: "Račun je izmijenjen, knjižen ili ima povezanu uplatu. Osvježite knjigu i provjerite veze.",
+  kuf_razrada: "Za razradu unesite različita konta i pozitivne iznose. Zbir mora odgovarati ukupnom iznosu računa umanjenom za odbitni PDV.",
   kuf_ukupno: "Ukupno računa se ne slaže sa zbirom osnovica i PDV-a.",
   kuf_konto: "Konto mora biti aktivno analitičko konto iz kontnog plana.",
   kuf_knjiga: "KUF knjiga nije otvorena za unos.",
@@ -59,7 +69,7 @@ const poruke: Record<string, string> = {
   kuf_kalkulacije_izbor: "Izaberite najmanje jednu kalkulaciju za preuzimanje.",
   kuf_kalkulacije_mjesec: "Kalkulacija mora pripadati istom mjesecu i poslovnoj godini kao KUF knjiga.",
   kuf_kalkulacije_pdv: "PDV stopa iz kalkulacije više nije aktivna.",
-  kuf_kalkulacije_duplikat: "Račun iz izabrane kalkulacije već postoji u KUF-u.",
+  kuf_kalkulacije_duplikat: "Račun ili JCI već postoji u KUF-u ili uvoznoj kalkulaciji.",
   kuf_kalkulacije_period: "PDV period ove KUF knjige je zaključan.",
   kuf_kalkulacije_greska: "Kalkulacije nijesu preuzete. Osvježite stranicu i provjerite njihov status.",
   prava: "Nemate pravo za ovu akciju nad ulaznim računima.",
@@ -207,8 +217,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
     );
   }
 
-  const [kufBook, vatRates, baseAccounts, companyOverrides, businessUnits] = await Promise.all([
-    prisma.kufBook.findFirst({
+  const kufBook = await prisma.kufBook.findFirst({
       where: {
         id,
         agencija_id: user.agencija_id,
@@ -228,7 +237,19 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
         kuf_date: true,
         status: true
       }
-    }),
+    });
+  if (!kufBook) {
+    return (
+      <div className="admin-stack">
+        <p className="admin-message">KUF knjiga nije pronađena.</p>
+        <Link className="secondary-button" href="/agencija/racuni/kuf">
+          Nazad na KUF
+        </Link>
+      </div>
+    );
+  }
+  const plan_id = await planIdFor(prisma, kufBook.kuf_date);
+  const [vatRates, baseAccounts, companyOverrides, businessUnits] = await Promise.all([
     prisma.pdvStopa.findMany({
       where: {
         agencija_id: user.agencija_id,
@@ -250,7 +271,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
       }
     }),
     prisma.konto.findMany({
-      where: {
+      where: { plan_id,
         aktivan: true,
         tip_konta: "analiticko"
       },
@@ -271,7 +292,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
       }
     }),
     prisma.firmaKonto.findMany({
-      where: {
+      where: { plan_id,
         firma_id: activeCompany.id
       },
       orderBy: {
@@ -303,17 +324,6 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
       select: { id: true, sifra: true, naziv: true }
     })
   ]);
-
-  if (!kufBook) {
-    return (
-      <div className="admin-stack">
-        <p className="admin-message">KUF knjiga nije pronađena.</p>
-        <Link className="secondary-button" href="/agencija/racuni/kuf">
-          Nazad na KUF
-        </Link>
-      </div>
-    );
-  }
 
   const scope = { agencija_id: user.agencija_id!, firma_id: activeCompany.id, poslovna_godina_id: activeYear.id };
   const rowScope = { ...scope, kuf_book_id: id, is_deleted: false };
@@ -353,6 +363,9 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
           posting_mode: true,
           journal_id: true,
           note: true,
+          razrada_troskova: true, automatski_placen: true,
+          carinska_obaveza: true,
+          spediter: { select: { komitent: { select: { naziv: true } } } },
           expense_account: {
             select: {
               sifra: true,
@@ -387,6 +400,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
         include: {
           dobavljac: { select: { id: true, naziv: true, pib: true, is_foreign: true } },
           expense_account: { select: { sifra: true, naziv: true } },
+          spediter: { select: { komitent: { select: { id: true, naziv: true, pib: true, scope: true } } } },
           tax_lines: { orderBy: { vat_rate_percent: "desc" } }
         }
       }) : [];
@@ -400,10 +414,8 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
         status: "WAITING_KUF",
         kuf_entry_id: null,
         is_deleted: false,
-        datum_racuna_dobavljaca: {
-          gte: monthStart,
-          lt: monthEnd
-        }
+        OR:[{tip:"DOMESTIC",datum_racuna_dobavljaca:{gte:monthStart,lt:monthEnd}},
+          {tip:"IMPORT",datum_kalkulacije:{gte:monthStart,lt:monthEnd}}]
       },
       orderBy: [
         {
@@ -416,6 +428,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
       select: {
         id: true,
         interni_broj: true,
+        uvoz:true,
         broj_racuna_dobavljaca: true,
         datum_racuna_dobavljaca: true,
         ukupno_neto_fakturno: true,
@@ -445,7 +458,21 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
   const isPdvLocked = lockedPdvPeriods.some(period =>
     kufBook.kuf_date >= period.datum_od && kufBook.kuf_date <= period.datum_do
   );
+  const canTransferAsset=await hasPermission(user,{firmaId:activeCompany.id,modul:"osnovna_sredstva",akcija:"create"}) &&
+    await hasPermission(user,{firmaId:activeCompany.id,modul:"osnovna_sredstva",akcija:"post"});
+  const transferable = new Set(canTransferAsset && !activeYear.zakljucena && !isPdvLocked
+    ? (await prisma.stavkaNaloga.findMany({
+        where: {
+          nalog: { ...scope, status: "POSTED", is_deleted: false, source_type: "KUF" },
+          kuf_entry_id: { in: entries.filter(e => e.posting_status === "POSTED" && e.journal_id).map(e => e.id) },
+          firma_konto: { firma_id: activeCompany.id, sifra: { startsWith: "0" } },
+          duguje: { gt: 0 }
+        },
+        select: { kuf_entry_id: true }
+      })).map(s => s.kuf_entry_id)
+    : []);
   const isLocked = activeYear.zakljucena || kufBook.status !== "OPEN" || isPdvLocked;
+  const scheme=await activeScheme(prisma,activeCompany.id,plan_id);
   const editingEntry = query?.edit
     ? editable.find(
         (entry) => entry.id === query.edit && entry.posting_mode === "KUF_RULES"
@@ -458,6 +485,7 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
         poslovna_godina_id: activeYear.id, status: "PRIMLJENO", kuf_entry_id: null
       }, select: { id: true, naziv: true } }) : null;
   const formAction = editingEntry ? updateKufEntry : createKufEntry;
+  const forwarder = editingEntry?.spediter?.komitent;
   const editingSupplier = editingEntry
     ? {
         id: editingEntry.dobavljac.id,
@@ -579,6 +607,13 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
               Uvoz: unesi jedan dokument za cijeli uvoz (faktura dobavljača + carinska
               deklaracija). Program automatski knjiži robu, carinu i carinski PDV.
             </p>
+            {scheme && <KufImportCreditor
+              disabled={isLocked}
+              initialChoice={editingEntry?.carinska_obaveza ?? null}
+              initialForwarder={forwarder ? { ...forwarder, label: forwarder.naziv + (forwarder.pib ? " (" + forwarder.pib + ")" : "") } : null}
+              directAccount={scheme.get("IMPORT.IMPORT_DIRECT_CUSTOMS_ACCOUNT")}
+              forwarderAccount={scheme.get("IMPORT.IMPORT_CUSTOMS_PAYABLE_ACCOUNT")}
+            />}
             <label>
               <span>Broj carinske deklaracije</span>
               <input
@@ -645,6 +680,11 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
                 disabled={isLocked}
               />
             </label>
+            {scheme&&<>
+              <label><span>Od ukupnog PDV-a po 7%</span><input name="carinski_pdv_7" inputMode="decimal" disabled={isLocked} defaultValue={decimalInput(editingEntry?.carinski_pdv_7??0)}/></label>
+              <label><span>Od ukupnog PDV-a po 15%</span><input name="carinski_pdv_15" inputMode="decimal" disabled={isLocked} defaultValue={decimalInput(editingEntry?.carinski_pdv_15??0)}/></label>
+              <p>Za više stopa upišite iznose PDV-a po 7% i 15%. Ostatak se knjiži po 21%. Za jednu stopu dovoljno je upisati procenat i ukupni iznos.</p>
+            </>}
           </VatTransactionFields>
           <label>
             <span>Broj računa dobavljača</span>
@@ -700,6 +740,11 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
               ))}
             </AccountSearchSelect>
           </label>
+          <label className="checkbox-card">
+            <input type="hidden" name="izbor_pamcenja" value="1" />
+            <input type="checkbox" name="zapamti_konto" defaultChecked disabled={isLocked} />
+            <span>Zapamti glavni konto i stopu za ovog dobavljača</span>
+          </label>
           <label className="form-wide">
             <span>Napomena</span>
             <input
@@ -715,7 +760,13 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
             hideFor="IMPORT"
             initialValue={editingEntry?.vat_transaction_type}
           >
+            <KufCostSplit disabled={isLocked} initial={validKufCosts(editingEntry?.razrada_troskova) ? editingEntry.razrada_troskova : []}>
+              {expenseAccounts.map(account => <option key={account.sifra} value={account.sifra}>
+                {`${account.sifra} - ${account.naziv}`}
+              </option>)}
+            </KufCostSplit>
             <KufTaxLinesForm
+              vatPayer={activeCompany.pdv_obveznik}
               disabled={isLocked}
               initialInvoiceTotal={editingEntry ? decimalInput(editingEntry.total_gross) : ""}
               initialLines={
@@ -806,6 +857,9 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
         <div className="panel-header">
           <div>
             <h3>Preuzmi kalkulacije</h3>
+            {pendingCalculations.some(c => c.uvoz) && (
+              <p>Za UK preuzimate sve fakture jedne JCI. Osnovica je sa deklaracije, a ukupno uključuje robu, carinu i carinski PDV.</p>
+            )}
             <span>
               {pendingCalculations.length
                 ? `${pendingCalculations.length} završenih kalkulacija čeka prenos u ovu KUF knjigu`
@@ -850,14 +904,14 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
                         </Link>
                       </td>
                       <td data-label="Dobavljač">
-                        {calculation.dobavljac.naziv}
-                        <small>{calculation.dobavljac.pib ?? ""}</small>
+                        {calculation.uvoz ? "JCI "+snapshotOf(calculation.uvoz).jci+" · faktura "+snapshotOf(calculation.uvoz).invoices.length : calculation.dobavljac.naziv}
+                        <small>{calculation.uvoz ? snapshotOf(calculation.uvoz).form.jciDate : calculation.dobavljac.pib ?? ""}</small>
                       </td>
                       <td data-label="Račun / datum">
-                        {normalizeFiscalInvoiceNumber(calculation.broj_racuna_dobavljaca)}
-                        <small>{displayDate(calculation.datum_racuna_dobavljaca)}</small>
+                        {calculation.uvoz ? snapshotOf(calculation.uvoz).form.bills.map(b=><small key={b.supplier+b.number}>{b.number} · {b.date}</small>) :
+                          <>{normalizeFiscalInvoiceNumber(calculation.broj_racuna_dobavljaca)}<small>{displayDate(calculation.datum_racuna_dobavljaca)}</small></>}
                       </td>
-                      <td className="amount" data-label="Osnovica">{decimalText(calculation.ukupno_neto_fakturno)}</td>
+                      <td className="amount" data-label="Osnovica">{calculation.uvoz ? snapshotOf(calculation.uvoz).form.base.replace(".", ",") : decimalText(calculation.ukupno_neto_fakturno)}</td>
                       <td className="amount" data-label="PDV">{decimalText(calculation.ukupno_ulazni_pdv)}</td>
                       <td className="amount" data-label="Ukupno">{decimalText(calculation.ukupno_racun_sa_pdv)}</td>
                       <td data-label="Nalog">{calculation.nalog_id ? "Kreiran kroz kalkulaciju" : "Nedostaje"}</td>
@@ -925,9 +979,14 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
                       {vatTransactionLabels[
                         entry.vat_transaction_type as keyof typeof vatTransactionLabels
                       ] ?? entry.vat_transaction_type}
+                      {entry.carinska_obaveza === "CARINA" && <small>Uprava carina</small>}
+                      {entry.carinska_obaveza === "SPEDITER" && <small>Špediter · {entry.spediter?.komitent.naziv}</small>}
+                      {entry.automatski_placen && <small>Plaćeno · automatski</small>}
                     </td>
                     <td data-label="Konto knjiženja">
-                      {entry.expense_account
+                      {validKufCosts(entry.razrada_troskova)
+                        ? entry.razrada_troskova.map(row => <div key={row.sifra}>{row.sifra} · {decimalText(row.centi / 100)}</div>)
+                        : entry.expense_account
                         ? `${entry.expense_account.sifra} - ${entry.expense_account.naziv}`
                         : entry.posting_mode === "SOURCE_DOCUMENT"
                           ? "Šema kalkulacije"
@@ -985,6 +1044,8 @@ export default async function KufBookPage({ params, searchParams }: KufBookPageP
 
                         </div>
                       ) : null}
+                      {transferable.has(entry.id) &&
+                        <Link className="table-button" href={"/agencija/osnovna-sredstva/novo?kuf="+entry.id}>Prenesi u osnovna sredstva</Link>}
                       <DokumentaOriginal entryId={entry.id} documents={entry.primljeniDokumenti} />
                       <InvoiceDeleteButton kind="kuf" id={entry.id} bookId={kufBook.id}
                         label={`${entry.internal_kuf_number} · ${entry.dobavljac.naziv} · ${entry.supplier_invoice_number}`}

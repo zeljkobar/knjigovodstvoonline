@@ -1,13 +1,15 @@
+import { kufPayment } from "@/lib/kuf-costs";
+import { postingAccount } from "@/lib/chart-period";
 import { requireAccountingAgency } from "./accounting-restriction";
 import { withPartnerAgency } from "./agency-partner-context";
 import { linkKufDocument, lockDocumentKufTarget } from "@/lib/dokumentacija";
+import { isTapeBook } from "./kif-pazar";
 import { effectiveInvoiceType } from "@/lib/posting-template";
 import "server-only";
 import type { InvoiceExecution } from "./invoice-execution";
 import { invoiceExecutionUser } from "./invoice-execution";
 import type { Prisma } from "@prisma/client";
 import {
-  accountOverrideTypes,
   invoicePostingAccountSources,
   invoicePostingDocumentTypes,
   invoicePostingFields
@@ -235,79 +237,7 @@ async function verifyMaprInvoice(qrUrl: string): Promise<MaprInvoice | { success
   }
 }
 
-async function resolveCompanyAccount(
-  tx: Prisma.TransactionClient,
-  firmaId: string,
-  accountCode: string
-) {
-  const companyAccount = await tx.firmaKonto.findUnique({
-    where: {
-      firma_id_sifra: {
-        firma_id: firmaId,
-        sifra: accountCode
-      }
-    },
-    select: {
-      id: true,
-      sifra: true,
-      tip_konta: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
 
-  if (companyAccount) {
-    return companyAccount.aktivan &&
-      companyAccount.override_type !== accountOverrideTypes.deactivated &&
-      (companyAccount.tip_konta === "analiticko" && companyAccount.sifra.trim().length >= 4)
-      ? companyAccount
-      : null;
-  }
-
-  const baseAccount = await tx.konto.findUnique({
-    where: {
-      sifra: accountCode
-    },
-    select: {
-      id: true,
-      sifra: true,
-      naziv: true,
-      tip_konta: true,
-      analitika_obavezna: true,
-      sinteticki_konto: true,
-      normalni_saldo: true,
-      koristi_radnu_jedinicu: true,
-      aktivan: true
-    }
-  });
-
-  if (!baseAccount?.aktivan || (baseAccount.tip_konta !== "analiticko" || baseAccount.sifra.trim().length < 4)) {
-    return null;
-  }
-
-  return tx.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: baseAccount.id,
-      sifra: baseAccount.sifra,
-      naziv: baseAccount.naziv,
-      tip_konta: baseAccount.tip_konta,
-      analitika_obavezna: baseAccount.analitika_obavezna,
-      sinteticki_konto: baseAccount.sinteticki_konto,
-      normalni_saldo: baseAccount.normalni_saldo,
-      koristi_radnu_jedinicu: baseAccount.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink,
-      aktivan: true
-    },
-    select: {
-      id: true,
-      sifra: true,
-      tip_konta: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
-}
 
 // A staging snapshot is needed only until the fiscal invoice exists in KUF.
 // Do not copy its payload into audit: that would retain the duplicate data.
@@ -354,6 +284,11 @@ async function saveKufInvoice(
   return prisma.$transaction(async (tx) => {
     const scope = { agencija_id: agencijaId, firma_id: firmaId, poslovna_godina_id: poslovnaGodinaId };
     await lockDocumentKufTarget(tx, scope, kufBookId, documentId ? [invoiceDate] : []);
+    const book = await tx.kufBook.findFirstOrThrow({
+      where: { ...scope, id: kufBookId, is_deleted: false },
+      select: { kuf_date: true, racun_vrsta: { select: { sifra: true } }, firma: { select: { pdv_obveznik: true } } }
+    });
+    const payer = book.firma.pdv_obveznik;
     const duplicate = await tx.kufEntry.findFirst({
       where: {
         firma_id: firmaId,
@@ -456,11 +391,7 @@ async function saveKufInvoice(
       };
     }
 
-    const expenseAccount = await resolveCompanyAccount(
-      tx,
-      firmaId,
-      selectedAccountCode
-    );
+    const expenseAccount = await postingAccount(tx, firmaId, selectedAccountCode, book.kuf_date);
 
     if (!expenseAccount) {
       return {
@@ -540,8 +471,8 @@ async function saveKufInvoice(
         vat_rate_percent: rate.procenat,
         tax_base: centsToDecimal(baseCents),
         input_vat_amount: centsToDecimal(vatCents),
-        deductible_vat_amount: centsToDecimal(vatCents),
-        non_deductible_vat_amount: "0.00",
+        deductible_vat_amount: centsToDecimal(payer ? vatCents : 0),
+        non_deductible_vat_amount: centsToDecimal(payer ? 0 : vatCents),
         total_with_vat: centsToDecimal(baseCents + vatCents),
         created_by: userId
       });
@@ -596,10 +527,11 @@ async function saveKufInvoice(
         vat_transaction_type: vatTransactionTypes.domestic,
         total_base: centsToDecimal(totalBaseCents),
         total_input_vat: centsToDecimal(totalVatCents),
-        deductible_vat: centsToDecimal(totalVatCents),
-        non_deductible_vat: "0.00",
+        deductible_vat: centsToDecimal(payer ? totalVatCents : 0),
+        non_deductible_vat: centsToDecimal(payer ? 0 : totalVatCents),
         total_gross: centsToDecimal(totalGrossCents),
         expense_account_id: expenseAccount.id,
+        ...kufPayment(book.racun_vrsta.sifra, false),
         note: "Import MAPR",
         created_by: userId,
         updated_by: userId,
@@ -773,8 +705,10 @@ async function saveKifInvoice(
     const knownIic = await tx.kifEntry.findFirst({ where: { agencija_id: agencijaId, firma_id: firmaId, fiscal_iic: invoice.identifiers.iic.toUpperCase(), is_deleted: false }, select: { id: true, internal_kif_number: true } });
     if (knownIic) return { link: invoice.identifiers.qrUrl, status: "duplicate", message: `Račun je već unesen kao ${knownIic.internal_kif_number}.`, entryId: knownIic.id };
 
-    const effectiveType = await effectiveInvoiceType(tx, firmaId, kifBook.racun_vrsta.id);
-    if (effectiveType) kifBook.racun_vrsta = effectiveType;
+    const effectiveType = await effectiveInvoiceType(tx, firmaId, kifBook.racun_vrsta.id, kifBook.kif_date);
+    if (!effectiveType) throw new Error("Vrsta KIF knjige nije dostupna.");
+    const tape = isTapeBook(effectiveType);
+    kifBook.racun_vrsta = effectiveType;
     const fields = invoicePostingFields(kifBook.racun_vrsta.dokument_tip, activeRates);
     const fieldRules = new Map(
       kifBook.racun_vrsta.kontiranjePravila.map((rule) => [rule.polje_sifra, rule])
@@ -784,7 +718,8 @@ async function saveKifInvoice(
         .filter((field) => field.code.startsWith("OSNOVICA_") || field.code.startsWith("OSLOBODJENO_"))
         .map((field) => [field.vatRateCode, field])
     );
-    const revenueAccountCache = new Map<string, Awaited<ReturnType<typeof resolveCompanyAccount>>>();
+    const bookDate = kifBook.kif_date;
+    const revenueAccountCache = new Map<string, Awaited<ReturnType<typeof postingAccount>>>();
 
     async function resolveRevenueAccountForRate(rateCode: string) {
       const field = revenueFieldByRateCode.get(rateCode);
@@ -801,7 +736,7 @@ async function saveKifInvoice(
       }
 
       if (!revenueAccountCache.has(accountCode)) {
-        revenueAccountCache.set(accountCode, await resolveCompanyAccount(tx, firmaId, accountCode));
+        revenueAccountCache.set(accountCode, await postingAccount(tx, firmaId, accountCode, bookDate));
       }
 
       const account = revenueAccountCache.get(accountCode) ?? null;
@@ -913,6 +848,12 @@ async function saveKifInvoice(
     let revenueAccountId: string | null = null;
 
     for (const tax of invoice.taxes) {
+      // Check the source totals even though this book does not store tax lines.
+      if (tape) {
+        totalBaseCents += cents(tax.priceBeforeVat);
+        totalVatCents += cents(tax.vatAmount);
+        continue;
+      }
       const rate = rateByPercent.get(tax.vatRate);
 
       if (!rate) {
@@ -966,7 +907,7 @@ async function saveKifInvoice(
 
     const totalGrossCents = cents(invoice.total);
 
-    if (taxLines.length === 0 || Math.abs(totalGrossCents - totalBaseCents - totalVatCents) > 1) {
+    if ((tape ? !invoice.taxes.length : !taxLines.length) || Math.abs(totalGrossCents - totalBaseCents - totalVatCents) > 1) {
       return {
         link: invoice.identifiers.qrUrl,
         status: "error",
@@ -1004,9 +945,9 @@ async function saveKifInvoice(
         customer_invoice_number: invoiceNumber,
         invoice_date: invoiceDate,
         due_date: null,
-        vat_transaction_type: vatTransactionTypes.domestic,
-        total_base: centsToDecimal(totalBaseCents),
-        total_output_vat: centsToDecimal(totalVatCents),
+        vat_transaction_type: tape ? vatTransactionTypes.nonTaxable : vatTransactionTypes.domestic,
+        total_base: tape ? "0.00" : centsToDecimal(totalBaseCents),
+        total_output_vat: tape ? "0.00" : centsToDecimal(totalVatCents),
         total_gross: centsToDecimal(totalGrossCents),
         revenue_account_id: revenueAccountId,
         fiscal_iic: invoice.identifiers.iic.toUpperCase(),
@@ -1015,7 +956,7 @@ async function saveKifInvoice(
         note: automation ? "Automatski SEP import" : "Import MAPR",
         created_by: userId,
         updated_by: userId,
-        tax_lines: {
+        tax_lines: tape ? undefined : {
           createMany: {
             data: taxLines
           }

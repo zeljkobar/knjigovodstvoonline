@@ -49,6 +49,8 @@ function nextDateOnly(date: Date) {
   )));
 }
 
+import { effectiveAssetCategories } from "@/lib/posting-template";
+
 export default async function FixedAssetPage({ params, searchParams }: AssetPageProps) {
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const context = await readWorkContext();
@@ -82,6 +84,10 @@ export default async function FixedAssetPage({ params, searchParams }: AssetPage
       : null
   ]);
   const canPost=await hasPermission(user,{firmaId:context.firmaId,modul:"osnovna_sredstva",akcija:"post"});
+  const accountOptions = year && !year.zakljucena && canUpdate && asset.status === "ACTIVE"
+    ? (await effectiveAssetCategories(prisma, user.agencija_id, context.firmaId, year.datum_od))
+      .filter(c => c.konto_sredstva && c.konto_ispravke && c.konto_troska)
+    : [];
   const latestParameter = asset.parametri[0];
   const earliestParameterDate = latestParameter && year
     ? [nextDateOnly(latestParameter.vazi_od), dateOnly(year.datum_od)].sort().at(-1)!
@@ -94,7 +100,7 @@ export default async function FixedAssetPage({ params, searchParams }: AssetPage
 
   return (
     <div className="admin-stack">
-      <header className="admin-header"><div><p className="eyebrow">{asset.inventarski_broj}</p><h2>{asset.naziv}</h2><p className="muted-text">{fixedAssetStatusLabels[asset.status] ?? asset.status}</p></div><div className="asset-actions"><Link className="secondary-button" href="/agencija/osnovna-sredstva">Registar</Link>{["ACTIVE","DISPOSED"].includes(asset.status)?<Link className="primary-link" href={`/agencija/osnovna-sredstva/${id}/prodaja`}>{asset.status==="ACTIVE"?"Prodaj sredstvo":"Pregled prodaje"}</Link>:null}</div></header>
+      <header className="admin-header"><div><p className="eyebrow">{asset.inventarski_broj}</p><h2>{asset.naziv}</h2><p className="muted-text">{fixedAssetStatusLabels[asset.status] ?? asset.status}</p></div><div className="asset-actions"><Link className="secondary-button" href="/agencija/osnovna-sredstva">Registar</Link>{["ACTIVE","DISPOSED"].includes(asset.status)?<Link className="primary-link" href={`/agencija/osnovna-sredstva/${id}/prodaja`}>{asset.status==="ACTIVE"?"Prodaja / rashodovanje":"Pregled isknjiženja"}</Link>:null}</div></header>
       {query?.poruka && messages[query.poruka] ? <p className="admin-note">{messages[query.poruka]}</p> : null}
       {query?.greska?<p className="admin-note" role="alert">{query.greska}</p>:null}
       {asset.status==="IN_PREPARATION"&&year&&context.poslovnaGodinaId?<section className="admin-panel"><h3>Potvrda nabavke</h3><p>Povežite nabavku sa proknjiženim nalogom. Potvrdom se sredstvo aktivira, a poreska nabavka preuzima automatski.</p><form action={activateFixedAsset} className="admin-form"><input type="hidden" name="ocekivana_firma_id" value={context.firmaId}/><input type="hidden" name="ocekivana_godina_id" value={context.poslovnaGodinaId}/><input type="hidden" name="sredstvo_id" value={id}/><input type="hidden" name="verzija" value={asset.verzija}/><input type="hidden" name="datum" value={asset.datum_raspolozivosti?dateOnly(asset.datum_raspolozivosti):""}/><label>Šifra izvornog proknjiženog naloga<input name="nalog_sifra" required/></label><label>Konto nabavne vrijednosti u tom nalogu<input name="konto_sredstva" required/></label><button type="submit" disabled={!canPost||year.zakljucena}>Potvrdi nabavku i aktiviraj sredstvo</button></form></section>:null}
@@ -111,6 +117,13 @@ export default async function FixedAssetPage({ params, searchParams }: AssetPage
             <input name="ocekivana_verzija" type="hidden" value={asset.verzija} />
             <label><span>Važi od</span><input disabled={year.zakljucena} max={dateOnly(year.datum_do)} min={earliestParameterDate ?? dateOnly(year.datum_od)} name="vazi_od" required type="date" /></label>
             <fieldset disabled={year.zakljucena}><div className="form-grid"><DepreciationFields revision initialMethod={latestParameter.metoda} initialRate={latestParameter.godisnja_stopa?.toString() ?? ""} initialResidual={latestParameter.ostatak_vrijednosti.toString()} initialLife={latestParameter.korisni_vijek_mjeseci?.toString()} initialUnit={latestParameter.jedinica_ucinka ?? ""} initialSource={latestParameter.izvor_stope ?? "DERIVED"} initialUnitRate={latestParameter.stopa_po_jedinici?.toString()} /></div></fieldset>
+            {accountOptions.length > 0 && <label><span>Kategorija i konta od izabranog datuma</span>
+              <select name="kategorija_id" defaultValue="">
+                <option value="">Zadrži postojeća konta</option>
+                {accountOptions.map(c => <option key={c.id} value={c.id}>{c.naziv} · {c.konto_sredstva?.sifra} / {c.konto_ispravke?.sifra} / {c.konto_troska?.sifra}</option>)}
+              </select>
+              <small>Promjena ne prenosi prethodna salda glavne knjige.</small>
+            </label>}
             <label><span>Razlog promjene</span><input disabled={year.zakljucena} maxLength={300} name="razlog_promjene" required /></label>
             <button disabled={year.zakljucena} type="submit">Sačuvaj novu verziju</button>
           </form>

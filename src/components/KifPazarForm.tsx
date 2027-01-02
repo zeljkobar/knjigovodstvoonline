@@ -32,6 +32,7 @@ type InitialPazar = {
   cashRegister: string;
   total: string;
   revenueAccountCode: string;
+  oslobodjeno?:boolean;
   note: string;
   businessUnitId: string;
   taxLines: Array<{
@@ -46,6 +47,7 @@ type InitialPazar = {
 };
 
 type KifPazarFormProps = {
+  managed?:boolean;
   action: (formData: FormData) => void | Promise<void>;
   bookId: string;
   companyId: string;
@@ -92,6 +94,7 @@ export function KifPazarForm({
   defaultDailyDate,
   defaultMonth,
   disabled = false,
+  managed = false,
   initial = null,
   rates,
   revenueAccountRequired,
@@ -193,6 +196,7 @@ export function KifPazarForm({
 
   return (
     <form className="admin-form kif-pazar-form" action={action} aria-busy={importBusy} onSubmit={event => { if (importBusy) event.preventDefault(); }}>
+      {managed&&<label className="checkbox-card"><input name="oslobodjeno" type="checkbox" disabled={disabled} defaultChecked={initial?.oslobodjeno}/>Oslobođeni promet za osnovicu 0%</label>}
       <input name="kif_book_id" type="hidden" value={bookId} />
       <input name="pazar_import_token" type="hidden" value={importToken}/>
       {!initial ? <PazarImportPanel bookId={bookId} companyId={companyId} month={defaultMonth} disabled={disabled} onImport={applyImport} onBusyChange={setImportBusy}/> : null}

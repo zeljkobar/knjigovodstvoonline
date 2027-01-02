@@ -290,3 +290,17 @@ export function describeChoice(ranked: (BankStatementRuleMatchInput & { account_
   return [ruleSummary(first), ruleAdvantage(first, second, company),
     second && "ispred " + ruleSummary(second), first.requires_review && "za provjeru"].filter(Boolean).join(" · ");
 }
+
+// A suggestion only. Never split a POS deposit or infer a fee from a net amount.
+export function bankSuggestion(direction: "INFLOW" | "OUTFLOW", description: string | null) {
+  const text = (description ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (direction === "INFLOW") {
+    if (/\bpos\b|\bpromet (po )?kartic|\bpriliv (po |od )?kartic/.test(text)) return "pos";
+    if (/\bpazar(a|i)?\b/.test(text)) return "pazar";
+    return /\b(uplata|polaganje|polog) gotovin/.test(text) ? "cash" : null;
+  }
+  if (/\bprovizij|\b(bankarsk\w*|pos) naknad|\bnaknada (za )?(pos|platni promet)\b/.test(text)) return "fee";
+  if (/\b(sudsk|administrativn)\w* taks/.test(text)) return "tax";
+  if (/\b(atm|bankomat\w*)\b|\b(podizanje|podignuta|isplata|podizanje sredstava u) gotovin/.test(text)) return "cash";
+  return /\b(biznis|poslovn\w*) kartic/.test(text) ? "card" : null;
+}

@@ -104,7 +104,7 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
           : {})
       },
       select: {
-        id: true, naziv: true, sifra: true, barkod: true, aktivan: true, usluga: true,
+        id: true, naziv: true, sifra: true, barkod: true, aktivan: true, usluga: true, proizvod:true, oslobodjeno:true,
         posljednja_nabavna_cijena: true, napomena: true, jedinica_mjere_id: true,
         grupa_artikla_id: true, pdv_stopa_id: true,
         grupa_artikla: { select: { naziv: true } },
@@ -121,7 +121,7 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
       (await prisma.artikal.findFirst({
         where: { ...scope, id: params.uredi },
         select: {
-          id: true, naziv: true, sifra: true, barkod: true, usluga: true, napomena: true,
+          id: true, naziv: true, sifra: true, barkod: true, usluga: true, proizvod:true, oslobodjeno:true, napomena: true,
           posljednja_nabavna_cijena: true, jedinica_mjere_id: true, grupa_artikla_id: true, pdv_stopa_id: true
         }
       }))
@@ -252,9 +252,13 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
                 </label>
               </>
             ) : null}
-            <label className="checkbox-card">
-              <input defaultChecked={editedItem?.usluga ?? false} name="usluga" type="checkbox" />
-              <span>Usluga (ne prati zalihe)</span>
+            <label><span>Vrsta prihoda</span>
+              <select name="vrsta_prihoda" defaultValue={editedItem?.usluga?"SERVICE":editedItem?.proizvod?"PRODUCT":"GOODS"}>
+                <option value="GOODS">Roba</option><option value="PRODUCT">Sopstveni proizvod</option>
+                <option value="SERVICE">Usluga (ne prati zalihe)</option>
+              </select></label>
+            <label className="checkbox-card"><input type="checkbox" name="oslobodjeno" defaultChecked={editedItem?.oslobodjeno}/>
+              <span>Pri stopi 0% knjiži kao oslobođeni promet</span>
             </label>
             <label className="form-span-2">
               <span>Napomena</span>
@@ -331,7 +335,7 @@ export default async function ItemsPage({ searchParams }: ItemsPageProps) {
                       <small>Nabavna: {item.posljednja_nabavna_cijena.toString()} EUR</small>
                     ) : null}
                   </td>
-                  <td>{item.usluga ? "Usluga" : "Roba"}</td>
+                  <td>{item.usluga ? "Usluga" : item.proizvod ? "Proizvod" : "Roba"}</td>
                   <td>{item.grupa_artikla?.naziv ?? "-"}</td>
                   <td>{item.jedinica_mjere.oznaka}</td>
                   <td>{item.pdv_stopa ? `${item.pdv_stopa.procenat.toString()}%` : "-"}</td>

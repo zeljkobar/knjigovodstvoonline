@@ -1,3 +1,12 @@
+export const tapeBookType = { dokument_tip: "KIF", sifra: "KIF_TRAKA", sistemska: true } as const;
+export function isTapeBook(type: { dokument_tip: string; sifra: string; sistemska: boolean }) {
+  return type.sistemska && type.dokument_tip === tapeBookType.dokument_tip && type.sifra === tapeBookType.sifra;
+}
+export const tapeRules = [
+  { polje_sifra: "UKUPAN_IZNOS", polje_naziv: "Kupac", smjer: "D", sifra_konta: "2020" },
+  { polje_sifra: "PAZAR_U_TRACI", polje_naziv: "Pazar", smjer: "P", sifra_konta: "2419" }
+] as const;
+
 export const kifEntryKinds = {
   invoice: "INVOICE",
   pazar: "PAZAR"

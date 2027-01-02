@@ -1,3 +1,4 @@
+import { planIdFor } from "./chart-period";
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { calculateAssetPeriods, type FixedAssetCalculationLine } from "./fixed-assets-calculation";
@@ -21,40 +22,52 @@ export type AssetBatchSnapshot = {
   })[];
 };
 
-export async function buildAssetBatch(tx: Prisma.TransactionClient, scope: AssetBatchScope, from: Date, to: Date, debitOverride: string | null = null, creditOverride: string | null = null) {
+export async function buildAssetBatch(tx: Prisma.TransactionClient, scope: AssetBatchScope, from: Date, to: Date, debitOverride: string | null = null, creditOverride: string | null = null, singleAsset?: string, fullHistory = false) {
   const assets = await tx.osnovnoSredstvo.findMany({
-    where: { agencija_id: scope.agencija_id, firma_id: scope.firma_id, is_deleted: false }, orderBy: { id: "asc" },
+    where: { agencija_id: scope.agencija_id, firma_id: scope.firma_id, is_deleted: false, id: singleAsset }, orderBy: { id: "asc" },
     include: {
+      obracunPokrica: { where: { aktivno: true, obracun: { status: "POSTED", obuhvat: { not: "" } } },
+        select: { period_od: true, period_do: true }, orderBy: { period_od: "asc" } },
       parametri: { orderBy: { vazi_od: "asc" } },
       ucinci: { where: { is_deleted: false, datum_od: { lte: to } }, orderBy: [{ datum_od: "asc" }, { id: "asc" }] },
       promjene: { where: { status: "CONFIRMED", is_deleted: false }, orderBy: [{ datum: "asc" }, { id: "asc" }] }
     }
   });
   const ids = [...new Set([debitOverride, creditOverride, ...assets.flatMap(a => a.parametri.flatMap(p => [p.konto_troska_id, p.konto_ispravke_id]))].filter((id): id is string => Boolean(id)))];
-  const accounts = await tx.firmaKonto.findMany({ where: { id: { in: ids }, firma_id: scope.firma_id }, orderBy: { id: "asc" } });
+  const accounts = await tx.firmaKonto.findMany({ where: { id: { in: ids }, firma_id: scope.firma_id, plan_id: await planIdFor(tx, to) }, orderBy: { id: "asc" } });
   if ([debitOverride, creditOverride].some(id => id && !accounts.some(a => a.id === id))) throw new Error("Konto ne pripada izabranoj firmi.");
   const partners = await tx.komitent.findMany({ where: { id: { in: assets.flatMap(a => a.parametri.flatMap(p => p.komitent_id ? [p.komitent_id] : [])) }, OR: [{ scope: "GLOBAL", agencija_id: null, firma_id: null }, { scope: "AGENCY", agencija_id: scope.agencija_id, firma_id: null }, { scope: "COMPANY", agencija_id: scope.agencija_id, firma_id: scope.firma_id }] }, select: { id: true }, orderBy: { id: "asc" } });
   const units = await tx.poslovnaJedinica.findMany({ where: { agencija_id: scope.agencija_id, firma_id: scope.firma_id, aktivna: true, is_deleted: false }, select: { id: true }, orderBy: { id: "asc" } });
   const snapshot: AssetBatchSnapshot = { schema_version: 1, debitOverride, creditOverride, totalCents: 0, excluded: [], postingErrors: [], coverage: [], lines: [] };
   for (const asset of assets) {
+    // A disposal posts its own AM for this card. A reversal leaves valid depreciation in place.
+    if (!singleAsset && !fullHistory && asset.status === "DISPOSED" &&
+        asset.promjene.some(c => c.isknjizenje_id && ["SALE", "WRITE_OFF"].includes(c.vrsta))) {
+      snapshot.excluded.push({ name: asset.inventarski_broj + " · " + asset.naziv, reason: "Obračunato prije isknjiženja." });
+      continue;
+    }
+    let start = from;
+    if (!singleAsset && !fullHistory) for (const interval of asset.obracunPokrica ?? []) {
+      if (interval.period_do >= start && interval.period_od <= to) start = assetDay(interval.period_do, 1);
+    }
     const name = `${asset.inventarski_broj} · ${asset.naziv}`;
     if (!["ACTIVE", "DISPOSED"].includes(asset.status) || fixedAssetDepreciationEligibility(asset.vrsta_imovine) === "EXCLUDED") {
       snapshot.excluded.push({ name, reason: asset.vrsta_imovine === "LAND" ? "Zemljište se ne amortizuje." : "Sredstvo nije aktivirano." });
       continue;
     }
     const first = asset.parametri[0]?.vazi_od;
-    if (first && (first > to || asset.datum_isknjizenja && asset.datum_isknjizenja <= from)) {
+    if (start > to || first && (first > to || asset.datum_isknjizenja && asset.datum_isknjizenja <= start)) {
       snapshot.excluded.push({ name, reason: "Van perioda korišćenja." }); continue;
     }
-    if (fixedAssetDepreciationEligibility(asset.vrsta_imovine) !== "SUPPORTED" || !asset.datum_raspolozivosti || !first || asset.promjene.some(c => !["OPENING", "ACQUISITION", "SALE"].includes(c.vrsta))) throw new Error(`${name}: provjerite vrstu imovine, datume i početne podatke.`);
-    const grossCents = asset.promjene.filter(p=>p.vrsta!=="SALE").reduce((sum, p) => sum + fixedAssetDecimalToCents(p.delta_nabavna_vrijednost)!, 0);
-    const accumulatedCents = asset.promjene.filter(p=>p.vrsta!=="SALE").reduce((sum, p) => sum + fixedAssetDecimalToCents(p.delta_ispravka_vrijednosti)!, 0);
-    const result = calculateAssetPeriods({ assetId: asset.id, grossCents, accumulatedCents, availableDate: assetDate(asset.datum_raspolozivosti), disposalDate: asset.datum_isknjizenja ? assetDate(asset.datum_isknjizenja) : null, periodFrom: assetDate(from), periodTo: assetDate(to), parameters: asset.parametri.map(parameterInput), usage: asset.ucinci.map(usageInput) });
+    if (fixedAssetDepreciationEligibility(asset.vrsta_imovine) !== "SUPPORTED" || !asset.datum_raspolozivosti || !first || asset.promjene.some(c => !["OPENING", "ACQUISITION", "SALE", "WRITE_OFF"].includes(c.vrsta))) throw new Error(`${name}: provjerite vrstu imovine, datume i početne podatke.`);
+    const grossCents = asset.promjene.filter(p=>p.vrsta!=="SALE" && p.vrsta!=="WRITE_OFF").reduce((sum, p) => sum + fixedAssetDecimalToCents(p.delta_nabavna_vrijednost)!, 0);
+    const accumulatedCents = asset.promjene.filter(p=>p.vrsta!=="SALE" && p.vrsta!=="WRITE_OFF").reduce((sum, p) => sum + fixedAssetDecimalToCents(p.delta_ispravka_vrijednosti)!, 0);
+    const result = calculateAssetPeriods({ assetId: asset.id, grossCents, accumulatedCents, availableDate: assetDate(asset.datum_raspolozivosti), disposalDate: asset.datum_isknjizenja ? assetDate(asset.datum_isknjizenja) : null, periodFrom: assetDate(start), periodTo: assetDate(to), parameters: asset.parametri.map(parameterInput), usage: asset.ucinci.map(usageInput) });
     if (result.errors.length) {
       const missing = result.errors.some(e => ["MISSING_USAGE", "INVALID_USAGE"].includes(e.code));
       throw new Error(`${name}: ${missing ? "dopunite učinak i uskladite njegove periode sa periodom obračuna" : "provjerite parametre amortizacije"}. ${result.errors.map(e => e.detail ?? "").join(" ")}`);
     }
-    snapshot.coverage.push({ assetId: asset.id, from: assetDate(first > from ? first : from), to: assetDate(asset.datum_isknjizenja && asset.datum_isknjizenja <= to ? assetDay(asset.datum_isknjizenja, -1) : to), firstDate: assetDate(first) });
+    snapshot.coverage.push({ assetId: asset.id, from: assetDate(first > start ? first : start), to: assetDate(asset.datum_isknjizenja && asset.datum_isknjizenja <= to ? assetDay(asset.datum_isknjizenja, -1) : to), firstDate: assetDate(first) });
     for (const line of result.lines) {
       const p = asset.parametri.find(p => p.id === line.parameterId)!;
       const debit = debitOverride ?? p.konto_troska_id, credit = creditOverride ?? p.konto_ispravke_id;

@@ -34,7 +34,7 @@ export default async function CalculationsPage({ searchParams }: { searchParams?
       {year.zakljucena ? <p className="admin-note">Poslovna godina je zaključana.</p> : null}
     </section>
     <section className="admin-panel"><h3>Sačuvani obračuni</h3><div className="table-wrap"><table className="asset-batches"><thead><tr><th>Period</th><th>Amortizacija</th><th>Status</th><th>Revizija</th><th>Nalog</th><th>Akcija</th></tr></thead><tbody>
-      {batches.map(b => <tr key={b.id}><td>{b.period_od.toLocaleDateString("sr-Latn-ME", { timeZone: "UTC" })} – {b.period_do.toLocaleDateString("sr-Latn-ME", { timeZone: "UTC" })}</td><td>{fixedAssetMoney(b.ukupna_amortizacija)}</td><td>{b.status === "POSTED" ? "Proknjižen" : "Nacrt"}</td><td>{b.revizija}</td><td>{b.nalog?.sifra ?? "—"}</td><td><Link href={`/agencija/osnovna-sredstva/obracuni/${b.id}`}>Otvori</Link></td></tr>)}
+      {batches.map(b => <tr key={b.id}><td>{b.obuhvat && "Isknjiženje · "}{b.period_od.toLocaleDateString("sr-Latn-ME", { timeZone: "UTC" })} – {b.period_do.toLocaleDateString("sr-Latn-ME", { timeZone: "UTC" })}</td><td>{fixedAssetMoney(b.ukupna_amortizacija)}</td><td>{b.status === "POSTED" ? "Proknjižen" : "Nacrt"}</td><td>{b.revizija}</td><td>{b.nalog?.sifra ?? "—"}</td><td><Link href={`/agencija/osnovna-sredstva/obracuni/${b.id}`}>Otvori</Link></td></tr>)}
       {!batches.length ? <tr><td colSpan={6}>Još nema sačuvanih obračuna. Izaberite period i kliknite „Obračunaj amortizaciju“.</td></tr> : null}
     </tbody></table></div>
       <nav className="asset-actions" aria-label="Stranice obračuna">{page > 1 ? <Link href={`?strana=${page - 1}`}>Prethodna</Link> : null} <span>{count} obračuna</span> {page * 50 < count ? <Link href={`?strana=${page + 1}`}>Sljedeća</Link> : null}</nav>

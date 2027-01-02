@@ -1,3 +1,8 @@
+import { planIdFor } from "@/lib/chart-period";
+import { unclosedResultAccounts } from "@/lib/closing-guards";
+import { closingAccounts, closingEnabled } from "@/lib/closing-accounts";
+import { decimalToScaled } from "@/lib/inventory-calculation";
+import { activeScheme } from "@/lib/posting-schemes";
 import { pendingKifInvoices } from "@/lib/office-kif";
 import { effectiveDefaultAccounts, effectiveInvoiceType, effectivePdvSettings } from "@/lib/posting-template";
 import Link from "next/link";
@@ -29,7 +34,6 @@ type ControlItem = {
 
 const finalAccountTypeCode = standardJournalTypes[8][0];
 const openingBalanceTypeCode = standardJournalTypes[0][0];
-const resultAccountCodes = ["5990", "6990"];
 const reportTypeLabels: Record<string, string> = {
   [financialReportTypes.balanceSheet]: "Bilans stanja",
   [financialReportTypes.incomeStatement]: "Bilans uspjeha",
@@ -43,20 +47,17 @@ const groupOrder: ControlItem["group"][] = [
   "Matični podaci"
 ];
 
-function money(value: number) {
-  return value.toLocaleString("sr-Latn-ME", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
+const zero = BigInt(0);
+
+function money(cents: bigint) {
+  const amount = cents < zero ? -cents : cents;
+  const whole = (amount / BigInt(100)).toLocaleString("sr-Latn-ME");
+  return `${whole},${String(amount % BigInt(100)).padStart(2, "0")}`;
 }
 
-function cents(value: number) {
-  return Math.round(value * 100);
-}
-
-function balanceLabel(value: number) {
-  if (value > 0.005) return `dugovni saldo ${money(value)}`;
-  if (value < -0.005) return `potražni saldo ${money(Math.abs(value))}`;
+function balanceLabel(value: bigint) {
+  if (value > zero) return `dugovni saldo ${money(value)}`;
+  if (value < zero) return `potražni saldo ${money(value)}`;
   return "saldo 0,00";
 }
 
@@ -157,12 +158,20 @@ export default async function ZavrsniRacunKontrolePage() {
     return null;
   }
 
-  const postedJournalWhere = {
+  const planId = await planIdFor(prisma, godina.datum_do);
+  const scheme = await activeScheme(prisma, firmaId, planId);
+  const fullClosing = closingEnabled(planId, scheme);
+  const closing = closingAccounts(scheme);
+  const resultAccountCodes = fullClosing ? Object.values(closing) : [closing.expense, closing.income];
+  // Historical journals may not carry the agency on their header.
+  const journalScope = {
+    firma: { agencija_id: agencijaId },
+    OR: [{ agencija_id: agencijaId }, { agencija_id: null }],
     firma_id: firmaId,
     poslovna_godina_id: poslovnaGodinaId,
-    status: journalStatuses.posted,
     is_deleted: false
-  } as const;
+  };
+  const postedJournalWhere = { ...journalScope, status: journalStatuses.posted };
   const activeRecordScope = {
     agencija_id: agencijaId,
     firma_id: firmaId,
@@ -183,6 +192,7 @@ export default async function ZavrsniRacunKontrolePage() {
     pdvPeriods,
     finalJournals,
     postedAccountTotals,
+    openByDimension,
     companyAccounts,
     invoiceBookTypes,
     pdvSettings,
@@ -202,6 +212,8 @@ export default async function ZavrsniRacunKontrolePage() {
         sifra: true,
         broj: true,
         datum: true,
+        proknjizen_at: true,
+        created_at: true,
         vrsta_naloga: {
           select: {
             sifra: true,
@@ -218,8 +230,10 @@ export default async function ZavrsniRacunKontrolePage() {
     prisma.stavkaNaloga.groupBy({
       by: ["nalog_id"],
       where: {
+        firma_konto: { firma_id: firmaId },
         nalog: postedJournalWhere
       },
+      _max: { created_at: true },
       _sum: {
         duguje: true,
         potrazuje: true
@@ -227,16 +241,15 @@ export default async function ZavrsniRacunKontrolePage() {
     }),
     prisma.nalog.count({
       where: {
-        firma_id: firmaId,
-        poslovna_godina_id: poslovnaGodinaId,
-        status: journalStatuses.draft,
-        is_deleted: false
+        ...journalScope,
+        status: journalStatuses.draft
       }
     }),
     prisma.stavkaNaloga.count({
       where: {
         komitent_id: null,
         firma_konto: {
+          firma_id: firmaId,
           analitika_obavezna: true
         },
         nalog: postedJournalWhere
@@ -301,9 +314,7 @@ export default async function ZavrsniRacunKontrolePage() {
     }),
     prisma.nalog.findMany({
       where: {
-        firma_id: firmaId,
-        poslovna_godina_id: poslovnaGodinaId,
-        is_deleted: false,
+        ...journalScope,
         vrsta_naloga: {
           sifra: finalAccountTypeCode
         }
@@ -317,6 +328,7 @@ export default async function ZavrsniRacunKontrolePage() {
     prisma.stavkaNaloga.groupBy({
       by: ["konto_id"],
       where: {
+        firma_konto: { firma_id: firmaId },
         nalog: postedJournalWhere
       },
       _sum: {
@@ -324,12 +336,13 @@ export default async function ZavrsniRacunKontrolePage() {
         potrazuje: true
       }
     }),
+    fullClosing ? unclosedResultAccounts(prisma, agencijaId, firmaId, poslovnaGodinaId) : [],
     prisma.firmaKonto.findMany({
-      where: {
-        firma_id: firmaId
-      },
+      // Include posted balances even if a plan changed during the year.
+      where: { firma_id: firmaId },
       select: {
         id: true,
+        plan_id: true,
         sifra: true,
         naziv: true
       }
@@ -450,11 +463,13 @@ export default async function ZavrsniRacunKontrolePage() {
       where: activeRecordScope
     }),
     prisma.konto.findMany({
-      where: {
+      where: { plan_id: planId,
         sifra: {
           in: resultAccountCodes
         },
-        aktivan: true
+        aktivan: true,
+        tip_konta: "analiticko",
+        analitika_obavezna: false
       },
       select: {
         sifra: true,
@@ -462,7 +477,7 @@ export default async function ZavrsniRacunKontrolePage() {
       }
     }),
     prisma.firmaKonto.findMany({
-      where: {
+      where: { plan_id: planId,
         firma_id: firmaId,
         sifra: {
           in: resultAccountCodes
@@ -470,7 +485,10 @@ export default async function ZavrsniRacunKontrolePage() {
       },
       select: {
         sifra: true,
-        aktivan: true
+        aktivan: true,
+        override_type: true,
+        tip_konta: true,
+        analitika_obavezna: true
       }
     }),
     prisma.poslovnaGodina.findFirst({
@@ -493,23 +511,19 @@ export default async function ZavrsniRacunKontrolePage() {
     postedJournalTotals.map((row) => [
       row.nalog_id,
       {
-        debit: Number(row._sum.duguje ?? 0),
-        credit: Number(row._sum.potrazuje ?? 0)
+        debit: decimalToScaled(row._sum.duguje ?? 0, 2),
+        credit: decimalToScaled(row._sum.potrazuje ?? 0, 2),
+        lastLine: row._max.created_at
       }
     ])
   );
-  const totalDebit = postedJournalTotals.reduce(
-    (sum, row) => sum + Number(row._sum.duguje ?? 0),
-    0
-  );
-  const totalCredit = postedJournalTotals.reduce(
-    (sum, row) => sum + Number(row._sum.potrazuje ?? 0),
-    0
-  );
+  const totals = Array.from(totalsByJournal.values());
+  const totalDebit = totals.reduce((sum, row) => sum + row.debit, zero);
+  const totalCredit = totals.reduce((sum, row) => sum + row.credit, zero);
   const emptyPostedJournals = postedJournals.filter((journal) => journal._count.stavke === 0);
   const unbalancedJournals = postedJournals.filter((journal) => {
-    const totals = totalsByJournal.get(journal.id) ?? { debit: 0, credit: 0 };
-    return cents(totals.debit) !== cents(totals.credit);
+    const amounts = totalsByJournal.get(journal.id);
+    return amounts?.debit !== amounts?.credit;
   });
   const journalsOutsidePeriod = postedJournals.filter(
     (journal) => journal.datum < godina.datum_od || journal.datum > godina.datum_do
@@ -529,25 +543,29 @@ export default async function ZavrsniRacunKontrolePage() {
   const postedBalanceByAccountId = new Map(
     postedAccountTotals.map((row) => [
       row.konto_id,
-      Number(row._sum.duguje ?? 0) - Number(row._sum.potrazuje ?? 0)
+      decimalToScaled(row._sum.duguje ?? 0, 2) - decimalToScaled(row._sum.potrazuje ?? 0, 2)
     ])
   );
-  const companyAccountByCode = new Map(companyAccounts.map((account) => [account.sifra, account]));
+  const companyAccountByCode = new Map(companyAccounts
+    .filter((account) => account.plan_id === planId)
+    .map((account) => [account.sifra, account]));
   const accountBalances = companyAccounts.map((account) => ({
     ...account,
-    balance: postedBalanceByAccountId.get(account.id) ?? 0
+    balance: postedBalanceByAccountId.get(account.id) ?? zero
   }));
-  const classAccounts = accountBalances.filter(
-    (account) => account.sifra.startsWith("5") || account.sifra.startsWith("6")
+  const classes = fullClosing ? "5, 6 i 7" : "5 i 6";
+  const unclosedCodes = new Set(openByDimension.map(row => row.accountCode));
+  const openClassAccounts = accountBalances.filter(account => fullClosing
+    ? unclosedCodes.has(account.sifra)
+    : account.balance !== zero && /^[56]/.test(account.sifra) && !resultAccountCodes.includes(account.sifra)
   );
-  const openClassAccounts = classAccounts.filter(
+  const openingDifference = accountBalances
+    .filter((account) => /^[0-4]/.test(account.sifra))
+    .reduce((sum, account) => sum + account.balance, zero);
+  const wrongNatureAccounts = accountBalances.filter(
     (account) =>
-      !resultAccountCodes.includes(account.sifra) && Math.abs(account.balance) >= 0.005
-  );
-  const wrongNatureAccounts = classAccounts.filter(
-    (account) =>
-      (account.sifra.startsWith("5") && account.balance < -0.005) ||
-      (account.sifra.startsWith("6") && account.balance > 0.005)
+      (account.sifra.startsWith("5") && account.balance < zero) ||
+      (account.sifra.startsWith("6") && account.balance > zero)
   );
 
   const vatAccountSources = new Map<string, Set<string>>();
@@ -572,7 +590,7 @@ export default async function ZavrsniRacunKontrolePage() {
   const effectivePdv = await effectivePdvSettings(prisma, firmaId, poslovnaGodinaId);
   registerVatAccount((effectivePdv ?? pdvSettings)?.izlazni_pdv_konto?.sifra, "PDV prijava · izlazni PDV");
   registerVatAccount((effectivePdv ?? pdvSettings)?.ulazni_pdv_konto?.sifra, "PDV prijava · ulazni PDV");
-  for (const rule of effectivePdv?.pravila.filter(rule => /^(OUTPUT_VAT_|INPUT_VAT_|IMPORT_VAT|PAUSAL_VAT)/.test(rule.polje_sifra)) ?? pdvSettings?.pravila ?? []) {
+  for (const rule of effectivePdv?.pravila.filter(rule => /^(OUTPUT_VAT_|ADVANCE_VAT_|PAID_ADVANCE_|FOREIGN_|INPUT_VAT_|IMPORT_VAT|PAUSAL_VAT)/.test(rule.polje_sifra)) ?? pdvSettings?.pravila ?? []) {
     registerVatAccount(rule.konto?.sifra, `PDV prijava · ${rule.polje_naziv}`);
   }
   for (const account of importVatDefaults) {
@@ -585,14 +603,14 @@ export default async function ZavrsniRacunKontrolePage() {
       code,
       sources: [...sources],
       account,
-      balance: account ? (postedBalanceByAccountId.get(account.id) ?? 0) : 0
+      balance: account ? (postedBalanceByAccountId.get(account.id) ?? zero) : zero
     };
   });
   const unclosedVatAccounts = configuredVatAccounts.filter(
-    (account) => Math.abs(account.balance) >= 0.005
+    (account) => account.balance !== zero
   );
-  const postedFinalJournals = finalJournals.filter(
-    (journal) => journal.status === journalStatuses.posted
+  const postedFinalJournals = postedJournals.filter(
+    (journal) => journal.vrsta_naloga.sifra === finalAccountTypeCode
   );
   const draftFinalJournals = finalJournals.filter(
     (journal) => journal.status === journalStatuses.draft
@@ -612,7 +630,8 @@ export default async function ZavrsniRacunKontrolePage() {
   });
   const missingResultAccounts = resultAccountCodes.filter((code) => {
     const companyAccount = companyResultAccounts.find((account) => account.sifra === code);
-    if (companyAccount) return !companyAccount.aktivan;
+    if (companyAccount) return !companyAccount.aktivan || companyAccount.override_type === "DEACTIVATED" ||
+      companyAccount.tip_konta !== "analiticko" || companyAccount.analitika_obavezna;
     return !globalResultAccounts.some((account) => account.sifra === code && account.aktivan);
   });
   const missingCompanyFields = [
@@ -629,7 +648,7 @@ export default async function ZavrsniRacunKontrolePage() {
     where: {
       poslovna_jedinica_id: null,
       nalog: postedJournalWhere,
-      firma_konto: { koristi_radnu_jedinicu: true }
+      firma_konto: { firma_id: firmaId, koristi_radnu_jedinicu: true }
     },
     select: { firma_konto: { select: { sifra: true } } }
   });
@@ -660,7 +679,7 @@ export default async function ZavrsniRacunKontrolePage() {
       title: `${unbalancedJournals.length} proknjiženih naloga nije izbalansirano`,
       description: `${abbreviatedJournals(unbalancedJournals)}${
         unbalancedJournals.length > 3 ? " i drugi" : ""
-      }. Ukupna razlika glavne knjige je ${money(Math.abs(totalDebit - totalCredit))}.`,
+      }. Ukupna razlika glavne knjige je ${money(totalDebit - totalCredit)}.`,
       actionHref: "/agencija/nalozi?status=POSTED",
       actionLabel: "Otvori naloge"
     });
@@ -1019,7 +1038,7 @@ export default async function ZavrsniRacunKontrolePage() {
           group: "Završni račun",
           level: "error",
           title: "Nedostaju konta za zaključna knjiženja",
-          description: `Aktivna konta nijesu pronađena: ${missingResultAccounts.join(", ")}.`,
+          description: `Provjerite da li su sljedeća konta aktivna, analitička i bez obavezne analitike partnera – ${missingResultAccounts.join(", ")}.`,
           actionHref: "/agencija/firme/kontni-plan",
           actionLabel: "Kontni plan"
         }
@@ -1028,17 +1047,29 @@ export default async function ZavrsniRacunKontrolePage() {
           group: "Završni račun",
           level: "success",
           title: "Konta rezultata su dostupna",
-          description: "Konta 5990 i 6990 postoje u efektivnom kontnom planu firme."
+          description: `Dostupna konta u planu firme – ${resultAccountCodes.join(", ")}.`
         }
   );
 
+  if (fullClosing && postedFinalJournals.length + draftFinalJournals.length > 1) {
+    addControl({
+      id: "duplicate-closing",
+      group: "Završni račun",
+      level: "error",
+      title: "Postoji više završnih naloga za istu godinu",
+      description: "Provjerite nacrte i knjiženja prije prenosa početnog stanja.",
+      actionHref: "/agencija/zavrsni-racun/zakljucna-knjizenja",
+      actionLabel: "Pregled naloga"
+    });
+  }
   if (postedFinalJournals.length > 0 && openClassAccounts.length > 0) {
     addControl({
       id: "closing-journals",
       group: "Završni račun",
       level: "error",
-      title: "Klase 5 i 6 nijesu zatvorene",
-      description: `Postoji proknjižen završni nalog, ali ${openClassAccounts.length} konta i dalje ima saldo.`,
+      title: `Klase ${classes} nijesu zatvorene`,
+      description: `Nakon knjiženja ZR ostao je saldo na kontima ${openClassAccounts.slice(0, 8)
+        .map((account) => `${account.sifra} (${account.balance === zero ? "otvorena analitika" : balanceLabel(account.balance)})`).join(", ")}${openClassAccounts.length > 8 ? " i drugim" : ""}. Provjerite nalog prije prenosa početnog stanja.`,
       actionHref: "/agencija/zavrsni-racun/zakljucna-knjizenja",
       actionLabel: "Zaključna knjiženja"
     });
@@ -1048,7 +1079,7 @@ export default async function ZavrsniRacunKontrolePage() {
       group: "Završni račun",
       level: "warning",
       title: "Zaključna knjiženja nijesu završena",
-      description: `${openClassAccounts.length} konta klasa 5 i 6 ima saldo za zatvaranje.`,
+      description: `Broj konta klasa ${classes} sa saldom za zatvaranje – ${openClassAccounts.length}.`,
       actionHref: "/agencija/zavrsni-racun/zakljucna-knjizenja",
       actionLabel: "Pripremi nalog"
     });
@@ -1057,8 +1088,8 @@ export default async function ZavrsniRacunKontrolePage() {
       id: "closing-journals",
       group: "Završni račun",
       level: "success",
-      title: "Klase 5 i 6 su zatvorene",
-      description: `${postedFinalJournals.length} završnih naloga je proknjiženo i nema preostalog salda.`,
+      title: `Klase ${classes} su zatvorene`,
+      description: "Nakon knjiženja završnog naloga nema preostalog salda na provjerenim kontima.",
       actionHref: "/agencija/zavrsni-racun/zakljucna-knjizenja",
       actionLabel: "Pregled naloga"
     });
@@ -1067,9 +1098,46 @@ export default async function ZavrsniRacunKontrolePage() {
       id: "closing-journals",
       group: "Završni račun",
       level: "info",
-      title: "Nema salda klasa 5 i 6 za zatvaranje",
+      title: `Nema salda klasa ${classes} za zatvaranje`,
       description: "Zaključni nalog trenutno nije potreban."
     });
+  }
+
+  if (postedFinalJournals.length > 0 || (postedJournals.length > 0 && openClassAccounts.length === 0)) {
+    addControl({
+      id: "next-opening-balance",
+      group: "Završni račun",
+      level: openingDifference === zero ? "success" : "error",
+      title: openingDifference === zero
+        ? "Klase 0–4 su u ravnoteži"
+        : "Početno stanje naredne godine nije u ravnoteži",
+      description: openingDifference === zero
+        ? "Ukupni dugovni i potražni saldo konta za prenos su jednaki."
+        : `Razlika za prenos je ${money(openingDifference)}. Provjerite bruto bilans i prenos rezultata u kapital.`,
+      actionHref: "/agencija/zavrsni-racun/bruto-bilans",
+      actionLabel: "Bruto bilans"
+    });
+  }
+
+  if (fullClosing && postedFinalJournals.length === 1) {
+    const final = postedFinalJournals[0];
+    const closedAt = final.proknjizen_at ?? final.created_at;
+    const later = postedJournals.filter((journal) => {
+      const lastLine = totalsByJournal.get(journal.id)?.lastLine;
+      return journal.id !== final.id &&
+        ((journal.proknjizen_at ?? journal.created_at) > closedAt || (lastLine && lastLine > closedAt));
+    });
+    if (later.length > 0) {
+      addControl({
+        id: "post-closing-entries",
+        group: "Završni račun",
+        level: "warning",
+        title: "Naknadni promet poslije zaključnog naloga",
+        description: `Provjerite naloge ${abbreviatedJournals(later)}${later.length > 3 ? " i druge" : ""}. Ako su se iznosi promijenili, uskladite ZR i početno stanje naredne godine.`,
+        actionHref: "/agencija/nalozi?status=POSTED",
+        actionLabel: "Pregled naloga"
+      });
+    }
   }
 
   if (draftFinalJournals.length > 0) {

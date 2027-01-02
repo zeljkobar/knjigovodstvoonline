@@ -1,3 +1,4 @@
+import { snapshotOf, computeImport, euro } from "@/lib/import-calculation";
 import { notFound } from "next/navigation";
 import { PrintButton } from "@/components/PrintButton";
 import { requireAnyRole } from "@/lib/auth";
@@ -61,6 +62,37 @@ export default async function CalculationPrintPage({ params }: PageProps) {
     { firmaId: calculation.firma_id, modul: "robno", akcija: "export" }
   ]))) notFound();
 
+  if(calculation.tip==="IMPORT"&&calculation.uvoz){
+    const data=snapshotOf(calculation.uvoz);
+    const {form}=data;
+    const c=computeImport(form,data.items,data.payer);
+    let index=0;
+    return <main className="print-page">
+      <div className="print-toolbar"><PrintButton label="Štampaj uvoznu kalkulaciju"/></div>
+      <article className="calculation-print-document">
+        <header className="calculation-print-header">
+          <div><strong>{calculation.firma.naziv}</strong><span>PIB {calculation.firma.pib}</span></div>
+          <div className="calculation-print-title"><h1>UVOZNA KALKULACIJA</h1><strong>{calculation.interni_broj} · {date(calculation.datum_kalkulacije)}</strong></div>
+          <div><strong>{calculationStatusLabel(calculation.status)}</strong><span>{calculation.magacin.naziv} · {calculation.tip_prodaje==="RETAIL"?"Maloprodaja":"Veleprodaja"}</span></div>
+        </header>
+        <section className="calculation-print-meta">
+          <div><span>JCI · {form.jciDate}</span><strong>{data.jci}</strong><small>Osnovica {euro(c.base)} €</small></div>
+          <div><span>Carina {c.capitalize?"u robi":"na trošku"}</span><strong>{euro(c.duty)} €</strong><small>Zavisni troškovi {euro(c.costs)} €</small></div>
+          <div><span>Carinski PDV</span><strong>{euro(c.totalVat)} €</strong><small>{c.vat.map((v,i)=>[21,15,7][i]+"% "+euro(v)).join(" · ")}</small></div>
+          <div><span>{data.forwarderName||"Uprava carina"}</span><strong>{euro(c.duty+c.totalVat)} €</strong></div>
+        </section>
+        {form.bills.map((b,i)=><section key={i}>
+          <p><strong>{data.invoices[i].supplierName} · {b.number} · {b.date}</strong> · {b.total} {b.currency} × {b.rate} = {data.invoices[i].eur} EUR</p>
+          <table className="calculation-print-table"><thead><tr>{["Artikal","Količina","Cijena "+b.currency,"Faktura €","Carina u robi","Zavisni","PDV u nabavci","Nabavna","Po jedinici","RUC","Stopa","Ukalk. PDV","Prodajna"].map(h=><th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{b.lines.map((l,j)=>{
+            const line=c.lines[index++],r=line.row;
+            return <tr key={j}>{[line.item.label,l.qty,l.price,r.fakturna_vrijednost,euro(line.assigned),euro(line.cost),euro(line.tax),r.nabavna_vrijednost,r.jedinicna_nabavna_cijena,r.razlika_u_cijeni,data.payer?line.item.rate+"%":"—",r.ukalkulisani_pdv_iznos,r.prodajna_vrijednost_sa_pdv].map((v,k)=><td key={k}>{v}</td>)}</tr>;
+          })}</tbody></table>
+        </section>)}
+        <p><strong>Ukupno u EUR</strong> · Fakture {euro(c.goods)} · Nabavna vrijednost {euro(c.stock)} · RUC {euro(c.margin)} · Ukalkulisani PDV {euro(c.included)} · Prodajna vrijednost {euro(c.gross)}</p>
+      </article>
+    </main>
+  }
   const vatRecap = new Map<
     string,
     { rate: string; base: number; inputVat: number; saleNet: number; includedVat: number; saleGross: number }

@@ -1,3 +1,4 @@
+import { tapeBookType } from "@/lib/kif-pazar";
 import "server-only";
 import { createHash } from "node:crypto";
 import * as XLSX from "xlsx";
@@ -17,7 +18,7 @@ export function pazarBusinessInstant(day: string) {
 }
 export async function pazarBookContext(ctx: FiscalPortalContext, bookId: string, from: string, to: string, db: Prisma.TransactionClient = prisma) {
   const [book, year] = await Promise.all([
-    db.kifBook.findFirst({ where: { id: bookId, agencija_id: ctx.agencyId, firma_id: ctx.firm.id, poslovna_godina_id: ctx.yearId ?? "00000000-0000-0000-0000-000000000000", status: "OPEN", is_deleted: false }, select: { id: true, mjesec: true, kif_date: true } }),
+    db.kifBook.findFirst({ where: { NOT: { racun_vrsta: tapeBookType }, id: bookId, agencija_id: ctx.agencyId, firma_id: ctx.firm.id, poslovna_godina_id: ctx.yearId ?? "00000000-0000-0000-0000-000000000000", status: "OPEN", is_deleted: false }, select: { id: true, mjesec: true, kif_date: true } }),
     db.poslovnaGodina.findFirst({ where: { id: ctx.yearId ?? "00000000-0000-0000-0000-000000000000", firma_id: ctx.firm.id, zakljucena: false } })
   ]);
   if (!book || !year) throw new PazarImportError("KIF knjiga ili poslovna godina nije otvorena za unos.");

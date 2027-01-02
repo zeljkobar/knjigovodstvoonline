@@ -34,7 +34,7 @@ export async function approveCompanyAgencyTransfer(tx: Prisma.TransactionClient,
         -- Ugovorene stavke ostaju izvornoj agenciji. Licence prate firmu
         -- kroz složeni FK na firme, bez izmjene platioca i perioda.
         AND c1.table_name NOT IN ('firme', 'vrste_naloga', 'agencija_knjizenje_template',
-          'firma_automatizacije', 'agencija_pretplata_stavke', 'firma_office_licence', 'pos_licence')
+          'seme_knjizenja', 'firma_automatizacije', 'agencija_pretplata_stavke', 'firma_office_licence', 'pos_licence')
       ORDER BY c1.table_name
     `);
     // The new agency must match the company by the end of this transfer.

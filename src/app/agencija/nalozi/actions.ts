@@ -1,5 +1,7 @@
 "use server";
 
+import { autoClosing, checkClosingPeriod } from "@/lib/closing-guards";
+import { planIdFor, postingAccount } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { postJournalInTransaction } from "@/lib/post-journal";
 import { requireAccountingWrite } from "@/lib/accounting-write";
@@ -10,7 +12,6 @@ import { reopenJournalInTransaction } from "@/lib/journal-reopen";
 import { readWorkContext } from "@/lib/work-context";
 import { Prisma } from "@prisma/client";
 import { auditLog, auditLogInTransaction, auditRequestMetadata } from "@/lib/audit";
-import { accountOverrideTypes } from "@/lib/account-plan";
 import { accessibleCompanies } from "@/lib/company-access";
 import { getCurrentUser, requireAnyRole } from "@/lib/auth";
 import { formatJournalCode, journalStatuses } from "@/lib/journals";
@@ -247,6 +248,8 @@ async function getUserCompanyAccess(firmaId: string, poslovnaGodinaId?: string) 
           select: {
             id: true,
             godina: true,
+            datum_od: true,
+            datum_do: true,
             zakljucena: true
           }
         })
@@ -271,86 +274,7 @@ async function canUseJournals(
   });
 }
 
-async function resolveCompanyAccount(
-  tx: Prisma.TransactionClient,
-  firmaId: string,
-  accountCode: string
-) {
-  const companyAccount = await tx.firmaKonto.findUnique({
-    where: {
-      firma_id_sifra: {
-        firma_id: firmaId,
-        sifra: accountCode
-      }
-    },
-    select: {
-      id: true,
-      konto_id: true,
-      sifra: true,
-      naziv: true,
-      analitika_obavezna: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
 
-  if (companyAccount) {
-    if (
-      !companyAccount.aktivan ||
-      companyAccount.override_type === accountOverrideTypes.deactivated
-    ) {
-      return null;
-    }
-
-    return companyAccount;
-  }
-
-  const baseAccount = await tx.konto.findUnique({
-    where: {
-      sifra: accountCode
-    },
-    select: {
-      id: true,
-      sifra: true,
-      naziv: true,
-      tip_konta: true,
-      analitika_obavezna: true,
-      sinteticki_konto: true,
-      normalni_saldo: true,
-      koristi_radnu_jedinicu: true,
-      aktivan: true
-    }
-  });
-
-  if (!baseAccount?.aktivan) {
-    return null;
-  }
-
-  return tx.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: baseAccount.id,
-      sifra: baseAccount.sifra,
-      naziv: baseAccount.naziv,
-      tip_konta: baseAccount.tip_konta,
-      analitika_obavezna: baseAccount.analitika_obavezna,
-      sinteticki_konto: baseAccount.sinteticki_konto,
-      normalni_saldo: baseAccount.normalni_saldo,
-      koristi_radnu_jedinicu: baseAccount.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink,
-      aktivan: true
-    },
-    select: {
-      id: true,
-      konto_id: true,
-      sifra: true,
-      naziv: true,
-      analitika_obavezna: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
-}
 
 export async function createJournal(formData: FormData) {
   await requireAccountingWrite("NALOZI");
@@ -377,6 +301,9 @@ export async function createJournal(formData: FormData) {
     redirectNewJournal("godina_zakljucena");
   }
 
+  if (!Number.isFinite(+datum) || datum < poslovnaGodina.datum_od || datum > poslovnaGodina.datum_do ||
+      datum.toISOString().slice(0, 10) !== value(formData, "datum")) redirectNewJournal("datum_godine");
+
   const parsedLines = parseJournalLines(formData);
 
   if (parsedLines.error) {
@@ -384,6 +311,8 @@ export async function createJournal(formData: FormData) {
   }
 
   const journal = await prisma.$transaction(async (tx) => {
+    const plan = await planIdFor(tx, datum);
+    if (formData.has("plan_id") && Number(formData.get("plan_id")) !== plan) throw Error("plan_promijenjen");
     const journalType = await tx.vrstaNaloga.findFirst({
       where: {
         id: vrstaNalogaId,
@@ -398,7 +327,7 @@ export async function createJournal(formData: FormData) {
       }
     });
 
-    if (!journalType) {
+    if (!journalType || (journalType.sifra === "FINAL_ACCOUNT" && plan !== 1)) {
       throw new Error("vrsta_nevalidna");
     }
 
@@ -485,11 +414,7 @@ export async function createJournal(formData: FormData) {
     });
 
     for (const line of parsedLines.lines) {
-      const account = await resolveCompanyAccount(
-        tx,
-        firma.id,
-        line.accountCode
-      );
+      const account = await postingAccount(tx, firma.id, line.accountCode, plan);
 
       if (!account) {
         throw new Error("konto_nevalidno");
@@ -577,13 +502,17 @@ async function lockDraft(
   const nalog = await tx.nalog.findFirst({
     where: draftWhere,
     select: {
-      id: true, firma_id: true, broj: true, sifra: true, status: true, source_module: true,
-      source_type: true, poslovna_jedinica_id: true, poslovna_godina: { select: { zakljucena: true } }
+      id: true, firma_id: true, broj: true, sifra: true, datum: true, status: true, source_module: true,
+      source_type: true, source_sync_status: true, poslovna_jedinica_id: true, poslovna_godina: { select: { zakljucena: true } }
     }
   });
   if (!nalog || ["IZVODI", "PLATE", "OSNOVNA_SREDSTVA", "PUTNI_NALOZI", "SUPPLIER_RETURN",
     "agencija.robno.avansni-racuni"].includes(nalog.source_module ?? "") ||
-    ["BANK_STATEMENT", "PAYROLL"].includes(nalog.source_type)) throw new DraftError("nalog_greska");
+    ["BANK_STATEMENT", "PAYROLL", "WRITE_OFF", "STOCK_COUNT", "WAREHOUSE_TRANSFER", "PRICE_ADJUSTMENT"].includes(nalog.source_type)) throw new DraftError("nalog_greska");
+  if (nalog.source_type === "FINAL_ACCOUNT" && nalog.source_sync_status === autoClosing) {
+    if (action === "update") throw new DraftError("zr_promjena");
+    await checkClosingPeriod(tx, nalog.firma_id, nalog.datum);
+  }
   if (nalog.poslovna_godina.zakljucena) {
     throw new DraftError(action === "delete" ? "nalog_greska" : "godina_zakljucena");
   }
@@ -603,7 +532,7 @@ async function lockDraft(
 
 function draftFailure(error: unknown, id?: string): never {
   const { message, detail } = error instanceof DraftError ? journalError(error) :
-    { message: error instanceof Error && /PDV period je zaključan/i.test(error.message)
+    { message: error instanceof Error && /PDV period je zaključan|pdv_period_zakljucan/i.test(error.message)
       ? "pdv_period_zakljucan" : "nalog_greska", detail: undefined };
   if (id && message !== "nalog_greska") redirectJournalDetail(id, message, detail);
   redirectJournals(message);
@@ -625,11 +554,7 @@ export async function updateDraftJournalLines(formData: FormData) {
     });
 
     for (const line of parsedLines.lines) {
-      const account = await resolveCompanyAccount(
-        tx,
-        nalog.firma_id,
-        line.accountCode
-      );
+      const account = await postingAccount(tx, nalog.firma_id, line.accountCode, nalog.datum);
 
       if (!account) {
         throw new DraftError("konto_nevalidno");
@@ -691,6 +616,11 @@ export async function postJournal(formData: FormData) {
   if (!source) redirectJournals("nalog_greska");
   if (!(await canUseJournals(user, source.firma_id, "post"))) redirectJournalDetail(nalogId, "prava");
 
+  if (source.source_type === "FINAL_ACCOUNT") {
+    const context = await readWorkContext();
+    if (context.firmaId !== source.firma_id || context.poslovnaGodinaId !== source.poslovna_godina_id)
+      redirectJournalDetail(nalogId, "kontekst_naloga");
+  }
   if (source.source_module === "IZVODI" || source.source_type === "BANK_STATEMENT" || source.bankStatements.length > 0) {
     const statement = source.bankStatements[0];
     if (!statement || statement.journal_mode !== "MANUAL" || value(formData, "statement_id") !== statement.id || value(formData, "journal_id") !== nalogId) redirectJournalDetail(nalogId, "izvod_uredjivanje");
@@ -721,9 +651,10 @@ export async function postJournal(formData: FormData) {
   const result = await prisma.$transaction(tx =>
     postJournalInTransaction(tx, user, {
       ...scope, firma_id: source.firma_id, poslovna_godina_id: source.poslovna_godina_id, updated_at: source.updated_at
-    }, source.poslovna_godina_id));
+    }, source.poslovna_godina_id), { timeout: 30000 });
 
   if (result) redirectJournalDetail(nalogId, result);
+  if (source.source_type === "FINAL_ACCOUNT") revalidatePath("/agencija/zavrsni-racun", "layout");
   revalidatePath("/agencija/nalozi");
   revalidatePath("/agencija/racuni", "layout");
   if (returnTo === "drafts") redirect("/agencija/nalozi?status=DRAFT&poruka=nalog_proknjizen");
@@ -762,6 +693,7 @@ export async function reopenJournal(formData: FormData) {
       firma_id: true,
       poslovna_godina_id: true,
       status: true,
+      razduzenje_od: true,
       source_module: true,
       source_type: true,
       bankStatements: { select: { id: true } },
@@ -803,6 +735,7 @@ export async function reopenJournal(formData: FormData) {
 
   if (
     !nalog ||
+    nalog.razduzenje_od !== null || nalog.source_type === "WRITE_OFF" || nalog.source_type === "STOCK_COUNT" || nalog.source_type === "WAREHOUSE_TRANSFER" || nalog.source_type === "PRICE_ADJUSTMENT" ||
     nalog.status !== journalStatuses.posted ||
     ["PLATE", "OSNOVNA_SREDSTVA", "PUTNI_NALOZI", "SUPPLIER_RETURN"].includes(nalog.source_module ?? "")
   ) {

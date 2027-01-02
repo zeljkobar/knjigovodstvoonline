@@ -37,7 +37,7 @@ export default async function IzlazniPdvPage({ searchParams }: PageProps) {
       <header className="admin-header">
         <div>
           <h2>Izlazni PDV</h2>
-          <p>KIF računi i pazari koji ulaze u obračun po datumu KIF knjige.</p>
+          <p>Računi i pazari ulaze u obračun po datumu KIF knjige, a oporezivi manjkovi i otpisi po datumu dokumenta.</p>
         </div>
         <PdvMonthForm action="/agencija/pdv/izlazni" month={month} />
       </header>
@@ -60,7 +60,7 @@ export default async function IzlazniPdvPage({ searchParams }: PageProps) {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={9}>Nema KIF računa za izabrani mjesec.</td>
+                <td colSpan={9}>Nema izlaznog prometa za izabrani mjesec.</td>
               </tr>
             ) : (
               rows.map((row) => (
@@ -79,13 +79,13 @@ export default async function IzlazniPdvPage({ searchParams }: PageProps) {
                   <td data-label="Tip prometa">
                     {row.entry_kind === kifEntryKinds.pazar
                       ? "Pazar"
-                      : vatTransactionLabel(row.vat_transaction_type)}
+                      : row.entry_kind==="WRITE_OFF"?"Otpis":row.entry_kind==="STOCK_COUNT"?"Manjak":vatTransactionLabel(row.vat_transaction_type)}
                   </td>
                   <td data-label="Osnovica" className="numeric">{money(Number(row.total_base.toString()))}</td>
                   <td data-label="Izlazni PDV" className="numeric">{money(Number(row.total_output_vat.toString()))}</td>
                   <td data-label="Ukupno" className="numeric">{money(Number(row.total_gross.toString()))}</td>
                   <td data-label="Detalj">
-                    <Link className="secondary-button" href={`/agencija/racuni/kif/${row.bookId}`}>
+                    <Link className="secondary-button" href={(row.entry_kind==="STOCK_COUNT"||row.entry_kind==="WRITE_OFF")?"/agencija/racuni/kif/manjkovi#"+row.id:`/agencija/racuni/kif/${row.bookId}`}>
                       KIF
                     </Link>
                   </td>

@@ -6,7 +6,7 @@ import {
   getPayrollDocumentData
 } from "@/lib/payroll-documents";
 import { serializePayrollPaymentOrder } from "@/lib/payroll-payment-order-print";
-import { payrollStatusLabel } from "@/lib/payroll";
+import { money, payrollStatusLabel } from "@/lib/payroll";
 
 type PageProps = {
   searchParams?: Promise<{ obracun?: string }>;
@@ -88,6 +88,11 @@ export default async function PayrollPaymentOrdersPage({ searchParams }: PagePro
           <span>Datum naloga</span>
           <strong>{displayDate(data.obracun.datum_isplate ?? data.obracun.datum_obracuna)}</strong>
         </div>
+        {data.grouped && <>
+          <div className="stat-card"><span>Zbirni virman PU</span><strong>{money(paymentOrders.orders.find(o => o.type === "TAX_AND_CONTRIBUTIONS")?.amountCent ?? 0)} €</strong></div>
+          <div className="stat-card"><span>Ukupno virmani</span><strong>{money(paymentOrders.orders.reduce((s, o) => s + o.amountCent, 0))} €</strong></div>
+          {paymentOrders.cashCent > 0 && <div className="stat-card"><span>Gotovina</span><strong>{money(paymentOrders.cashCent)} €</strong></div>}
+        </>}
       </section>
 
       {data.isPreview ? (
@@ -103,7 +108,7 @@ export default async function PayrollPaymentOrdersPage({ searchParams }: PagePro
       ) : null}
 
       <p className="compact-note">
-        Neto zarada se priprema po radniku. Porez, PIO, nezaposlenost i Fond rada
+        Neto zarada se priprema po radniku. Porez, doprinosi i Fond rada{data.grouped ? ", uključujući doprinos za lica sa invaliditetom," : ""}
         sabiraju se na zbirni račun 820-30000-74, dok se prirez priprema odvojeno po
         opštini. Privredna komora i sindikat imaju zasebne zbirne naloge kada postoji
         obračunati iznos. Štampa je prilagođena obrascu sa tri virmana na A4 strani.

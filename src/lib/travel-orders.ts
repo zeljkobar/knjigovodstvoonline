@@ -1,7 +1,28 @@
 export class TravelError extends Error {}
 export type TravelLeg = { od: string; do: string; prevoz: string; km: number; cijena: number; iznos: number; odDrzava?: string; doDrzava?: string; stopa10000?: number };
-export type TravelExpense = { opis: string; iznos: number };
-export type TravelPostingScheme = { dnevnice: string; kilometraza: string; ostalo: string; obaveza: string; vrstaNaloga: string };
+export const expenseTypes = {
+  hotel: "Hotel", ishrana: "Ishrana", avion: "Avionska karta", autobus: "Autobuska karta",
+  taksi: "Taksi", putarina: "Putarina", parking: "Parking", ostalo: "Ostalo"
+};
+export type TravelExpense = { opis: string; iznos: number; vrsta?: keyof typeof expenseTypes; kuf?: boolean; racun?: string };
+export function expenseType(value: string): keyof typeof expenseTypes {
+  if (!Object.hasOwn(expenseTypes, value)) throw new TravelError("Izaberite vrstu troška.");
+  return value as keyof typeof expenseTypes;
+}
+export function travelCosts(expenses: TravelExpense[]) {
+  const sums = { smjestaj: 0, prevoz: 0, ostalo: 0, kuf: 0 };
+  for (const e of expenses) {
+    if (!Number.isSafeInteger(e.iznos) || e.iznos < 0 || (e.kuf !== undefined && typeof e.kuf !== "boolean"))
+      throw new TravelError("Provjerite iznos i oznaku KUF na trošku.");
+    const type = expenseType(e.vrsta ?? "ostalo");
+    const field = e.kuf ? "kuf" : ["hotel", "ishrana"].includes(type) ? "smjestaj" :
+      ["avion", "autobus", "taksi"].includes(type) ? "prevoz" : "ostalo";
+    sums[field] += e.iznos;
+  }
+  return sums;
+}
+export type TravelPostingScheme = { ino?: string; smjestaj?: string; prevoz?: string; blagajna?: string; dnevnice: string; kilometraza: string; ostalo: string; obaveza: string; vrstaNaloga: string };
+export const managedTravelFields = [["ino", "Inostrane dnevnice — duguje"], ["smjestaj", "Smještaj i ishrana — duguje"], ["prevoz", "Prevoz — duguje"], ["blagajna", "Blagajna — isplata / povrat"]] as const;
 export const travelPostingFields = [["dnevnice", "Dnevnice — duguje"], ["kilometraza", "Sopstveno vozilo — duguje"], ["ostalo", "Ostali troškovi — duguje"], ["obaveza", "Obaveza prema zaposlenom — potražuje"]] as const;
 export type TravelSettings = { knjizenje?: TravelPostingScheme; dnevnica: number; kilometar: number; polaSati: number; punaSati: number; teret: string; mjesto: string; gorivo?: number; dnevniceDrzava?: Record<string, number> };
 export const travelDefaults: TravelSettings = { dnevnica: 0, kilometar: 0, polaSati: 8, punaSati: 12, teret: "MATERIJALNIH TROŠKOVA", mjesto: "" };
@@ -42,7 +63,7 @@ export function travelNumber(value: string, max: number, precision = 2) {
   return n;
 }
 export function travelDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value) throw new TravelError("Neispravan datum.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) || new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) !== value) throw new TravelError("Neispravan datum.");
   return new Date(`${value}T00:00:00Z`);
 }
 // Convert a local wall clock to Europe/Podgorica, including daylight saving.
@@ -72,8 +93,9 @@ export function dailyCount(minutes: number, half: number, full: number) {
 export function calculateTravel(d: Pick<TravelData, "brojDnevnica" | "dnevnica" | "relacije" | "troskovi" | "akontacija">) {
   const dnevniceUkupno = Math.round(d.brojDnevnica * d.dnevnica);
   const relacije = d.relacije.map(r => ({ ...r, iznos: Math.round(Math.round(r.km * 100) * (r.stopa10000 ?? r.cijena * 100) / 10000) }));
-  const ukupno = dnevniceUkupno + relacije.reduce((s, r) => s + r.iznos, 0) + d.troskovi.reduce((s, r) => s + r.iznos, 0);
+  const costs = travelCosts(d.troskovi);
+  const ukupno = dnevniceUkupno + relacije.reduce((s, r) => s + r.iznos, 0) + costs.smjestaj + costs.prevoz + costs.ostalo;
   if (!Number.isSafeInteger(ukupno) || ukupno > 2_000_000_000) throw new TravelError("Ukupni iznos je previsok.");
-  return { relacije, dnevniceUkupno, ukupno, razlika: ukupno - d.akontacija };
+  return { relacije, dnevniceUkupno, ukupno, kuf: costs.kuf, razlika: ukupno - d.akontacija };
 }
 export const travelAmount = (cents: number) => (cents / 100).toLocaleString("sr-Latn-ME", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

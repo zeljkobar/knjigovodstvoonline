@@ -79,6 +79,7 @@ export default async function BilansUspjehaPrintPage() {
     })
   ]);
 
+  if (result.pending?.length) return <p>Prije štampe rasporedite uporedna konta prethodne godine.</p>;
   if (!firma || !godina) {
     return null;
   }

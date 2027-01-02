@@ -2,7 +2,7 @@ import { countryDaily, travelCountries } from "../src/lib/travel-countries";
 import { travelDefaults } from "../src/lib/travel-orders";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calculateTravel, fuelRate, dailyCount, routeKey, travelDate, travelDuration, travelMoney, travelNumber } from "../src/lib/travel-orders";
+import { travelCosts, calculateTravel, fuelRate, dailyCount, routeKey, travelDate, travelDuration, travelMoney, travelNumber } from "../src/lib/travel-orders";
 test("travel: exact cents, decimal input and invalid values",()=>{
  assert.equal(travelMoney("55,30"),5530); assert.equal(travelMoney("0.42"),42);
  for(const s of ["-1","NaN","1.234","1e2",""])assert.throws(()=>travelMoney(s));
@@ -46,4 +46,17 @@ test("travel: official country defaults, domestic configuration and firm overrid
  assert.equal(countryDaily("RS",{...travelDefaults,dnevniceDrzava:{RS:6000}}),6000);
  assert.equal(countryDaily("AL",{...travelDefaults,dnevniceDrzava:{AL:0}}),0);
  assert.throws(()=>countryDaily("XX",travelDefaults));
+});
+
+test("travel: category totals exclude every KUF type, preserving unmarked legacy rows",()=>{
+  const types=["hotel","ishrana","avion","autobus","taksi","parking","putarina","ostalo"] as const;
+  const included=types.map(vrsta=>({vrsta,opis:vrsta,iznos:101}));
+  const kuf=included.map(r=>({...r,kuf:true}));
+  assert.deepEqual(travelCosts([...included,...kuf,{opis:"Stari unos",iznos:2}]),{smjestaj:202,prevoz:303,ostalo:305,kuf:808});
+  const trip={dnevnica:0,brojDnevnica:0,relacije:[],akontacija:808,troskovi:kuf};
+  assert.equal(calculateTravel(trip).ukupno,0);
+  assert.equal(calculateTravel(trip).razlika,-808);
+  assert.equal(calculateTravel({...trip,troskovi:[...included,...kuf]}).razlika,0);
+  assert.throws(()=>travelCosts([{opis:"A",iznos:1,kuf:"on" as unknown as boolean}]));
+  assert.throws(()=>travelCosts([{opis:"A",iznos:-1,kuf:true}]));
 });

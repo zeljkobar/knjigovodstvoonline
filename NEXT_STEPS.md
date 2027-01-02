@@ -1,5 +1,50 @@
 # NEXT_STEPS.md — šta dalje raditi
 
+### Kontni planovi po periodima (01.01.2027.)
+- [x] Globalni registar, periodi, nasljeđivanje po agenciji i firmi, novi plan iz Priloga 1, kontrola datuma knjiženja i prenosa.
+- [ ] Prije objave provjeriti sigurnosnu kopiju i postoje li već stavke sa datumom od 01.01.2027. u starom planu. Ako postoje, prethodno usaglasiti njihova konta. Pri objavi primijeniti sve četiri migracije kontnog plana, obnoviti Prisma klijent i prava aplikacijske uloge te ponovo pokrenuti aplikaciju.
+- [x] Učitane posebne analitike i Prilog 2, dodato mapiranje po planovima, raspodjela pri uvozu i prenosu, pregled šema i uporedna konta. Primatech i Epsilon testirani su sa generisanim fajlovima.
+- [ ] Prije stvarnog uvoza usaglasiti izvoz iz Primatecha sa zaključnim listom, razradom partnera i ciljnim kontima. Posebno provjeriti podjele, ukinuta konta i posebne računovodstvene odluke.
+- [x] Faza 1. Upoređen cijeli stari plan i dopunjena analitika novog plana uz očuvanje stare godine.
+- [x] Dopunjeni CG 2027 i mapiranje za osam preostalih šifara. Uvoz 6112 i 6113 traži ručni izbor prema kupcu, tržištu, vrsti i stopi prometa.
+- [x] Šeme po periodima, globalni uređivač, izuzeci agencije i firme, povezivanje automatskih knjiženja i provjera spremnosti firme uz prenos izabranih podešavanja.
+- [x] Pregledane grupe 1–4 i provjereni KIF po stopama, KUF po načinu plaćanja, razrada troškova, neobveznici i brisanje.
+- [x] Grupa 5. Ispravljene obaveze i odbitak uvoznog PDV-a, izbor između carine i špeditera, provjereni izvod i zatvaranje uvoznog PDV-a.
+- [x] Grupa 6. Dodata posebna vrsta KIF-a za račune u traci sa šemom 2020/2419 i provjeren izbor u SEP automatici. Postojeća konta naplate pazara ostaju ista.
+- [x] Grupa 7. Ujednačeni prihodi sa KIF-om, podešeni domaći i ino kupci, razduženje po artiklu i periodični obračun iz finansijskog knjigovodstva.
+- [ ] Pri objavi primijeniti migraciju za obračun zaliha. Za firme bez robnog knjigovodstva prije prve prodaje provjeriti izbor režima, početna salda, način knjiženja pazara i popis.
+- [x] Grupa 8. Uvedena je vrsta AV i provjereno knjiženje avansa, umanjenja i konačne fakture kroz isti i različite PDV periode.
+- [ ] Pri objavi primijeniti migraciju 20270101210000_avansi_av. Prije aktivacije provjeriti izuzetke agencija i firmi za analitiku 4350 i stope 4720, 4731 i 4730.
+- [x] Grupa 9. Provjerene su domaće i uvozne kalkulacije, više faktura na jednoj JCI, UK, KUF, lager, PDV i poništavanje.
+- [ ] Pri objavi primijeniti migraciju 20270101220000_uvozne_kalkulacije i provjeriti izuzetke za 1300 prije aktivacije šema.
+- [x] Grupa 10. Crveni storno domaćeg i ino povrata, odbitni PDV iz KUF-a, korekcija carine uz ispravu, potvrda razlike i poništavanje.
+- [ ] Pri objavi primijeniti 20270101230000_povrat_crveni_storno, obnoviti Prisma klijent i restartovati aplikaciju. Prije aktivacije provjeriti izuzetke agencija i firmi za šemu povrata.
+- [x] Grupa 11. Maloprodajna i zbirna finansijska nivelacija, veleprodajni cjenovnik, crveni storno, potvrda ispod nabavne i poništavanje sa provjerom zavisnosti.
+- [ ] Pri objavi primijeniti 20270101233000_nivelacija, regenerisati Prisma klijent, obnoviti prava i restartovati aplikaciju. Provjeriti stara podešavanja 1310 i potvrditi konta zaliha prije aktivacije.
+- [x] Grupa 12. Četiri smjera prenosa, razlika u cijeni, direktni PRN, posebna konta magacina, zbirni prenos i poništavanje.
+- [ ] Pri objavi primijeniti 20270101234500_prenos_robe, regenerisati Prisma klijent, obnoviti prava i restartovati aplikaciju. Provjeriti ranije izuzetke VP i MP i usaglasiti ih s kontima za periodično razduženje.
+- [ ] Pri objavi primijeniti 20270102001000_popis_robe, obnoviti prava i Prisma klijent i restartovati aplikaciju. Provjeriti izuzetke za konta zaliha, 4740, 4751 i 4750.
+- [x] Grupa 13. Popis po artiklima i zbirno, POP, KIF manjkovi, PDV po stopama, poništavanje i štampa.
+- [x] Grupa 14. OTP po artiklima i zbirno, tri PDV tretmana, KIF i prijava, zapisnik s komisijom i poništavanje.
+- [ ] Pri objavi primijeniti 20270102010000_otpis_robe, obnoviti prava i Prisma klijent i restartovati aplikaciju. Provjeriti ranija podešavanja 5741 za otpis, stare nacrte i ranije proknjižene otpise bez snimka.
+- [x] Grupa 15. Mjesečno zatvaranje PDV-a po izvorima, posebna konta avansa, obaveza i kredit na 4790, kontrola salda i plaćanje poslije zaključavanja.
+- [ ] Pri objavi primijeniti migracije 20270102020000_pdv_zatvaranje i 20270102021000_pdv_zastita_konta. Provjeriti posebne vrste KUF-a za date avanse i izuzetke za 4790 prije aktivacije.
+- [x] Grupa 16. Zaseban konto i vrsta naloga po banci, interni prenosi 24192, POS 24191 i pravila po planovima.
+- [ ] Pri objavi primijeniti 20270102030000_izvodi. Prije prvog uvoza provjeriti veze računa s kontima i vrstama naloga u Izvodi → Podešavanja.
+- [x] Grupa 17. Zbirni virman i 4519 u sve četiri vrste obračuna, odvojeni prirez, sindikat i komora, mjesečni doprinos za lica sa invaliditetom i provjera slaganja sa nalogom PL.
+- [ ] Pri objavi primijeniti 20270102040000_plate_zbirni_racun. Potvrditi stope za 2027. prije knjiženja obračuna koji koriste PIO ili ZZZ. Provjeriti pravila izvoda za 820-30000-74.
+- [x] Grupa 18. KUF nabavke, PS iz Excela, verzije konta, amortizacija, prodaja više sredstava jednim računom, korekcija već knjiženog KIF-a, rashodovanje i storno.
+- [ ] Pri objavi primijeniti 20270102050000_os_isknjizenja, provjeriti prefiks OS i ranija konta na karticama prije aktivacije. Uskladiti početno stanje kartica i glavne knjige.
+- [x] Grupa 19. Putni nalozi PN, raspored vrsta troška, KUF bez ponavljanja, akontacije i razlike preko blagajne ili veze sa izvodom.
+- [ ] Pri objavi primijeniti 20270102060000_putni_nalozi_isplate, provjeriti PN, BLG i 5298, obnoviti prava, Prisma klijent i server. Prije isplate provjeriti ranija ručna knjiženja.
+- [x] Grupa 20. Jedan ZR, ručni porez, provjera klasa 5–7, prenos 3410 → 3400 i 3510 → 3500 u istom nalogu PS.
+- [ ] Kad bude dostupan obrazac poreza na dobit za 2027, povezati obračun sa ZR. Povezana lica ostaju za kasnije.
+- [ ] Prije upotrebe pregledati ranije prijave sa uvozom i provjeriti slaganje polja 25, 26 i 27 sa evidencijama i glavnom knjigom.
+- [x] Migracija za BLG dodaje globalnu postavku KUF Gotovine ako nedostaje. Lokalno aktiviran CG 2027 sa BLG za KUF Gotovinu. Provjereno nasljeđivanje, izuzeci i povratak na roditeljsku šemu svih 20 grupa.
+- [ ] Prije knjiženja otvoriti 2027. za potrebne firme, provjeriti bankovne račune, ranije postavke carinske obaveze, obračunska pravila plata i postojeće parametre amortizacije.
+- [ ] Pri objavi primijeniti migracije, regenerisati Prisma klijent i restartovati aplikaciju. U produkciji posebno provjeriti globalnu postavku BLG za KUF Gotovinu, izuzetke i spremnost firmi prije administratorske aktivacije CG 2027.
+- [ ] Nove obrasce povezati sa CG 2027 kad budu dostavljeni. Postojeći obrasci ostaju vezani za staru strukturu. Ne prepravljati ih prema novom planu.
+
 ### Prije prvog stvarnog knjiženja (01.01.2027.)
 - [x] Spriječiti brisanje i izmjenu nacrta poslije istovremenog knjiženja. Provjerena oba redosljeda izvršavanja, stari obrasci i poništavanje transakcije pri grešci audita. Provjera je u redovnom paketu za bazu.
 - [ ] Provjeriti stvarnu instalaciju, njenu posljednju sigurnosnu kopiju i obnovu u izdvojenoj bazi. Prije knjiženja plata za 2027. završiti otvorene provjere iz odjeljka Euro model.
@@ -171,7 +216,7 @@ Pregled od 21.12.2026. obuhvata **14 djelimičnih i 32 nedostajuće funkcije**. 
 ### 1. Postojeći moduli i obećane usluge
 
 - [ ] F21 (djelimično) — Dopuniti evidenciju odgovornih lica vlasnicima, ovlašćenim i kontakt licima.
-- [ ] F40 (nema) — Uvesti blagajnički dnevnik, uplatnice i isplatnice sa vezom na nalog. Putni nalozi već postoje.
+- [ ] F40 (nema) — Uvesti opšti blagajnički dnevnik. Uplatnice i isplatnice za putne naloge su implementirane.
 - [ ] F49 (djelimično) — Povezati naslovne ekrane Fakture i KIF/KUF sa stvarnim knjigama i fakturama bez dupliranja tokova.
 - [ ] F65 (djelimično) — Omogućiti podjelu jedne uplate na više KIF/KUF računa i provjeriti ostatak i poništavanje.
 - [ ] F94 (djelimično) — Provjeriti IOPPD prenos na aktuelnom IRMS-u, validaciju, čuvanje i ponovno čitanje rezultata.
@@ -249,7 +294,7 @@ Pored 46 stavki ostaju stvarne provjere već napisanog koda. Potvrditi noćni SE
   - `/agencija/plate/arhiva`: stvaran pregled arhiviranih obračuna/dokumenata.
   - `/agencija/fakture` i `/agencija/racuni`: završiti ulaze prema postojećim
     fakturama/KIF/KUF; ne duplirati već implementirane poslovne postupke.
-  - `/agencija/robno/[...sekcija]`: uvozne kalkulacije, razduženja lagera,
+  - `/agencija/robno/[...sekcija]`: razduženja lagera,
     povrat kupca i kontrole zaliha; odvojiti navigacione preglede
     nabavka/prodaja/zalihe od stvarno neimplementiranih funkcija.
   - `/portal/[...sekcija]`: ukloniti pripremljeni fallback ili definisati
@@ -691,7 +736,7 @@ Osnovni KUF tok je implementiran lokalno. Provjere na stvarnom OneDrive-u su izn
 - Putni nalozi implementirani pod Blagajnom. Pri deployu primijeniti
   `20261011120000_putni_nalozi`, `20261011150000_putne_relacije_drzave` i `20261012100000_putni_nalozi_knjizenje`, generisati Prisma klijent i restartovati aplikaciju.
   Podesiti domaću dnevnicu/cijenu goriva i eventualne korekcije stranih dnevnica po firmi, šemu knjiženja i dodijeliti radnicima prava `putni_nalozi:post` + `nalozi:post`.
-  Nalozi blagajne za uplatu/isplatu i povezivanje isplata ostaju za naknadni rad, po odluci korisnika.
+  Za putovanja u aktivnoj šemi koristiti obračun PN i odvojenu isplatu ili povezivanje izvoda.
 - Mail import više ne bilježi logotipe i poruke bez podržanih priloga. Stare SKIPPED evidencije na produkciji ostaju do zasebnog čišćenja.
 - Deploy KUF brisanja: primijeniti `20261011120000_kuf_journal_line_link`, generisati Prisma klijent i restartovati aplikaciju. Stara knjiženja bez veze sa računima zahtijevaju ponovno knjiženje KUF-a prije pojedinačnog brisanja.
 - Deploy: `20261007140000_invoice_rate_posting_rules`; šema izlazne fakture sada podržava redove prihoda/PDV-a po stopama. Agencija podešava konta; promjena ne prepravlja stare naloge.
@@ -847,13 +892,11 @@ Osnovni KUF tok je implementiran lokalno. Provjere na stvarnom OneDrive-u su izn
   novu MPC, ne mijenja količinu ni nabavnu vrijednost, koriguje MP vrijednost,
   RUC i ukalkulisani PDV, ažurira cjenovnik i pravi DRAFT nalog po posebnoj
   šemi. Sljedeće je ručni end-to-end QA sva četiri dokumenta `Prometa robe`.
-  Preostala implementacija: uvozna kalkulacija (ino faktura/kurs, carinska
-  deklaracija, carina i carinski PDV, lager/nalog i KUF bez duplog knjiženja),
-  inostrani povrat dobavljaču sa carinskom korekcijom, zaseban povrat kupca, zaseban pregled
+  Preostaju zaseban povrat kupca, zaseban pregled
   razduženja lagera, kontrole zaliha i ručna korekcija raspodjele zavisnih
-  troškova. Uvozna kalkulacija, povrat kupca, pregled razduženja i kontrole su
+  troškova. Povrat kupca, pregled razduženja i kontrole su
   placeholderi. Potpuni OFFICE/POS storno sa povratom robe već postoji.
-  Domaći povrat dobavljaču je implementiran: zaseban dokument sa opcionim
+  Domaći i ino povrat dobavljaču imaju zaseban dokument sa opcionim
   izvornim vezama, lager, POSTED nalog, negativan KUF/PDV bez dupliranja i štampa.
   Pri deployu primijeniti `20261022120000_povrat_dobavljacu` i
   `20261022121000_povrat_kuf_integritet`, regenerisati Prisma i restartovati.
@@ -933,9 +976,9 @@ Osnovni KUF tok je implementiran lokalno. Provjere na stvarnom OneDrive-u su izn
   dogovorenom obimu; dodatne napredne evidencije nijesu dio trenutnog zadatka.
 - **Modul 10 Završni račun:** Bilans uspjeha, Bilans stanja i Statistički aneks
   imaju prvu implementaciju iz POSTED naloga, podesivu šemu po firmi i trajne
-  ručne korekcije po AOP/koloni. Predlog zaključnog naloga za zatvaranje klasa
-  5/6 u nacrt naloga tipa Završni račun postoji, kao i arhiva snimljenih
-  obrazaca. Objedinjeni ekran kontrola spremnosti glavne knjige, pomoćnih
+  ručne korekcije po AOP/koloni. Za CG 2027 postoji jedinstveni zaključni nalog
+  za klase 5, 6 i 7 sa prenosom rezultata u kapital i početno stanje.
+  Postoji i arhiva snimljenih obrazaca. Objedinjeni ekran kontrola spremnosti glavne knjige, pomoćnih
   evidencija, završnih knjiženja i matičnih podataka je implementiran. Uključuje
   nulti saldo izvornih konta ulaznog/izlaznog PDV-a i pravilnu prirodu salda
   klasa 5/6, sa direktnim otvaranjem kartice spornog konta. XML izvoz BS/BU/SA

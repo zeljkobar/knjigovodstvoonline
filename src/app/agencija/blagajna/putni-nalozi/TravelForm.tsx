@@ -4,6 +4,8 @@ import { useFormStatus } from "react-dom";
 import { saveTravel } from "./actions";
 import {
   calculateTravel,
+  expenseTypes,
+  expenseType,
   travelMoney,
   fuelRate,
   travelRate,
@@ -38,6 +40,7 @@ export default function TravelForm({
   settings,
   record,
   canSave,
+  paidAdvance,
 }: {
   firmaId: string;
   godinaId: string;
@@ -47,6 +50,7 @@ export default function TravelForm({
   settings: TravelSettings;
   record?: { id: string; broj: string; datum: string; status: string; verzija: string; data: TravelData };
   canSave: boolean;
+  paidAdvance?: boolean;
 }) {
   const d = record?.data;
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -125,7 +129,7 @@ export default function TravelForm({
     /* The server reports invalid dates on save. */
   }
   const automatic = dailyCount(minutes, d?.polaSati ?? settings.polaSati, d?.punaSati ?? settings.punaSati);
-  let total = { ukupno: 0, razlika: 0, dnevniceUkupno: 0 };
+  let total = { kuf: 0, ukupno: 0, razlika: 0, dnevniceUkupno: 0 };
   try {
     total = calculateTravel({
       brojDnevnica: days === "" ? automatic : Number(days),
@@ -176,7 +180,7 @@ export default function TravelForm({
       <input type="hidden" name="godina_id" value={godinaId} />
       <input type="hidden" name="id" value={record?.id ?? ""} />
       <input type="hidden" name="verzija" value={record?.verzija ?? ""} />
-      {d && d.obracunVerzija !== 2 ? (
+      {d && (d.obracunVerzija??1) < 2 ? (
         <p className="admin-message" role="status">
           Za novi obračun ovog naloga izaberite države i unesite cijenu goriva. Sačuvani obračun ostaje dostupan na
           štampi do čuvanja izmjena.
@@ -192,13 +196,14 @@ export default function TravelForm({
         <div className="travel-fields">
           <label>
             Broj naloga
-            <input name="broj" required maxLength={80} defaultValue={record?.broj ?? ""} />
+            <input name="broj" readOnly={paidAdvance} required maxLength={80} defaultValue={record?.broj ?? ""} />
           </label>
           <label>
             Datum izdavanja
             <input
               type="date"
               name="datum"
+              readOnly={paidAdvance}
               required
               min={`${year}-01-01`}
               max={`${year}-12-31`}
@@ -214,7 +219,9 @@ export default function TravelForm({
           </label>
           <label className="travel-half">
             Zaposleni
+            {paidAdvance && <input type="hidden" name="radnikId" value={worker}/>}
             <select
+              disabled={paidAdvance}
               name="radnikId"
               required
               value={worker}
@@ -533,8 +540,18 @@ export default function TravelForm({
       </fieldset>
       <fieldset disabled={!canSave}>
         <legend>Ostali troškovi i obračun</legend>
+        <p>Označite račune koje je firma već knjižila kroz KUF. Ostaće na pregledu i štampi bez ponovnog troška ili isplate zaposlenom.</p>
         {expenses.map((e, i) => (
           <div className="travel-expense" key={i}>
+            <label>Vrsta troška
+              <select name={`vrsta_${i}`} value={e.vrsta ?? "ostalo"} onChange={v=>{
+                const vrsta=expenseType(v.target.value);
+                const opis=!e.opis || e.opis===expenseTypes[e.vrsta??"ostalo"] ? expenseTypes[vrsta] : e.opis;
+                setExpenses(expenses.map((x,j)=>j===i?{...x,vrsta,opis}:x));
+              }}>
+                {Object.entries(expenseTypes).map(([k,label])=><option key={k} value={k}>{label}</option>)}
+              </select>
+            </label>
             <label>
               Opis troška
               <input
@@ -568,6 +585,15 @@ export default function TravelForm({
             >
               Ukloni
             </button>
+            <label className="travel-check travel-kuf">
+              <input type="checkbox" name={`kuf_${i}`} checked={e.kuf??false}
+                onChange={v=>setExpenses(expenses.map((x,j)=>j===i?{...x,kuf:v.target.checked}:x))}/>
+              Već knjiženo kroz KUF
+            </label>
+            {e.kuf && <label className="travel-kuf">Broj KUF računa (opciono)
+              <input name={`kuf_broj_${i}`} maxLength={100} value={e.racun??""}
+                onChange={v=>setExpenses(expenses.map((x,j)=>j===i?{...x,racun:v.target.value}:x))}/>
+            </label>}
           </div>
         ))}
         <button
@@ -583,6 +609,7 @@ export default function TravelForm({
             Primljena akontacija (EUR)
             <input
               name="akontacija"
+              readOnly={paidAdvance}
               type="number"
               min="0"
               step="0.01"
@@ -602,7 +629,11 @@ export default function TravelForm({
         </div>
         <div className="travel-total" aria-live="polite">
           <span>
-            Ukupno <strong>{travelAmount(total.ukupno)} EUR</strong>
+            Za obračun <strong>{travelAmount(total.ukupno)} EUR</strong>
+          </span>
+          {total.kuf>0&&<span>Već u KUF-u (isključeno) <strong>{travelAmount(total.kuf)} EUR</strong></span>}
+          <span>
+            Akontacija <strong>{travelAmount(cents(advance))} EUR</strong>
           </span>
           <span>
             {total.razlika < 0 ? "Za povrat" : "Za isplatu"}{" "}

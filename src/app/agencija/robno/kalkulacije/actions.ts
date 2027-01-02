@@ -1,5 +1,10 @@
 "use server";
 
+import { importPosting, ImportProblem, problem, snapshotOf } from "@/lib/import-calculation";
+import { saveImport, validateImport, readDeclaration } from "@/lib/import-calculation-service";
+import { combine,loadScheme } from "@/lib/posting-schemes";
+import { importCalculationType } from "@/lib/journals";
+import { planIdFor, postingAccount } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
@@ -9,8 +14,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { deleteCalculationInTransaction, CalculationDeletionError } from "@/lib/calculation-deletion";
-import { auditLog } from "@/lib/audit";
-import { accountOverrideTypes } from "@/lib/account-plan";
+import { auditLog, auditLogInTransaction } from "@/lib/audit";
 import { requireAnyRole } from "@/lib/auth";
 import {
   allocateByValue,
@@ -124,6 +128,7 @@ async function editableCalculation(id: string, firmaId: string, agencijaId: stri
       agencija_id: agencijaId,
       firma_id: firmaId,
       poslovna_godina_id: godinaId,
+      tip: "DOMESTIC",
       status: calculationStatuses.draft,
       is_deleted: false
     }
@@ -134,56 +139,7 @@ function cents(value: bigint) {
   return scaledToDecimal(value, 2);
 }
 
-async function resolveCompanyAccount(
-  tx: Prisma.TransactionClient,
-  firmaId: string,
-  accountCode: string
-) {
-  const companyAccount = await tx.firmaKonto.findUnique({
-    where: { firma_id_sifra: { firma_id: firmaId, sifra: accountCode } },
-    select: {
-      id: true,
-      sifra: true,
-      tip_konta: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
-  if (companyAccount) {
-    return companyAccount.aktivan &&
-      companyAccount.override_type !== accountOverrideTypes.deactivated &&
-      (companyAccount.tip_konta === "analiticko" && companyAccount.sifra.trim().length >= 4)
-      ? companyAccount
-      : null;
-  }
 
-  const base = await tx.konto.findFirst({
-    where: { sifra: accountCode, aktivan: true, tip_konta: "analiticko" }
-  });
-  if (!base) return null;
-  return tx.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: base.id,
-      sifra: base.sifra,
-      naziv: base.naziv,
-      tip_konta: base.tip_konta,
-      analitika_obavezna: base.analitika_obavezna,
-      sinteticki_konto: base.sinteticki_konto,
-      normalni_saldo: base.normalni_saldo,
-      koristi_radnu_jedinicu: base.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink,
-      aktivan: true
-    },
-    select: {
-      id: true,
-      sifra: true,
-      tip_konta: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
-}
 
 async function nextJournalNumber(
   tx: Prisma.TransactionClient,
@@ -265,7 +221,10 @@ async function recalculateCalculation(
     const preliminary = calculateLineAmounts({ ...common, dependentCostCents: BigInt(0) });
     const acquisitionAddition =
       dependentCost + (calculation.firma.pdv_obveznik ? BigInt(0) : preliminary.inputVatCents);
-    const amount = calculateLineAmounts({ ...common, dependentCostCents: acquisitionAddition });
+    const amount = calculateLineAmounts({ ...common, dependentCostCents: acquisitionAddition,
+      vatPercentHundred: calculation.firma.pdv_obveznik ? vatPercent : BigInt(0),
+      inputVatCentsOverride: preliminary.inputVatCents
+    });
 
     await tx.stavkaKalkulacije.update({
       where: { id: line.id },
@@ -1453,6 +1412,27 @@ export async function deleteDependentCost(formData: FormData) {
   calculationRedirect(path, "trosak_obrisan");
 }
 
+export async function saveImportCalculation(_previous:string,formData:FormData) {
+  await requireAccountingWrite("ROBNO");
+  const firmaId=text(formData.get("firma_id")), editId=text(formData.get("id"));
+  const path="/agencija/robno/uvozne-kalkulacije";
+  const context=await requireCalculationContext(editId?"update":"create",firmaId,path);
+  if(context.godina.id!==text(formData.get("godina")))return "Promijenjena je poslovna godina.";
+  let id:string;
+  try{
+    const form=readDeclaration(text(formData.get("document")));
+    id=await prisma.$transaction(tx=>saveImport(tx,{firma_id:firmaId,agencija_id:context.agencijaId,poslovna_godina_id:context.godina.id},
+      context.user.id,form,editId,text(formData.get("version"))),{timeout:30000});
+  }catch(error){
+    if(error instanceof ImportProblem)return error.message;
+    if(error instanceof Prisma.PrismaClientKnownRequestError && ["P2000","P2020"].includes(error.code))return "Provjerite dužinu brojeva dokumenata, iznose i kurs.";
+    if(error instanceof Prisma.PrismaClientKnownRequestError && ["P2002","P2025","P2034"].includes(error.code))return "Dokument već postoji ili je promijenjen. Osvježite prikaz.";
+    throw error;
+  }
+  revalidatePath(path);
+  redirect(path+"?id="+id+"&poruka=sacuvana");
+}
+
 export async function postCalculation(formData: FormData) {
   await requireAccountingWrite("ROBNO", "NALOZI");
   const id = text(formData.get("kalkulacija_id"));
@@ -1479,11 +1459,20 @@ export async function postCalculation(formData: FormData) {
     });
     if (!calculation) return { ok: false as const, reason: "nije_nacrt" };
     if (!calculation.stavke.length) return { ok: false as const, reason: "knjizenje_stavke" };
+    const uk=calculation.tip==="IMPORT"?snapshotOf(calculation.uvoz):null;
+    if(calculation.tip==="IMPORT"&&!uk)problem("Nedostaje carinska deklaracija.");
+    if(uk){
+      if(text(formData.get("version"))!==calculation.updated_at.toISOString())problem("Nacrt je promijenjen. Osvježite stranicu.");
+      const current=await validateImport(tx,{firma_id:firmaId,agencija_id:context.agencijaId,poslovna_godina_id:context.godina.id},uk.form);
+      if(current.payer!==uk.payer||current.warehouse.tip_prodaje!==calculation.tip_prodaje||
+        current.items.some(item=>uk.items.find(old=>old.id===item.id)?.rate!==item.rate))
+        problem("Promijenjeni su magacin ili PDV podaci. Ponovo sačuvajte kalkulaciju.");
+    }
     const period = await tx.pdvPeriod.findFirst({
       where: {
         firma_id: firmaId,
         poslovna_godina_id: context.godina.id,
-        mjesec: calculation.datum_racuna_dobavljaca.getUTCMonth() + 1
+        mjesec: (uk?calculation.datum_kalkulacije:calculation.datum_racuna_dobavljaca).getUTCMonth() + 1
       },
       select: { status: true }
     });
@@ -1496,7 +1485,8 @@ export async function postCalculation(formData: FormData) {
       }),
       tx.vrstaNaloga.findFirst({
         where: {
-          sifra: standardJournalTypes[3][0],
+          sifra: uk?importCalculationType[0]:standardJournalTypes[3][0],
+          ...(uk?{sistemska:true}:{}),
           aktivan: true,
           ...journalTypeScope(context.agencijaId, firmaId)
         },
@@ -1512,55 +1502,38 @@ export async function postCalculation(formData: FormData) {
         },
         select: { id: true }
       }),
-      effectiveDefaultAccounts(tx, {
+      uk?[]:effectiveDefaultAccounts(tx, {
         where: {
           firma_id: firmaId,
           dokument_tip: calculationPostingScope.documentType,
           podvrsta: calculationPostingScope.subtype,
           namjena: { in: calculationPostingFields.map((field) => field.purpose) }
         }
-      })
+      }, calculation.datum_kalkulacije, calculation.tip_prodaje===calculationSaleTypes.retail)
     ]);
     if (!journalType) return { ok: false as const, reason: "knjizenje_vrsta_naloga" };
     if (duplicateKuf) return { ok: false as const, reason: "dupli_racun" };
 
-    const groups = new Map<
-      string,
-      {
-        rate: (typeof vatRates)[number];
-        base: bigint;
-        vat: bigint;
-        deductible: bigint;
-        nonDeductible: bigint;
+    const isRetail=calculation.tip_prodaje===calculationSaleTypes.retail;
+    const vatPayer=context.firma.pdv_obveznik;
+    const postingLines:{accountCode:string;direction:string;amount:bigint;partner?:string|null;number?:string;date?:Date}[]=[];
+    if(uk){
+      const scheme=await loadScheme(tx,await planIdFor(tx,calculation.datum_kalkulacije),{agency:context.agencijaId,firm:firmaId});
+      // UK has no legacy template. Unpublished overrides stay in the editor.
+      const effective=scheme.active?scheme:combine(scheme.plan,[]);
+      postingLines.push(...importPosting(uk,isRetail,effective.get));
+    }else{
+      const lines=[];
+      for(const line of calculation.stavke){
+        const rate=vatRates.find(r=>decimalToScaled(r.procenat,2)===decimalToScaled(line.ulazni_pdv_stopa,2));
+        if(!rate)return {ok:false as const,reason:"knjizenje_pdv"};
+        if(!vatPayer&&decimalToScaled(line.ukalkulisani_pdv_iznos,2))problem("Osvježite stavke nacrta za firmu van PDV-a.");
+        lines.push({...line,rateCode:rate.sifra});
       }
-    >();
-    for (const line of calculation.stavke) {
-      const rate = vatRates.find(
-        (item) =>
-          decimalToScaled(item.procenat, 2) === decimalToScaled(line.ulazni_pdv_stopa, 2)
-      );
-      if (!rate) return { ok: false as const, reason: "knjizenje_pdv" };
-      const group = groups.get(rate.sifra) ?? {
-        rate,
-        base: BigInt(0),
-        vat: BigInt(0),
-        deductible: BigInt(0),
-        nonDeductible: BigInt(0)
-      };
-      const vat = decimalToScaled(line.ulazni_pdv_iznos, 2);
-      group.base += decimalToScaled(line.neto_fakturna_vrijednost, 2);
-      group.vat += vat;
-      if (context.firma.pdv_obveznik) group.deductible += vat;
-      else group.nonDeductible += vat;
-      groups.set(rate.sifra, group);
+      const built=buildCalculationPostingLines({settings:postingSettings,retail:isRetail,vatPayer,lines});
+      if(!built)throw new CalculationPostError("knjizenje_podesavanja");
+      postingLines.push(...built);
     }
-
-    const isRetail = calculation.tip_prodaje === calculationSaleTypes.retail;
-    const postingLines = buildCalculationPostingLines({
-      settings: postingSettings, retail: isRetail, vatPayer: context.firma.pdv_obveznik,
-      lines: calculation.stavke.map(line=>({...line,rateCode:vatRates.find(rate=>decimalToScaled(rate.procenat,2)===decimalToScaled(line.ulazni_pdv_stopa,2))!.sifra}))
-    });
-    if(!postingLines)throw new CalculationPostError("knjizenje_podesavanja");
 
     const debit = postingLines
       .filter((line) => line.direction === "D")
@@ -1599,19 +1572,19 @@ export async function postCalculation(formData: FormData) {
     });
     let lineNumber = 1;
     for (const line of postingLines) {
-      const account = await resolveCompanyAccount(tx, firmaId, line.accountCode);
+      const account = await postingAccount(tx, firmaId, line.accountCode, calculation.datum_kalkulacije);
       if (!account) throw new CalculationPostError("knjizenje_konto");
       await tx.stavkaNaloga.create({
         data: {
           nalog_id: journal.id,
           konto_id: account.id,
-          komitent_id: calculation.dobavljac_id,
+          komitent_id: uk ? line.partner : calculation.dobavljac_id,
           poslovna_jedinica_id: calculation.poslovna_jedinica_id,
           duguje: line.direction === "D" ? cents(line.amount) : "0.00",
           potrazuje: line.direction === "P" ? cents(line.amount) : "0.00",
           opis: `Kalkulacija ${calculation.interni_broj}`,
-          broj_dokumenta: calculation.broj_racuna_dobavljaca,
-          datum_dokumenta: calculation.datum_racuna_dobavljaca,
+          broj_dokumenta: line.number??calculation.broj_racuna_dobavljaca,
+          datum_dokumenta: line.date??calculation.datum_racuna_dobavljaca,
           datum_valute: calculation.datum_valute,
           redni_broj: lineNumber,
           created_by: context.user.id,
@@ -1736,7 +1709,7 @@ export async function postCalculation(formData: FormData) {
           tip: priceType,
           cijena_bez_pdv: line.prodajna_cijena_bez_pdv,
           cijena_sa_pdv: line.prodajna_cijena_sa_pdv,
-          pdv_stopa_procenat: line.ulazni_pdv_stopa,
+          pdv_stopa_procenat: !vatPayer?"0":uk?uk.items.find(item=>item.id===line.artikal_id)!.rate:line.ulazni_pdv_stopa,
           valuta: calculation.valuta,
           magacin_id: calculation.magacin_id,
           vazi_od: calculation.datum_kalkulacije,
@@ -1760,8 +1733,11 @@ export async function postCalculation(formData: FormData) {
         updated_by: context.user.id
       }
     });
+    await auditLogInTransaction(tx,{korisnikId:context.user.id,agencijaId:context.agencijaId,firmaId,modul:inventoryModule,
+      akcija:"finalize_calculation",tipEntiteta:"Kalkulacija",entitetId:id,novaVrijednost:{journalId:journal.id,journalCode:journal.sifra,tip:calculation.tip}});
     return { ok: true as const, journalCode: journal.sifra };
-  }).catch((error: unknown) => {
+  },{timeout:30000}).catch((error: unknown) => {
+    if(error instanceof ImportProblem)calculationRedirect(path,error.message);
     if (error instanceof CalculationPostError) {
       calculationRedirect(path, error.reason);
     }
@@ -1769,16 +1745,7 @@ export async function postCalculation(formData: FormData) {
   });
 
   if (!result.ok) calculationRedirect(path, result.reason);
-  await auditLog({
-    korisnikId: context.user.id,
-    agencijaId: context.agencijaId,
-    firmaId,
-    modul: inventoryModule,
-    akcija: "finalize_calculation",
-    tipEntiteta: "Kalkulacija",
-    entitetId: id,
-    novaVrijednost: result
-  });
+  revalidatePath("/agencija/robno/uvozne-kalkulacije");
   revalidateCalculation(id);
   revalidatePath("/agencija/racuni/kuf");
   revalidatePath("/agencija/nalozi");
@@ -1799,7 +1766,7 @@ export async function deleteCalculation(formData: FormData) {
     if (allowed.some(value => !value)) calculationRedirect(detailPath(id), "Za poništavanje su potrebna prava brisanja naloga i ulaznih računa.");
   }
   try {
-    await prisma.$transaction(tx => deleteCalculationInTransaction(tx, { id, firmaId, agencijaId: context.agencijaId, godinaId: context.godina.id, userId: context.user.id, reason }), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 });
+    await prisma.$transaction(tx => deleteCalculationInTransaction(tx, { id, firmaId, agencijaId: context.agencijaId, godinaId: context.godina.id, userId: context.user.id, reason, expectedVersion: current.updated_at }), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30000 });
   } catch (error) {
     if (error instanceof CalculationDeletionError) calculationRedirect(detailPath(id), error.message);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") calculationRedirect(detailPath(id), "Podaci su istovremeno izmijenjeni. Osvježite stranicu i ponovite brisanje.");
@@ -1810,5 +1777,6 @@ export async function deleteCalculation(formData: FormData) {
   revalidatePath("/agencija/nalozi", "layout");
   revalidatePath("/agencija/izvjestaji", "layout");
   revalidatePath("/agencija/pdv", "layout");
-  calculationRedirect("/agencija/robno/kalkulacije", "obrisana");
+  revalidatePath("/agencija/robno/uvozne-kalkulacije");
+  calculationRedirect(current.tip==="IMPORT"?"/agencija/robno/uvozne-kalkulacije":"/agencija/robno/kalkulacije", "obrisana");
 }

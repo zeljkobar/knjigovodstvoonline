@@ -1,0 +1,16 @@
+.chart-register summary { cursor: pointer; font-weight: 650; padding-block: 5px; }
+.chart-register .plan-grid { display: grid; align-items: end; gap: 12px; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); }
+.chart-register details .plan-grid { margin-block: 12px; }
+.chart-register .plan-grid label { display: grid; gap: 5px; font-weight: 550; font-size: 13px; min-width: 0; }
+.chart-register .plan-grid :is(select, input:not([type=checkbox])) { min-width: 0; width: 100%; min-height: 38px; border: 1px solid var(--border,#cbd5e1); background: var(--background,white); color: var(--foreground,#172740); border-radius: 8px; padding: 7px 10px; }
+.chart-register .plan-grid .plan-check { display: flex; align-items: center; min-height: 38px; }
+.chart-register .plan-grid .plan-check input { width: 17px; height: 17px; }
+.chart-register .plan-buttons, .chart-register .plan-buttons form, .chart-register .plan-pager { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.chart-register .plan-pager { gap: 16px; font-size: 14px; justify-content: flex-end; }
+.chart-register .plan-pager a { color: var(--primary,#2456db); font-weight: 600; }
+.chart-register .settings-editor { width: min(625px,95vw); margin: auto; border: 0; padding: 24px; border-radius: 16px; color: var(--foreground,#172740); background: var(--background,white); white-space: normal; }
+.chart-register .settings-editor::backdrop { background: rgb(6 20 44 / 45%); }
+.chart-register .settings-editor .plan-name { grid-column: 1/-1; }
+.chart-register .table-wrap td:nth-child(2) { white-space: normal; min-width: 210px; }
+.chart-register .table-wrap td small { display: block; opacity: .75; margin-block-start: 3px; }
+.chart-register .plan-schedule details + details { margin-top: 10px; }

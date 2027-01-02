@@ -20,7 +20,7 @@ const call=async(fn,o)=>{try{await fn(form(o));throw Error('Missing redirect');}
  const income=await tx.plateSifraPrimanja.findFirstOrThrow({where:{agencija_id:null,firma_id:null,sifra:'001'}});
  const employee=await tx.plateRadnik.create({data:{agencija_id:agency.id,firma_id:firm.id,ime:'Synthetic',prezime:'Worker',jmbg:'0000000000000',opstina:'BAR',datum_pocetka:date('2026-01-01'),radno_mjesto_id:job.id,bruto_iznos_cent:120000,podrazumijevana_sifra_id:income.id,podrazumijevana_vrsta_id:kind.id}});
  const jt=await tx.vrstaNaloga.create({data:{sifra:randomUUID(),naziv:'Minimum QA',prefiks:'PL',agencija_id:agency.id}});
- const debit=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:'5200',naziv:'Expense',tip_konta:'analiticko'}}),credit=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:'4500',naziv:'Liability',tip_konta:'analiticko'}});
+ const debit=await tx.firmaKonto.create({data:{plan_id:2,firma_id:firm.id,sifra:'5200',naziv:'Expense',tip_konta:'analiticko'}}),credit=await tx.firmaKonto.create({data:{plan_id:2,firma_id:firm.id,sifra:'4500',naziv:'Liability',tip_konta:'analiticko'}});
  const proxy=transactionProxy(tx),mocks={'@/lib/prisma':{prisma:proxy},'@/lib/auth':{getCurrentUser:async()=>admin,requireAnyRole:async()=>admin},'@/lib/work-context':{readWorkContext:async()=>({firmaId:firm.id,poslovnaGodinaId:year.id})},'next/navigation':{redirect:u=>{throw Error('REDIRECT:'+u);}},'next/cache':{revalidatePath(){}},'next/headers':{headers:async()=>new Map()}};
  const load=sourceLoader(mocks),actions=load('src/app/agencija/plate/actions.ts');
  const components=load('src/lib/payroll-posting.ts').payrollPostingComponents.filter(c=>!c.aggregate);

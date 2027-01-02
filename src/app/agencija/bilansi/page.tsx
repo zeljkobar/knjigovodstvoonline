@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import Link from "next/link";
 import { PrintButton } from "@/components/PrintButton";
 import { requireAnyRole } from "@/lib/auth";
@@ -107,7 +108,7 @@ export default async function BilansiPage({ searchParams }: BilansiPageProps) {
             _sum: { duguje: true, potrazuje: true }
           }),
           prisma.firmaKonto.findMany({
-            where: { firma_id: activeCompany.id, aktivan: true },
+            where: { plan_id: await workPlanId(prisma), firma_id: activeCompany.id, aktivan: true },
             select: { id: true, sifra: true, naziv: true, tip_konta: true },
             orderBy: { sifra: "asc" }
           }),
@@ -145,7 +146,7 @@ export default async function BilansiPage({ searchParams }: BilansiPageProps) {
         saldoDuguje: Math.max(ukupnoDuguje - ukupnoPotrazuje, 0),
         saldoPotrazuje: Math.max(ukupnoPotrazuje - ukupnoDuguje, 0),
         imaPromet:
-          ps.duguje + ps.potrazuje + promet.duguje + promet.potrazuje > 0
+          [ps.duguje, ps.potrazuje, promet.duguje, promet.potrazuje].some(value => value !== 0)
       };
     })
     .filter((row) => prikaziNulte || row.imaPromet);
@@ -252,16 +253,16 @@ export default async function BilansiPage({ searchParams }: BilansiPageProps) {
                         <td>{row.naziv}</td>
                         <td>{tipLabel(row.tip_konta)}</td>
                         <td className="num-col">
-                          {row.psDuguje > 0 ? money(row.psDuguje) : "-"}
+                          {row.psDuguje !== 0 ? money(row.psDuguje) : "-"}
                         </td>
                         <td className="num-col">
-                          {row.psPotrazuje > 0 ? money(row.psPotrazuje) : "-"}
+                          {row.psPotrazuje !== 0 ? money(row.psPotrazuje) : "-"}
                         </td>
                         <td className="num-col">
-                          {row.prometDuguje > 0 ? money(row.prometDuguje) : "-"}
+                          {row.prometDuguje !== 0 ? money(row.prometDuguje) : "-"}
                         </td>
                         <td className="num-col">
-                          {row.prometPotrazuje > 0
+                          {row.prometPotrazuje !== 0
                             ? money(row.prometPotrazuje)
                             : "-"}
                         </td>

@@ -70,6 +70,8 @@ async function loadBook(tx: Tx, { scope, bookId, kind }: Request) {
       fail("KUF knjiga je povezana sa kalkulacijom.");
     }
   }
+  if (kind === "KIF" && await tx.osIsknjizenje.count({where:{...scope,kif_entry:{kif_book_id:bookId}}}))
+    fail("Knjiga ima evidentirano isknjiženje osnovnog sredstva.");
   for (const e of book.entries) {
     const number = "internal_kif_number" in e ? e.internal_kif_number : e.internal_kuf_number;
     const fiscal = "fiskalni_izlazni_racun" in e && e.source_type === "OUTGOING_INVOICE";
@@ -146,6 +148,8 @@ async function loadJournals(tx: Tx, { scope, bookId, kind, user }: Request, book
   const journal = journals.find(j => j.izvorni_dokument_id === bookId) ?? null;
   const own = new Map(invoices.filter(x => x.nalog_id).map(x => [x.nalog_id, x]));
   const journalIds = journals.map(j => j.id);
+  if(journalIds.length && await tx.osPromjena.count({where:{...scope,izvorni_nalog_id:{in:journalIds},status:"CONFIRMED",is_deleted:false}}))
+    fail("Nalog knjige je povezan sa osnovnim sredstvom.");
   const owners = new Map<string, Set<string>>();
   for (const entry of book.entries) {
     if (entry.posting_status === "UNPOSTED" && !entry.journal_id) continue;
@@ -237,6 +241,8 @@ async function paymentPlan(tx: Tx, { scope, user, kind }: Request, book: Book,
   // An allocation can be a draft proposal, a legacy payment or the source of
   // an existing closure. Only unlink allocations belonging to removed entries.
   const allocated = book.entries.filter(e => e._count.bankStatementAllocations);
+  if (allocated.some(e => "automatski_placen" in e && e.automatski_placen))
+    fail("Prvo uklonite raspodjelu gotovinskog ili kartičnog računa na izvodu.");
   const ids = allocated.map(e => e.id);
   const allocations = ids.length ? await tx.bankStatementLineAllocation.findMany({
     where: { ...scope, document_type: kind, bank_statement_line: { bank_statement: scope },
@@ -261,6 +267,7 @@ async function paymentPlan(tx: Tx, { scope, user, kind }: Request, book: Book,
     if (refs.some(r => !removing.has(r.id))) fail("Raspodjela ima aktivno zatvaranje na drugom nalogu.");
   }
   const paid = book.entries.filter(e => e.payment_status !== "UNPAID" &&
+    !("automatski_placen" in e && e.automatski_placen) &&
     !("entry_kind" in e && e.entry_kind === "PAZAR" && e.payment_status === "PAID"));
   const totals = await invoiceSettlementTotals(tx, paid);
   for (const e of paid) {

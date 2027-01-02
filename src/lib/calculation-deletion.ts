@@ -1,12 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { auditLogInTransaction } from "./audit";
+import { snapshotOf } from "./import-calculation";
 import { decimalToScaled, scaledToDecimal } from "./inventory-calculation";
 
 export class CalculationDeletionError extends Error {}
 
 // Caller must use a serializable transaction. Retain documents for audit, reverse stock.
 export async function deleteCalculationInTransaction(tx: Prisma.TransactionClient, input: {
-  id: string; firmaId: string; agencijaId: string; godinaId: string; userId: string; reason: string;
+  id: string; firmaId: string; agencijaId: string; godinaId: string; userId: string; reason: string; expectedVersion: Date;
 }) {
   const { id, firmaId, agencijaId, godinaId, userId, reason } = input;
   const fail = (message: string): never => { throw new CalculationDeletionError(message); };
@@ -15,23 +16,33 @@ export async function deleteCalculationInTransaction(tx: Prisma.TransactionClien
   const calculation = await tx.kalkulacija.findFirst({ where: { id, firma_id: firmaId, agencija_id: agencijaId, poslovna_godina_id: godinaId }, include: { poslovna_godina: true, stavke: true } });
   if (!calculation) return fail("Kalkulacija nije pronađena u izabranoj firmi i godini.");
   if (calculation.is_deleted) return;
+  if (calculation.updated_at.getTime() !== input.expectedVersion.getTime()) return fail("Kalkulacija se promijenila. Osvježite stranicu prije brisanja.");
   if (calculation.poslovna_godina.zakljucena) return fail("Poslovna godina je zaključana.");
   if (await tx.povratDobavljacu.count({ where: { kalkulacija_id: id, is_deleted: false } })) return fail("Kalkulacija je povezana sa povratom dobavljaču.");
   if (!["DRAFT", "WAITING_KUF", "POSTED"].includes(calculation.status)) return fail("Status kalkulacije ne dozvoljava brisanje.");
-  const entries = await tx.kufEntry.findMany({ where: { OR: [{ source_type: "CALCULATION", source_id: id }, ...(calculation.kuf_entry_id ? [{ id: calculation.kuf_entry_id }] : [])] }, include: { kuf_book: true } });
-  if (entries.some(e => e.firma_id !== firmaId || e.agencija_id !== agencijaId || e.poslovna_godina_id !== godinaId || e.source_type !== "CALCULATION" || e.source_id !== id || e.journal_id !== calculation.nalog_id)) return fail("Veza kalkulacije sa KUF-om nije ispravna.");
+  const sources=calculation.tip==="IMPORT"?snapshotOf(calculation.uvoz).invoices.map(b=>b.source):[id];
+  const entries = await tx.kufEntry.findMany({ where: { OR: [{ source_type: "CALCULATION", source_id: {in:sources} }, ...(calculation.kuf_entry_id ? [{ id: calculation.kuf_entry_id }] : [])] }, include: { kuf_book: true } });
+  if (entries.some(e => e.firma_id !== firmaId || e.agencija_id !== agencijaId || e.poslovna_godina_id !== godinaId || e.source_type !== "CALCULATION" || !e.source_id || !sources.includes(e.source_id) || e.journal_id !== calculation.nalog_id)) return fail("Veza kalkulacije sa KUF-om nije ispravna.");
   const activeEntries = entries.filter(e => !e.is_deleted);
+  if(calculation.tip==="IMPORT" && activeEntries.length!==(calculation.status==="POSTED"?sources.length:0))return fail("Provjerite sve fakture JCI u KUF-u prije brisanja.");
   for (const entry of activeEntries) {
     await tx.$queryRaw`SELECT id FROM kuf_entries WHERE id=${entry.id}::uuid FOR UPDATE`;
     if (entry.kuf_book_id) await tx.$queryRaw`SELECT id FROM kuf_books WHERE id=${entry.kuf_book_id}::uuid FOR UPDATE`;
   }
-  const dates = [calculation.datum_kalkulacije, calculation.datum_racuna_dobavljaca, ...activeEntries.flatMap(e => [e.invoice_date, e.receipt_date, ...(e.kuf_book ? [e.kuf_book.kuf_date] : [])])];
+  // An earlier foreign invoice is a reference only. UK affects the JCI period.
+  const dates = [calculation.datum_kalkulacije, ...activeEntries.flatMap(e => [e.receipt_date, ...(e.kuf_book ? [e.kuf_book.kuf_date] : [])])];
+  if (calculation.tip === "IMPORT") dates.push(new Date(snapshotOf(calculation.uvoz).form.jciDate));
+  else dates.push(calculation.datum_racuna_dobavljaca, ...activeEntries.map(e => e.invoice_date));
   const journal = calculation.nalog_id ? await tx.nalog.findFirst({ where: { id: calculation.nalog_id, firma_id: firmaId, agencija_id: agencijaId, poslovna_godina_id: godinaId } }) : null;
   if (calculation.nalog_id && (!journal || journal.source_type !== "CALCULATION" || journal.izvorni_dokument_id !== id)) return fail("Nalog nije zaseban nalog ove kalkulacije. Brisanje je zaustavljeno.");
   if (journal) {
     await tx.$queryRaw`SELECT id FROM nalozi WHERE id=${journal.id}::uuid FOR UPDATE`;
     dates.push(journal.datum);
-    if (await tx.kufEntry.count({ where: { journal_id: journal.id, is_deleted: false, NOT: { source_type: "CALCULATION", source_id: id } } })) return fail("Nalog koriste i drugi računi.");
+    if (await tx.zatvaranjeStavki.count({where:{firma_id:firmaId,agencija_id:agencijaId,is_deleted:false,
+      OR:[{duguje_stavka:{nalog_id:journal.id}},{potrazuje_stavka:{nalog_id:journal.id}}]}}) ||
+      await tx.prenosOtvorenihStavki.count({where:{firma_id:firmaId,agencija_id:agencijaId,izvorna_stavka:{nalog_id:journal.id}}}))
+      return fail("Stavke naloga već su zatvorene ili prenesene u drugu godinu.");
+    if (await tx.kufEntry.count({ where: { journal_id: journal.id, is_deleted: false, NOT: { source_type: "CALCULATION", source_id: {in:sources} } } })) return fail("Nalog koriste i drugi računi.");
   }
   const periods = await tx.$queryRaw<{ datum_od: Date; datum_do: Date; status: string }[]>`SELECT datum_od, datum_do, status FROM pdv_periodi WHERE firma_id=${firmaId}::uuid FOR UPDATE`;
   if (periods.some(p => p.status === "LOCKED" && dates.some(d => d >= p.datum_od && d <= p.datum_do))) return fail("PDV period je zaključan. Prvo otključajte odgovarajući period.");
@@ -39,12 +50,18 @@ export async function deleteCalculationInTransaction(tx: Prisma.TransactionClien
   const movements = await tx.prometZaliha.findMany({ where: { kalkulacija_id: id, firma_id: firmaId, agencija_id: agencijaId, poslovna_godina_id: godinaId, tip_dokumenta: "CALCULATION" }, orderBy: { created_at: "asc" } });
   if (calculation.status !== "DRAFT" && (!journal || movements.length !== calculation.stavke.length)) return fail("Nedostaju povezani nalog ili prometi zaliha; brisanje je zaustavljeno.");
   if (calculation.status === "DRAFT" && (journal || activeEntries.length || movements.length)) return fail("Nacrt ima povezane dokumente; brisanje je zaustavljeno.");
+  const reversed = await tx.povratDobavljacu.findMany({where:{firma_id:firmaId,agencija_id:agencijaId,magacin_id:calculation.magacin_id,is_deleted:true,posted_at:{not:null}},select:{id:true}});
+  const cancelledWriteOffs=await tx.otpisRobe.findMany({where:{firma_id:firmaId,agencija_id:agencijaId,magacin_id:calculation.magacin_id,is_deleted:true,posted_at:{not:null}},select:{id:true}});
+  const cancelledCounts=await tx.popisRobe.findMany({where:{firma_id:firmaId,agencija_id:agencijaId,magacin_id:calculation.magacin_id,is_deleted:true,posted_at:{not:null}},select:{id:true}});
+  const cancelledTransfers=await tx.prenosRobe.findMany({where:{firma_id:firmaId,agencija_id:agencijaId,OR:[{izvorni_magacin_id:calculation.magacin_id},{odredisni_magacin_id:calculation.magacin_id}],is_deleted:true,posted_at:{not:null}},select:{id:true}});
+  const cancelledNiv = await tx.nivelacijaCijena.findMany({where:{firma_id:firmaId,agencija_id:agencijaId,magacin_id:calculation.magacin_id,is_deleted:true,posted_at:{not:null}},select:{id:true}});
   const groups = new Map<string, typeof movements>();
   for (const m of movements) groups.set(m.artikal_id, [...(groups.get(m.artikal_id) ?? []), m]);
   for (const [artikalId, items] of groups) {
     const later = await tx.prometZaliha.findFirst({ where: {
       firma_id: firmaId, magacin_id: calculation.magacin_id, artikal_id: artikalId,
       OR: [{ kalkulacija_id: null }, { kalkulacija_id: { not: id } }],
+      NOT:[{tip_dokumenta:{in:["WRITE_OFF","WRITE_OFF_REVERSAL"]},dokument_id:{in:cancelledWriteOffs.map(r=>r.id)}},{tip_dokumenta:{in:["STOCK_COUNT_SURPLUS","STOCK_COUNT_SHORTAGE","STOCK_COUNT_REVERSAL"]},dokument_id:{in:cancelledCounts.map(r=>r.id)}},{tip_dokumenta:{in:["WAREHOUSE_TRANSFER_OUT","WAREHOUSE_TRANSFER_IN","TRANSFER_REVERSE_IN","TRANSFER_REVERSE_OUT"]},dokument_id:{in:cancelledTransfers.map(r=>r.id)}},{tip_dokumenta:{in:["SUPPLIER_RETURN","SUPPLIER_RETURN_REVERSAL"]},dokument_id:{in:reversed.map(r=>r.id)}},{tip_dokumenta:{in:["PRICE_ADJUSTMENT_UP","PRICE_ADJUSTMENT_DOWN","PRICE_ADJUSTMENT_REVERSAL"]},dokument_id:{in:cancelledNiv.map(r=>r.id)}}],
       AND: [
         { OR: [{ kalkulacija_id: null }, { kalkulacija: { is_deleted: false } }] },
         { OR: [{ created_at: { gt: items[0].created_at } }, { datum_prometa: { gt: calculation.datum_kalkulacije } }] }

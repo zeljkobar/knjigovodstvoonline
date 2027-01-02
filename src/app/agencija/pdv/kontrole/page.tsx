@@ -1,12 +1,12 @@
-import { effectivePdvSettings } from "@/lib/posting-template";
+import { effectivePdvSettings, historicalAdvanceRules } from "@/lib/posting-template";
 import { PdvMonthForm } from "../_components";
 import { loadPdvBooks, normalizePdvMonth, requirePdvContext } from "@/lib/pdv-service";
 import {
-  buildPdvPostingFields,
-  calculatePdvPostingAmounts,
+  buildPdvPostingFields,managedPdvPostingFields,periodDateRange,
   decimalNumber,
   money
 } from "@/lib/pdv";
+import { closingAmounts, optionalField, settlementField } from "@/lib/pdv-closing";
 import { prisma } from "@/lib/prisma";
 import { journalStatuses } from "@/lib/journals";
 import { vatTransactionTypes } from "@/lib/vat-transaction";
@@ -40,7 +40,7 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
       godina: context.poslovnaGodina.godina,
       mjesec: month
     }),
-    effectivePdvSettings(prisma, context.firma.id, context.poslovnaGodina.id),
+    effectivePdvSettings(prisma, context.firma.id, context.poslovnaGodina.id,false,periodDateRange(context.poslovnaGodina.godina,month).dateTo),
     prisma.pdvPrijava.findFirst({
       where: {
         firma_id: context.firma.id,
@@ -73,7 +73,7 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
       }
     })
   ]);
-  const issues: string[] = [];
+  const issues: string[] = [...(calculation.advanceIssues ?? [])];
 
   if (!context.firma.pdv_obveznik) {
     issues.push("Firma nije označena kao PDV obveznik.");
@@ -83,10 +83,17 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
     issues.push("Nije podešena vrsta naloga za knjiženje PDV prijave.");
   }
 
-  const postingFields = buildPdvPostingFields(vatRates);
-  const postingRulesByCode = new Map(settings?.pravila.map((rule) => [rule.polje_sifra, rule]) ?? []);
+  const managed=settings?.pravila.some(r=>r.polje_sifra==="IMPORT_VAT_7");
+  const postingFields = managed?managedPdvPostingFields(vatRates):buildPdvPostingFields(vatRates);
+  const amountMap = await closingAmounts(prisma, {
+    agencija_id: context.agencijaId, firma_id: context.firma.id, poslovna_godina_id: context.poslovnaGodina.id,
+  }, calculation, settings?.pravila ?? [], prijava?.stavke ?? []);
+  const historical = await historicalAdvanceRules(prisma,context.firma.id,calculation.dateTo,amountMap,false);
+  for (const rule of historical) postingFields.push({ code:rule.polje_sifra,label:rule.polje_naziv,rateCode:null,defaultDirection:"D",order:90 });
+  const postingRulesByCode = new Map([...(settings?.pravila ?? []),...historical].map(rule => [rule.polje_sifra,rule]));
 
   for (const field of postingFields) {
+    if (optionalField(field.code) && !amountMap.get(field.code)) continue;
     if (!postingRulesByCode.get(field.code)?.konto) {
       issues.push(`PDV šema knjiženja nema konto za stavku: ${field.label}.`);
     }
@@ -126,7 +133,6 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
     }
   }
 
-  const amountMap = calculatePdvPostingAmounts(calculation.kifBooks, calculation.kufBooks);
   const expectedByAccount = new Map<string, { amount: number; kind: "INPUT" | "OUTPUT"; label: string }>();
 
   for (const field of postingFields) {
@@ -136,11 +142,11 @@ export default async function PdvKontrolePage({ searchParams }: PageProps) {
 
     // Even an empty KIF/KUF must be reconciled against posted VAT balances.
     // Settlement accounts are not input/output VAT evidence.
-    if (!account || ["VAT_PAYABLE", "VAT_CREDIT"].includes(field.code)) {
+    if (!account || settlementField(field.code)) {
       continue;
     }
 
-    const kind = field.code.startsWith("OUTPUT_VAT_") ? "OUTPUT" : "INPUT";
+    const kind = field.defaultDirection === "D" ? "OUTPUT" : "INPUT";
     const previous = expectedByAccount.get(account.id);
 
     expectedByAccount.set(account.id, {

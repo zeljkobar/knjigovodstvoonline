@@ -1,0 +1,54 @@
+.uk-form > form.admin-form,
+.uk-form fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.uk-grid,
+.uk-item {
+  display: grid;
+  gap: 0.9rem;
+  align-items: end;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  margin: 1rem 0;
+}
+.uk-item {
+  grid-template-columns: minmax(235px, 2fr) repeat(auto-fit, minmax(110px, 1fr));
+  border-top: 1px solid var(--border, #dde4ed);
+  padding-top: 0.85rem;
+}
+.uk-form label {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.uk-form :is(select, input) {
+  width: 100%;
+  min-width: 0;
+}
+.uk-form :disabled:is(input, select) {
+  opacity: 1;
+  color: inherit;
+}
+.uk-scroll {
+  overflow-x: auto;
+}
+.uk-scroll table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.uk-form .uk-scroll :is(th, td):not(:first-child) {
+  text-align: right;
+}
+@media (max-width: 1050px) {
+  .uk-item {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .uk-item label:first-child {
+    grid-column: 1/-1;
+  }
+}

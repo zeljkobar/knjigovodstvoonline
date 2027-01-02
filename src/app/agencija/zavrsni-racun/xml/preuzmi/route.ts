@@ -27,6 +27,7 @@ export async function POST(request: Request) {
   const scope = { agencijaId: context.agencijaId, firmaId: context.firma.id, poslovnaGodinaId: context.godina.id };
   try {
     const [bs, bu, sa] = await Promise.all([calculateBalanceSheet(scope), calculateIncomeStatement(scope), calculateStatisticalAnnex(scope)]);
+    if([bs,bu,sa].some(r=>r.pending?.length)) return failure("Prvo rasporedite uporedna konta prethodne godine.",409);
     const xml = buildFinancialReportXml(header, { BilanStanja: bs.rows, BilanUspjeha: bu.rows, StatistickiAneks: sa.rows });
     await auditLog({ korisnikId: context.user.id, agencijaId: context.agencijaId, firmaId: context.firma.id,
       modul: "zavrsni_racun", akcija: "export_xml", tipEntiteta: "PoslovnaGodina", entitetId: context.godina.id,

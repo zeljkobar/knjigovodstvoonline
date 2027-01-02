@@ -18,7 +18,7 @@ export async function loadClientDashboard(foreign = false) {
         podvrsta: invoicePostingDefaultScope.subtype,
         pdv_stopa_sifra: invoicePostingDefaultScope.vatRate
       }, select: { sifra_konta: true }
-    });
+    }, context.year.id);
     const lines = account ? await prisma.stavkaNaloga.findMany({
       where: {
         komitent_id: { not: null },

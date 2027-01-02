@@ -1,20 +1,14 @@
+import { postingAccount } from "@/lib/chart-period";
 import { journalTypeScope } from "./journal-type-scope";
 import { deferredAccounting, recoveryBlock } from "@/lib/fiscal-sale-subscription";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 import { Prisma } from "@prisma/client";
-import { accountOverrideTypes } from "@/lib/account-plan";
 import { decimalToScaled, scaledToDecimal } from "@/lib/inventory-calculation";
 import { formatJournalCode, journalStatuses, standardJournalTypes } from "@/lib/journals";
 import { buildOutgoingInvoicePostingLines, outgoingInvoicePostingScope } from "@/lib/outgoing-invoice";
 import { prisma } from "@/lib/prisma";
 
-async function resolveAccount(tx: Prisma.TransactionClient, firmaId: string, code: string) {
-  const existing = await tx.firmaKonto.findUnique({ where: { firma_id_sifra: { firma_id: firmaId, sifra: code } } });
-  if (existing) return existing.aktivan && existing.override_type !== accountOverrideTypes.deactivated && (existing.tip_konta === "analiticko" && existing.sifra.trim().length >= 4) ? existing : null;
-  const base = await tx.konto.findFirst({ where: { sifra: code, aktivan: true, tip_konta: "analiticko" } });
-  if (!base) return null;
-  return tx.firmaKonto.create({ data: { firma_id: firmaId, konto_id: base.id, sifra: base.sifra, naziv: base.naziv, tip_konta: base.tip_konta, analitika_obavezna: base.analitika_obavezna, sinteticki_konto: base.sinteticki_konto, normalni_saldo: base.normalni_saldo, koristi_radnu_jedinicu: base.koristi_radnu_jedinicu, override_type: accountOverrideTypes.baseLink, aktivan: true } });
-}
+
 
 export async function finalizePosTransferAccounting(input: {
   invoiceId: string;
@@ -28,7 +22,7 @@ export async function finalizePosTransferAccounting(input: {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pos-transfer-accounting:${input.invoiceId}`}))`;
     const invoice = await tx.fiskalniIzlazniRacun.findFirst({
       where: { id: input.invoiceId, agencija_id: input.agencijaId, firma_id: input.firmaId, poslovna_godina_id: input.poslovnaGodinaId, sales_channel: "POS", nacin_placanja: "BANK_TRANSFER", fiscal_status: "Fiscalized", is_deleted: false },
-      include: { pos_kif_membership: true, stavke: { include: { artikal: { select: { usluga: true, prati_zalihe: true } } } } }
+      include: { pos_kif_membership: true, kupac:{select:{is_foreign:true}}, poslovna_godina:{select:{periodicno_razduzenje:true}}, magacin:{select:{tip_prodaje:true}}, stavke: { include: { artikal: { select: { usluga: true, prati_zalihe: true } } } } }
     });
     if (!invoice) return { ok: false as const, reason: "racun" };
     if (invoice.nalog_id) {
@@ -41,14 +35,22 @@ export async function finalizePosTransferAccounting(input: {
     if (blocked) return { ok: false as const, reason: blocked };
 
     const [settings, journalType] = await Promise.all([
-      effectiveDefaultAccounts(tx, { where: { firma_id: input.firmaId, dokument_tip: outgoingInvoicePostingScope.documentType, podvrsta: outgoingInvoicePostingScope.subtype } }),
+      effectiveDefaultAccounts(tx, { where: { firma_id: input.firmaId, dokument_tip: outgoingInvoicePostingScope.documentType, podvrsta: outgoingInvoicePostingScope.subtype } }, invoice.datum_racuna),
       tx.vrstaNaloga.findFirst({ where: { sifra: standardJournalTypes[2][0], aktivan: true, ...journalTypeScope(input.agencijaId, input.firmaId) }, select: { id: true, prefiks: true } })
     ]);
     if (!journalType) return { ok: false as const, reason: "vrsta_naloga" };
     const correction = invoice.document_type === "POS_RETURN";
     const absolute = (value: bigint) => value < BigInt(0) ? -value : value;
-    const cogs = absolute(invoice.stavke.filter((line) => !line.artikal.usluga && line.artikal.prati_zalihe).reduce((sum, line) => sum + (line.nabavna_vrijednost ? decimalToScaled(line.nabavna_vrijednost, 2) : BigInt(0)), BigInt(0)));
+    const cogs = invoice.poslovna_godina.periodicno_razduzenje ? BigInt(0) : absolute(invoice.stavke.filter((line) => !line.artikal.usluga && line.artikal.prati_zalihe).reduce((sum, line) => sum + (line.nabavna_vrijednost ? decimalToScaled(line.nabavna_vrijednost, 2) : BigInt(0)), BigInt(0)));
+    const stock = invoice.magacin?.tip_prodaje === "RETAIL" && !invoice.poslovna_godina.periodicno_razduzenje
+      ? await tx.prometZaliha.aggregate({where:{agencija_id:input.agencijaId, firma_id:input.firmaId,
+          poslovna_godina_id:input.poslovnaGodinaId, dokument_id:invoice.id, tip_dokumenta:correction?"POS_RETURN":"POS_SALE"},
+          _sum:{razlika_u_cijeni:true, ukalkulisani_pdv:true}}) : null;
+    const sign = BigInt(correction ? -1 : 1);
     const postingLines = buildOutgoingInvoicePostingLines({settings, lines: invoice.stavke,
+      foreign:invoice.kupac.is_foreign, treatment:invoice.vat_transaction_type,
+      retail:stock ? {margin:sign*decimalToScaled(stock._sum.razlika_u_cijeni ?? 0,2),
+        vat:sign*decimalToScaled(stock._sum.ukalkulisani_pdv ?? 0,2)} : undefined,
       gross: decimalToScaled(invoice.ukupno_sa_pdv, 2), cogs: correction ? -cogs : cogs});
     if (!postingLines) return { ok: false as const, reason: "podesavanja" };
     const journalLines = postingLines.map(line => ({...line, amount: absolute(line.amount),
@@ -56,9 +58,9 @@ export async function finalizePosTransferAccounting(input: {
     const debit = journalLines.filter((line) => line.direction === "D").reduce((sum, line) => sum + line.amount, BigInt(0));
     const credit = journalLines.filter((line) => line.direction === "P").reduce((sum, line) => sum + line.amount, BigInt(0));
     if (debit !== credit) return { ok: false as const, reason: "balans" };
-    const resolvedLines: Array<(typeof journalLines)[number] & { account: NonNullable<Awaited<ReturnType<typeof resolveAccount>>> }> = [];
+    const resolvedLines: Array<(typeof journalLines)[number] & { account: NonNullable<Awaited<ReturnType<typeof postingAccount>>> }> = [];
     for (const line of journalLines) {
-      const account = await resolveAccount(tx, input.firmaId, line.code);
+      const account = await postingAccount(tx, input.firmaId, line.code, invoice.datum_racuna);
       if (!account) return { ok: false as const, reason: "konto" };
       resolvedLines.push({ ...line, account });
     }

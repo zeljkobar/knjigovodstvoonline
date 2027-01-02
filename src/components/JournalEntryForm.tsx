@@ -18,6 +18,7 @@ type JournalEntryFormProps = {
   children: ReactNode;
   className?: string;
   requiredAnalyticsAccounts?: string[];
+  onDateChange?: (value: string) => void;
   onValidatedSubmit?: (event: FormEvent<HTMLFormElement>) => void;
 };
 
@@ -77,6 +78,7 @@ export function JournalEntryForm({
   children,
   className,
   requiredAnalyticsAccounts = [],
+  onDateChange,
   onValidatedSubmit
 }: JournalEntryFormProps) {
   const [localError, setLocalError] = useState<string | null>(null);
@@ -309,6 +311,9 @@ export function JournalEntryForm({
     <form
       action={action}
       className={className}
+      onChange={onDateChange ? event => {
+        if (event.target instanceof HTMLInputElement && event.target.name === "datum") onDateChange(event.target.value);
+      } : undefined}
       onKeyDown={handleKeyDown}
       onSubmit={handleSubmit}
     >

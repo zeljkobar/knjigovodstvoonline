@@ -256,7 +256,7 @@ export async function ItemCardPage({
 
     if (row.tip_dokumenta === "SUPPLIER_RETURN") return { href: `/agencija/robno/povrat-dobavljacu/${row.dokument_id}`, label: "Otvori povrat dobavljaču" };
 
-    if (row.tip_dokumenta === "WRITE_OFF") {
+    if (["WRITE_OFF","WRITE_OFF_REVERSAL"].includes(row.tip_dokumenta)) {
       return {
         href: `/agencija/robno/otpis/${row.dokument_id}`,
         label: "Otvori otpis robe"

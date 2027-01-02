@@ -1,4 +1,5 @@
 import "server-only";
+import { autoClosing, hasNextOpening, checkClosingPeriod } from "./closing-guards";
 import { createHash } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { requireAccountingAgency } from "./accounting-restriction";
@@ -46,8 +47,19 @@ export async function reopenJournalInTransaction(tx: Prisma.TransactionClient, s
     where: { ...owner, id: journalId, poslovna_godina_id: scope.yearId, status: "POSTED", is_deleted: false,
       bankStatements: { none: {} }, osPromjene: { none: { status: "CONFIRMED", is_deleted: false } } }
   });
-  if (!journal || ["IZVODI","PLATE","OSNOVNA_SREDSTVA","PUTNI_NALOZI","SUPPLIER_RETURN"].includes(journal.source_module ?? "")
-      || ["BANK_STATEMENT","PAYROLL"].includes(journal.source_type)) return "nalog_greska";
+  if (!journal || ["IZVODI","PLATE","OSNOVNA_SREDSTVA","PUTNI_NALOZI","SUPPLIER_RETURN","STOCK_SETTLEMENT"].includes(journal.source_module ?? "")
+      || ["BANK_STATEMENT","PAYROLL","WRITE_OFF","STOCK_COUNT","WAREHOUSE_TRANSFER","PRICE_ADJUSTMENT"].includes(journal.source_type)) return "nalog_greska";
+  if (journal.source_type === "FINAL_ACCOUNT" && journal.source_sync_status === autoClosing) {
+    await requireAccountingAgency(tx, scope.agencyId, scope.companyId, "ZAVRSNI_RACUN");
+    const source = await tx.poslovnaGodina.findUniqueOrThrow({where:{ id:scope.yearId }, select:{ godina:true }});
+    if (await hasNextOpening(tx, scope, source.godina)) return "zr_ps";
+    try {
+      await checkClosingPeriod(tx, scope.companyId, journal.datum);
+    } catch (error) {
+      if (error instanceof Error && error.message === "pdv_period_zakljucan") return error.message;
+      throw error;
+    }
+  }
   if (journal.updated_at.toISOString() !== input.version) return "veze_promijenjene";
   if (await tx.prenosOtvorenihStavki.findFirst({ where: { ...owner, izvorna_stavka: { nalog_id: journalId } }, select: { id: true } }))
     return "stavke_prenesene";

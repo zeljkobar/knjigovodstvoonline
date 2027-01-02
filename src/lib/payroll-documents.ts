@@ -1,3 +1,5 @@
+import { payrollLiabilities, payrollTaxAccount } from "./payroll-liabilities";
+import { activeScheme } from "./posting-schemes";
 import { byPayrollWorker } from "./payroll-monthly-tax";
 import { findMunicipalitySurtax, savedMunicipality } from "./municipalities";
 import { payrollStatuses } from "./payroll";
@@ -245,7 +247,11 @@ export async function getPayrollDocumentData({
     }
   );
 
+  const grouped = obracun.zbirni_virmani || obracun.invalidi_cent > 0 ||
+    (!["POSTED", "LOCKED"].includes(obracun.status) && !!await activeScheme(prisma, firmaId, obracun.datum_obracuna));
+  totals.ukupniTrosakCent += obracun.invalidi_cent;
   return {
+    grouped,
     firma,
     obracun,
     workers,
@@ -262,6 +268,7 @@ export type PayrollDocumentData = NonNullable<
 >;
 
 export type PayrollPaymentOrder = {
+  amountFromCalculation?: boolean;
   id: string;
   type: string;
   typeLabel: string;
@@ -282,7 +289,6 @@ export type PayrollPaymentOrder = {
   errors: string[];
 };
 
-const TAX_AND_CONTRIBUTIONS_ACCOUNT = "820-30000-74";
 const CHAMBER_ACCOUNT = "520-939100-43";
 const UNION_ACCOUNT = "510-105-16";
 
@@ -330,6 +336,7 @@ function paymentOrder({
     id,
     type,
     typeLabel,
+    amountFromCalculation: data.grouped,
     payerName: data.firma.naziv,
     payerLocation: paymentOrderPlace(data.firma.opstina ?? data.firma.grad),
     payerAccount,
@@ -444,7 +451,8 @@ export async function buildPayrollPaymentOrders(data: PayrollDocumentData) {
     );
   }
 
-  const taxAndContributionsCent =
+  const expected = payrollLiabilities(data.obracun.stavke, data.obracun.invalidi_cent);
+  const taxAndContributionsCent = data.grouped ? expected.amounts.TAX :
     data.totals.porezCent +
     data.totals.zaposleniPioCent +
     data.totals.poslodavacPioCent +
@@ -462,7 +470,7 @@ export async function buildPayrollPaymentOrders(data: PayrollDocumentData) {
         purpose: `Porez i doprinosi - zbirno ${period}`,
         recipientName: "Porez i doprinosi - zbirno",
         recipientLocation: companyLocation,
-        recipientAccount: TAX_AND_CONTRIBUTIONS_ACCOUNT,
+        recipientAccount: payrollTaxAccount,
         amountCent: taxAndContributionsCent,
         paymentCode: "140",
         debitReferenceModel: "00",
@@ -508,11 +516,22 @@ export async function buildPayrollPaymentOrders(data: PayrollDocumentData) {
 
   orders.push(...surtaxOrders);
   orders.push(...netOrders);
+  const cashCent = data.workers.reduce((sum, w) => sum + (w.employee.isplataGotovina ? w.totals.netoZaIsplatuCent : 0), 0);
+  if (data.grouped) {
+    const total = (type: string) => orders.reduce((s, o) => s + (o.type === type ? o.amountCent : 0), 0);
+    if (total("NET_SALARY") + cashCent !== expected.amounts.NET ||
+        total("SURTAX") !== expected.amounts.SURTAX || total("CHAMBER") !== expected.amounts.CHAMBER ||
+        total("UNION") !== expected.amounts.UNION || total("TAX_AND_CONTRIBUTIONS") !== expected.amounts.TAX ||
+        orders.reduce((s, o) => s + o.amountCent, cashCent) !== expected.cost) {
+      for (const order of orders) order.errors.push("Virmani i gotovina se ne slažu sa obračunom. Provjerite stavke.");
+    }
+  }
 
   return {
     orders,
     readyOrders: orders.filter((order) => order.errors.length === 0),
     invalidOrders: orders.filter((order) => order.errors.length > 0),
+    cashCent,
     cashWorkers
   };
 }

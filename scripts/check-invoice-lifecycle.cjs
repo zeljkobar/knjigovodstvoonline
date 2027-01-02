@@ -24,11 +24,11 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
   const journalType=await tx.vrstaNaloga.findFirst({where:{sifra:'OUTGOING_INVOICE',sistemska:true}})||await tx.vrstaNaloga.create({data:{sifra:'OUTGOING_INVOICE',naziv:'Invoice',prefiks:'IR',sistemska:true}});
   const accounts={};
   for(const [purpose,code,direction] of [['CUSTOMER','2010','D'],['REVENUE','6000','P'],['OUTPUT_VAT','2600','P'],['COGS','5000','D'],['INVENTORY','1300','P']]){
-   accounts[code]=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:code,naziv:code,tip_konta:'analiticko',analitika_obavezna:code==='2010'}});
+   accounts[code]=await tx.firmaKonto.create({data:{plan_id:y>=2027?2:1,firma_id:firm.id,sifra:code,naziv:code,tip_konta:'analiticko',analitika_obavezna:code==='2010'}});
    await tx.firmaPodrazumijevanoKonto.create({data:{firma_id:firm.id,dokument_tip:'OUTGOING_INVOICE',podvrsta:'GENERAL',pdv_stopa_sifra:'GENERAL',namjena:'INVOICE_'+purpose,sifra_konta:code,smjer:direction}});
   }
   for(const [purpose,code] of [['REVENUE','6010'],['OUTPUT_VAT','2601']]){
-   accounts[code]=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:code,naziv:code,tip_konta:'analiticko'}});
+   accounts[code]=await tx.firmaKonto.create({data:{plan_id:y>=2027?2:1,firma_id:firm.id,sifra:code,naziv:code,tip_konta:'analiticko'}});
    await tx.firmaPodrazumijevanoKonto.create({data:{firma_id:firm.id,dokument_tip:'OUTGOING_INVOICE',podvrsta:'GENERAL',pdv_stopa_sifra:'R21',namjena:'INVOICE_'+purpose,sifra_konta:code,smjer:'P'}});
   }
   const remoteCompany=randomUUID(),unitId=randomUUID(),remotes=new Map();let submits=0,creates=0;

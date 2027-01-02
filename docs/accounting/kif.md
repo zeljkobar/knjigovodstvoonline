@@ -1,7 +1,32 @@
 # KIF — Knjiga izlaznih faktura
 
+### Prodaja osnovnih sredstava
+
+U aktivnoj šemi prodaju povezuje korisnik sa kartice. U istom pregledu dodaje sva sredstva i unosi cijene bez PDV-a. Zbir ne smije preći osnovicu. Kod već knjiženog SEP računa izvor su samo stavke te fakture. Korektivni nalog OS stornira pripadajući prihod negativnom potražnom stavkom. Ostatak prihoda, kupac i PDV ostaju netaknuti. Kod direktne prodaje kroz neknjiženi KIF stavke sredstava zamjenjuju taj dio prihoda. Poništavanje vraća prvobitni prihod i sve kartice bez brisanja fakture.
+
 > Sažetak iz [`zadaci/06_KIF_KUF...`](../../zadaci/06_KIF_KUF_Knjige_Ulaznih_Izlaznih_Faktura.md).
 > Vezano: [`kuf.md`](kuf.md), [`pdv.md`](pdv.md).
+
+## Otpis robe
+
+KIF → PDV na manjkove i otpise prikazuje i `kif_otpisi` po datumu OTP-a, sa osnovicom i porezom po stopi. Izvor je aktivan proknjiženi dokument. Nema dodatne fakture, kupca, prihoda ili pazara. Ispravke idu kroz otpis. Poslije promjene osvježiti prijavu.
+
+## Manjkovi po popisu
+
+Evidencija `kif_manjkovi` vezana je za izvorni popis i stopu. Prikazuje se u KIF-u i izlaznoj PDV evidenciji za mjesec popisa, bez kupca, prihoda od prodaje i pazara. Ispravka se radi kroz popis. Poništeni popis ne ulazi u obračun.
+
+## Standardna šema CG 2027.
+
+Početna konta prihoda za stope 21%, 15%, 7% i 0% su redom 6123, 6124, 6125 i 6126. Oslobođeni promet koristi 6127, promet van PDV-a 6128, a izvoz 6130. Dokument određuje vrstu prometa, dok status kupca određuje konto kupca. Šema važi za ručni unos i fakture koje se knjiže kroz zajednički nalog. Roba, proizvodi i usluge iste stope i tretmana koriste isto konto prihoda. Nabavna vrijednost robe ostaje zasebna.
+
+## Periodično razduženje robe
+
+U **Završni račun → Obračun zaliha** prije prodaje izaberite režim za firmu i godinu. Faktura u periodičnom režimu knjiži kupca, prihod i eventualni izlazni PDV. Zbirni pazar u redovnom KIF-u duguje na 2419 za cijelu traku. Knjiga KIF_TRAKA za račune već uključene u pazar knjiži samo 2020 duguje i 2419 potražuje.
+
+- Maloprodaja koristi dugovni promet 2419 za izabrane mjesece bez početnog stanja. Uplate sa izvoda i kupci iz trake na potražnoj strani ne umanjuju iznos. Kod nepovezanih ručnih stavki unesite PDV sa traka. Ako traka uključuje usluge, izdvojite promet i PDV robe uz obrazloženje.
+- Prosječna stopa je potražni saldo 1349 podijeljen razlikom dugovnog salda 1340 i potražnog salda 1344 na kraju perioda prije obračuna. Stopa se primjenjuje na promet bez PDV-a. Iznos razlike u cijeni zaokružuje se na cent. Duguju 5010 za nabavnu vrijednost, 1349 za razliku u cijeni i 1344 za uključen PDV. Potražuje 1340 za vrijednost po maloprodajnim cijenama.
+- Veleprodaja razdužuje razliku salda 1320 i popisa po nabavnoj vrijednosti. Duguje 5010 i potražuje 1320.
+- Pregledajte nalog prije knjiženja. Ako se naknadno promijene knjiženja u obračunatom periodu, poništite zavisne obračune iste vrste od posljednjeg prema prvom i ponovite ih hronološki. Nalog obračuna ne dodaje dokumente u KIF ili KUF.
 
 ## Šta je KIF
 Evidencija **izlaznih** faktura firme po firmi i poslovnoj godini. KIF nije isto
@@ -148,6 +173,12 @@ i SEP-u i MAPR-u. Očekivani zapis pri startu je `SEP_PORTAL_TIMER_READY`.
 Pri nepotpunom izvozu, ručnim unosima bez IKOF-a uz nove račune ili neispravnoj
 vezi sa nalogom provjeriti izvještaj prije ponavljanja. Ne pokretati paralelni tajmer.
 
+## Računi već uključeni u traku
+
+Za pojedinačne kupce čiji je promet već obuhvaćen zbirnim pazarom koristi se **KIF – računi u traci**. Sistemska vrsta KIF_TRAKA nudi se i u izboru vrste knjige u SEP automatici firme. Izbor važi za sve račune koje SEP prenosi u tu knjigu.
+
+Knjiži se samo ukupan iznos, duguje 2020 uz kupca i potražuje 2419. Kupac ostaje otvoren do naplate. Zbirni pazar unosi se u redovni KIF. Računi u traci izuzeti su iz poreske evidencije, ukupnog prometa, štampe i Excel izvoza zbirne KIF knjige. Ostaju vidljivi u pregledu svoje knjige.
+
 ## Pazar
 
 KIF može sadržati i zbirni pazar za firme koje promet evidentiraju preko
@@ -248,10 +279,11 @@ imaju prednost; KIF import i SEP automatika koriste iste efektivne šeme.
 
 ## Avansni računi i negativna umanjenja
 
-Robno priprema poseban nalog avansa po šemi ADVANCE_INVOICE: kupac po bruto
-iznosu, primljeni avansi po osnovici i izlazni PDV po stopama. Fiskalno potvrđeno
-umanjenje ima svoj lokalni dokument, negativne poreske iznose i koristi snimak
-konta izvornog avansa. Konačni račun zadržava punu prodaju i PDV.
+Robno priprema zaseban nalog AV po šemi ADVANCE_INVOICE. U aktivnoj šemi CG 2027
+duguje kupac 2020 ili 2030 za bruto iznos. Potražuju 4350 za osnovicu po kupcu
+i 4720 za 21%, 4731 za 15% ili 4730 za 7%. Fiskalno potvrđeno
+umanjenje ima zaseban nalog AV, negativne poreske iznose i koristi snimak
+konta izvornog avansa. Konačni račun IR zadržava punu prodaju i PDV.
 
 Avans i umanjenje ulaze u KIF mjeseca svog datuma kroz SOURCE_DOCUMENT sa već
 pripremljenim nalogom. KIF ne kontira te iznose drugi put. Nalozi se pregledaju

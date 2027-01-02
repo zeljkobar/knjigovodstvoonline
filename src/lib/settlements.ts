@@ -40,16 +40,33 @@ export async function loadSettlementLedger(tx: Prisma.TransactionClient, scope: 
   const end = new Date(cutoff+"T00:00:00Z");
   if(end < year.datum_od || end > year.datum_do) throw Error("Datum mora pripadati izabranoj poslovnoj godini.");
   const filter: Prisma.StavkaNalogaWhereInput = { komitent_id: partnerId || {not:null}, ...(accountId ? {konto_id:accountId}:{}), firma_konto:{firma_id:scope.companyId,analitika_obavezna:true, OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]} };
-  const carry = await tx.prenosOtvorenihStavki.findMany({where:{agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,nalog:{...posted,datum:{lte:end}},izvorna_stavka:filter},select:{nalog_id:true,izvorna_stavka_id:true,izvorna_stavka:{select:ledgerLine}}});
+  // A carried document retains its original row ID while its account code
+  // belongs to a different edition in the opening journal.
+  const selected = accountId ? await tx.firmaKonto.findFirst({where:{id:accountId,firma_id:scope.companyId},select:{sifra:true}}) : null;
+  const carryFilter = accountId ? { ...filter, konto_id: undefined,
+    firma_konto: { firma_id:scope.companyId, analitika_obavezna:true, sifra: selected?.sifra ?? "" } } : filter;
+  const carried = await tx.prenosOtvorenihStavki.findMany({
+    where:{agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,
+      nalog:{...posted,datum:{lte:end}},
+      OR:[{ciljno_konto_id:null,izvorna_stavka:carryFilter},
+          {ciljno_konto:{firma_id:scope.companyId,id:accountId||undefined},
+           izvorna_stavka:{komitent_id:partnerId||{not:null},firma_konto:{firma_id:scope.companyId}}}]},
+    select:{nalog_id:true,izvorna_stavka_id:true,izvorna_stavka:{select:ledgerLine},ciljno_konto:{select:{id:true,sifra:true}}}
+  });
+  const carry=carried.map(c=>({...c,izvorna_stavka:c.ciljno_konto?
+    {...c.izvorna_stavka,firma_konto:{sifra:c.ciljno_konto.sifra}}:c.izvorna_stavka}));
   // A bank proposal can only match a partner on this statement. For opening
   // balances keep the full ledger so the carry reconciliation remains global.
   if (bankPartners && !carry.length) filter.komitent_id = {in: bankPartners};
   const direct = await tx.stavkaNaloga.findMany({where:{...filter,nalog:{...posted,agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,datum:{lte:end}}},select:ledgerLine});
   const mappedJournals = new Set(carry.map(c=>c.nalog_id));
+  const targetIds = new Map<string,string>();
+  for(const c of carry) if(c.ciljno_konto) targetIds.set(c.ciljno_konto.sifra,c.ciljno_konto.id);
   if(carry.length){
+    for (const row of direct.filter(l=>mappedJournals.has(l.nalog_id))) targetIds.set(row.firma_konto.sifra, row.konto_id);
     const opening=new Map<string,number>(), detail=new Map<string,number>();
-    for(const l of direct.filter(l=>mappedJournals.has(l.nalog_id))){const key=`${l.konto_id}:${l.komitent_id}`;opening.set(key,(opening.get(key)??0)+settlementCents(l.duguje)-settlementCents(l.potrazuje));}
-    for(const l of new Map(carry.map(c=>[c.izvorna_stavka_id,c.izvorna_stavka])).values()){const key=`${l.konto_id}:${l.komitent_id}`;detail.set(key,(detail.get(key)??0)+settlementCents(l.duguje)-settlementCents(l.potrazuje));}
+    for(const l of direct.filter(l=>mappedJournals.has(l.nalog_id))){const key=`${l.firma_konto.sifra}:${l.komitent_id}`;opening.set(key,(opening.get(key)??0)+settlementCents(l.duguje)-settlementCents(l.potrazuje));}
+    for(const l of new Map(carry.map(c=>[c.izvorna_stavka_id,c.izvorna_stavka])).values()){const key=`${l.firma_konto.sifra}:${l.komitent_id}`;detail.set(key,(detail.get(key)??0)+settlementCents(l.duguje)-settlementCents(l.potrazuje));}
     if([...new Set([...opening.keys(),...detail.keys()])].some(k=>(opening.get(k)??0)!==(detail.get(k)??0))) throw Error("Razrada otvorenih stavki ne odgovara zbirnom početnom stanju. Ispravite početno stanje prije zatvaranja.");
   }
   const lines = [...new Map([...direct.filter(l=>!mappedJournals.has(l.nalog_id)),...carry.map(c=>c.izvorna_stavka)].map(l=>[l.id,l])).values()];
@@ -61,7 +78,7 @@ export async function loadSettlementLedger(tx: Prisma.TransactionClient, scope: 
   for(const r of legacy.result) for(const id of [r.pair.debitId,r.pair.creditId]) consumed.set(id,(consumed.get(id)??0)+r.pair.cents);
   const items = lines.map(l=>{
     const signedCents=settlementCents(l.duguje)-settlementCents(l.potrazuje);
-    return {id:l.id,accountId:l.konto_id,accountCode:l.firma_konto.sifra,partnerId:l.komitent_id!,partnerName:l.komitent?.naziv??"", document:l.broj_dokumenta??(l.nalog.source_type==="OPENING_BALANCE"?"Nerazrađeno početno stanje":l.nalog.sifra??l.nalog.id),date:settlementDate(l.nalog.datum),documentDate:l.datum_dokumenta?settlementDate(l.datum_dokumenta):null,dueDate:l.datum_valute?settlementDate(l.datum_valute):null,journal:l.nalog.sifra,journalId:l.nalog_id, signedCents,remainingCents: Math.sign(signedCents)*(Math.abs(signedCents)-(consumed.get(l.id)??0)) || 0};
+    return {id:l.id,sourceAccountId:l.konto_id,accountId:targetIds.get(l.firma_konto.sifra) ?? l.konto_id,accountCode:l.firma_konto.sifra,partnerId:l.komitent_id!,partnerName:l.komitent?.naziv??"", document:l.broj_dokumenta??(l.nalog.source_type==="OPENING_BALANCE"?"Nerazrađeno početno stanje":l.nalog.sifra??l.nalog.id),date:settlementDate(l.nalog.datum),documentDate:l.datum_dokumenta?settlementDate(l.datum_dokumenta):null,dueDate:l.datum_valute?settlementDate(l.datum_valute):null,journal:l.nalog.sifra,journalId:l.nalog_id, signedCents,remainingCents: Math.sign(signedCents)*(Math.abs(signedCents)-(consumed.get(l.id)??0)) || 0};
   }).filter(l=>l.signedCents!==0).sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
   return {items,edges,year,legacyErrors:legacy.errors};
 }
@@ -73,7 +90,7 @@ export async function writeSettlementPair(tx: Prisma.TransactionClient, scope: S
   const current=await tx.stavkaNaloga.findMany({where:{id:{in:[d.id,c.id]},nalog:{status:"POSTED",is_deleted:false,agencija_id:scope.agencyId,firma_id:scope.companyId}},include:{nalog:true}});
   for(const item of [d,c]) {
     const live=current.find(l=>l.id===item.id);
-    if(!live||live.konto_id!==item.accountId||live.komitent_id!==item.partnerId||settlementCents(live.duguje)-settlementCents(live.potrazuje)!==item.signedCents||settlementDate(live.nalog.datum)>date) throw Error("Izvorne stavke su promijenjene. Osvježite pregled.");
+    if(!live||live.konto_id!==(item.sourceAccountId??item.accountId)||live.komitent_id!==item.partnerId||settlementCents(live.duguje)-settlementCents(live.potrazuje)!==item.signedCents||settlementDate(live.nalog.datum)>date) throw Error("Izvorne stavke su promijenjene. Osvježite pregled.");
     const used=await tx.zatvaranjeStavki.aggregate({where:{is_deleted:false,OR:[{duguje_stavka_id:item.id},{potrazuje_stavka_id:item.id}]},_sum:{iznos:true}});
     if(settlementCents(used._sum.iznos)+pair.cents>Math.abs(item.signedCents)) throw Error("Iznos je već raspoređen. Osvježite pregled.");
   }
@@ -116,14 +133,14 @@ export async function cancelSettlements(tx:Prisma.TransactionClient,scope:Settle
   }
   return edges.length;
 }
-export async function carrySettlementDetails(tx:Prisma.TransactionClient,scope:SettlementScope,sourceYearId:string,journalId:string) {
+export async function carrySettlementDetails(tx:Prisma.TransactionClient,scope:SettlementScope,sourceYearId:string,journalId:string,destinations=new Map<string,string>()) {
   const year=await tx.poslovnaGodina.findUniqueOrThrow({where:{id:sourceYearId}});
   const ledger=await loadSettlementLedger(tx,{...scope,yearId:sourceYearId},settlementDate(year.datum_do));
   for(const id of [...new Set(ledger.items.map(i=>i.journalId))].sort()) await tx.$queryRaw`SELECT id FROM nalozi WHERE id=${id}::uuid FOR UPDATE`;
   const live=await tx.stavkaNaloga.findMany({where:{id:{in:ledger.items.map(i=>i.id)},nalog:{status:"POSTED",is_deleted:false,firma_id:scope.companyId,agencija_id:scope.agencyId}}});
   const byId=new Map(live.map(l=>[l.id,l]));
-  if(ledger.items.some(i=>{const l=byId.get(i.id);return !l||l.konto_id!==i.accountId||l.komitent_id!==i.partnerId||settlementCents(l.duguje)-settlementCents(l.potrazuje)!==i.signedCents;}))throw Error("Izvorne stavke su promijenjene. Ponovite prenos početnog stanja.");
-  await tx.prenosOtvorenihStavki.createMany({data:ledger.items.map(i=>({agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,nalog_id:journalId,izvorna_stavka_id:i.id})),skipDuplicates:true});
+  if(ledger.items.some(i=>{const l=byId.get(i.id);return !l||l.konto_id!==(i.sourceAccountId??i.accountId)||l.komitent_id!==i.partnerId||settlementCents(l.duguje)-settlementCents(l.potrazuje)!==i.signedCents;}))throw Error("Izvorne stavke su promijenjene. Ponovite prenos početnog stanja.");
+  await tx.prenosOtvorenihStavki.createMany({data:ledger.items.map(i=>({agencija_id:scope.agencyId,firma_id:scope.companyId,poslovna_godina_id:scope.yearId,nalog_id:journalId,izvorna_stavka_id:i.id,ciljno_konto_id:destinations.get(i.accountId+"/"+i.partnerId)??(i.sourceAccountId!==i.accountId?i.accountId:null)})),skipDuplicates:true});
   await auditLogInTransaction(tx,{korisnikId:scope.userId,agencijaId:scope.agencyId,firmaId:scope.companyId,modul:"nalozi",akcija:"prenos_razrade",tipEntiteta:"Nalog",entitetId:journalId,novaVrijednost:{sourceYearId,count:ledger.items.length}});
 }
 
@@ -175,7 +192,7 @@ export async function importLegacySettlements(tx:Prisma.TransactionClient,scope:
 }
 const invoiceFields = { id: true, journal_id: true, total_gross: true, firma_id: true, agencija_id: true } as const;
 export const kifPaymentFields = { ...invoiceFields, kupac_id: true, customer_invoice_number: true } as const;
-export const kufPaymentFields = { ...invoiceFields, dobavljac_id: true, supplier_invoice_number: true } as const;
+export const kufPaymentFields = { ...invoiceFields, automatski_placen: true, dobavljac_id: true, supplier_invoice_number: true } as const;
 type PaymentEntry = Prisma.KifEntryGetPayload<{ select: typeof kifPaymentFields }>
   | Prisma.KufEntryGetPayload<{ select: typeof kufPaymentFields }>;
 
@@ -271,6 +288,10 @@ export async function invoiceSettlementTotals(tx: Prisma.TransactionClient, entr
       const amounts = sales === (settlementCents(entry.total_gross) >= 0) ? debits : credits;
       totals.set(entry, totals.get(entry)! + (amounts.get(key) ?? 0));
     }
+  }
+  for (const entry of entries) {
+    if ("automatski_placen" in entry && entry.automatski_placen)
+      totals.set(entry, Math.abs(settlementCents(entry.total_gross)));
   }
   return totals;
 }

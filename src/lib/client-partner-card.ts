@@ -18,7 +18,7 @@ export async function loadClientPartnerCard(tip: string, partner: string, yearId
     where: { firma_id: context.firma.id, namjena: config.purpose,
       dokument_tip: invoicePostingDocumentTypes.general, podvrsta: invoicePostingDefaultScope.subtype,
       pdv_stopa_sifra: invoicePostingDefaultScope.vatRate }, select: { sifra_konta: true }
-  });
+  }, context.year.id);
   const lines = account ? await prisma.stavkaNaloga.findMany({
     where: { komitent_id: partner, firma_konto: { firma_id: context.firma.id, sifra: account.sifra_konta },
       nalog: { ...clientScope(context), status: "POSTED", is_deleted: false } },

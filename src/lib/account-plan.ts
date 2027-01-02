@@ -1,3 +1,5 @@
+import { tapeBookType } from "./kif-pazar";
+
 export const accountOverrideTypes = {
   baseLink: "BASE_LINK",
   custom: "CUSTOM",
@@ -70,7 +72,8 @@ export const defaultInvoiceBookTypes = [
   ["KUF", "VIRMANI", "Virmani", "Knjiga ulaznih faktura - virmani"],
   ["KUF", "KARTICA", "Kartica", "Knjiga ulaznih faktura - kartica"],
   ["KUF", "GOTOVINA", "Gotovina", "Knjiga ulaznih faktura - gotovina"],
-  ["KIF", "KIF", "KIF", "Knjiga izlaznih faktura"]
+  ["KIF", "KIF", "KIF", "Knjiga izlaznih faktura"],
+  ["KIF", tapeBookType.sifra, "KIF – računi u traci", "Kupac duguje, pazar potražuje. Prihod i PDV su u zbirnoj traci."]
 ] as const;
 
 export type InvoicePostingField = {
@@ -252,82 +255,32 @@ export function mergeCompanyAccountPlan(
   baseAccounts: BaseAccount[],
   companyOverrides: CompanyAccountOverride[]
 ) {
-  const overridesByBaseId = new Map(
-    companyOverrides
-      .filter((override) => override.konto_id)
-      .map((override) => [override.konto_id, override])
-  );
+  // Inputs are scoped to one edition. An agency or company can define a
+  // code before it exists globally, so a nullable parent ID is not a key.
+  const overrides = new Map(companyOverrides.map(row => [row.sifra, row]));
   const combined: CombinedAccount[] = baseAccounts.map((account) => {
-    const override = overridesByBaseId.get(account.id);
-
-    if (!override || override.override_type === accountOverrideTypes.baseLink) {
-      return {
-        id: account.id,
-        baseAccountId: account.id,
-        companyAccountId: override?.id ?? null,
-        sifra: account.sifra,
-        naziv: account.naziv,
-        klasa: account.klasa,
-        tip_konta: account.tip_konta,
-        analitika_obavezna: account.analitika_obavezna,
-        sinteticki_konto: account.sinteticki_konto,
-        normalni_saldo: account.normalni_saldo,
-        koristi_radnu_jedinicu: account.koristi_radnu_jedinicu,
-        aktivan: account.aktivan,
-        source: "base",
-        sourceLabel: "Osnovni plan",
-        overrideType: null,
-        napomena: null
-      };
-    }
-
-    const deactivated = override.override_type === accountOverrideTypes.deactivated;
-
+    const override = overrides.get(account.sifra);
+    overrides.delete(account.sifra);
+    if (override && override.override_type !== accountOverrideTypes.baseLink)
+      return localRow(override, account);
     return {
-      id: override.id,
-      baseAccountId: account.id,
-      companyAccountId: override.id,
-      sifra: account.sifra,
-      naziv: deactivated ? account.naziv : override.naziv,
-      klasa: account.klasa,
-      tip_konta: override.tip_konta,
-      analitika_obavezna: override.analitika_obavezna,
-      sinteticki_konto: override.sinteticki_konto,
-      normalni_saldo: override.normalni_saldo ?? account.normalni_saldo,
-      koristi_radnu_jedinicu:
-        override.koristi_radnu_jedinicu || account.koristi_radnu_jedinicu,
-      aktivan: !deactivated && override.aktivan && account.aktivan,
-      source: deactivated ? "deactivated" : "company",
-      sourceLabel: deactivated ? "Deaktivirano za firmu" : "Izmjena firme",
-      overrideType: override.override_type,
-      napomena: override.napomena
+      ...account, baseAccountId: account.id, companyAccountId: override?.id ?? null,
+      source: "base", sourceLabel: "Osnovni plan", overrideType: null, napomena: null
     };
   });
 
-  for (const override of companyOverrides) {
-    if (override.konto_id) {
-      continue;
-    }
-
-    combined.push({
-      id: override.id,
-      baseAccountId: null,
-      companyAccountId: override.id,
-      sifra: override.sifra,
-      naziv: override.naziv,
-      klasa: override.sifra.slice(0, 1) || null,
-      tip_konta: override.tip_konta,
-      analitika_obavezna: override.analitika_obavezna,
-      sinteticki_konto: override.sinteticki_konto,
-      normalni_saldo: override.normalni_saldo,
-      koristi_radnu_jedinicu: override.koristi_radnu_jedinicu,
-      aktivan: override.aktivan,
-      source: "company",
-      sourceLabel: "Specificno konto",
-      overrideType: override.override_type,
-      napomena: override.napomena
-    });
+  function localRow(row: CompanyAccountOverride, base?: BaseAccount): CombinedAccount {
+    const disabled = !row.aktivan || row.override_type === accountOverrideTypes.deactivated;
+    return {
+      ...row, aktivan: !disabled, baseAccountId: base?.id ?? null,
+      companyAccountId: row.id, klasa: base?.klasa ?? row.sifra[0] ?? null,
+      source: disabled ? "deactivated" : "company",
+      sourceLabel: disabled ? "Deaktivirano" : row.override_type === "AGENCY_LINK"
+        ? "Plan agencije" : base ? "Izmjena firme" : "Specifično konto",
+      overrideType: row.override_type
+    };
   }
+  for (const row of overrides.values()) combined.push(localRow(row));
 
   return combined.sort((a, b) => a.sifra.localeCompare(b.sifra, "sr-Latn"));
 }

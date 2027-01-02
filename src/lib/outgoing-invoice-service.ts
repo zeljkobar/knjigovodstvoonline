@@ -649,7 +649,7 @@ export async function saveOutgoingInvoiceDraft(input: {
       sifra_artikla: item.sifra,
       naziv_artikla: item.naziv,
       jedinica_mjere: item.jedinica_mjere.oznaka,
-      usluga: item.usluga,
+      usluga: item.usluga, proizvod: item.proizvod, oslobodjeno: item.oslobodjeno,
       kolicina: amount.quantity,
       jedinicna_cijena_bez_pdv: amount.unitNet,
       rabat_procenat: amount.discountPercent,
@@ -861,6 +861,7 @@ async function loadFiscalInvoice(
         }
       },
       kupac: true,
+      poslovna_godina: {select:{periodicno_razduzenje:true}},
       magacin: true,
       firma: {
         select: {
@@ -900,7 +901,7 @@ async function preflightOutgoingInvoice(input: {
   if (invoice.avansni_racun_id) {
     try { await validateAdvanceForFiscalization(context, invoice); advancePayments(invoice, "validated"); } catch { throw new OutgoingInvoiceServiceError("avans"); }
   }
-  const goods = invoice.stavke.filter(
+  const goods = invoice.poslovna_godina.periodicno_razduzenje ? [] : invoice.stavke.filter(
     (line) => !line.artikal.usluga && line.artikal.prati_zalihe
   );
   if (goods.length && !invoice.magacin_id) {

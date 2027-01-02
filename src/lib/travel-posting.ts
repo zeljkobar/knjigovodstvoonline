@@ -1,17 +1,12 @@
+import { workPlanId, postingAccount } from "@/lib/chart-period";
 import { journalTypeScope } from "./journal-type-scope";
 import { Prisma } from "@prisma/client";
-import { TravelError, type TravelData, type TravelPostingScheme } from "./travel-orders";
+import { travelCosts, TravelError, type TravelData, type TravelPostingScheme } from "./travel-orders";
 
 // Resolve codes against the firm's overrides first, then materialise the global account.
-export async function travelPostingAccount(tx: Prisma.TransactionClient, firmaId: string, code: string) {
-  if (!code || code.trim().length < 4) throw new TravelError("Podesite analitička konta šeme knjiženja putnih naloga.");
-  let account = await tx.firmaKonto.findUnique({ where: { firma_id_sifra: { firma_id: firmaId, sifra: code } } });
-  if (!account) {
-    const base = await tx.konto.findFirst({ where: { sifra: code, aktivan: true, tip_konta: "analiticko" } });
-    if (!base) throw new TravelError(`Konto ${code} nije dostupan u kontnom planu firme.`);
-    account = await tx.firmaKonto.create({ data: { firma_id: firmaId, konto_id: base.id, sifra: base.sifra, naziv: base.naziv, tip_konta: base.tip_konta, analitika_obavezna: base.analitika_obavezna, sinteticki_konto: base.sinteticki_konto, normalni_saldo: base.normalni_saldo, koristi_radnu_jedinicu: base.koristi_radnu_jedinicu, override_type: "BASE_LINK", aktivan: true } });
-  }
-  if (!account.aktivan || account.override_type === "DEACTIVATED" || account.tip_konta !== "analiticko") throw new TravelError(`Konto ${code} nije aktivno analitičko konto.`);
+export async function travelPostingAccount(tx: Prisma.TransactionClient, firmaId: string, code: string, date?: Date) {
+  const account = await postingAccount(tx, firmaId, code, date ?? await workPlanId(tx));
+  if (!account) throw new TravelError(`Konto ${code} nije aktivno analitičko konto.`);
   return account;
 }
 export async function travelJournalType(tx: Prisma.TransactionClient, id: string, agencyId: string, firmaId: string) {
@@ -20,10 +15,23 @@ export async function travelJournalType(tx: Prisma.TransactionClient, id: string
   if (!type) throw new TravelError("Vrsta naloga nije dostupna.");
   return type;
 }
-export function travelPostingAmounts(data: TravelData) {
-  const parts = { dnevnice: data.dnevniceUkupno, kilometraza: data.relacije.reduce((s, r) => s + r.iznos, 0), ostalo: data.troskovi.reduce((s, r) => s + r.iznos, 0) };
-  const total = parts.dnevnice + parts.kilometraza + parts.ostalo;
-  if (Object.values(parts).some(n => !Number.isSafeInteger(n) || n < 0) || !Number.isSafeInteger(total) || total <= 0 || total !== data.ukupno) throw new TravelError("Obračun nije ispravan ili nema troškova za knjiženje.");
+export const travelKeys = ["dnevnice","ino","kilometraza","smjestaj","prevoz","ostalo","obaveza"] as const;
+export function travelPostingAmounts(data: TravelData, managed = true) {
+  const costs = travelCosts(data.troskovi);
+  const foreign = managed && !!data.drzava && data.drzava !== "ME";
+  const parts = {
+    dnevnice: foreign ? 0 : data.dnevniceUkupno,
+    ino: foreign ? data.dnevniceUkupno : 0,
+    kilometraza: data.relacije.reduce((s, r) => s + r.iznos, 0),
+    smjestaj: managed ? costs.smjestaj : 0,
+    prevoz: managed ? costs.prevoz : 0,
+    ostalo: costs.ostalo + (managed ? 0 : costs.smjestaj + costs.prevoz)
+  };
+  const total = Object.values(parts).reduce((s,n)=>s+n,0);
+  if (Object.values(parts).some(n => !Number.isSafeInteger(n) || n < 0) || !Number.isSafeInteger(total) ||
+      total !== data.ukupno || data.razlika !== total - data.akontacija)
+    throw new TravelError("Obračun nije ispravan. Ponovo sačuvajte putni nalog.");
+  if (!total) throw new TravelError("Nema troškova za knjiženje. Stavke iz KUF-a se ne knjiže ponovo.");
   return { ...parts, obaveza: total };
 }
 export async function validateTravelScheme(tx: Prisma.TransactionClient, scheme: TravelPostingScheme, agencyId: string, firmaId: string) {

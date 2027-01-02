@@ -1,3 +1,7 @@
+import { autoClosing } from "@/lib/closing-guards";
+import { closingErrors, closingMode, closingPreview } from "@/lib/final-closing";
+import { ClosingForm } from "./ClosingForm";
+import { workPlanId } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { JournalShortcuts } from "../../nalozi/JournalShortcuts";
 import Link from "next/link";
@@ -29,6 +33,7 @@ type ClosingBalanceRow = {
 };
 
 const messages: Record<string, string> = {
+  ...closingErrors,
   godina_zakljucena: "Poslovna godina je zaključana.",
   konto_nevalidno: "Konto ne postoji ili je deaktiviran za firmu.",
   nalog_greska: "Nalog nije sačuvan.",
@@ -42,8 +47,7 @@ const messages: Record<string, string> = {
 };
 
 const finalAccountTypeCode = standardJournalTypes[8][0];
-const finalAccountCode = "5990";
-const incomeAccountCode = "6990";
+
 
 function money(value: number) {
   return value.toLocaleString("sr-Latn", {
@@ -83,7 +87,7 @@ function addClosingLine(
   });
 }
 
-function buildClosingLines(rows: ClosingBalanceRow[]) {
+function buildClosingLines(rows: ClosingBalanceRow[],finalAccountCode:string,incomeAccountCode:string) {
   const lines: JournalLineInitialValue[] = [];
   let class5Debit = 0;
   let class5Credit = 0;
@@ -178,15 +182,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
     );
   }
 
-  const [
-    firma,
-    godina,
-    finalJournalType,
-    baseAccounts,
-    companyOverrides,
-    postedLines,
-    existingFinalJournals
-  ] = await Promise.all([
+  const [firma, godina] = await Promise.all([
     prisma.firma.findFirst({
       where: {
         id: workContext.firmaId,
@@ -221,6 +217,47 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
         zakljucena: true
       }
     }),
+  ]);
+  if (!firma || !godina) return null;
+  const mode = await closingMode(prisma, firma.id, godina.datum_do);
+  if (mode.enabled) {
+    const preview = await closingPreview(prisma, { agencyId: user.agencija_id, companyId: firma.id, yearId: godina.id })
+      .catch((error: unknown) => {
+        if (error instanceof Error && Object.hasOwn(closingErrors, error.message)) return closingErrors[error.message];
+        throw error;
+      });
+    const current = typeof preview === "string" ? null : preview.current;
+    const canPrepare = await hasPermission(user, { firmaId: firma.id, modul: "nalozi", akcija: current ? "update" : "create" });
+    return <div className="admin-stack journals">
+      <header className="admin-header">
+        <div><h2>Zaključna knjiženja</h2>
+          <p>{firma.naziv} · ZR · {dateInputValue(godina.datum_do).split("-").reverse().join(".")}</p>
+        </div>
+        <div className="header-actions">
+          <Link className="secondary-button" href="/agencija/zavrsni-racun/kontrole">Kontrole</Link>
+          <Link className="secondary-button" href="/agencija/zavrsni-racun/bruto-bilans">Bruto bilans</Link>
+        </div>
+      </header>
+      {message && <p className="admin-message">{message}</p>}
+      {current && <section className="admin-panel">
+        <div className="panel-header"><h3>{current.status === "POSTED" ? "Proknjiženi nalog" : "Postojeći nacrt"}</h3>
+          <Link className="secondary-button" href={"/agencija/nalozi/" + current.id}>Otvori {current.sifra}</Link>
+        </div>
+        <p className="admin-hint">{current.status === "POSTED"
+          ? "Za ispravku vratite nalog u nacrt i obnovite obračun."
+          : "Obnova mijenja stavke postojećeg nacrta i zadržava njegov broj."}</p>
+      </section>}
+      {typeof preview === "string" ? <p className="admin-message">{preview}</p>
+        : godina.zakljucena ? <p className="admin-message">{messages.godina_zakljucena}</p>
+        : current && (current.status !== "DRAFT" || current.source_sync_status !== autoClosing) ? null
+        : !canPrepare ? <p className="admin-message">Nemate pravo da sačuvate nalog.</p>
+        : <ClosingForm key={preview.revision} company={firma.id} year={godina.id} draft={current?.id}
+            previousTax={preview.previousTax} revision={preview.revision}
+            input={{ accounts: preview.accounts, sources: preview.sources, income: preview.income,
+              expenses: preview.expenses, bookedTax: preview.bookedTax }} />}
+    </div>;
+  }
+  const [finalJournalType, baseAccounts, companyOverrides, postedLines, existingFinalJournals] = await Promise.all([
     prisma.vrstaNaloga.findFirst({
       where: {
         sifra: finalAccountTypeCode,
@@ -234,7 +271,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
       }
     }),
     prisma.konto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         aktivan: true,
         tip_konta: "analiticko"
       },
@@ -255,7 +292,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
       }
     }),
     prisma.firmaKonto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         firma_id: workContext.firmaId
       },
       orderBy: {
@@ -337,9 +374,6 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
     })
   ]);
 
-  if (!firma || !godina) {
-    return null;
-  }
 
   const accounts = mergeCompanyAccountPlan(baseAccounts, companyOverrides).filter(
     (account) => account.aktivan && account.tip_konta === "analiticko"
@@ -348,6 +382,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
     .filter((account) => account.analitika_obavezna)
     .map((account) => account.sifra);
   const accountCodes = new Set(accounts.map((account) => account.sifra));
+  const { expense: finalAccountCode, income: incomeAccountCode } = mode.accounts;
   const missingResultAccounts = [finalAccountCode, incomeAccountCode].filter(
     (code) => !accountCodes.has(code)
   );
@@ -377,7 +412,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
   )
     .filter((row) => Math.abs(row.debit - row.credit) >= 0.005)
     .sort((a, b) => a.accountCode.localeCompare(b.accountCode));
-  const initialLines = buildClosingLines(balanceRows);
+  const initialLines = buildClosingLines(balanceRows,finalAccountCode,incomeAccountCode);
   const totalDebit = initialLines.reduce((sum, line) => sum + Number(line.debit || 0), 0);
   const totalCredit = initialLines.reduce((sum, line) => sum + Number(line.credit || 0), 0);
   const defaultDate = dateInputValue(godina.datum_do);
@@ -409,8 +444,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
             <div>
               <h3>Postojeći nalozi završnog računa</h3>
               <span>
-                Ako je završni nalog već proknjižen, novi predlog ispod izuzima te naloge iz
-                obračuna.
+                Otvorite postojeći nalog radi pregleda ili ispravke.
               </span>
             </div>
           </div>
@@ -441,7 +475,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
         </section>
       ) : null}
 
-      {godina.zakljucena ? (
+      {existingFinalJournals.length ? null : godina.zakljucena ? (
         <section className="admin-panel">
           <h3>Godina je zaključana</h3>
           <p className="empty-state">
@@ -531,7 +565,7 @@ export default async function ZakljucnaKnjizenjaPage({ searchParams }: PageProps
               <div>
                 <h3>Predlog stavki</h3>
                 <span>
-                  Saldo svakog konta klasa 5 i 6 knjiži se na suprotnoj strani. Konta 5990 i 6990 zatvaraju zbir.
+                  Saldo svakog konta klasa 5 i 6 knjiži se na suprotnoj strani. Konta {finalAccountCode} i {incomeAccountCode} zatvaraju zbir.
                 </span>
               </div>
             </div>

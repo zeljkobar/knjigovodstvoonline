@@ -79,7 +79,8 @@
   .cash-office .travel-editor :is(.table-actions, .table-wrap, .travel-check, button + .travel-fields) { margin-top: 12px; }
   .cash-office .travel-editor .travel-check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
   .cash-office .travel-check input { margin: 0; flex: none; }
-  .cash-office .travel-expense { grid-template-columns: 1fr minmax(112px, 24%) auto; margin-bottom: 12px; }
+  .cash-office .travel-expense { grid-template-columns: minmax(150px,1fr) 1.5fr minmax(112px, 18%) auto; margin-bottom: 12px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+  .cash-office .travel-expense .travel-kuf { grid-column: span 2; align-self:center; }
   .cash-office :is(.travel-summary, .travel-total) {
     background: var(--surface-blue);
     border-radius: 9px;
@@ -147,6 +148,9 @@
     .cash-office .admin-table :is(td[colspan], td[data-label="Radnje"], td[data-label="Izmjena"]) { grid-column: 1 / -1; }
     .cash-office .travel-legs tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cash-office .travel-rates input { text-align: left; }
+  }
+  @container (max-width: 720px) {
+    .cash-office .travel-expense { grid-template-columns: repeat(2,minmax(0,1fr)); }
   }
   @container (max-width: 560px) {
     .cash-office :is(.travel-route-update, .travel-expense, .admin-table tr) { grid-template-columns: repeat(2, minmax(0, 1fr)); }

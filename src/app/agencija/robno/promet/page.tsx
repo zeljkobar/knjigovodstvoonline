@@ -19,7 +19,7 @@ export default async function InventoryMovementPage() {
         by: ["status"],
         where: { agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: work.poslovnaGodinaId, is_deleted: false },
         _count: { _all: true }
-      }), prisma.popisRobe.groupBy({ by: ["status"], where: { agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: work.poslovnaGodinaId, is_deleted: false }, _count: { _all: true } }), prisma.otpisRobe.groupBy({ by: ["status"], where: { agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: work.poslovnaGodinaId, is_deleted: false }, _count: { _all: true } }), prisma.nivelacijaCijena.groupBy({ by: ["status"], where: { agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: work.poslovnaGodinaId, is_deleted: false }, _count: { _all: true } })])
+      }), prisma.popisRobe.groupBy({ by: ["status"], where: {magacin_id:{not:null}, agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: work.poslovnaGodinaId, is_deleted: false }, _count: { _all: true } }), prisma.otpisRobe.groupBy({ by: ["status"], where: {magacin_id:{not:null}, agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: work.poslovnaGodinaId, is_deleted: false }, _count: { _all: true } }), prisma.nivelacijaCijena.groupBy({ by: ["status"], where: { agencija_id: context.user.agencija_id!, firma_id: context.firma.id, poslovna_godina_id: work.poslovnaGodinaId, is_deleted: false }, _count: { _all: true } })])
     : [[], [], [], []];
   const count = (status: string) => counts.find((item) => item.status === status)?._count._all ?? 0;
   return <div className="admin-stack">

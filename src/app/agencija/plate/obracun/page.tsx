@@ -1,3 +1,4 @@
+import { activeScheme } from "@/lib/posting-schemes";
 import { byPayrollWorker } from "@/lib/payroll-monthly-tax";
 import { reviewAmounts, reviewKeys, savedPayrollAmounts } from "@/lib/payroll-review";
 import { provisionalPayroll } from "@/lib/payroll-legislation";
@@ -10,6 +11,7 @@ import {
   createPayrollCalculation,
   deletePayrollCalculation,
   postPayrollCalculation,
+  savePayrollDisabilityContribution,
   preparePayrollCalculation,
   removePayrollWorkerFromCalculation,
   updatePayrollCalculationLine
@@ -97,6 +99,11 @@ const messages: Record<string, string> = {
     "Podešavanja kontiranja istovremeno sadrže zbirne i pojedinačne komponente.",
   knjizenje_konta:
     "Kontiranje nije završeno jer neko aktivno pravilo nema ispravan analitički konto.",
+  invalidi_iznos: "Unesite nenegativan iznos sa najviše dvije decimale.",
+  invalidi_duplo: "Doprinos za ovaj mjesec je već unesen na drugom obračunu. Izmijenite ga tamo.",
+  invalidi_sema: "Doprinos se unosi na redovnom obračunu sa aktivnom šemom.",
+  invalidi_sacuvano: "Mjesečni doprinos je sačuvan. Provjerite zbirni virman.",
+  knjizenje_virmani: "Obaveze po kontima se ne slažu sa obračunom i virmanima. Provjerite aktivnu šemu i stavke.",
   knjizenje_nebalansirano: "Nalog nije kreiran jer kontiranje nije izbalansirano.",
   knjizenje_greska: "Obračun nije proknjižen. Provjerite podešavanja kontiranja i pokušajte ponovo."
 };
@@ -570,6 +577,8 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
     ? canUpdatePayroll && !selected.locked_at && !selected.nalog_id &&
       ![payrollStatuses.posted, payrollStatuses.locked].includes(selected.status as never)
     : false;
+  const canEditDisability = selected?.kategorija === "REDOVAN_RAD" && (editable || canRecalculate) &&
+    !!await activeScheme(prisma, context.firma.id, selected.datum_obracuna);
   const totals = lines.reduce(
     (sum, line) => ({
       neto: sum.neto + line.neto_cent,
@@ -587,7 +596,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
       prirez: 0,
       doprinosiZaposleni: 0,
       doprinosiPoslodavac: 0,
-      trosak: 0
+      trosak: selected?.invalidi_cent ?? 0
     }
   );
   const canExportDocuments = selected
@@ -703,6 +712,7 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
                           </a>
                           {canPostCalculation ? (
                             <form action={postPayrollCalculation}>
+                              <input name="verzija_obracuna" type="hidden" value={calculation.updated_at.toISOString()} />
                               <input name="obracun_id" type="hidden" value={calculation.id} />
                               <button className="table-button" type="submit">
                                 Proknjiži
@@ -790,6 +800,19 @@ export default async function PayrollCalculationPage({ searchParams }: PageProps
             </div>
           </div>
 
+          {canEditDisability ? (
+            <form action={savePayrollDisabilityContribution} className="admin-form" key={selected.id + selected.updated_at.toISOString()}>
+              <input type="hidden" name="obracun_id" value={selected.id} />
+              <input type="hidden" name="verzija_obracuna" value={selected.updated_at.toISOString()} />
+              {reopened && <input type="hidden" name="nalog_id" value={selected.nalog_id!} />}
+              <label>
+                <span>Doprinos za lica sa invaliditetom (EUR)</span>
+                <input name="invalidi" inputMode="decimal" defaultValue={moneyInput(selected.invalidi_cent) || "0,00"} required />
+              </label>
+              <button type="submit" className="secondary-button">Sačuvaj doprinos</button>
+              <p className="compact-note">Unesite jednom mjesečno za cijelu firmu. Iznos ulazi u ukupan trošak i zbirni virman 820-30000-74. Za uklanjanje unesite 0.</p>
+            </form>
+          ) : selected.invalidi_cent > 0 && <p>Doprinos za lica sa invaliditetom · {money(selected.invalidi_cent)} €</p>}
           {reopened && <p className="compact-note">
             Nalog {selected.nalog?.sifra} je u nacrtu. {needsRefresh && "Obračun je sačuvan u staroj verziji programa. "}
             {selected.nalog?.source_sync_status === "PAYROLL_REVIEW"

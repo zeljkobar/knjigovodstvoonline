@@ -126,6 +126,7 @@ async function response(fn,data){try{await fn(form(data));throw Error('No redire
  assert.match(await response(actions.postTravel,{...allPost,poslovna_jedinica_id:unit.id}),/je proknjižen/);
  const allJournal=await tx.nalog.findFirstOrThrow({where:{izvorni_dokument_id:allCosts.id},include:{stavke:true}});
  assert.equal(allJournal.stavke.length,4);assert.equal(allJournal.stavke.reduce((sum,l)=>sum+Math.round(Number(l.potrazuje)*100),0),77611);assert.ok(allJournal.stavke.every(l=>l.poslovna_jedinica_id===unit.id));
+ for(const {sifra,naziv,tip_konta,analitika_obavezna} of accounts) await tx.firmaKonto.create({data:{firma_id:firm.id,plan_id:2,sifra,naziv,tip_konta,analitika_obavezna}});
  assert.match(await response(actions.postTravel,{...postBase,id:cross.id,verzija:cross.updated_at.toISOString(),datum_knjizenja:'2027-01-01'}),/je proknjižen/);
  assert.equal((await tx.nalog.findFirstOrThrow({where:{izvorni_dokument_id:cross.id}})).poslovna_godina_id,nextYear.id);
  const settingsHtml=renderToStaticMarkup(await load('src/app/agencija/blagajna/putni-nalozi/podesavanja/page.tsx').default({searchParams:Promise.resolve({})}));
@@ -146,7 +147,10 @@ async function response(fn,data){try{await fn(form(data));throw Error('No redire
  user={...admin,rola:'klijent'};await assert.rejects(()=>save({broj:'4'}),/DENIED/);user=admin;
  assert.match(await edit({akcija:'obrisi'}),/Obrisano/);await assert.rejects(()=>print({params:Promise.resolve({id:record.id})}),/NOT_FOUND/);
  assert.ok(await tx.auditLog.count({where:{firma_id:firm.id,modul:'putni_nalozi'}}));
+ work={firmaId:firm.id,poslovnaGodinaId:nextYear.id};
+ await require('../tests/helpers/travel-payments.cjs')({tx,firm,agency,year:nextYear,actions,base,load,response,print});
  await load('src/lib/company-purge.ts').purgeCompanyData(tx,{agencijaId:agency.id,firmaId:firm.id,potvrdaNaziva:'CHANGED',korisnikId:admin.id});
+ assert.equal(await tx.putnaIsplata.count({where:{firma_id:firm.id}}),0);
  assert.equal(await tx.putniNalog.count({where:{firma_id:firm.id}}),0);assert.equal(await tx.putniPodesavanje.count({where:{firma_id:firm.id}}),0);assert.equal(await tx.putnaRelacija.count({where:{agencija_id:agency.id}}),1);
  console.log('PASS travel orders: calculation, snapshots, drafts, scopes, permissions, revisions, locks, routes, print, posting, duplicate protection, source guards, cross-year posting, audit rollback and purge');
  throw rollback;

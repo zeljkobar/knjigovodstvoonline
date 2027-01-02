@@ -1,5 +1,6 @@
 "use server";
 
+import {postingAccount,workPlanId} from "@/lib/chart-period";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 
 import { Prisma } from "@prisma/client";
@@ -385,7 +386,7 @@ export async function createItem(formData: FormData) {
   const groupId = nullableText(formData.get("grupa_artikla_id"));
   const unitId = text(formData.get("jedinica_mjere_id"));
   const vatRateId = nullableText(formData.get("pdv_stopa_id"));
-  const usluga = text(formData.get("usluga")) === "on";
+  const usluga = text(formData.get("usluga")) === "on" || text(formData.get("vrsta_prihoda"))==="SERVICE";
   const lastPurchasePriceInput = nullableText(formData.get("posljednja_nabavna_cijena"));
   const lastPurchasePriceCents = lastPurchasePriceInput
     ? parseInventoryMoneyToCents(lastPurchasePriceInput)
@@ -490,6 +491,8 @@ export async function createItem(formData: FormData) {
         naziv,
         barkod,
         usluga,
+        proizvod: !usluga && text(formData.get("vrsta_prihoda"))==="PRODUCT",
+        oslobodjeno: text(formData.get("oslobodjeno"))==="on",
         prati_zalihe: !usluga,
         posljednja_nabavna_cijena:
           lastPurchasePriceCents === null
@@ -602,7 +605,7 @@ export async function updateItem(formData: FormData) {
   const groupId = nullableText(formData.get("grupa_artikla_id"));
   const unitId = text(formData.get("jedinica_mjere_id"));
   const vatRateId = nullableText(formData.get("pdv_stopa_id"));
-  const usluga = text(formData.get("usluga")) === "on";
+  const usluga = text(formData.get("usluga")) === "on" || text(formData.get("vrsta_prihoda"))==="SERVICE";
   const lastPurchasePriceInput = nullableText(formData.get("posljednja_nabavna_cijena"));
   const lastPurchasePriceCents = lastPurchasePriceInput
     ? parseInventoryMoneyToCents(lastPurchasePriceInput)
@@ -683,6 +686,8 @@ export async function updateItem(formData: FormData) {
       naziv,
       barkod,
       usluga,
+      proizvod: !usluga && text(formData.get("vrsta_prihoda"))==="PRODUCT",
+      oslobodjeno: text(formData.get("oslobodjeno"))==="on",
       prati_zalihe: !usluga,
       posljednja_nabavna_cijena:
         lastPurchasePriceCents === null
@@ -788,6 +793,16 @@ async function resolveWarehouseBusinessUnit(
   });
 }
 
+async function warehouseTransferAccount(formData:FormData,firmaId:string,path:string){
+ if(!formData.has("konto_prenosa"))return undefined;
+ const context=await requireInventoryActionContext("manage",path,firmaId);
+ if(context.user.rola!=="admin_agencije")inventoryRedirect(path,"prava");
+ const code=text(formData.get("konto_prenosa"));
+ if(!code)return null;
+ const account=await postingAccount(prisma,firmaId,code,await workPlanId(prisma),false);
+ if(!code.startsWith("13")||!account||account.analitika_obavezna)inventoryRedirect(path,"konto_prenosa");
+ return code;
+}
 export async function createWarehouse(formData: FormData) {
   await requireAccountingWrite("ROBNO");
   const path = "/agencija/robno/magacini";
@@ -835,6 +850,7 @@ export async function createWarehouse(formData: FormData) {
       naziv,
       poslovna_jedinica_id: businessUnit?.id ?? null,
       tip_prodaje: salesType,
+      konto_prenosa:await warehouseTransferAccount(formData,firmaId,path),
       dozvoli_negativan_lager: warehouseNegativeStockValue(
         text(formData.get("negativan_lager"))
       ),
@@ -927,6 +943,7 @@ export async function updateWarehouse(formData: FormData) {
         ? businessUnit?.id ?? null
         : existingWarehouse.poslovna_jedinica_id,
       tip_prodaje: salesType,
+      konto_prenosa:await warehouseTransferAccount(formData,firmaId,path),
       dozvoli_negativan_lager: warehouseNegativeStockValue(
         text(formData.get("negativan_lager"))
       ),

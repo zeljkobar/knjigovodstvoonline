@@ -1,17 +1,20 @@
 "use server";
+import { payTravel } from "@/lib/travel-payments";
+import { activeScheme } from "@/lib/posting-schemes";
+
 
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { effectiveTravelSettings } from "@/lib/posting-template";
 import { hasPermission } from "@/lib/permissions";
 import { formatJournalCode } from "@/lib/journals";
-import { travelPostingAccount, travelJournalType, travelPostingAmounts, validateTravelScheme, travelCentsDecimal } from "@/lib/travel-posting";
+import { travelPostingAccount, travelJournalType, travelPostingAmounts, travelKeys, validateTravelScheme, travelCentsDecimal } from "@/lib/travel-posting";
 import { Prisma } from "@prisma/client";
 import initialRoutes from "@/lib/travel-routes.json";
 import { prisma } from "@/lib/prisma";
 import { auditLogInTransaction } from "@/lib/audit";
 import { jobPositions } from "@/lib/job-positions";
 import { travelContext, travelPath } from "./context";
-import { TravelError, fuelRate, travelVehicle, calculateTravel, city, dailyCount, routeKey, travelDate, travelDefaults, travelDuration, travelMoney, travelNumber, type TravelData, type TravelSettings } from "@/lib/travel-orders";
+import { TravelError, expenseType, expenseTypes, fuelRate, travelVehicle, calculateTravel, city, dailyCount, routeKey, travelDate, travelDefaults, travelDuration, travelMoney, travelNumber, type TravelData, type TravelSettings } from "@/lib/travel-orders";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
@@ -57,6 +60,8 @@ export async function saveTravel(form: FormData) {
       const scope = {agencija_id:c.agencyId,firma_id:c.firma.id,poslovna_godina_id:c.godina.id,is_deleted:false};
       const old = id ? await tx.putniNalog.findFirst({where:{id,...scope}}) : null;
       if(id && (!old || old.updated_at.toISOString() !== t("verzija"))) throw new TravelError("Nalog je promijenjen. Osvježite stranicu.");
+      const payment=old?await tx.putnaIsplata.findFirst({where:{putni_nalog_id:old.id,firma_id:c.firma.id,agencija_id:c.agencyId,is_deleted:false},orderBy:{vrsta:"desc"}}):null;
+      if(payment&&(deleting||payment.vrsta==="RAZLIKA")) throw new TravelError("Putni nalog ima evidentiranu isplatu.");
       if(old?.nalog_id) throw new TravelError("Proknjiženi putni nalog se ne može mijenjati ili brisati.");
       if(old) await lockReturnYears(tx,c,(old.podaci as unknown as TravelData).povratak);
       if(deleting) {
@@ -111,16 +116,28 @@ export async function saveTravel(form: FormData) {
         }
       }
       const troskovi: TravelData["troskovi"] = [];
-      for(let i=0;i<8;i++) { const opis=t(`trosak_${i}`), raw=t(`iznos_${i}`); if(!opis && !raw) continue; if(!opis) throw new TravelError("Unesite opis troška."); troskovi.push({opis,iznos:travelMoney(raw||"0")}); }
+      for(let i=0;i<8;i++) {
+        const opis=t(`trosak_${i}`),raw=t(`iznos_${i}`),racun=t(`kuf_broj_${i}`,100);
+        const kuf=form.get(`kuf_${i}`)==="on";
+        if(!opis && !raw && !kuf && !racun) continue;
+        const vrsta=expenseType(t(`vrsta_${i}`)||"ostalo");
+        if(!opis && vrsta==="ostalo") throw new TravelError("Unesite opis troška.");
+        if(racun && !kuf) throw new TravelError("Provjerite oznaku već knjiženog KUF računa.");
+        const iznos=travelMoney(raw||"0");
+        if(kuf && !iznos) throw new TravelError("Unesite iznos KUF računa.");
+        troskovi.push({opis:opis||expenseTypes[vrsta],iznos,vrsta,kuf,...(racun?{racun}:{})});
+      }
       const dnevnica = t("dnevnica") ? travelMoney(t("dnevnica")) : countryDaily(drzava,settings), akontacija = travelMoney(t("akontacija")||"0");
       const previous = old?.podaci as unknown as TravelData | undefined;
+      if(payment && (previous?.radnikId!==radnikId || previous.akontacija!==akontacija || broj!==old?.broj || +datum!==+old.datum))
+        throw new TravelError("Nakon akontacije ne možete mijenjati broj, datum, zaposlenog ili iznos akontacije.");
       const polaSati = previous?.polaSati ?? settings.polaSati, punaSati = previous?.punaSati ?? settings.punaSati;
       const brojDnevnica = t("brojDnevnica") === "" ? dailyCount(minutes,polaSati,punaSati) : travelNumber(t("brojDnevnica"),366);
       if(!Number.isInteger(brojDnevnica*2)) throw new TravelError("Broj dnevnica mora biti cijeli broj ili polovina.");
       // Preserve employee/company snapshots unless employee selection actually changes.
       const job = (await jobPositions(c.agencyId,tx)).find(j=>j.id===worker.radno_mjesto_id);
       const data: TravelData = {
-        drzava,gorivo,obracunVerzija:2,
+        drzava,gorivo,obracunVerzija:3,
         firma:previous?.firma ?? c.firma.naziv,radnikId,radnik:previous?.radnikId===radnikId?previous.radnik:`${worker.prezime} ${worker.ime}`,pozicija:t("pozicija") || job?.naziv || worker.radno_mjesto || "",
         svrha:t("svrha",1000),odrediste:t("odrediste"),polazak,povratak,registracija:t("registracija",80),odlazakPrevoz,povratakPrevoz,mjesto:t("mjesto"),teret:t("teret"),izvjestaj:t("izvjestaj",4000),prilozi:travelNumber(t("prilozi")||"0",999,1),akontacija,dnevnica,brojDnevnica,rucneDnevnice:t("brojDnevnica")!=="",sati:minutes/60,relacije,troskovi,dnevniceUkupno:0,ukupno:0,razlika:0,polaSati,punaSati
       };
@@ -162,8 +179,9 @@ export async function saveTravelConfiguration(form: FormData) {
         const old=await tx.putniPodesavanje.findUnique({where:{firma_id:c.firma.id}});
         if((old?.updated_at.toISOString()??"")!==t("verzija")) throw new TravelError("Podešavanja su promijenjena. Osvježite stranicu.");
         const knjizenje = { dnevnice:t("konto_dnevnice",40), kilometraza:t("konto_kilometraza",40), ostalo:t("konto_ostalo",40), obaveza:t("konto_obaveza",40), vrstaNaloga:t("vrsta_naloga",36) };
-        await validateTravelScheme(tx,knjizenje,c.agencyId,c.firma.id);
-        const podaci:TravelSettings={knjizenje,dnevnica:travelMoney(t("dnevnica")),kilometar:0,gorivo:travelMoney(t("gorivo")||"0"),dnevniceDrzava:Object.fromEntries(travelCountries.filter(row=>t(`drzava_${row.kod}`)!=="").map(row=>[row.kod,travelMoney(t(`drzava_${row.kod}`))])),polaSati:travelNumber(t("polaSati"),23),punaSati:travelNumber(t("punaSati"),23),teret:t("teret"),mjesto:t("mjesto")};
+        const managed=await activeScheme(tx,c.firma.id,c.godina.id);
+        if(!managed)await validateTravelScheme(tx,knjizenje,c.agencyId,c.firma.id);
+        const podaci:TravelSettings={knjizenje:managed?(old?.podaci as unknown as TravelSettings|undefined)?.knjizenje:knjizenje,dnevnica:travelMoney(t("dnevnica")),kilometar:0,gorivo:travelMoney(t("gorivo")||"0"),dnevniceDrzava:Object.fromEntries(travelCountries.filter(row=>t(`drzava_${row.kod}`)!=="").map(row=>[row.kod,travelMoney(t(`drzava_${row.kod}`))])),polaSati:travelNumber(t("polaSati"),23),punaSati:travelNumber(t("punaSati"),23),teret:t("teret"),mjesto:t("mjesto")};
         fuelRate(podaci.gorivo??0,"SOPSTVENO VOZILO");
         if(podaci.polaSati>=podaci.punaSati) throw new TravelError("Prag pune dnevnice mora biti veći od praga polovine.");
         const data=podaci as unknown as Prisma.InputJsonValue;
@@ -201,20 +219,26 @@ export async function postTravel(form: FormData) {
       if((await tx.poslovnaGodina.findUniqueOrThrow({where:{id:postingYear.id}})).zakljucena) throw new TravelError("Godina knjiženja je zaključana.");
       const periods=await tx.$queryRaw<{status:string}[]>`SELECT status FROM pdv_periodi WHERE firma_id=${c.firma.id}::uuid AND datum_od<=${datum} AND datum_do>=${datum} FOR UPDATE`;
       if(periods.some(p=>p.status==="LOCKED")) throw new TravelError("PDV period je zaključan.");
-      const settings=await effectiveTravelSettings(tx,c.firma.id);
+      const settings=await effectiveTravelSettings(tx,c.firma.id,datum);
       const scheme=(settings?.podaci as unknown as TravelSettings | undefined)?.knjizenje;
       if(!scheme) throw new TravelError("Prvo podesite šemu knjiženja putnih naloga.");
-      const amounts=travelPostingAmounts(data), type=await travelJournalType(tx,scheme.vrstaNaloga,c.agencyId,c.firma.id);
+      const advance=await tx.putnaIsplata.findFirst({where:{putni_nalog_id:id,agencija_id:c.agencyId,firma_id:c.firma.id,is_deleted:false,vrsta:"AKONTACIJA"},
+        include:{stavka:{include:{firma_konto:true}}}});
+      if(advance && (advance.datum>datum || advance.stavka?.firma_konto.sifra!==scheme.obaveza))
+        throw new TravelError("Provjerite datum i konto već isplaćene akontacije.");
+      const amounts=travelPostingAmounts(data,scheme.ino!==undefined), type=await travelJournalType(tx,scheme.vrstaNaloga,c.agencyId,c.firma.id);
       const partnerId=t("komitent_id",36), unitId=t("poslovna_jedinica_id",36);
       if(partnerId && (!uuid(partnerId)||!await tx.komitent.findFirst({where:{id:partnerId,OR:[{agencija_id:null},{agencija_id:c.agencyId,firma_id:null},{agencija_id:c.agencyId,firma_id:c.firma.id}]}}))) throw new TravelError("Partner nije dostupan u ovoj firmi.");
       if(unitId && (!uuid(unitId)||!await tx.poslovnaJedinica.findFirst({where:{id:unitId,agencija_id:c.agencyId,firma_id:c.firma.id,aktivna:true,is_deleted:false}}))) throw new TravelError("Poslovna jedinica nije dostupna.");
       const lines=[];
-      for(const key of ["dnevnice","kilometraza","ostalo","obaveza"] as const) {
+      for(const key of travelKeys) {
         if(!amounts[key]) continue;
-        const account=await travelPostingAccount(tx,c.firma.id,scheme[key]);
+        const code=scheme[key];
+        if(!code) throw new TravelError("Nedostaje konto u šemi putnih naloga.");
+        const account=await travelPostingAccount(tx,c.firma.id,code,datum);
         if(account.analitika_obavezna&&!partnerId) throw new TravelError(`Za konto ${account.sifra} izaberite zaposlenog kao partnera za knjiženje.`);
         if(account.koristi_radnu_jedinicu&&!unitId) throw new TravelError(`Za konto ${account.sifra} izaberite poslovnu jedinicu.`);
-        lines.push({konto_id:account.id,komitent_id:partnerId||null,poslovna_jedinica_id:unitId||null,duguje:key==="obaveza"?"0":travelCentsDecimal(amounts[key]),potrazuje:key==="obaveza"?travelCentsDecimal(amounts[key]):"0",opis:`Putni nalog ${row.broj} · ${data.radnik} · ${key}`,broj_dokumenta:row.broj,datum_dokumenta:datum,redni_broj:lines.length+1,created_by:c.user.id,updated_by:c.user.id});
+        lines.push({konto_id:account.id,komitent_id:scheme.ino && !account.analitika_obavezna ? null : partnerId||null,poslovna_jedinica_id:unitId||null,duguje:key==="obaveza"?"0":travelCentsDecimal(amounts[key]),potrazuje:key==="obaveza"?travelCentsDecimal(amounts[key]):"0",opis:`Putni nalog ${row.broj} · ${data.radnik} · ${key}`,broj_dokumenta:row.broj,datum_dokumenta:datum,redni_broj:lines.length+1,created_by:c.user.id,updated_by:c.user.id});
       }
       await tx.$queryRaw`SELECT id FROM vrste_naloga WHERE id=${type.id}::uuid FOR UPDATE`;
       const last=await tx.nalog.findFirst({where:{firma_id:c.firma.id,poslovna_godina_id:postingYear.id,vrsta_naloga_id:type.id},orderBy:{broj:"desc"},select:{broj:true}});
@@ -227,4 +251,32 @@ export async function postTravel(form: FormData) {
   } catch(e) { failure(e); }
   revalidatePath(travelPath);revalidatePath("/agencija/nalozi");revalidatePath("/agencija/bruto-bilans");
   redirect(`${travelPath}?id=${id}&poruka=${encodeURIComponent("Putni nalog je proknjižen.")}`);
+}
+
+export async function settleTravel(form: FormData) {
+  const t = reader(form);
+  const mode = String(form.get("nacin"));
+  const bank = mode === "izvod" || mode === "odvezi";
+  await requireAccountingWrite("PUTNI_NALOZI","NALOZI",...(bank?["IZVODI" as const]:[]));
+  const c = await travelContext("post");
+  const firmaId=c.firma.id;
+  if (!await hasPermission(c.user,{firmaId,modul:"nalozi",akcija:"post"}) ||
+      (bank && !await hasPermission(c.user,{firmaId,modul:"izvodi",akcija:"view"}))) redirect("/agencija?greska=prava");
+  let id="";
+  try {
+    id=t("id",36);
+    const link=t("veza",36),line=t("stavka",36);
+    if(!uuid(id)||!["blagajna","izvod","odvezi"].includes(mode)||mode==="izvod"&&!uuid(line)||mode==="odvezi"&&!uuid(link))
+      throw new TravelError("Provjerite izbor isplate.");
+    await prisma.$transaction(async tx=>{
+      await lockedContext(tx,c,form);
+      const row=await tx.putniNalog.findFirst({where:{id,agencija_id:c.agencyId,firma_id:firmaId,poslovna_godina_id:c.godina.id,is_deleted:false},
+        include:{isplate:{where:{is_deleted:false}}}});
+      if(!row||row.updated_at.toISOString()!==t("verzija"))throw new TravelError("Nalog je promijenjen. Osvježite stranicu.");
+      await payTravel(tx,row,c.user.id,{kind:t("vrsta"),date:mode==="blagajna"?travelDate(t("datum")):undefined,
+        bank:mode==="izvod"?line:undefined,unlink:mode==="odvezi"?link:undefined});
+    });
+  }catch(e){failure(e);}
+  revalidatePath("/agencija","layout");
+  redirect(travelPath+"?id="+id+"&poruka="+encodeURIComponent(mode==="odvezi"?"Veza je uklonjena. Izvod je ostao proknjižen.":bank?"Povezana je stavka izvoda.":"Blagajna je proknjižena."));
 }

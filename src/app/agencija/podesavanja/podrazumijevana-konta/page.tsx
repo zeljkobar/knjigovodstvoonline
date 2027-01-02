@@ -1,3 +1,5 @@
+import { activeScheme } from "@/lib/posting-schemes";
+import { workPlanId } from "@/lib/chart-period";
 import { PostingTemplateNotice } from "@/components/PostingTemplateNotice";
 import { effectiveDefaultAccounts } from "@/lib/posting-template";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
@@ -48,10 +50,12 @@ export default async function DefaultAccountsSettingsPage({ searchParams }: Page
   const company =
     companies.find((item) => item.id === requestedCompanyId) ?? null;
 
+  if(company&&await activeScheme(prisma,company.id))return <div className="admin-stack"><h1>Podrazumijevana konta</h1>
+    {company.id===context.firmaId?<PostingTemplateNotice companyId={company.id}/>:<p>Izaberite firmu {company.naziv} u gornjem meniju za podešavanje šema.</p>}</div>;
   const [baseAccounts, companyOverrides, defaults] = company
     ? await Promise.all([
         prisma.konto.findMany({
-          where: { aktivan: true },
+          where: { plan_id: await workPlanId(prisma), aktivan: true },
           orderBy: { sifra: "asc" },
           select: {
             id: true,
@@ -67,7 +71,7 @@ export default async function DefaultAccountsSettingsPage({ searchParams }: Page
           }
         }),
         prisma.firmaKonto.findMany({
-          where: { firma_id: company.id },
+          where: { plan_id: await workPlanId(prisma), firma_id: company.id },
           orderBy: { sifra: "asc" },
           select: {
             id: true,

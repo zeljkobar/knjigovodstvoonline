@@ -28,7 +28,7 @@ const rollback = new Error('ROLLBACK');
   }
   const valid=await tx.firmaKonto.create({data:{firma_id:firm.id,sifra:'5220',naziv:'Valid',tip_konta:'analiticko'}});
   const line=await tx.stavkaNaloga.create({data:{nalog_id:journal.id,konto_id:valid.id,redni_broj:1,duguje:'1'}});
-  const short=await tx.firmaKonto.findUniqueOrThrow({where:{firma_id_sifra:{firma_id:firm.id,sifra:'522'}}});
+  const short=await tx.firmaKonto.findUniqueOrThrow({where:{firma_id_plan_id_sifra:{plan_id:1,firma_id:firm.id,sifra:'522'}}});
   await rejected(()=>tx.stavkaNaloga.update({where:{id:line.id},data:{konto_id:short.id}}));
   // Existing local historical entries are deliberately not rewritten by migration.
   const legacy=await tx.nalog.findFirst({where:{status:'POSTED',stavke:{some:{firma_konto:{sifra:{in:['5','52','522']}}}}}});
@@ -36,7 +36,7 @@ const rollback = new Error('ROLLBACK');
    await tx.nalog.update({where:{id:legacy.id},data:{status:'DRAFT'}});
    await rejected(()=>tx.nalog.update({where:{id:legacy.id},data:{status:'POSTED'}}));
   }
-  for(const code of ['5220','5250']) assert.equal((await tx.konto.findUniqueOrThrow({where:{sifra:code}})).tip_konta,'analiticko');
+  for(const code of ['5220','5250']) assert.equal((await tx.konto.findUniqueOrThrow({where:{plan_id_sifra: {plan_id:1,sifra:code}}})).tip_konta,'analiticko');
   throw rollback;
  },{timeout:30000}); } catch(e) {if(e!==rollback) throw e;}
  console.log('PASS: short accounts rejected at all three levels and in journal writes; 4-digit posting accepted; fixtures rolled back.');

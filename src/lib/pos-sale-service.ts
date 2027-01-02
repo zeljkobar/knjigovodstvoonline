@@ -154,6 +154,8 @@ async function validatePosStockBeforeFiscalization(input: {
   }
 
   if (!requested.size) return null;
+  if (await prisma.poslovnaGodina.findFirst({where:{id:input.poslovnaGodinaId, firma_id:input.firmaId,
+    firma:{agencija_id:input.agencijaId}, periodicno_razduzenje:true}, select:{id:true}})) return null;
   if (!input.magacinId) return "magacin" as const;
   if (input.allowNegativeStock) return null;
 
@@ -662,7 +664,7 @@ export async function createAndFiscalizePosSale(inputData: {
       sifra_artikla: item.sifra,
       naziv_artikla: item.naziv,
       jedinica_mjere: item.jedinica_mjere.oznaka,
-      usluga: item.usluga,
+      usluga: item.usluga, proizvod: item.proizvod, oslobodjeno: item.oslobodjeno,
       kolicina: calculated.quantity,
       jedinicna_cijena_bez_pdv: calculated.unitNet,
       rabat_procenat: calculated.discountPercent,

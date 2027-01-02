@@ -1,5 +1,133 @@
 # CURRENT_STATE.md — trenutno stanje projekta
 
+### 2027-01-02 — Lokalna aktivacija CG 2027
+
+- Globalne šeme su aktivne u lokalnoj bazi od 01.01.2027. Migracija `20270102070000_kuf_gotovina_blg` postavlja globalni BLG za KUF Gotovinu samo ako postavka nedostaje. Čuva postojeće izbore, a aktivaciju šema u produkciji potvrđuje admin.
+- Provjereno je 20 grupa sa 330 postavki. Jedna agencija i devet firmi nasljeđuju sve vrijednosti bez grešaka u izboru konta i vrsta naloga. Nijedna firma još nema otvorenu 2027. godinu. Šest aktivnih bankovnih računa ima konto i vrstu naloga, a tri firme nemaju aktivan račun.
+- U podešavanjima izvoda „Naslijedi“ čuva vezu sa šemom posebno za konto i vrstu naloga. Postojeći izuzeci ostaju dok ih korisnik ne vrati na šemu. Nivelacija, popis i otpis provjeravaju kolizije konta zaliha već pri čuvanju izmjena na svakom nivou. Revizijski trag pri vraćanju na šemu referencira uklonjeni izuzetak.
+
+### 2027-01-02 — Grupa 20, zaključna knjiženja i početno stanje
+
+- U planu CG 2027 završni račun priprema jedan nacrt ZR na datum kraja godine. Šema zatvara 5 i 6 preko 5990, 6990, 7100, 7120 i 7200. Porez se unosi ručno, knjiži na 7210 i 4810 i izostavlja ako je isti iznos već knjižen. Neto rezultat preko 7240 ide na 3410 ili 3510. Nacrt se obnavlja iz izvora. Prije knjiženja ponovo se provjeravaju iznosi, šema i zaključavanja.
+- Nalozi → Početno stanje prenosi dobit sa 3410 na 3400 i gubitak sa 3510 na 3500, u istom PS sa ranijim saldom. Provjeravaju se ravnoteža 0–4 i zatvaranje 5–7 po obaveznoj analitici. Postojeće početno stanje naredne godine sprečava vraćanje ZR u nacrt.
+- Aktivne šeme nasljeđuju se po planu, agenciji i firmi. Novi plan do aktivacije koristi početne šifre. Stara šema CG 2026 i obrasci ostaju zasebni. Nije potrebna migracija za grupu 20. Novi obrasci još čekaju.
+
+### 2027-01-02 — Grupa 19, putni nalozi
+
+- Aktivna šema CG 2027 knjiži obračun PN sa domaćim i stranim dnevnicama 5296/5298, sopstvenim vozilom 5297, smještajem i ishranom 5292, prevozom 5293, ostalim troškovima 5299 i jednom obavezom 4632. Oznaka „Već knjiženo kroz KUF“ ručno izuzima stavku iz obračuna i isplate. Broj računa je informativan.
+- Akontacija i razlika su odvojene. Gotovina ide preko BLG i 2430 uz štampu isplatnice ili uplatnice. Za izvod se povezuje jedna proknjižena stavka tačnog iznosa i smjera bez ponovnog knjiženja.
+- Migracija 20270102060000_putni_nalozi_isplate primijenjena je lokalno.
+
+### 2027-01-02 — Grupa 18, osnovna sredstva
+
+- U aktivnoj šemi CG 2027 kartica podržava povezivanje jedne izlazne fakture sa više sredstava. Za već knjiženi KIF, uključujući SEP, nalog OS stornira pripadajući prihod na izvornoj strani. Kupac, PDV i ostale fakture ostaju neizmijenjeni. Za novi KIF isknjiženje se uključuje direktno u nalog.
+- Dobitak ili gubitak računa se za svaku karticu. Za opremu se koriste ispravka 0238, trošak 5400, dobitak 6701, gubitak 5704 i rashodovanje 5705. Amortizacija prije isknjiženja ide do prethodnog dana. Poništavanje vraća sve kartice sa zapisnika i zadržava obračunatu amortizaciju.
+- KUF omogućava raspodjelu proknjižene nabavke na više kartica. Excel uvoz početnog stanja kontroliše salda po kontima bez kreiranja naloga. Migracija 20270102050000_os_isknjizenja primijenjena je lokalno. Aktivacija CG 2027 čeka završetak pregleda.
+
+### 2027-01-01 — Grupa 17, plate
+
+- Aktivna šema CG 2027 koristi nalog PL i jednu potražnu stavku 4519 po obračunu za porez, doprinose i Fond rada. Doprinos za lica sa invaliditetom unosi se ručno jednom mjesečno po firmi na redovnom obračunu. Trošak ide na 5564 i obaveza ulazi u isti virman na 820-30000-74.
+- Prirez koristi 4534 i odvojene virmane po opštinama. Komora koristi 4692 i sindikat 4695. Neto ide na 4500 za zarade, 4651 za ugovor o djelu, 4655 za zakup i 4654 za ostale ugovore.
+- Lokalno primijenjena migracija 20270102040000_plate_zbirni_racun. Svih 28 prethodnih obračuna zadržalo je raniji režim. Šeme CG 2027 čekaju aktivaciju i ostaje provjera nepotvrđenih stopa za 2027.
+
+### 2027-01-01 — Grupa 16, izvodi
+
+- U šemi CG 2027 banke dobijaju odvojena konta i vrste naloga. Uplate pazara idu na 2419, POS prilivi na 24191, prenosi između računa firme na 24192 i gotovina na 2430. Provizije banke i POS-a koriste 5530. POS se ne razdvaja automatski.
+- Lokalna migracija 20270102030000_izvodi vezuje podešavanja banaka za kontni plan. Pravila se biraju prema planu povezanog konta. Šeme za 2027. još nijesu aktivirane.
+
+### 2027-01-01 — Grupa 15, PDV prijava
+
+- Šema CG 2027 koristi poseban nalog PDV. Obaveza je potražna, a kredit dugovan na 4790. Prijava zatvara promet mjeseca po kontima i stopama. Kontrole i nalog dijele raspodjelu domaćeg KUF-a na redovne nabavke i date avanse.
+- Primijenjene su lokalne migracije 20270102020000_pdv_zatvaranje i 20270102021000_pdv_zastita_konta. Dodati su 2731 za 15% i sistemska vrsta PDV_RETURN. Stara podešavanja ostaju na snazi do aktivacije novih šema.
+
+### 2027-01-01 — Grupa 14, otpis robe
+
+- Robno → Promet robe → Otpis robe koristi količine po artiklima. Zbirni otpis je u Završni račun → Obračun zaliha za periodično razduženje. U VP se unosi nabavna vrijednost, u MP maloprodajna vrijednost po stopama. MP koristi prosječnu stopu RUC-a iz salda.
+- OTP odmah knjiži trošak na 5771 ili manjak van popisa na 5741. Proknjiženi otpis ima izdvojene osnovice i PDV u KIF-u. Djelimičan tretman traži oporezivu količinu ili dio ukupne vrijednosti po stopi i obrazloženje izuzeća. Knjigovođa utvrđuje dozvoljeni iznos. Oba toka imaju zapisnik sa komisijom i potpisima.
+- Lokalno primijenjena migracija 20270102010000_otpis_robe. Ranijem nacrtu prije knjiženja sačuvati PDV tretman i osvježiti stavke. Poništavanje iz izvora zahtijeva sačuvan snimak novog knjiženja.
+
+### 2027-01-01 — Grupa 13, popis robe
+
+- Robno → Popis robe vodi popis po artiklima. Završni račun → Obračun zaliha → Zbirni popis u periodičnom režimu prihvata samo manjak i višak po stopama. VP koristi nabavnu vrijednost, a MP prosječnu stopu RUC-a iz finansijskih salda. Razlike se knjiže prije razduženja prodate robe.
+- Nalog POP knjiži manjak na 5741 sa izlaznim PDV-om, višak na 6742. KIF → PDV na manjkove prikazuje posebnu evidenciju. U prijavi, XML-u i zatvaranju PDV-a učestvuju oporezivi manjkovi iz aktivnih popisa. Poništavanje novih popisa ide kroz izvorni dokument. Za ranije zaključene popise bez snimka potrebno je ručno provjeriti stanje.
+- Migracija 20270102001000_popis_robe primijenjena je lokalno. Plan CG 2027 dobio je 4751 za 15%.
+
+### 2027-01-01 — Grupa 12, prenos robe
+
+- VP → MP knjiži direktno 1340 duguje i 1320, 1349 i 1344 potražuju. MP → VP koristi crveni storno prema izlazu sa lagera. Firma van PDV-a nema stavku 1344. Kod istog tipa magacina, konta, poslovne jedinice i iste cijene ažuriraju se samo lageri. Za različite MP cijene knjiži se razlika za prenesenu količinu. Kada se konto ili jedinica razlikuju, knjiži se pun prenos.
+- U periodičnom režimu Završni račun → Obračun zaliha → Zbirni finansijski prenos robe knjiži oba smjera po stopama i bez modula Robno. PRN ulazi u salda zaliha. KIF, KUF, PDV prijava i promet prodaje ostaju isti.
+- Lokalno je primijenjena migracija 20270101234500_prenos_robe. Novi proknjiženi prenosi čuvaju obračun i prethodno stanje za poništavanje kroz izvorni dokument. Stari proknjiženi prenosi bez snimka zahtijevaju ručnu provjeru.
+
+### 2027-01-01 — Grupa 11, nivelacija
+
+- Maloprodajna nivelacija odmah knjiži NIV. Standardna konta su 1340 duguje i 1349 i 1344 potražuju. Sniženja ostaju negativna na istim stranama. Firma van PDV-a koristi samo robu i RUC. Veleprodaja mijenja samo cjenovnik.
+- U periodičnom režimu kroz Završni račun → Obračun zaliha → Zbirna finansijska nivelacija mogu se unijeti povećanja i sniženja po stopama bez modula Robno. Promjene ulaze u salda za obračun zaliha, bez novih stavki KIF/KUF ili prometa lagera.
+- Migracija 20270101233000_nivelacija primijenjena je lokalno. Novi dokumenti po artiklima čuvaju snimak cjenovnika. Za starije proknjižene dokumente bez snimka automatsko poništavanje nije dostupno. Aktivacija šema ostaje odluka administratora.
+
+### 2027-01-01 — Grupa 10, povrat dobavljaču
+
+- Novi POV knjiži crveni storno. Dobavljač 4330 ili 4340, RUC 1349 i ukalkulisani PDV 1344 imaju negativan potražni promet. Roba 1320/1340 i odbitni dio PDV-a imaju negativan dugovni promet. Razlika odobrenja i lagera traži potvrdu, zatim se knjiži kao rashod 5799 ili prihod 6790. Bilansi prikazuju i negativan promet.
+- Izvorni KUF određuje preostali odbitni iznos po stopi. Ino odobrenje se unosi u EUR. Korekcija dažbina traži izvorni KUF, broj, datum i iznose sa odgovarajuće carinske isprave. Moguća je veza sa pojedinačnom fakturom iz višefakturne UK.
+- Poništavanje sa razlogom vraća prethodno stanje lagera i označava POV, nalog i negativni KUF kao obrisane. Zatvaranje, plaćanje, prenos, promjene lagera i zaključani periodi štite zavisne dokumente. Migracija 20270101230000_povrat_crveni_storno je primijenjena lokalno. Prethodna knjiženja ostaju kakva su bila.
+
+### 2027-01-01 — Grupa 9, domaće i uvozne kalkulacije
+
+- Robno → Nabavka → Uvozne kalkulacije podržava više ino faktura i valuta po JCI, obračun po artiklu, štampu, lager i jedan nacrt UK. KUF preuzima sve fakture u mjesecu JCI. Carina može povećati nabavnu vrijednost uz automatsku ili ručnu raspodjelu ili ići na 5556. Obaveza prema carini je na 4823 ili prema špediteru na 4330.
+- CG 2027 koristi 1320 za VP i 1340, 1349 i 1344 za MP. Zavisni troškovi već priznati kroz KUF ostaju izvan kalkulacije. Za iznose uključene u nabavku prelazni konto šeme je 1300. Kod firme van PDV-a nema ukalkulisanog PDV-a, a nepovratni ulazni PDV povećava nabavku.
+- Migracija 20270101220000_uvozne_kalkulacije primijenjena je lokalno. Šeme CG 2027 čekaju aktivaciju admina.
+
+### 2027-01-01 — Primljeni avansi
+
+- Avans i fiskalno umanjenje koriste vrstu naloga AV sa sopstvenom numeracijom. Konačna faktura koristi IR. U aktivnoj šemi CG 2027 grupa 8 koristi kupce 2020/2030, primljene avanse 4350 po kupcu i izlazni PDV 4720 (21%), 4731 (15%) i 4730 (7%). Umanjenje koristi snimljena konta izvornog avansa.
+- PDV provjerava vezu konačne fakture i umanjenja u istom periodu te raniji ili tekući avans u KIF-u. Prijava sabira iznose po stopi, a nalog PDV-a zatvara pojedinačna konta. Izvoz tekuće prijave sa avansima i prenos u IRMS traže ažurne evidencije.
+- Migracija 20270101210000_avansi_av primijenjena je lokalno. CG 2027 ima 1.460 konta, od čega 1.014 analitičkih, i 311 stavki u 20 grupa šema. Aktivacija šema ostaje odvojena odluka admina.
+
+### 2027-01-01 — Izlazne fakture i obračun zaliha
+
+- Grupa 7 aktivne šeme koristi IR, 2020/2030 i prihode po stopama KIF-a, uključujući izvoz i promet van PDV-a. Agencija i firma mogu razdvojiti robu, proizvode i usluge. U veleprodaji je standardni konto robe 1320. U maloprodaji se pri prodaji razdužuju knjigovodstvena vrijednost, uključen PDV i razlika u cijeni.
+- Završni račun → Obračun zaliha omogućava izbor periodičnog razduženja za firmu i godinu prije prodaje robe. U tom režimu prodaja ne skida lager, redovni KIF knjiži traku na dugovnu stranu 2419, a obračun koristi proknjižene stavke i poseban nalog za svaku vrstu prodaje. Poništavanje kreće od posljednjeg obračuna iste vrste.
+- Migracija 20270101200000_periodicno_razduzenje primijenjena je lokalno. Režim po artiklima ostaje početni. Pregled i aktivaciju šema CG 2027 radi admin.
+
+### 2027-01-01 — KIF za račune u traci
+
+- Sistemska vrsta KIF_TRAKA dostupna je pri otvaranju knjige i u SEP automatici firme. Ukupan iznos duguje na 2020 uz kupca i potražuje na 2419. Nema stavki prihoda ni PDV-a. Redovni KIF i šema zbirnog pazara ostaju isti.
+
+### 2027-01-01 — Uvoz i carina, grupa 5
+
+- Migracija `20270101190000_kuf_carinska_obaveza` je primijenjena lokalno. U aktivnoj šemi izbor na svakom novom uvozu određuje obavezu prema Upravi carina (4823 bez partnera) ili špediteru (4330 uz partnera). Obaveza obuhvata carinu i uvozni PDV. Raniji unosi bez izbora koriste zatečenu šemu.
+- KUF knjiži carinu na 5556 i ino fakturu na 4340. Van sistema PDV-a uvozni PDV povećava vrijednost robe ili troška, bez povećanja obaveze prema ino dobavljaču.
+- U PDV prijavi odbitak prati razliku polja 25 i 26. Ranije sačuvane prijave sa neusaglašenim odbitkom pri uvozu traže provjeru. Nalozi i arhiva se ne mijenjaju automatski.
+
+### 2027-01-01 — Grupe 1–4 za CG 2027
+
+- Lokalna migracija `20270101180000_kif_kuf_pravila` dodala je konto 6128 i dva polja KUF računa. CG 2027 ima 1.459 stavki i 1.013 analitičkih konta. Šeme su u pripremi.
+- Konta partnera i stope ostaju ista. KIF sabira prihode po stopi i tretmanu, uključujući fakture bez zasebnog naloga. Izvoz ide na 6130, a promet van PDV-a na 6128.
+- U CG 2027 KUF Gotovina koristi BLG, a virmani i kartica UR. Domaći i ino virmani koriste 4330 i 4340. Gotovina koristi 2430, kartica 2421. Oznaka automatskog plaćanja za redovne račune ne sprečava brisanje. Razrada troškova je opciona, a firma van PDV-a knjiži bruto trošak.
+
+### 2027-01-01 — Šeme knjiženja po kontnom planu
+
+- U administraciji pod Sistem → Šeme knjiženja admin podešava osnovu za sve agencije. U Podešavanjima → Šeme knjiženja administrator agencije bira agenciju ili aktivnu firmu. Svaka izmjena ima svoj izvor i može se vratiti na naslijeđenu vrijednost.
+- Dostupno je 307 stavki u 20 grupa. Podešavaju se konta, podržane vrste naloga i komponente plata. Smjer određuje tip poslovne promjene. Iz firme iste agencije mogu se preuzeti odabrane šifre uz prethodni pregled. Špediter se bira na uvoznom računu i vezan je za firmu.
+- Migracija `20270101170000_seme_knjizenja` primijenjena je lokalno. Plan CG 2027 je u pripremi do izričite aktivacije. CG 2026, prethodni obrasci i proknjiženi nalozi su sačuvani. Blokada redovnih plata po nepotvrđenim obračunskim pravilima je i dalje aktivna.
+
+### 2027-01-01 — Oprema, kartice, takse i promet po stopama u CG 2027
+- Migracija `20270101160000_konta_pdv_i_prihodi` dodaje 25 analitičkih konta. Poslije te migracije CG 2027 je imao 1.458 stavki, od kojih su 1.012 analitičke. Otvoreni su 0115 za softver, 0231 za proizvodnu opremu, 2421 za biznis karticu i 5557 za administrativne, sudske i druge takse. PDV pri uvozu je razdvojen na 2740 (21%), 2750 (7%) i 2751 (15%).
+- Za domaću prodaju standard je 6123–6127. Za razdvojeno praćenje dostupna su konta 60283–60287 za robu, 61283–61287 za proizvode i 61293–61297 za usluge. Završne cifre 3, 4, 5, 6 i 7 redom označavaju 21%, 15%, 7%, 0% i oslobođeni promet.
+- Uz 98 pravila Priloga 2 dodato je šest predloga (02311 → 0115, 2421 → 2421, 274 → 2740, 4398 → 4391, 522 → 5220 i 5507 → 5557) i dva pravila za ručni izbor (6112 i 6113). Kod 0231 treba razlikovati sopstvenu opremu od zakupa (051). Šeme automatskog knjiženja ostaju za usaglašavanje po firmi i periodu.
+
+### 2027-01-01 — Dopuna analitike CG 2027
+- Nakon poređenja 1.559 stavki CG 2026 sa 842 stavke CG 2027, migracija `20270101150000_dopuna_analitike_cg2027` dodaje 591 analitičko konto pod postojećim sintetikama. Novi zbir je 1.433 stavke, od toga 987 analitičkih. Četiri ranije generisana naziva PDV konta precizirana su po stopi. Za ulazni PDV postoje 2700, 2710 i 2711, a za izlazni 4700, 4710 i 4711.
+- Pri prelazu CG 2026 → CG 2027 dodatne analitike zadržavaju predlog za podudarnu aktivnu globalnu analitiku gdje nema posebnog pravila. Različite kategorije kursnih razlika i lokalna odstupanja uz više mogućnosti zahtijevaju provjeru. Pravila Priloga 2 imaju prednost.
+- Stari plan i raniji bilansi ostaju zajedno. Novi obrasci za CG 2027 tek treba da se izrade. Zajedničke šeme knjiženja nijesu mijenjane.
+
+### 2027-01-01 — Kontni planovi po periodima, lokalno
+- U Administracija → Sistem → Globalni kontni plan administrator uređuje osnovna konta, periode i novi plan iz kopije. Agencija i firma imaju vlastite izmjene po planu i opciju vraćanja na naslijeđene podatke.
+- Plan CG 2027 važi od 01.01.2027. Nakon migracija `20270101020000_nasljedjivanje_kontnog_plana` i `20270101140000_mapiranje_konta` ima 10 klasa, 70 grupa, 366 sintetičkih i 396 analitičkih konta. U 55 analitičkih konta iz teksta uključeno je 25 preciziranih naziva i 30 dodatnih šifara.
+- Administracija → Sistem → Mapiranje kontnih planova sadrži 98 pravila prema dostavljenom Prilogu 2. Administrator agencije u Podešavanjima može prilagoditi pravila za agenciju ili izabranu firmu. Na nivou firme dostupan je pregled šema i obrazaca. Pregled sam ne mijenja šeme.
+- Primatech, Epsilon i prenos stanja između godina koriste pravila pri izboru cilja. Stavke se mogu rasporediti u centima. Razrada otvorenih stavki istog konta i partnera zadržava zajednički cilj i vezu sa izvornim dokumentima. Potvrđen prenos kreira nacrt.
+- Uporedna konta u završnom računu čuvaju odvojene raspodjele za početno stanje, promet i zaključni nalog. Neriješena konta zaustavljaju prikaz obrazaca, štampu, arhiviranje i XML izvoz.
+- Lokalna migracija je primijenjena poslije provjere kopije. Potvrđeni su 1.559 starih i 842 nova konta, nepromijenjene 3.690 stavke naloga i ista konta firmi starog plana. Produkcija nije mijenjana.
+
 ### 2027-01-01 — Provjera prije prvog knjiženja
 - **Obje greške sa nalozima ispravljene su lokalno.** Izmjena i brisanje zaključavaju poslovnu godinu pa nalog, ponovo provjeravaju nacrt i prava, a promjenu i audit čuvaju zajedno. Zastarjeli obrazac ne može izmijeniti ni obrisati proknjižen nalog. Provjera na dvije konekcije je dio `npm run test:db`, a test dvije sesije je u `scripts/check-company-browser.cjs`. Bez migracija i objave.
 - Novi test `scripts/check-company-lifecycle.cjs` obuhvata firmu, dvije godine, prenos, kalkulaciju, fakturu i trajno brisanje. Provjere na lokalnoj bazi samo su čitale podatke. Rezultati i ograničenja su u SESSION_LOG.md.
@@ -166,7 +294,7 @@
 - Enter vodi do sljedećeg polja u obrascima za unos. Shift + Enter dodaje red u napomeni. F8 čuva izmjenu zaposlenog ili postojeće stavke obračuna. Kreiranje, obrada, knjiženje i odjava imaju zasebna dugmad.
 
 ### 2026-12-26 — Robno
-- [Robno](src/app/agencija/robno/layout.tsx) koristi zajedničke stilove Blagajne. Nabavka, Prodaja i Zalihe imaju preglede sa vezama do podstranica. Uvozne kalkulacije, razduženja lagera, povrat kupca i kontrole zaliha ostaju u pripremi.
+- [Robno](src/app/agencija/robno/layout.tsx) koristi zajedničke stilove Blagajne. Nabavka, Prodaja i Zalihe imaju preglede sa vezama do podstranica. Uvozne kalkulacije imaju zasebnu stranicu. Razduženja lagera, povrat kupca i kontrole zaliha ostaju u pripremi.
 - Enter pomjera fokus u obrascu, a u brzom unosu kalkulacije dodaje stavku na kraju reda. U stavkama fakture Enter otvara novi red, a F8 čuva nacrt. Prazan posljednji red iza unesenih stavki ne sprečava čuvanje. Završavanje i fiskalizacija ostaju zasebne radnje.
 
 ### 2026-12-26 — Izlazne fakture agencije
@@ -2877,7 +3005,7 @@ je od samodeaktivacije i samostalne rotacije.
   Nedostajuća pravila nasljeđuju se iz template firme. Dobavljačka stavka ima
   partnera; konta i poslovna jedinica validiraju se prije potvrde. Proknjižen
   povrat i njegov nalog su zaključani za opšte izmjene, vraćanje u nacrt i
-  brisanje; namjenski storno/ponovno otvaranje nije implementirano.
+  pojedinačno brisanje. Poništavanje se radi iz povrata dobavljaču.
 - Mutacije povrata ponovo provjeravaju aktivnog korisnika/agenciju/firmu,
   dodjelu, prava i godinu/PDV period pod zaključavanjem. Knjiženje zahtijeva
   `robno:post`, `nalozi:create+post` i `ulazni_racuni:create`, uz `robno:view`.
@@ -2890,7 +3018,7 @@ je od samodeaktivacije i samostalne rotacije.
   PDV/van-PDV, razliku cijena, ograničenje izvorne količine, scope/prava,
   zaključavanja, idempotentnost, audit rollback, stvarni KUF/PDV obračun,
   template, server action, render detalja/štampe i purge testne firme.
-  Inostrani povrat sa carinskom korekcijom ostaje dio budućeg uvoznog toka.
+  Inostrani povrat sa carinskom korekcijom je pokriven u grupi 10.
 - Robni meni je grupisan na `Pregled`, `Šifarnici`, `Nabavku`, `Prodaju`,
   `Promet robe`, `Zalihe` i `Podešavanja`; izlazne fakture su samo pod Robnim,
   dok `Računi` ostaju KIF/KUF tok.

@@ -1,3 +1,4 @@
+import { tapeBookType } from "@/lib/kif-pazar";
 import { automationAllowed, requireAutomation } from "./automation-access";
 import { AccountingReadOnly, requireAccountingAgency } from "./accounting-restriction";
 import { withPartnerAgency } from "./agency-partner-context";
@@ -149,10 +150,15 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
         if (result.greske.length) continue;
         // Allow recovery of unposted SEP rows without a journal. Anything ambiguous
         // must be reviewed before creating a book or changing its journal.
+        // A register summary has no individual IKOF. Keep checking all manual invoices.
+        const tape = !!await prisma.racunVrsta.findFirst({
+          where: { ...tapeBookType, id: config.racun_vrsta_id, firma_id: firm.id, agencija_id: config.agencija_id },
+          select: { id: true }
+        });
         const [issues] = await prisma.$queryRaw<{ duplicate: boolean; broken: boolean; manual: boolean }[]>`
           WITH entries AS (
             SELECT agencija_id, firma_id, fiscal_iic, kupac_id, customer_invoice_number,
-                   invoice_date, sep_automation, posting_status, journal_id
+                   invoice_date, entry_kind, sep_automation, posting_status, journal_id
             FROM kif_entries
             WHERE agencija_id=${config.agencija_id}::uuid AND firma_id=${firm.id}::uuid AND NOT is_deleted
           )
@@ -173,6 +179,7 @@ async function processCompany(config: SepAutomatikaPodesavanje, day: string, ali
           ) AS broken,
           EXISTS (
             SELECT 1 FROM entries WHERE nullif(btrim(fiscal_iic),'') IS NULL
+              AND NOT (${tape} AND entry_kind='PAZAR')
               AND invoice_date BETWEEN ${period.from}::date AND ${period.to}::date
           ) AS manual`;
         if (issues.duplicate) throw new AutomationError("Postoji mogući duplikat u KIF-u. Provjerite knjigu.");

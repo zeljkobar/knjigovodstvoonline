@@ -260,8 +260,11 @@ export function buildCalculationPostingLines(input: {
       CALCULATION_GOODS:decimalToScaled(input.retail?line.prodajna_vrijednost_sa_pdv:line.nabavna_vrijednost,2),
       CALCULATION_INPUT_VAT:input.vatPayer?vat:BigInt(0),
       CALCULATION_SUPPLIER:decimalToScaled(line.neto_fakturna_vrijednost,2)+vat,
-      CALCULATION_PRICE_DIFFERENCE:input.retail?decimalToScaled(line.razlika_u_cijeni,2):BigInt(0),
-      CALCULATION_INCLUDED_VAT:input.retail?decimalToScaled(line.ukalkulisani_pdv_iznos,2):BigInt(0),
+      CALCULATION_PRICE_DIFFERENCE:input.retail
+        ? input.vatPayer ? decimalToScaled(line.razlika_u_cijeni,2)
+          : decimalToScaled(line.prodajna_vrijednost_sa_pdv,2)-decimalToScaled(line.nabavna_vrijednost,2)
+        : BigInt(0),
+      CALCULATION_INCLUDED_VAT:input.retail&&input.vatPayer?decimalToScaled(line.ukalkulisani_pdv_iznos,2):BigInt(0),
       CALCULATION_DEPENDENT_COSTS:decimalToScaled(line.zavisni_trosak,2)
     };
     for(const [purpose,amount] of Object.entries(amounts)) {
@@ -277,4 +280,22 @@ export function buildCalculationPostingLines(input: {
     amount:amount<BigInt(0)?-amount:amount,
     direction:(amount<BigInt(0)?(rule.smjer==="D"?"P":"D"):rule.smjer) as "D"|"P"
   }));
+}
+
+// Release the book value on the shelf, independently of invoice discounts.
+export function saleStockValues(state: {
+  nabavna_vrijednost: { toString(): string };
+  maloprodajna_vrijednost: { toString(): string };
+  ukalkulisani_pdv: { toString(): string };
+} | null, available: bigint, quantity: bigint, unitCost: bigint, retail: boolean) {
+  const zero = BigInt(0);
+  const cost = state && available === quantity && available > zero
+    ? decimalToScaled(state.nabavna_vrijednost, 2)
+    : roundDivision(quantity * unitCost, BigInt(100000));
+  if (!retail) return { cost, gross: zero, margin: zero, vat: zero };
+  const shelf = decimalToScaled(state?.maloprodajna_vrijednost ?? 0, 2);
+  if (!state || available <= zero || shelf <= zero) return { cost, gross: cost, margin: zero, vat: zero };
+  const gross = roundDivision(shelf * quantity, available);
+  const vat = roundDivision(decimalToScaled(state.ukalkulisani_pdv, 2) * quantity, available);
+  return { cost, gross, margin: gross - vat - cost, vat };
 }

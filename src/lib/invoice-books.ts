@@ -1,3 +1,4 @@
+import { tapeBookType } from "./kif-pazar";
 import { moduleDenied } from "./module-access";
 import { accountingRestriction } from "./accounting-restriction";
 import { companyPostingTemplate } from "@/lib/posting-template";
@@ -21,12 +22,14 @@ export async function ensureDefaultInvoiceBookTypes(
   });
   const existing = new Map(current.map(row => [row.dokument_tip + ":" + row.sifra, row]));
   for (const type of inherited) {
-    if (!enabled(type.dokument_tip) || existing.has(type.dokument_tip + ":" + type.sifra)) continue;
+    if ((type.dokument_tip === "KIF" && type.sifra === tapeBookType.sifra) || !enabled(type.dokument_tip) || existing.has(type.dokument_tip + ":" + type.sifra)) continue;
     await prisma.racunVrsta.upsert({ where: { firma_id_dokument_tip_sifra: { firma_id: firmaId, dokument_tip: type.dokument_tip, sifra: type.sifra } }, update: {}, create: { agencija_id: agencijaId, firma_id: firmaId, dokument_tip: type.dokument_tip, sifra: type.sifra, naziv: type.naziv, opis: type.opis, redosljed: type.redosljed, created_by: userId, updated_by: userId } });
   }
   await Promise.all(
     defaultInvoiceBookTypes.filter(([type]) => enabled(type)).map(([documentType, code, name, description], index) => {
       const row = existing.get(documentType + ":" + code);
+      // Never convert an existing user-defined book into a non-tax book.
+      if (code === tapeBookType.sifra && row) return;
       if (row?.sistemska && row.opis === description) return;
       return prisma.racunVrsta.upsert({
         where: {

@@ -38,7 +38,7 @@ test('KIF and KUF locked period reviews hide add link and explain unlocking', as
     const book = { id: 'book', entries: [], mjesec: 6, status: 'OPEN', racun_vrsta: { naziv: kind }, [`internal_${kind}_number`]: 'BOOK', [`${kind}_date`]: new Date('2026-06-30') };
     const prisma = {
       firma: { findFirst: async () => ({ id: 'firm' }) },
-      poslovnaGodina: { findFirst: async () => ({ id: 'year', godina: 2026 }) },
+      kontniPlan:{findFirst:async()=>({id:1})},poslovnaGodina:{findUniqueOrThrow:async()=>({datum_od:new Date('2026-01-01')}),findFirst: async () => ({ id: 'year', godina: 2026 }) },
       [`${kind}Book`]: { findFirst: async () => book },
       $transaction: async (fn, options) => {
         assert.equal(options.isolationLevel, "RepeatableRead");

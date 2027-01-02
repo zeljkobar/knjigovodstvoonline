@@ -1,5 +1,9 @@
 "use server";
+import { activeScheme } from "@/lib/posting-schemes";
+import { assetPurchase } from "@/lib/fixed-assets-acquisition";
+import { categories } from "@/lib/scheme-catalog";
 
+import { workPlanId } from "@/lib/chart-period";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { resolveTemplateAssetCategory } from "@/lib/posting-template";
 
@@ -104,6 +108,7 @@ export async function createFixedAssetCategory(formData: FormData) {
     redirectSettings("kategorija_obavezno");
   }
 
+  if(Object.hasOwn(categories,code)&&await activeScheme(prisma,workContext.firmaId))redirectSettings("kategorija_duplikat");
   if (usefulLifeMonths !== null && (usefulLifeMonths <= 0 || usefulLifeMonths > 1200)) {
     redirectSettings("kategorija_vijek");
   }
@@ -135,7 +140,7 @@ export async function createFixedAssetCategory(formData: FormData) {
       const selectedAccountIds = Object.values(accountIds).filter((id): id is string => Boolean(id));
       const accountCount = selectedAccountIds.length
         ? await tx.firmaKonto.count({
-            where: { id: { in: selectedAccountIds }, firma_id: company.id, aktivan: true }
+            where: { id: { in: selectedAccountIds }, firma_id: company.id, plan_id: await workPlanId(tx), aktivan: true }
           })
         : 0;
       if (accountCount !== new Set(selectedAccountIds).size) {
@@ -192,6 +197,12 @@ export async function createFixedAsset(formData: FormData) {
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
   const workContext = await readWorkContext();
   if (!fixedAssetContextMatches(formData, workContext)) redirectNew("kontekst_promijenjen");
+  const kufId=text(formData,"kuf");
+  if(kufId){
+    await requireAccountingWrite("ULAZNI_RACUNI");
+    await requirePermissionForUser(user,{firmaId:workContext.firmaId!,modul:"ulazni_racuni",akcija:"view"});
+    await requirePermissionForUser(user,{firmaId:workContext.firmaId!,modul:"osnovna_sredstva",akcija:"post"});
+  }
   const mode = text(formData, "nacin_unosa");
   const inventoryNumber = text(formData, "inventarski_broj");
   const name = text(formData, "naziv");
@@ -293,7 +304,7 @@ export async function createFixedAsset(formData: FormData) {
       await assertFixedAssetPeriodOpen(tx, workContext.firmaId!, year.id, eventDate, year.datum_do);
       const [category, businessUnit] = await Promise.all([
         categoryId
-          ? resolveTemplateAssetCategory(tx, user.agencija_id!, workContext.firmaId!, categoryId, user.id)
+          ? resolveTemplateAssetCategory(tx, user.agencija_id!, workContext.firmaId!, categoryId, user.id,eventDate)
           : null,
         businessUnitId
           ? tx.poslovnaJedinica.findFirst({
@@ -313,6 +324,11 @@ export async function createFixedAsset(formData: FormData) {
         throw new Error("RELATED_SCOPE_INVALID");
       }
 
+      if(category && (category.sifra==="ZEMLJISTE")!==(assetType==="LAND") && Object.hasOwn(categories,category.sifra))throw Error("OS_TYPE");
+      const purchase=kufId?await assetPurchase(tx,{agencija_id:user.agencija_id!,firma_id:workContext.firmaId!,poslovna_godina_id:year.id},kufId,true):null;
+      if(kufId && (mode!=="NEW"||!purchase||!category||!acquisitionDate||+acquisitionDate!==+purchase.entry.invoice_date||
+        availableDate>year.datum_do||!purchase.rows.some(r=>r.account===category.konto_sredstva_id&&r.remaining>=grossCents)))
+        throw Error("KUF_ALLOCATION");
       const asset = await tx.osnovnoSredstvo.create({
         data: {
           agencija_id: user.agencija_id!,
@@ -326,10 +342,11 @@ export async function createFixedAsset(formData: FormData) {
           lokacija: optionalText(formData, "lokacija"),
           zaduzena_osoba: optionalText(formData, "zaduzena_osoba"),
           poslovna_jedinica_id: businessUnit?.id,
-          broj_dokumenta: optionalText(formData, "broj_dokumenta"),
+          dobavljac_id: purchase?.entry.dobavljac_id,
+          broj_dokumenta: purchase?.entry.supplier_invoice_number ?? optionalText(formData, "broj_dokumenta"),
           datum_nabavke: acquisitionDate,
           datum_raspolozivosti: availableDate,
-          status: mode === "OPENING" ? "ACTIVE" : "IN_PREPARATION",
+          status: mode === "OPENING" || purchase ? "ACTIVE" : "IN_PREPARATION",
           created_by: user.id,
           updated_by: user.id
         }
@@ -375,8 +392,9 @@ export async function createFixedAsset(formData: FormData) {
           sredstvo_id: asset.id,
           datum: eventDate,
           vrsta: mode === "OPENING" ? "OPENING" : "ACQUISITION",
-          status: mode === "OPENING" ? "CONFIRMED" : "DRAFT",
-          razlog: mode === "OPENING" ? "Preuzeto stanje bez novog GL knjiženja" : "Nabavka čeka povezivanje sa knjiženim izvorom",
+          izvorni_nalog_id: purchase?.journalId,
+          status: mode === "OPENING" || purchase ? "CONFIRMED" : "DRAFT",
+          razlog: purchase ? "Prenos sa KUF računa" : mode === "OPENING" ? "Preuzeto stanje bez novog GL knjiženja" : "Nabavka čeka povezivanje sa knjiženim izvorom",
           delta_nabavna_vrijednost: fixedAssetCentsToDecimal(grossCents),
           delta_ispravka_vrijednosti: fixedAssetCentsToDecimal(effectiveAccumulatedCents),
           nabavna_vrijednost: fixedAssetCentsToDecimal(grossCents),
@@ -385,6 +403,7 @@ export async function createFixedAsset(formData: FormData) {
           preostali_vijek_mjeseci: usefulLifeMonths,
           snapshot: {
             schema_version: 2,
+            ...(purchase ? {kuf_entry_id:kufId,asset_account_id:category?.konto_sredstva_id}:{}),
             depreciation: completed,
             tax_classification: taxClassification,
             mode,
@@ -434,6 +453,7 @@ export async function createFixedAsset(formData: FormData) {
       redirectNew("datum_van_godine");
     }
 
+    if(error instanceof Error && ["KUF_ALLOCATION","OS_TYPE"].includes(error.message))redirectNew("raspodjela");
     if (error instanceof Error && error.message === "OPENING_CUTOFF_INVALID") redirectNew("presjek_pocetka_godine");
     if (error instanceof Error && error.message === "VAT_PERIOD_LOCKED") redirectNew("pdv_zakljucan");
     if (error instanceof Error && error.message === "OPENING_USAGE_INVALID") redirectNew("ucinak_pocetni");
@@ -572,6 +592,12 @@ export async function createFixedAssetParameter(formData: FormData) {
       if (depreciation.metoda === "UNITS_OF_PRODUCTION" && scaledDecimal(depreciation.prethodni_ucinak)! !== BigInt(0)) throw new Error("INVALID_VALUE");
       const completed = completeDepreciationFields(depreciation, remainingBasis);
       if (!completed) throw new Error("INVALID_VALUE");
+      const categoryId = optionalText(formData, "kategorija_id");
+      const selected = categoryId ? await resolveTemplateAssetCategory(
+        tx, user.agencija_id!, workContext.firmaId!, categoryId, user.id, effectiveFrom
+      ) : null;
+      if (categoryId && (!selected?.konto_sredstva_id || !selected.konto_ispravke_id || !selected.konto_troska_id ||
+          selected.sifra === "ZEMLJISTE")) throw new Error("RELATED_SCOPE_INVALID");
       const parameter = await tx.osParametar.create({
         data: {
           agencija_id: user.agencija_id!,
@@ -581,9 +607,9 @@ export async function createFixedAssetParameter(formData: FormData) {
           ...completed,
           osnovica: fixedAssetCentsToDecimal(remainingBasis),
           ostatak_vrijednosti: fixedAssetCentsToDecimal(residualCents),
-          konto_sredstva_id: previous.konto_sredstva_id,
-          konto_ispravke_id: previous.konto_ispravke_id,
-          konto_troska_id: previous.konto_troska_id,
+          konto_sredstva_id: selected?.konto_sredstva_id ?? previous.konto_sredstva_id,
+          konto_ispravke_id: selected?.konto_ispravke_id ?? previous.konto_ispravke_id,
+          konto_troska_id: selected?.konto_troska_id ?? previous.konto_troska_id,
           komitent_id: previous.komitent_id,
           poslovna_jedinica_id: previous.poslovna_jedinica_id,
           poreski_tretman: previous.poreski_tretman,
@@ -596,7 +622,7 @@ export async function createFixedAssetParameter(formData: FormData) {
 
       const updatedAsset = await tx.osnovnoSredstvo.updateMany({
         where: { id: asset.id, verzija: expectedVersion },
-        data: { verzija: { increment: 1 }, updated_by: user.id }
+        data: { ...(selected ? { kategorija_id: selected.id } : {}), verzija: { increment: 1 }, updated_by: user.id }
       });
 
       if (updatedAsset.count !== 1) {

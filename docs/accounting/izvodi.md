@@ -2,6 +2,20 @@
 
 > Sažetak iz [`zadaci/07_Izvodi_i_Automatsko_Knjizenje_FINAL.md`](../../zadaci/07_Izvodi_i_Automatsko_Knjizenje_FINAL.md).
 
+## Izvodi u šemi CG 2027
+
+U Izvodi → Podešavanja svaka banka ima sopstveni konto i vrstu naloga. Prva četiri računa po vremenu dodavanja koriste predloge 2410/IZV, 24101/IZV2, 24102/IZV3 i 24103/IZV4. Deaktivacija ne premješta ostale račune. Za dodatne račune izabrati slobodan par. Izmjene u šemi važe za naslijeđene vrijednosti. Sačuvana podešavanja firme važe za izabrani plan.
+
+Na izvodu banke koja šalje novac duguje 24192 i potražuje banka. Na izvodu banke primaoca duguje banka i potražuje 24192. Program prepoznaje drugi aktivni račun iste firme prije obrade pravila. Oba izvoda zajedno zatvaraju prelazni konto kada se iznosi poklope.
+
+Uplata pazara koristi 2419. POS priliv u cijelom iznosu sa izvoda koristi 24191. Provizija se iz priliva ne izdvaja automatski. Posebna stavka provizije ili ručni obračun koristi 5530. Podizanje gotovine i polaganje iz blagajne koriste 2430, a trošenje biznis karticom 2421. Predlozi prema opisu čekaju potvrdu. Zapamćena pravila firme, agencije i šablonske firme važe u okviru plana povezanog konta.
+
+Za odliv na 820-30000-74 program predlaže dugovno konto poreza i doprinosa iz šeme plata (početno 4519) i traži potvrdu. Prepoznaje i broj računa dopunjen nulama. Prenos između sopstvenih računa i ranije zapamćena pravila imaju prednost. I djelimična uplata tereti isti konto u iznosu sa izvoda.
+
+## Putni nalozi
+
+Za isplatu akontacije i preostale razlike zadužuje se konto obaveze iz šeme PN, početno 4632. Za povrat viška se odobrava isti konto. U putnom nalogu odabrati proknjiženu stavku izvoda odgovarajućeg iznosa i smjera. Povezivanje ne kreira drugi nalog. Za ispravku izvoda prvo ukloniti vezu u putnom nalogu. Gotovinska isplata se posebno knjiži kroz BLG samo ako taj iznos nije plaćen bankom.
+
 ## Svrha
 Modul izvoda služi za uvoz, obradu, povezivanje i automatsko knjiženje
 bankovnih izvoda. Osnovni tok je:
@@ -59,7 +73,7 @@ stavke, import sesiju, kontrole, povezivanje sa fakturama i generiše jedan nalo
     račun u registar partnera. Privatni partner može se zadati samo u pravilu
     njegove firme,
   - prenos između dva bankovna računa iste firme prepoznaje se kao interni prenos
-    i koristi konto banke drugog računa iz podešavanja izvoda,
+    i u aktivnoj šemi koristi prelazni konto. Bez aktivne šeme koristi konto druge banke iz podešavanja izvoda,
   - ignorisanje stavki,
   - čuvanje konta preko šifre i automatsko povezivanje globalnog konta na
     `firma_konta`, da isti kontni plan radi za novu firmu bez ručnog linkovanja,

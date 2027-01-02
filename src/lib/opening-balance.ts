@@ -1,3 +1,4 @@
+import { decimalToScaled } from "./inventory-calculation";
 export const openingBalanceJournalType = "OPENING_BALANCE";
 export const openingBalanceSourceType = "OPENING_BALANCE";
 export const openingBalanceSourceModule = "nalozi";
@@ -27,7 +28,9 @@ export type OpeningBalanceLine = {
 };
 
 function decimalToCents(value: unknown) {
-  return Math.round(Number(value) * 100);
+  const amount=Number(decimalToScaled(String(value),2));
+  if(!Number.isSafeInteger(amount)) throw Error("Neispravan iznos.");
+  return amount;
 }
 
 export function buildOpeningBalanceLines(sourceLines: OpeningBalanceSourceLine[]) {

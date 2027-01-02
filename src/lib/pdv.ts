@@ -51,6 +51,8 @@ type KifBookForPdv = {
     total_output_vat: Prisma.Decimal;
     vat_transaction_type: string;
     posting_status?: string;
+    shortageVat?: Record<string,string>;
+    advanceVat?: Record<string, string>;
     journal_id?: string | null;
     tax_lines: Array<{
       output_vat_amount: Prisma.Decimal;
@@ -63,7 +65,9 @@ type KifBookForPdv = {
 
 type KufBookForPdv = {
   entries: Array<{
+    id?: string;
     customs_vat_amount: Prisma.Decimal;
+    carinski_pdv_7?:Prisma.Decimal; carinski_pdv_15?:Prisma.Decimal;
     deductible_vat: Prisma.Decimal;
     non_deductible_vat: Prisma.Decimal;
     total_input_vat: Prisma.Decimal;
@@ -185,7 +189,7 @@ export function buildPdvPostingFields(
     },
     {
       code: "PAUSAL_VAT",
-      label: "Paušalni PDV",
+      label: "Paušalna nadoknada poljoprivredniku",
       rateCode: null,
       defaultDirection: "P",
       order: 210
@@ -207,7 +211,28 @@ export function buildPdvPostingFields(
   ] satisfies PdvPostingField[];
 }
 
-export function calculatePdvPostingAmounts(kifBooks: KifBookForPdv[], kufBooks: KufBookForPdv[]) {
+export function managedPdvPostingFields(vatRates: Parameters<typeof buildPdvPostingFields>[0]) {
+  const fields=buildPdvPostingFields(vatRates.filter(r=>decimalNumber(r.procenat)>0));
+  for (const [index, rate] of vatRates.filter(r => decimalNumber(r.procenat) > 0).entries()) {
+    fields.push({ code: "ADVANCE_VAT_" + rate.sifra, label: "PDV na primljene avanse " + decimalNumber(rate.procenat) + "%",
+      rateCode: rate.sifra, defaultDirection: "D", order: 50 + index });
+  }
+  for (const [i, rate] of [21, 15, 7].entries())
+    fields.push({ code: "PAID_ADVANCE_" + rate, label: "PDV na date avanse " + rate + "%",
+      rateCode: null, defaultDirection: "P", order: 150 + i });
+  fields.push(
+    { code: "FOREIGN_OUTPUT", label: "Ino usluge · izlazni PDV", rateCode: null, defaultDirection: "D", order: 205 },
+    { code: "FOREIGN_INPUT", label: "Ino usluge · ulazni PDV", rateCode: null, defaultDirection: "P", order: 206 },
+  );
+  for(const rate of [7,15])fields.push({code:"IMPORT_VAT_"+rate,label:"Carinski PDV "+rate+"%",rateCode:null,defaultDirection:"P",order:rate===7?201:202});
+  return fields;
+}
+
+export const shortagePrefix="STOCK_COUNT_VAT_";
+export const historicalAdvancePrefix = "SAVED_ADVANCE_VAT_";
+export function calculatePdvPostingAmounts(kifBooks: KifBookForPdv[], kufBooks: KufBookForPdv[],
+  rules?: ReadonlyArray<{polje_sifra:string; konto: {sifra:string} | null}>,
+  paidAdvances?: ReadonlyMap<string, ReadonlySet<number>>) {
   const amounts = new Map<string, number>();
 
   for (const book of kifBooks) {
@@ -217,7 +242,18 @@ export function calculatePdvPostingAmounts(kifBooks: KifBookForPdv[], kufBooks: 
       }
 
       for (const line of entry.tax_lines) {
-        const key = `OUTPUT_VAT_${line.vat_rate_code}`;
+        let key = "OUTPUT_VAT_" + line.vat_rate_code;
+        if(entry.shortageVat) key=shortagePrefix+entry.shortageVat[line.vat_rate_code];
+        else if (entry.advanceVat) {
+          const saved = entry.advanceVat[line.vat_rate_code];
+          const advanceKey = "ADVANCE_VAT_" + line.vat_rate_code;
+          const configured = rules?.find(r => r.polje_sifra === advanceKey);
+          // Keep legacy entries on their original ledger account, including a
+          // negative settlement issued after the scheme was changed.
+          if (!rules || configured) key = advanceKey;
+          if (saved && rules && rules.find(r => r.polje_sifra === key)?.konto?.sifra !== saved)
+            key = historicalAdvancePrefix + saved;
+        }
         amounts.set(key, (amounts.get(key) ?? 0) + vatCents(line.output_vat_amount));
       }
     }
@@ -226,16 +262,18 @@ export function calculatePdvPostingAmounts(kifBooks: KifBookForPdv[], kufBooks: 
   for (const book of kufBooks) {
     for (const entry of book.entries) {
       if (entry.vat_transaction_type === vatTransactionTypes.import) {
-        amounts.set(
-          "IMPORT_VAT",
-          (amounts.get("IMPORT_VAT") ?? 0) +
-            (vatCents(entry.customs_vat_amount) || vatCents(entry.total_input_vat))
-        );
+        const seven=vatCents(entry.carinski_pdv_7), fifteen=vatCents(entry.carinski_pdv_15);
+        const total=vatCents(entry.customs_vat_amount)||vatCents(entry.total_input_vat);
+        amounts.set("IMPORT_VAT",(amounts.get("IMPORT_VAT")??0)+total-seven-fifteen);
+        if(seven) amounts.set("IMPORT_VAT_7",(amounts.get("IMPORT_VAT_7")??0)+seven);
+        if(fifteen) amounts.set("IMPORT_VAT_15",(amounts.get("IMPORT_VAT_15")??0)+fifteen);
         continue;
       }
 
       for (const line of entry.tax_lines ?? []) {
-        const key = `INPUT_VAT_${line.vat_rate_code}`;
+        const rate = decimalNumber(line.vat_rate_percent);
+        const key = entry.id && paidAdvances?.get(entry.id)?.has(rate)
+          ? "PAID_ADVANCE_" + rate : `INPUT_VAT_${line.vat_rate_code}`;
         amounts.set(key, (amounts.get(key) ?? 0) + vatCents(line.deductible_vat_amount));
       }
     }
@@ -247,6 +285,20 @@ export function calculatePdvPostingAmounts(kifBooks: KifBookForPdv[], kufBooks: 
 
 function vatCents(value: Prisma.Decimal | number | null | undefined) {
   return value == null ? 0 : Number(decimalToScaled(value, 2));
+}
+
+export const importDeductionWarning =
+  "Provjerite prijavu sa uvoznim PDV-om. Polje 27 ne odgovara razlici polja 25 i 26. " +
+  "Provjerite KUF i osvježite prijavu iz evidencija prije knjiženja ili izvoza.";
+
+export function inconsistentImportDeduction(rows: Array<{
+  sifra: string; rucna_vrijednost: Prisma.Decimal | null; sistemska_vrijednost: Prisma.Decimal;
+}>) {
+  const read = (code: string) => {
+    const row = rows.find(r => r.sifra === code);
+    return vatCents(row?.rucna_vrijednost ?? row?.sistemska_vrijednost);
+  };
+  return read("20") !== 0 && read("27") !== read("25") - read("26");
 }
 
 export function buildPdvReturnRows(kifBooks: KifBookForPdv[], kufBooks: KufBookForPdv[]) {
@@ -273,7 +325,7 @@ export function buildPdvReturnRows(kifBooks: KifBookForPdv[], kufBooks: KufBookF
   const output15 = rates.get(15)?.vat ?? 0;
   const output7 = rates.get(7)?.vat ?? 0;
   const totalOutput = output21 + output15 + output7;
-  let inputDomestic = 0, importVat = 0, nonDeductible = 0, deductible = 0;
+  let inputDomestic = 0, importVat = 0, nonDeductible = 0;
   for (const book of kufBooks) {
     for (const entry of book.entries) {
       if (entry.vat_transaction_type === vatTransactionTypes.domestic) {
@@ -282,11 +334,12 @@ export function buildPdvReturnRows(kifBooks: KifBookForPdv[], kufBooks: KufBookF
         importVat += vatCents(entry.customs_vat_amount) || vatCents(entry.total_input_vat);
       }
       nonDeductible += vatCents(entry.non_deductible_vat);
-      deductible += vatCents(entry.deductible_vat);
     }
   }
-  deductible += importVat;
   const totalInput = inputDomestic + importVat;
+  // Polje 20 je već uključeno u 25. Odbitak (27) obuhvata uvoz samo jednom,
+  // čak i kad stariji KUF nema popunjeno polje deductible_vat.
+  const deductible = totalInput - nonDeductible;
   const payable = Math.max(totalOutput - deductible, 0);
   const credit = Math.max(deductible - totalOutput, 0);
   const hasTransactions = kifBooks.some((book) => book.entries.length > 0) || kufBooks.some((book) => book.entries.length > 0);

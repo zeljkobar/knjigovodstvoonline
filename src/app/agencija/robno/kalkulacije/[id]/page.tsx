@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound,redirect } from "next/navigation";
 import { CalculationLineEntryForm } from "@/components/CalculationLineEntryForm";
 import { PartnerSearchInput } from "@/components/PartnerSearchInput";
 import {
@@ -154,7 +154,14 @@ export default async function CalculationDetailPage({ params, searchParams }: Pa
       orderBy: [{ redosljed: "asc" }, { procenat: "desc" }]
     })
   ]);
-  if (!calculation) notFound();
+  if (!calculation || calculation.tip==="IMPORT") {
+    const scope={firma_id:firmaId,agencija_id:context.user.agencija_id!,poslovna_godina_id:workContext.poslovnaGodinaId,is_deleted:false};
+    const entry=!calculation?await prisma.kufEntry.findFirst({where:{...scope,source_type:"CALCULATION",source_id:id,is_import:true},select:{journal_id:true}}):null;
+    const parent=entry?.journal_id?await prisma.kalkulacija.findFirst({where:{...scope,tip:"IMPORT",nalog_id:entry.journal_id},select:{id:true}}):null;
+    const target=calculation?.id??parent?.id;
+    if(!target)notFound();
+    redirect("/agencija/robno/uvozne-kalkulacije?id="+target+(poruka?"&poruka="+encodeURIComponent(poruka):""));
+  }
 
   const editable =
     calculation.status === calculationStatuses.draft && !calculation.poslovna_godina.zakljucena;
@@ -345,7 +352,7 @@ export default async function CalculationDetailPage({ params, searchParams }: Pa
       </section>
 
       <section className="admin-form-section">
-        <div className="panel-header"><div><h3>Zavisni troškovi</h3><p className="muted-text">Prevoz, špedicija i drugi troškovi raspoređuju se po neto vrijednosti robe.</p></div><strong>{decimal(calculation.ukupno_zavisni_troskovi)}</strong></div>
+        <div className="panel-header"><div><h3>Zavisni troškovi</h3><p className="muted-text">Unesite samo troškove koji ulaze u nabavnu vrijednost preko prelaznog konta (standardno 1300). Troškove već knjižene direktno na rashod kroz KUF ovdje izostavite.</p></div><strong>{decimal(calculation.ukupno_zavisni_troskovi)}</strong></div>
         {editable ? (
           <form action={addDependentCost} className="admin-form dependent-cost-form">
             <input type="hidden" name="firma_id" value={firmaId} /><input type="hidden" name="kalkulacija_id" value={id} />

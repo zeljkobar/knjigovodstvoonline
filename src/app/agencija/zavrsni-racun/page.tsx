@@ -3,6 +3,7 @@ import Link from "next/link";
 const steps = [
   ["kontrole", "Kontrole", "Provjerite greške i otvorene stavke prije zaključivanja."],
   ["bruto-bilans", "Bruto bilans", "Pregledajte promet i salda po kontima."],
+  ["obracun-zaliha", "Obračun zaliha", "Podesite razduženje robe i provjerite nabavnu vrijednost prodaje."],
   ["zakljucna-knjizenja", "Zaključna knjiženja", "Pregledajte predlog stavki i pripremite nacrt naloga."],
   ["obrasci", "Obrasci", "Provjerite bilanse i statistički aneks i unesite korekcije."],
   ["porez-na-dobit", "Porez na dobit", "Pripremite prijavu PD sa dodacima PG1 i PG2."],

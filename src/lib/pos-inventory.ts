@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { decimalToScaled, scaledToDecimal } from "@/lib/inventory-calculation";
+import { decimalToScaled, scaledToDecimal, saleStockValues } from "@/lib/inventory-calculation";
 
 export class PosInventoryError extends Error {
   constructor(
@@ -23,12 +23,22 @@ type SalesInventoryMovementInput = {
   userId: string;
 };
 
+async function periodicSales(tx:Prisma.TransactionClient,
+  input:Pick<SalesInventoryMovementInput,"agencijaId"|"firmaId"|"poslovnaGodinaId">) {
+  const year = await tx.$queryRaw<{periodicno_razduzenje:boolean}[]>`SELECT g.periodicno_razduzenje
+    FROM poslovne_godine g JOIN firme f ON f.id=g.firma_id WHERE g.id=${input.poslovnaGodinaId}::uuid
+    AND f.id=${input.firmaId}::uuid AND f.agencija_id=${input.agencijaId}::uuid FOR SHARE OF g`;
+  if (!year.length) throw Error("Neispravna poslovna godina.");
+  return year[0].periodicno_razduzenje;
+}
+
 async function applySalesInventoryMovement(
   tx: Prisma.TransactionClient,
   input: SalesInventoryMovementInput & {
     documentType: "POS_SALE" | "OUTGOING_INVOICE";
   }
 ) {
+  if (await periodicSales(tx, input)) return { movements: 0, alreadyApplied: false };
   const existing = await tx.prometZaliha.count({
     where: {
       tip_dokumenta: input.documentType,
@@ -52,6 +62,8 @@ async function applySalesInventoryMovement(
     throw new Error("Dokument nema povezan magacin za robu koja prati zalihe.");
   }
 
+  const warehouse = await tx.magacin.findFirstOrThrow({where:{id:input.magacinId, firma_id:input.firmaId,
+    agencija_id:input.agencijaId},select:{tip_prodaje:true}});
   for (const line of stockLines) {
     await tx.$queryRaw`SELECT "id" FROM "stanja_zaliha" WHERE "firma_id"=${input.firmaId}::uuid AND "poslovna_godina_id"=${input.poslovnaGodinaId}::uuid AND "magacin_id"=${input.magacinId}::uuid AND "artikal_id"=${line.artikal_id}::uuid FOR UPDATE`;
     const state = await tx.stanjeZaliha.findUnique({
@@ -72,13 +84,10 @@ async function applySalesInventoryMovement(
 
     let unitCost = decimalToScaled(state?.prosjecna_nabavna_cijena ?? 0, 4);
     if (unitCost <= BigInt(0)) unitCost = decimalToScaled(line.artikal.posljednja_nabavna_cijena ?? 0, 4);
-    const lineCost = (quantity * unitCost + BigInt(50000)) / BigInt(100000);
+    const {cost:lineCost, gross:retailValue, margin:priceDifference, vat:includedVat} =
+      saleStockValues(state, available, quantity, unitCost, warehouse.tip_prodaje === "RETAIL");
     const newQuantity = available - quantity;
     const newValue = decimalToScaled(state?.nabavna_vrijednost ?? 0, 2) - lineCost;
-    const lineBase = decimalToScaled(line.osnovica, 2);
-    const priceDifference = lineBase > lineCost ? lineBase - lineCost : BigInt(0);
-    const retailValue = decimalToScaled(line.ukupno_sa_pdv, 2);
-    const includedVat = decimalToScaled(line.pdv_iznos, 2);
 
     if (state) {
       await tx.stanjeZaliha.update({
@@ -133,9 +142,9 @@ async function applySalesInventoryMovement(
         jedinicna_nabavna_cijena: scaledToDecimal(unitCost, 4),
         nabavna_vrijednost: scaledToDecimal(lineCost, 2),
         prodajna_cijena_sa_pdv: line.jedinicna_cijena_sa_pdv,
-        prodajna_vrijednost: line.ukupno_sa_pdv,
+        prodajna_vrijednost: scaledToDecimal(retailValue, 2),
         razlika_u_cijeni: scaledToDecimal(priceDifference, 2),
-        ukalkulisani_pdv: line.pdv_iznos,
+        ukalkulisani_pdv: scaledToDecimal(includedVat, 2),
         prosjecna_cijena_nakon: scaledToDecimal(unitCost, 4),
         kolicina_nakon: scaledToDecimal(newQuantity, 3),
         created_by: input.userId
@@ -178,6 +187,7 @@ export async function applyPosReturnInventoryMovement(
     userId: string;
   }
 ) {
+  if (await periodicSales(tx, input)) return { movements: 0, alreadyApplied: false };
   const existing = await tx.prometZaliha.count({
     where: { tip_dokumenta: "POS_RETURN", dokument_id: input.correctionInvoiceId }
   });
@@ -213,10 +223,12 @@ export async function applyPosReturnInventoryMovement(
     const newQuantity = oldQuantity + quantity;
     const newValue = oldValue + lineCost;
     if (newQuantity > BigInt(0)) unitCost = (newValue * BigInt(100000) + newQuantity / BigInt(2)) / newQuantity;
-    const base = decimalToScaled(line.osnovica.abs(), 2);
-    const gross = decimalToScaled(line.ukupno_sa_pdv.abs(), 2);
-    const vat = decimalToScaled(line.pdv_iznos.abs(), 2);
-    const difference = base > lineCost ? base - lineCost : BigInt(0);
+    const sold = original && await tx.prometZaliha.findFirst({where:{firma_id:input.firmaId, agencija_id:input.agencijaId,
+      poslovna_godina_id:input.poslovnaGodinaId, dokument_id:input.originalInvoiceId, tip_dokumenta:"POS_SALE",
+      stavka_dokumenta_id:original.id}});
+    const vat = decimalToScaled(sold?.ukalkulisani_pdv ?? line.pdv_iznos.abs(), 2);
+    const difference = sold ? decimalToScaled(sold.razlika_u_cijeni, 2) : decimalToScaled(line.osnovica.abs(),2) - lineCost;
+    const gross = sold ? decimalToScaled(sold.prodajna_vrijednost, 2) : decimalToScaled(line.ukupno_sa_pdv.abs(), 2);
 
     await tx.stanjeZaliha.upsert({
       where: { firma_id_poslovna_godina_id_magacin_id_artikal_id: { firma_id: input.firmaId, poslovna_godina_id: input.poslovnaGodinaId, magacin_id: input.magacinId, artikal_id: line.artikal_id } },

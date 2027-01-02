@@ -1,5 +1,6 @@
 "use server";
 
+import { postingAccount } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { Prisma } from "@prisma/client";
@@ -10,7 +11,6 @@ import { requirePermissionForUser } from "@/lib/permissions";
 import { readWorkContext } from "@/lib/work-context";
 import { prisma } from "@/lib/prisma";
 import { auditLogInTransaction } from "@/lib/audit";
-import { accountOverrideTypes } from "@/lib/account-plan";
 import { fixedAssetContextMatches, parseFixedAssetDate, fixedAssetCentsToDecimal } from "@/lib/fixed-assets";
 import { assetDate, assetDay, buildAssetBatch, type AssetBatchSnapshot, type AssetBatchScope } from "@/lib/fixed-assets-batches";
 import { formatJournalCode } from "@/lib/journals";
@@ -48,41 +48,7 @@ function failed(error: unknown, id = ""): never {
   redirect(`${base}${id ? `/${encodeURIComponent(id)}` : ""}?greska=${encodeURIComponent(message)}`);
 }
 
-async function resolveDepreciationAccount(
-  tx: Prisma.TransactionClient,
-  firmaId: string,
-  accountCode: string
-) {
-  if (!accountCode) return null;
-  const companyAccount = await tx.firmaKonto.findUnique({
-    where: { firma_id_sifra: { firma_id: firmaId, sifra: accountCode } }
-  });
-  if (companyAccount) {
-    return companyAccount.aktivan &&
-      companyAccount.override_type !== accountOverrideTypes.deactivated &&
-      (companyAccount.tip_konta === "analiticko" && companyAccount.sifra.trim().length >= 4)
-      ? companyAccount.id
-      : null;
-  }
-  const baseAccount = await tx.konto.findUnique({ where: { sifra: accountCode } });
-  if (!baseAccount?.aktivan || (baseAccount.tip_konta !== "analiticko" || baseAccount.sifra.trim().length < 4)) return null;
-  const linked = await tx.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: baseAccount.id,
-      sifra: baseAccount.sifra,
-      naziv: baseAccount.naziv,
-      tip_konta: baseAccount.tip_konta,
-      analitika_obavezna: baseAccount.analitika_obavezna,
-      sinteticki_konto: baseAccount.sinteticki_konto,
-      normalni_saldo: baseAccount.normalni_saldo,
-      koristi_radnu_jedinicu: baseAccount.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink,
-      aktivan: true
-    }
-  });
-  return linked.id;
-}
+
 
 export async function calculateDepreciation(form: FormData) {
   await requireAccountingWrite("OSNOVNA_SREDSTVA");
@@ -99,14 +65,14 @@ export async function calculateDepreciation(form: FormData) {
       const from = old?.period_od ?? parseFixedAssetDate(form.get("od")), to = old?.period_do ?? parseFixedAssetDate(form.get("do"));
       if (!from || !to || from > to || from < year.datum_od || to > year.datum_do) throw new Error("Unesite ispravan period unutar aktivne godine.");
       if (!old) {
-        const existing = await tx.osObracun.findFirst({ where: { ...scope, period_od: from, period_do: to } });
+        const existing = await tx.osObracun.findFirst({ where: { ...scope, obuhvat: "", period_od: from, period_do: to } });
         if (existing) return existing.id;
       }
       await openPeriods(tx, scope, from, to);
       const debitCode = value(form, "konto_troska_sifra");
       const creditCode = value(form, "konto_ispravke_sifra");
-      const debitOverride = await resolveDepreciationAccount(tx, scope.firma_id, debitCode);
-      const creditOverride = await resolveDepreciationAccount(tx, scope.firma_id, creditCode);
+      const debitOverride = (await postingAccount(tx, scope.firma_id, debitCode, to))?.id ?? null;
+      const creditOverride = (await postingAccount(tx, scope.firma_id, creditCode, to))?.id ?? null;
       if ((debitCode && !debitOverride) || (creditCode && !creditOverride)) {
         throw new Error("Izabrano konto ne postoji, deaktivirano je ili nije analitičko.");
       }
@@ -203,6 +169,7 @@ export async function reopenDepreciation(form: FormData) {
       });
       if (!batch) throw new Error("Obračun nije pronađen.");
       if (String(batch.revizija) !== value(form, "revizija")) throw new Error("Obračun je izmijenjen. Osvježite stranicu prije vraćanja ili brisanja.");
+      if (batch.obuhvat) throw new Error("Ovo je izdvojena amortizacija uz isknjiženje.");
       if (batch.status !== "POSTED") throw new Error("Samo proknjižen obračun može biti vraćen u nacrt.");
       if (batch.nalog && (batch.nalog.status !== "POSTED" || batch.nalog.source_type !== "DEPRECIATION" || batch.nalog.source_module !== "OSNOVNA_SREDSTVA" || batch.nalog.izvorni_dokument_id !== batch.id)) {
         throw new Error("Povezani nalog amortizacije nije ispravan.");
@@ -235,7 +202,7 @@ export async function reopenDepreciation(form: FormData) {
           agencija_id: scope.agencija_id,
           firma_id: scope.firma_id,
           sredstvo_id: { in: assetIds },
-          vrsta: "SALE",
+          vrsta: { in: ["SALE", "WRITE_OFF"] },
           status: "CONFIRMED",
           is_deleted: false,
           datum: { gt: batch.period_do }

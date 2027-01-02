@@ -1,5 +1,7 @@
 "use server";
+import { requireLegacyScheme } from "@/lib/legacy-scheme";
 
+import { planIdFor, accountChoice } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 
 import { requireAccountingWrite } from "@/lib/accounting-write";
@@ -7,7 +9,6 @@ import { requireAccountingWrite } from "@/lib/accounting-write";
 import { mutatePdv, PdvFlowError, type PdvOperation } from "@/lib/pdv-period-flow";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { accountOverrideTypes } from "@/lib/account-plan";
 import { auditLog } from "@/lib/audit";
 import { requireRole } from "@/lib/auth";
 import {
@@ -38,100 +39,7 @@ function redirectPdv(path: string, message: string, month?: number): never {
   redirect(`${path}?${params.toString()}`);
 }
 
-async function resolveCompanyAccountId(firmaId: string, selectedValue: string) {
-  const [source, id] = selectedValue.split(":");
 
-  if (!source || !id) {
-    return null;
-  }
-
-  if (source === "company") {
-    const account = await prisma.firmaKonto.findFirst({
-      where: {
-        id,
-        firma_id: firmaId,
-        aktivan: true
-      },
-      select: {
-        id: true
-      }
-    });
-
-    return account?.id ?? null;
-  }
-
-  if (source !== "base") {
-    return null;
-  }
-
-  const baseAccount = await prisma.konto.findFirst({
-    where: {
-      id,
-      aktivan: true
-    },
-    select: {
-      id: true,
-      sifra: true,
-      naziv: true,
-      tip_konta: true,
-      analitika_obavezna: true,
-      sinteticki_konto: true,
-      normalni_saldo: true,
-      koristi_radnu_jedinicu: true
-    }
-  });
-
-  if (!baseAccount) {
-    return null;
-  }
-
-  const existingCompanyAccount = await prisma.firmaKonto.findFirst({
-    where: {
-      firma_id: firmaId,
-      OR: [
-        {
-          konto_id: baseAccount.id
-        },
-        {
-          sifra: baseAccount.sifra
-        }
-      ]
-    },
-    select: {
-      id: true,
-      aktivan: true,
-      override_type: true
-    }
-  });
-
-  if (existingCompanyAccount) {
-    if (!existingCompanyAccount.aktivan || existingCompanyAccount.override_type === accountOverrideTypes.deactivated) {
-      return null;
-    }
-
-    return existingCompanyAccount.id;
-  }
-
-  const companyAccount = await prisma.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: baseAccount.id,
-      sifra: baseAccount.sifra,
-      naziv: baseAccount.naziv,
-      tip_konta: baseAccount.tip_konta,
-      analitika_obavezna: baseAccount.analitika_obavezna,
-      sinteticki_konto: baseAccount.sinteticki_konto,
-      normalni_saldo: baseAccount.normalni_saldo,
-      koristi_radnu_jedinicu: baseAccount.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink
-    },
-    select: {
-      id: true
-    }
-  });
-
-  return companyAccount.id;
-}
 
 export async function ensurePdvPeriods() {
   await requireAccountingWrite("PDV");
@@ -195,6 +103,7 @@ export async function reopenPdvPeriod(formData: FormData) {
 export async function savePdvSettings(formData: FormData) {
   await requireAccountingWrite("PDV");
   await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const context = await requirePdvContext("manage");
   const fieldCodes = formData.getAll("polje_sifra").map((item) => String(item));
   const fieldNames = formData.getAll("polje_naziv").map((item) => String(item));
@@ -239,7 +148,7 @@ export async function savePdvSettings(formData: FormData) {
       continue;
     }
 
-    const accountId = await resolveCompanyAccountId(context.firma.id, accountIds[index] ?? "");
+    const accountId = await accountChoice(prisma, context.firma.id, accountIds[index] ?? "", await planIdFor(prisma, context.poslovnaGodina.id));
 
     await prisma.pdvPodesavanjePravilo.upsert({
       where: {

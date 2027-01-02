@@ -1,0 +1,71 @@
+.schemes .scheme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.schemes .scheme-grid a {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--border, #ccd6e4);
+  border-radius: 12px;
+  padding: 16px;
+  text-decoration: none;
+  color: inherit;
+  align-content: start;
+}
+.schemes .scheme-grid a:hover,
+.schemes .scheme-grid a:focus-visible {
+  border-color: var(--primary, #2456db);
+  background: color-mix(in srgb, var(--primary, #2456db) 4%, transparent);
+}
+.schemes .scheme-grid small {
+  opacity: 0.78;
+}
+.schemes .scheme-grid span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.schemes .valid {
+  color: var(--success, #167154);
+}
+.schemes .attention {
+  color: var(--warning, #a14c05);
+}
+.schemes .scheme-tag {
+  background: color-mix(in srgb, var(--primary, #2456db) 10%, transparent);
+  padding: 7px 14px;
+  border-radius: 16px;
+}
+.schemes .plan-buttons :is(input:not([type="checkbox"]), select) {
+  border-radius: 7px;
+  border: 1px solid var(--border, #ccd6e4);
+  padding: 8px;
+  max-width: 190px;
+  background: var(--background, white);
+  color: inherit;
+}
+.schemes .plan-buttons input[list] {
+  width: 100px;
+}
+.schemes .admin-panel > p {
+  margin: 12px 0;
+  line-height: 1.55;
+}
+.schemes .admin-panel > p a,
+.schemes .admin-panel > a {
+  color: var(--primary, #2456db);
+  font-weight: 600;
+}
+.schemes .table-wrap {
+  margin-top: 16px;
+}
+.schemes td form {
+  min-width: 192px;
+}
+.schemes details {
+  margin: 12px 0;
+}
+.schemes details p {
+  margin: 8px 0;
+}

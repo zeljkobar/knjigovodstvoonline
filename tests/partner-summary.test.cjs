@@ -7,7 +7,7 @@ function fixture({denyExport=false}={}) {
  const checks=[],queries=[];
  const account={id:accountId,sifra:'4330',naziv:'Dobavljači'};
  const line=(partner,debit,credit)=>({account_id:accountId,sifra:account.sifra,account_name:account.naziv,partner_id:partner,naziv:partner,pib:'12345678',foreign_tax_number:null,debit,credit});
- const db={firma:{findFirst:async q=>{assert.equal(q.where.agencija_id,'agency');assert.equal(q.where.id,'company');assert.ok(q.where.korisnici);return {id:'company',naziv:'Firma',pib:'12345678'}}},poslovnaGodina:{findFirst:async q=>{assert.equal(q.where.firma_id,'company');return {godina:2026}}},firmaKonto:{findMany:async()=>[account]},$queryRaw:async (strings,...args)=>{
+ const db={firma:{findFirst:async q=>{assert.equal(q.where.agencija_id,'agency');assert.equal(q.where.id,'company');assert.ok(q.where.korisnici);return {id:'company',naziv:'Firma',pib:'12345678'}}},kontniPlan:{findFirst:async()=>({id:1})},poslovnaGodina:{findUniqueOrThrow:async()=>({datum_od:new Date('2026-01-01')}),findFirst:async q=>{assert.equal(q.where.firma_id,'company');return {godina:2026}}},firmaKonto:{findMany:async()=>[account]},$queryRaw:async (strings,...args)=>{
    const q=require('@prisma/client').Prisma.sql(strings,...args);
    queries.push(q);
    assert.deepEqual(q.values.slice(0,3),['agency','company','year']);

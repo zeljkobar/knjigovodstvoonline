@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import { StatementRuleForm } from "@/components/BankRuleMemory";
 import { promptLine, ruleReasons } from "@/lib/bank-rule-display";
 import { postingMessages } from "@/lib/bank-statement-service";
@@ -48,6 +49,7 @@ const messages: Record<string, string> = {
   izvod_promijenjen: "Izvod je u međuvremenu promijenjen. Osvježite stranicu i ponovite izmjenu.",
   izvod_nalog_veze: "Veza izvoda i naloga nije ispravna ili nalog ima druge zavisnosti. Izmjena je blokirana.",
   godina_zakljucena: "Poslovna godina je zaključena.",
+  izvod_banka_podesavanja: "Provjerite konto i vrstu naloga svake banke i prelazni konto u podešavanjima izvoda.",
   izvod_obavezno: "Popunite bankovni račun, konto banke, broj, datum i stanja izvoda.",
   izvod_prazan: "Dodajte fajl ili tekst izvoda.",
   izvod_nema_broj: "Parser nije pronašao broj izvoda.",
@@ -313,6 +315,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
           }),
           selectedStatement ? [] : prisma.bankStatementAccountSetting.findMany({
             where: {
+              plan_id: await workPlanId(prisma),
               agencija_id: user.agencija_id,
               firma_id: activeCompany.id
             },
@@ -333,7 +336,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
             }
           }),
           selectedStatement && !showProposal ? [] : prisma.konto.findMany({
-            where: {
+            where: { plan_id: await workPlanId(prisma),
               aktivan: true,
               tip_konta: "analiticko"
             },
@@ -354,7 +357,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
             }
           }),
           prisma.firmaKonto.findMany({
-            where: {
+            where: { plan_id: await workPlanId(prisma),
               firma_id: activeCompany.id
             },
             orderBy: {
@@ -441,11 +444,11 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
         ])
       : [[], [], [], [], [], []];
   const bankSettings = [...ownSettings];
+  let managedBanks = false;
   for (const bank of bankAccounts) {
-    const own = bankSettings.find(row => row.company_bank_account_id === bank.id);
-    if (own?.bank_account_konto_id && own.journal_type_id) continue;
     const effective = await effectiveBankSetting(prisma, activeCompany!.id, bank.id);
     if (effective) {
+      if ("managed" in effective) managedBanks = true;
       const existingIndex = bankSettings.findIndex(row => row.company_bank_account_id === bank.id);
       if (existingIndex >= 0) bankSettings[existingIndex] = effective;
       else bankSettings.push(effective);
@@ -488,7 +491,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
   const canPost = Boolean(activeCompany && activeYear && !activeYear.zakljucena && await hasPermission(user, { firmaId: activeCompany.id, modul: "izvodi", akcija: "post" }));
   const canUpdate = Boolean(activeCompany && activeYear && !activeYear.zakljucena && await hasPermission(user, { firmaId: activeCompany.id, modul: "izvodi", akcija: "update" }));
   const reasons = selectedStatement && activeCompany && user.agencija_id
-    ? await ruleReasons(user.agencija_id, activeCompany.id, selectedStatement.lines) : new Map<string, string>();
+    ? await ruleReasons(user.agencija_id, activeCompany.id, selectedStatement.lines, selectedStatement.statement_date) : new Map<string, string>();
   const canRemember = selectedStatement && activeCompany && canUpdate &&
     await hasPermission(user, { firmaId: activeCompany.id, modul: "izvodi", akcija: "manage" });
   const canEditJournal = Boolean(selectedStatement && canUpdate && effectiveStatementStatus(selectedStatement) !== "POSTED"
@@ -666,6 +669,7 @@ export default async function IzvodiPage({ searchParams }: IzvodiPageProps) {
                   <Link className="table-button" href="/agencija/izvodi/onedrive" prefetch={false}>Uvezi sa OneDrive-a</Link>
                 </div>
                 <BankStatementImportForm
+                  managed={managedBanks}
                   accountOptions={accountOptions.map((account) => ({
                     id: account.id,
                     label: `${account.sifra} - ${account.naziv}`,

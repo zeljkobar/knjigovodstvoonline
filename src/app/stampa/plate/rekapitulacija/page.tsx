@@ -85,6 +85,10 @@ export default async function PayrollRecapPrintPage({ searchParams }: PageProps)
             ))}
           </tbody>
           <tfoot>
+            {obracun.invalidi_cent > 0 && <tr>
+              <th colSpan={8}>Doprinos za profesionalnu rehabilitaciju i zapošljavanje lica sa invaliditetom</th>
+              <th>{money(obracun.invalidi_cent)}</th>
+            </tr>}
             <tr>
               <th>UKUPNO</th>
               <th>{workers.reduce((sum, worker) => sum + worker.calculationWorker.ukupno_sati, 0)}</th>

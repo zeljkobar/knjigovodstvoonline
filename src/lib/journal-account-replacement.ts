@@ -1,3 +1,4 @@
+import { planIdFor } from "@/lib/chart-period";
 import { journalTypeScope } from "./journal-type-scope";
 import "server-only";
 import { manualBankAllocationsValid } from "./bank-manual-journal";
@@ -67,9 +68,10 @@ export async function replacementOptions() {
   const actor = await replacementActor();
   return prisma.$transaction(async tx => {
     const { company, year } = await assertAccess(tx, actor);
+    const plan_id = await planIdFor(tx, actor.yearId);
     const [baseAccounts, companyAccounts, journalTypes] = await Promise.all([
-      tx.konto.findMany({ where: { tip_konta: "analiticko" }, orderBy: { sifra: "asc" } }),
-      tx.firmaKonto.findMany({ where: { firma_id: actor.companyId }, orderBy: { sifra: "asc" } }),
+      tx.konto.findMany({ where: { plan_id, tip_konta: "analiticko" }, orderBy: { sifra: "asc" } }),
+      tx.firmaKonto.findMany({ where: { plan_id, firma_id: actor.companyId }, orderBy: { sifra: "asc" } }),
       tx.vrstaNaloga.findMany({ where: { ...journalTypeScope(actor.agencyId, actor.companyId) }, orderBy: { naziv: "asc" }, select: { id: true, naziv: true, prefiks: true } })
     ]);
     const accounts = new Map(baseAccounts.map(a => [a.sifra, { code: a.sifra, name: a.naziv, active: a.aktivan }]));
@@ -127,10 +129,11 @@ async function replacementSnapshot(tx: Prisma.TransactionClient, actor: Actor, f
       (dateTo && (dateTo < year.datum_od || dateTo > year.datum_do))) fail("Period mora biti unutar aktivne poslovne godine.");
   const type = await tx.vrstaNaloga.findFirst({ where: { id: filter.journalTypeId, ...journalTypeScope(actor.agencyId, actor.companyId) } });
   if (!type) fail("Vrsta naloga nije dostupna ovoj firmi.");
-  const source = await tx.firmaKonto.findUnique({ where: { firma_id_sifra: { firma_id: actor.companyId, sifra: filter.from } } });
+  const plan_id = await planIdFor(tx, dateFrom ?? year.datum_od);
+  const source = await tx.firmaKonto.findUnique({ where: { firma_id_plan_id_sifra: { plan_id, firma_id: actor.companyId, sifra: filter.from } } });
   if (!source) fail("Trenutni konto nema knjiženja u kontnom planu aktivne firme.");
-  const targetOverride = await tx.firmaKonto.findUnique({ where: { firma_id_sifra: { firma_id: actor.companyId, sifra: filter.to } } });
-  const target = targetOverride ?? await tx.konto.findUnique({ where: { sifra: filter.to } });
+  const targetOverride = await tx.firmaKonto.findUnique({ where: { firma_id_plan_id_sifra: { plan_id, firma_id: actor.companyId, sifra: filter.to } } });
+  const target = targetOverride ?? await tx.konto.findUnique({ where: { plan_id_sifra: { plan_id, sifra: filter.to } } });
   if (!target || !target.aktivan || target.tip_konta !== "analiticko" || target.sifra.length < 4 ||
       targetOverride?.override_type === "DEACTIVATED") fail("Novi konto mora biti aktivan analitički konto sa najmanje četiri znaka.");
   const journals = await tx.nalog.findMany({ where: {
@@ -244,7 +247,7 @@ export async function applyAccountReplacement(token: string) {
       if (snapshot.digest !== proof.digest) fail("Podaci su promijenjeni nakon pregleda. Ponovo prikažite stavke.");
       if (snapshot.blocked.length || !snapshot.journals.length) fail("Zamjena je blokirana. Ponovo prikažite stavke i provjerite razloge.");
       const target = snapshot.targetOverride ?? await tx.firmaKonto.create({ data: {
-        firma_id: actor.companyId, konto_id: snapshot.target.id, sifra: snapshot.target.sifra,
+        plan_id: snapshot.target.plan_id, firma_id: actor.companyId, konto_id: snapshot.target.id, sifra: snapshot.target.sifra,
         naziv: snapshot.target.naziv, tip_konta: snapshot.target.tip_konta,
         analitika_obavezna: snapshot.target.analitika_obavezna, koristi_radnu_jedinicu: snapshot.target.koristi_radnu_jedinicu,
         sinteticki_konto: snapshot.target.sinteticki_konto, normalni_saldo: snapshot.target.normalni_saldo, override_type: "BASE_LINK", aktivan: true

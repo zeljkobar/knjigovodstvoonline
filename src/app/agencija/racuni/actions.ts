@@ -1,5 +1,11 @@
 "use server";
 
+import { requireLegacyScheme } from "@/lib/legacy-scheme";
+
+import { activeScheme } from "@/lib/posting-schemes";
+import { books } from "@/lib/scheme-catalog";
+import { effectiveInvoiceType } from "@/lib/posting-template";
+import { workPlanId, postingAccount } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { fiscalTaxLines, insertFiscalKifEntry, officeConflict, pendingKifInvoices } from "@/lib/office-kif";
@@ -9,14 +15,16 @@ import { deleteKifEntryInTransaction, KifDeletionError } from "@/lib/kif-entry-d
 import { deleteKufEntryInTransaction, KufDeletionError } from "@/lib/kuf-entry-deletion";
 import { lockAssetLifecycle } from "@/lib/fixed-assets-lifecycle";
 import { fixedAssetContextMatches } from "@/lib/fixed-assets";
+import { existingImport,kufConflict,transferImport } from "@/lib/import-calculation-service";
+import { ImportProblem,snapshotOf } from "@/lib/import-calculation";
 import { auditLogInTransaction } from "@/lib/audit";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { Prisma } from "@prisma/client";
+import { kufPayment, readKufCosts } from "@/lib/kuf-costs";
+import { Prisma } from "@prisma/client";
 import { auditLog } from "@/lib/audit";
 import {
-  accountOverrideTypes,
   invoicePostingDocumentTypes,
   invoicePostingAccountSources,
   invoicePostingFields,
@@ -31,6 +39,8 @@ import { normalizeFiscalInvoiceNumber } from "@/lib/invoice-number";
 import { ensureDefaultInvoiceBookTypes } from "@/lib/invoice-books";
 import { postInvoiceBookInContext } from "@/lib/invoice-book-posting";
 import {
+  isTapeBook,
+  tapeBookType,
   isPazarPaymentMethod,
   kifEntryKinds,
   pazarPeriodTypes,
@@ -179,84 +189,39 @@ async function requireInvoicePermission(
   }
 }
 
-async function resolveCompanyAccount(
-  tx: Prisma.TransactionClient,
-  firmaId: string,
-  accountCode: string
+
+
+async function importCreditor(
+  tx: Prisma.TransactionClient, form: FormData, isImport: boolean, supplierId: string,
+  agencyId: string, firmId: string, date: Date, previousChoice?: string | null
 ) {
-  const companyAccount = await tx.firmaKonto.findUnique({
-    where: {
-      firma_id_sifra: {
-        firma_id: firmaId,
-        sifra: accountCode
-      }
-    },
-    select: {
-      id: true,
-      sifra: true,
-      naziv: true,
-      tip_konta: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
-
-  if (companyAccount) {
-    if (
-      !companyAccount.aktivan ||
-      companyAccount.override_type === accountOverrideTypes.deactivated ||
-      (companyAccount.tip_konta !== "analiticko" || companyAccount.sifra.trim().length < 4)
-    ) {
-      return null;
-    }
-
-    return companyAccount;
+  const choice = nullableValue(form, "carinska_obaveza");
+  const forwarderId = nullableValue(form, "spediter_id");
+  const empty = { carinska_obaveza: null, spediter_id: null };
+  if (!isImport) return choice || forwarderId ? null : empty;
+  if (!await activeScheme(tx, firmId, date)) {
+    // A paused plan must not erase a choice made before it was paused.
+    return choice || forwarderId || previousChoice ? null : empty;
   }
+  if (choice === "CARINA" && !forwarderId) return { carinska_obaveza: choice, spediter_id: null };
+  if (choice !== "SPEDITER" || !forwarderId || !uuidPattern.test(forwarderId) || forwarderId === supplierId) return null;
 
-  const baseAccount = await tx.konto.findUnique({
-    where: {
-      sifra: accountCode
-    },
-    select: {
-      id: true,
-      sifra: true,
-      naziv: true,
-      tip_konta: true,
-      analitika_obavezna: true,
-      sinteticki_konto: true,
-      normalni_saldo: true,
-      koristi_radnu_jedinicu: true,
-      aktivan: true
-    }
+  const partner = await tx.komitent.findFirst({
+    where: { id: forwarderId, aktivan: true, OR: [
+      { scope: "GLOBAL" },
+      { scope: "AGENCY", agencija_id: agencyId },
+      { scope: "COMPANY", agencija_id: agencyId, firma_id: firmId }
+    ] },
+    select: { id: true }
   });
-
-  if (!baseAccount?.aktivan || (baseAccount.tip_konta !== "analiticko" || baseAccount.sifra.trim().length < 4)) {
-    return null;
-  }
-
-  return tx.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: baseAccount.id,
-      sifra: baseAccount.sifra,
-      naziv: baseAccount.naziv,
-      tip_konta: baseAccount.tip_konta,
-      analitika_obavezna: baseAccount.analitika_obavezna,
-      sinteticki_konto: baseAccount.sinteticki_konto,
-      normalni_saldo: baseAccount.normalni_saldo,
-      koristi_radnu_jedinicu: baseAccount.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink,
-      aktivan: true
-    },
-    select: {
-      id: true,
-      sifra: true,
-      naziv: true,
-      tip_konta: true,
-      override_type: true,
-      aktivan: true
-    }
+  if (!partner) return null;
+  const link = await tx.firmaKomitent.upsert({
+    where: { firma_id_komitent_id: { firma_id: firmId, komitent_id: partner.id } },
+    create: { firma_id: firmId, komitent_id: partner.id, tip_komitenta: "dobavljac" },
+    update: {},
+    select: { aktivan: true }
   });
+  return link.aktivan ? { carinska_obaveza: choice, spediter_id: partner.id } : null;
 }
 
 async function saveSupplierKufDefaults(
@@ -264,8 +229,10 @@ async function saveSupplierKufDefaults(
   firmaId: string,
   supplierId: string,
   accountCode: string,
-  vatRateCode: string | null
+  vatRateCode: string | null,
+  remember: boolean
 ) {
+  const defaults = remember ? { default_kuf_konto_sifra: accountCode, default_kuf_pdv_stopa_sifra: vatRateCode } : {};
   await tx.firmaKomitent.upsert({
     where: {
       firma_id_komitent_id: {
@@ -274,16 +241,14 @@ async function saveSupplierKufDefaults(
       }
     },
     update: {
-      default_kuf_konto_sifra: accountCode,
-      default_kuf_pdv_stopa_sifra: vatRateCode,
+      ...defaults,
       aktivan: true
     },
     create: {
       firma_id: firmaId,
       komitent_id: supplierId,
       tip_komitenta: "dobavljac",
-      default_kuf_konto_sifra: accountCode,
-      default_kuf_pdv_stopa_sifra: vatRateCode,
+      ...defaults,
       aktivan: true
     }
   });
@@ -378,7 +343,7 @@ export async function saveFiscalAutomation(formData: FormData) {
       AND agencija_id=${scope.agencija_id}::uuid AND aktivan AND NOT is_deleted FOR UPDATE`;
     if (!company.length) return "prava";
     if (prenos && (!kif_vrsta_id || !uuidPattern.test(kif_vrsta_id) ||
-      !await tx.racunVrsta.findFirst({ where: { ...scope, id: kif_vrsta_id, dokument_tip: "KIF", aktivna: true } })))
+      !await tx.racunVrsta.findFirst({ where: { ...scope, id: kif_vrsta_id, dokument_tip: "KIF", aktivna: true, NOT: [tapeBookType] } })))
       return "kif_vrsta";
     const where = { id: firmaId, agencija_id: scope.agencija_id, aktivan: true, is_deleted: false };
     const select = { fiskalno_auto_knjizenje: true, fiskalni_kif_vrsta_id: true };
@@ -418,6 +383,7 @@ export async function createInvoiceBookType(formData: FormData) {
     redirectInvoiceSettings("vrsta_tip");
   }
 
+  if (documentType === "KIF" && code === tapeBookType.sifra) redirectInvoiceSettings("vrsta_greska");
   if (!code || !name) {
     redirectInvoiceSettings("vrsta_obavezno");
   }
@@ -558,9 +524,11 @@ export async function saveInvoicePostingRules(formData: FormData) {
     redirectInvoiceSettings
   );
 
+  if (invoiceType.dokument_tip === "KIF" && invoiceType.sifra === tapeBookType.sifra) redirectInvoiceSettings("sema_vrsta");
+  if(invoiceType.dokument_tip==="KIF"?invoiceType.sifra==="KIF":books.includes(invoiceType.sifra))await requireLegacyScheme();
   const [baseAccounts, companyOverrides, activeVatRates, journalType] = await Promise.all([
     prisma.konto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         aktivan: true
       },
       select: {
@@ -577,7 +545,7 @@ export async function saveInvoicePostingRules(formData: FormData) {
       }
     }),
     prisma.firmaKonto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         firma_id: invoiceType.firma_id
       },
       select: {
@@ -796,7 +764,7 @@ export async function saveImportPostingScheme(formData: FormData) {
 
   const [baseAccounts, companyOverrides] = await Promise.all([
     prisma.konto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         aktivan: true
       },
       select: {
@@ -813,7 +781,7 @@ export async function saveImportPostingScheme(formData: FormData) {
       }
     }),
     prisma.firmaKonto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         firma_id: firma.id
       },
       select: {
@@ -849,6 +817,29 @@ export async function saveImportPostingScheme(formData: FormData) {
     }
   });
   const firmaKomitentIds = new Set(firmaKomitenti.map((item) => item.komitent_id));
+
+  const managed=await activeScheme(prisma,firma.id);
+  if(managed||value(formData,"verzija_seme")){
+    if(!managed||managed.revision!==value(formData,"verzija_seme"))redirectInvoiceSettings("uvoz_sema_greska");
+    const choices=importPostingSchemeFields.map(([purpose])=>({kljuc:"@partner."+purpose,vrijednost:value(formData,`uvoz_komitent_${purpose}`)||"-"}));
+    if(choices.some(c=>c.vrijednost!=="-"&&!firmaKomitentIds.has(c.vrijednost)))redirectInvoiceSettings("uvoz_sema_komitent");
+    const saved=await prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT id FROM kontni_planovi WHERE id=${managed.plan} FOR UPDATE`;
+      const current=await activeScheme(tx,firma.id);
+      if(!current||current.agency!==user.agencija_id||current.revision!==managed.revision)return false;
+      for(const choice of choices){
+        const prev=current.byKey.get(choice.kljuc);
+        if(prev)await tx.semaKnjizenja.update({where:{id:prev.id},data:{vrijednost:choice.vrijednost}});
+        else await tx.semaKnjizenja.create({data:{plan_id:current.plan,agencija_id:current.agency,firma_id:firma.id,...choice}});
+      }
+      await auditLogInTransaction(tx,{korisnikId:user.id,agencijaId:current.agency,firmaId:firma.id,modul:"seme_knjizenja",
+        akcija:"partneri_uvoza",tipEntiteta:"Firma",entitetId:firma.id,staraVrijednost:current.rows.filter(r=>r.kljuc.startsWith("@partner.")),novaVrijednost:choices});
+      return true;
+    });
+    if(!saved)redirectInvoiceSettings("uvoz_sema_greska");
+    revalidatePath("/agencija/racuni/podesavanja");
+    redirect("/agencija/racuni/podesavanja?poruka=uvoz_sema_sacuvana");
+  }
 
   const entries = importPostingSchemeFields.map(([purpose, , defaultDirection]) => {
     const direction = value(formData, `uvoz_smjer_${purpose}`);
@@ -942,6 +933,7 @@ export async function saveImportPostingScheme(formData: FormData) {
 export async function savePazarPostingScheme(formData: FormData) {
   await requireAccountingWrite("IZLAZNI_RACUNI");
   const user = await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const workContext = await readWorkContext();
 
   if (!user.agencija_id || !workContext.firmaId) {
@@ -976,7 +968,7 @@ export async function savePazarPostingScheme(formData: FormData) {
 
   const [baseAccounts, companyOverrides] = await Promise.all([
     prisma.konto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         aktivan: true
       },
       select: {
@@ -993,7 +985,7 @@ export async function savePazarPostingScheme(formData: FormData) {
       }
     }),
     prisma.firmaKonto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         firma_id: firma.id
       },
       select: {
@@ -1127,6 +1119,7 @@ async function resolveCopiedJournalTypeId(
 export async function importInvoiceSettingsFromCompany(formData: FormData) {
   await requireAccountingWrite("IZLAZNI_RACUNI", "ULAZNI_RACUNI");
   const user = await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const workContext = await readWorkContext();
 
   if (!user.agencija_id || !workContext.firmaId) {
@@ -1286,6 +1279,7 @@ export async function importInvoiceSettingsFromCompany(formData: FormData) {
     let copiedPazarRules = 0;
 
     for (const sourceType of sourceTypes) {
+      if (sourceType.dokument_tip === "KIF" && sourceType.sifra === tapeBookType.sifra) continue;
       const journalTypeId = await resolveCopiedJournalTypeId(
         tx,
         sourceType.vrsta_naloga,
@@ -1929,6 +1923,7 @@ export async function createKufEntry(formData: FormData) {
     invoicePostingDocumentTypes.kuf,
     supplier.is_foreign
   );
+  if (isImport !== (vatTransactionType === vatTransactionTypes.import)) redirectEntry(kufBookId, "kuf_obavezno");
 
   await requireInvoicePermission(
     user,
@@ -1946,7 +1941,7 @@ export async function createKufEntry(formData: FormData) {
       poslovna_godina_id: poslovnaGodina.id,
       is_deleted: false
     },
-    select: {
+    select: { kuf_date: true, racun_vrsta: { select: { sifra: true } },
       id: true,
       status: true
     }
@@ -2007,7 +2002,7 @@ export async function createKufEntry(formData: FormData) {
   let goodsValueCents = 0;
   let customsBaseCents = 0;
   let customsDutyCents = 0;
-  let customsVatCents = 0;
+  let customsVatCents = 0, seven=0, fifteen=0;
   let customsVatRatePercent: number | null = null;
 
   if (isImport) {
@@ -2017,6 +2012,16 @@ export async function createKufEntry(formData: FormData) {
     customsVatCents = parseMoneyToCents(value(formData, "customs_vat_amount")) ?? 0;
     customsVatRatePercent = parsePercentInput(value(formData, "customs_vat_rate_percent"));
 
+    const c7=value(formData,"carinski_pdv_7"), c15=value(formData,"carinski_pdv_15");
+    const managed=await activeScheme(prisma,firma.id,kufBook.kuf_date);
+    seven=c7?(parseMoneyToCents(c7)??-1):0;
+    fifteen=c15?(parseMoneyToCents(c15)??-1):0;
+    if(managed && !seven && !fifteen){
+      if(customsVatRatePercent===7)seven=customsVatCents;
+      if(customsVatRatePercent===15)fifteen=customsVatCents;
+    }
+    if(seven<0||fifteen<0||seven+fifteen>customsVatCents||(!managed&&(seven||fifteen)))
+      redirectEntry(kufBook.id,"pdv_razrada");
     if (goodsValueCents <= 0) {
       redirectEntry(kufBook.id, "kuf_obavezno");
     }
@@ -2054,7 +2059,7 @@ export async function createKufEntry(formData: FormData) {
       const rate = ratesById.get(vatRateIds[index]);
       const baseCents = parseMoneyToCents(baseValues[index] ?? "");
       const submittedVatCents = parseMoneyToCents(vatValues[index] ?? "");
-      const nonDeductibleCents = parseMoneyToCents(nonDeductibleValues[index] ?? "");
+      let nonDeductibleCents = parseMoneyToCents(nonDeductibleValues[index] ?? "");
 
       if (!rate || baseCents === null || submittedVatCents === null || nonDeductibleCents === null) {
         redirectEntry(kufBook.id, "kuf_iznosi");
@@ -2062,6 +2067,7 @@ export async function createKufEntry(formData: FormData) {
 
       const calculatedVatCents = Math.round(baseCents * percentToNumber(rate.procenat) / 100);
       const inputVatCents = baseCents > 0 ? calculatedVatCents : submittedVatCents;
+      if (!firma.pdv_obveznik) nonDeductibleCents = inputVatCents;
 
       if (baseCents === 0 && inputVatCents === 0 && nonDeductibleCents === 0) {
         continue;
@@ -2111,22 +2117,36 @@ export async function createKufEntry(formData: FormData) {
     grossCents = invoiceTotalCents;
   }
 
+  const costs = readKufCosts(formData, expenseAccountCode, grossCents - deductibleVatCents, isImport);
+  if (costs === false) return redirectEntry(kufBook.id, "kuf_razrada");
+
   const kufEntry = await prisma.$transaction(async (tx) => {
     const scope = { agencija_id: user.agencija_id!, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id };
     if (documentId) await lockDocumentKufTarget(tx, scope, kufBook.id, [invoiceDate, receiptDate]);
     else await lockEntryBook(tx, "KUF", kufBook.id, scope);
-    const expenseAccount = await resolveCompanyAccount(tx, firma.id, expenseAccountCode);
+    if (await existingImport(tx,{agencija_id:user.agencija_id!,firma_id:firma.id,poslovna_godina_id:poslovnaGodina.id},
+      isImport?nullableValue(formData,"customs_declaration_number"):null,
+      [{supplier:supplier.id,number:supplierInvoiceNumber,date:invoiceDate.toISOString().slice(0,10)}]))
+      redirectEntry(kufBook.id,"kuf_kalkulacije_duplikat");
+    const expenseAccount = await postingAccount(tx, firma.id, expenseAccountCode, kufBook.kuf_date);
 
     if (!expenseAccount) {
       return null;
     }
 
+    for (const cost of costs?.slice(1) ?? []) {
+      if (!await postingAccount(tx, firma.id, cost.sifra, kufBook.kuf_date, false)) return null;
+    }
+    const creditor = await importCreditor(tx, formData, isImport, supplier.id,
+      user.agencija_id!, firma.id, kufBook.kuf_date);
+    if (!creditor) redirectEntry(kufBook.id, "kuf_carinska_obaveza");
     await saveSupplierKufDefaults(
       tx,
       firma.id,
       supplier.id,
       expenseAccount.sifra,
-      dominantVatRateCode
+      dominantVatRateCode,
+      !formData.has("izbor_pamcenja") || formData.has("zapamti_konto")
     );
 
     const lastEntry = await tx.kufEntry.findFirst({
@@ -2165,6 +2185,7 @@ export async function createKufEntry(formData: FormData) {
         due_date: dueDate,
         vat_transaction_type: vatTransactionType,
         is_import: isImport,
+        ...creditor,
         customs_declaration_number:
           isImport ? nullableValue(formData, "customs_declaration_number") : null,
         customs_declaration_date:
@@ -2174,12 +2195,15 @@ export async function createKufEntry(formData: FormData) {
         customs_duty_amount: centsToDecimal(isImport ? customsDutyCents : 0),
         customs_vat_rate_percent: isImport ? customsVatRatePercent : null,
         customs_vat_amount: centsToDecimal(isImport ? customsVatCents : 0),
+        carinski_pdv_7:centsToDecimal(seven),carinski_pdv_15:centsToDecimal(fifteen),
         total_base: centsToDecimal(totalBaseCents),
         total_input_vat: centsToDecimal(totalInputVatCents),
         deductible_vat: centsToDecimal(deductibleVatCents),
         non_deductible_vat: centsToDecimal(nonDeductibleVatCents),
         total_gross: centsToDecimal(grossCents),
         expense_account_id: expenseAccount.id,
+        razrada_troskova: costs ?? Prisma.DbNull,
+        ...kufPayment(kufBook.racun_vrsta.sifra, isImport),
         note,
         created_by: user.id,
         updated_by: user.id,
@@ -2194,6 +2218,8 @@ export async function createKufEntry(formData: FormData) {
         internal_kuf_number: true,
         poslovna_jedinica_id: true,
         supplier_invoice_number: true,
+        automatski_placen: true, razrada_troskova: true, deductible_vat: true,
+        carinska_obaveza: true, spediter_id: true,
         total_gross: true
       }
     });
@@ -2342,6 +2368,9 @@ export async function importCalculationsToKuf(formData: FormData) {
     if ((await tx.poslovnaGodina.findUnique({ where: { id: poslovnaGodina.id } }))?.zakljucena) return { ok: false as const, reason: "godina_zakljucena" };
     if (!await tx.kufBook.count({ where: { id: kufBook.id, agencija_id: user.agencija_id!, firma_id: firma.id,
       poslovna_godina_id: poslovnaGodina.id, is_deleted: false, status: "OPEN" } })) return { ok: false as const, reason: "kuf_greska" };
+    const locked=await tx.$queryRaw<{id:string}[]>`SELECT id FROM kuf_books WHERE id=${kufBook.id}::uuid AND firma_id=${firma.id}::uuid
+      AND status='OPEN' AND NOT is_deleted AND mjesec=${kufBook.mjesec} FOR UPDATE`;
+    if(!locked.length)return {ok:false as const,reason:"kuf_greska"};
     const calculations = await tx.kalkulacija.findMany({
       where: {
         id: {
@@ -2401,13 +2430,28 @@ export async function importCalculationsToKuf(formData: FormData) {
       kufNumber: string;
     }> = [];
 
+    const scope={agencija_id:user.agencija_id!,firma_id:firma.id,poslovna_godina_id:poslovnaGodina.id};
+    if(await tx.pdvPeriod.count({where:{...scope,mjesec:kufBook.mjesec,status:"LOCKED"}}))
+      throw new ImportProblem("kuf_kalkulacije_period");
     for (const calculation of calculations) {
+      if(calculation.tip==="IMPORT"){
+        const uk=snapshotOf(calculation.uvoz);
+        if(!uk||!calculation.nalog_id||uk.payer!==firma.pdv_obveznik||
+          !await tx.nalog.count({where:{...scope,id:calculation.nalog_id,source_type:"CALCULATION",izvorni_dokument_id:calculation.id,is_deleted:false,status:{in:["DRAFT","POSTED"]}}}))
+          throw new ImportProblem("kuf_kalkulacije_greska");
+        if(calculation.datum_kalkulacije.getUTCMonth()+1!==kufBook.mjesec)
+          throw new ImportProblem("kuf_kalkulacije_mjesec");
+        if(await kufConflict(tx,scope,uk.form))throw new ImportProblem("kuf_kalkulacije_duplikat");
+        await transferImport(tx,scope,calculation,kufBook.id,nextNumber,user.id);
+        nextNumber+=uk.invoices.length;
+        continue;
+      }
       if (
         !calculation.nalog_id ||
         calculation.datum_racuna_dobavljaca.getUTCFullYear() !== poslovnaGodina.godina ||
         calculation.datum_racuna_dobavljaca.getUTCMonth() + 1 !== kufBook.mjesec
       ) {
-        return { ok: false as const, reason: "kuf_kalkulacije_mjesec" };
+        throw new ImportProblem("kuf_kalkulacije_mjesec");
       }
 
       const duplicate = await tx.kufEntry.findFirst({
@@ -2439,7 +2483,7 @@ export async function importCalculationsToKuf(formData: FormData) {
       });
 
       if (duplicate) {
-        return { ok: false as const, reason: "kuf_kalkulacije_duplikat" };
+        throw new ImportProblem("kuf_kalkulacije_duplikat");
       }
 
       const taxGroups = new Map<
@@ -2458,7 +2502,7 @@ export async function importCalculationsToKuf(formData: FormData) {
         );
 
         if (!rate) {
-          return { ok: false as const, reason: "kuf_kalkulacije_pdv" };
+          throw new ImportProblem("kuf_kalkulacije_pdv");
         }
 
         const group = taxGroups.get(rate.sifra) ?? {
@@ -2472,7 +2516,7 @@ export async function importCalculationsToKuf(formData: FormData) {
       }
 
       if (taxGroups.size === 0) {
-        return { ok: false as const, reason: "kuf_kalkulacije_greska" };
+        throw new ImportProblem("kuf_kalkulacije_greska");
       }
 
       const totalBaseCents = [...taxGroups.values()].reduce(
@@ -2567,26 +2611,25 @@ export async function importCalculationsToKuf(formData: FormData) {
       });
     }
 
+    for (const row of imported) {
+      await auditLogInTransaction(tx, {
+        korisnikId: user.id, agencijaId: user.agencija_id, firmaId: firma.id,
+        modul: "agencija.racuni.kuf", akcija: "import_calculation",
+        tipEntiteta: "KufEntry", entitetId: row.kufEntryId, novaVrijednost: row
+      });
+    }
+
     return { ok: true as const, imported };
+  },{timeout:30000}).catch((error:unknown)=>{
+    if(error instanceof ImportProblem)redirectKufEntry(kufBook.id,error.message.startsWith("kuf_")?error.message:"kuf_kalkulacije_greska");
+    throw error;
   });
 
   if (!result.ok) {
     redirectKufEntry(kufBook.id, result.reason);
   }
 
-  for (const imported of result.imported) {
-    await auditLog({
-      korisnikId: user.id,
-      agencijaId: user.agencija_id,
-      firmaId: firma.id,
-      modul: "agencija.racuni.kuf",
-      akcija: "import_calculation",
-      tipEntiteta: "KufEntry",
-      entitetId: imported.kufEntryId,
-      novaVrijednost: imported
-    });
-  }
-
+  revalidatePath("/agencija/robno/uvozne-kalkulacije");
   revalidatePath("/agencija/racuni/kuf");
   revalidatePath("/agencija/racuni/pregled-kuf");
   revalidatePath(`/agencija/racuni/kuf/${kufBook.id}`);
@@ -2707,7 +2750,7 @@ export async function updateKufEntry(formData: FormData) {
         poslovna_godina_id: workContext.poslovnaGodinaId,
         is_deleted: false
       },
-      select: {
+      select: { kuf_date: true, racun_vrsta: { select: { sifra: true } },
         id: true,
         status: true
       }
@@ -2783,6 +2826,7 @@ export async function updateKufEntry(formData: FormData) {
     invoicePostingDocumentTypes.kuf,
     supplier.is_foreign
   );
+  if (isImport !== (vatTransactionType === vatTransactionTypes.import)) redirectKufEntry(kufBookId, "kuf_obavezno");
 
   if (fiscalIic && fiscalSellerTin && fiscalDateTime) {
     const duplicateFiscalEntry = await prisma.kufEntry.findFirst({
@@ -2823,7 +2867,7 @@ export async function updateKufEntry(formData: FormData) {
   let goodsValueCents = 0;
   let customsBaseCents = 0;
   let customsDutyCents = 0;
-  let customsVatCents = 0;
+  let customsVatCents = 0, seven=0, fifteen=0;
   let customsVatRatePercent: number | null = null;
 
   if (isImport) {
@@ -2833,6 +2877,16 @@ export async function updateKufEntry(formData: FormData) {
     customsVatCents = parseMoneyToCents(value(formData, "customs_vat_amount")) ?? 0;
     customsVatRatePercent = parsePercentInput(value(formData, "customs_vat_rate_percent"));
 
+    const c7=value(formData,"carinski_pdv_7"), c15=value(formData,"carinski_pdv_15");
+    const managed=await activeScheme(prisma,firma.id,kufBook.kuf_date);
+    seven=c7?(parseMoneyToCents(c7)??-1):0;
+    fifteen=c15?(parseMoneyToCents(c15)??-1):0;
+    if(managed && !seven && !fifteen){
+      if(customsVatRatePercent===7)seven=customsVatCents;
+      if(customsVatRatePercent===15)fifteen=customsVatCents;
+    }
+    if(seven<0||fifteen<0||seven+fifteen>customsVatCents||(!managed&&(seven||fifteen)))
+      redirectKufEntry(kufBook.id,"pdv_razrada");
     if (goodsValueCents <= 0) {
       redirectKufEntry(kufBook.id, "kuf_obavezno");
     }
@@ -2868,7 +2922,7 @@ export async function updateKufEntry(formData: FormData) {
       const rate = ratesById.get(vatRateIds[index]);
       const baseCents = parseMoneyToCents(baseValues[index] ?? "");
       const submittedVatCents = parseMoneyToCents(vatValues[index] ?? "");
-      const nonDeductibleCents = parseMoneyToCents(nonDeductibleValues[index] ?? "");
+      let nonDeductibleCents = parseMoneyToCents(nonDeductibleValues[index] ?? "");
 
       if (!rate || baseCents === null || submittedVatCents === null || nonDeductibleCents === null) {
         redirectKufEntry(kufBook.id, "kuf_iznosi");
@@ -2876,6 +2930,7 @@ export async function updateKufEntry(formData: FormData) {
 
       const calculatedVatCents = Math.round(baseCents * percentToNumber(rate.procenat) / 100);
       const inputVatCents = baseCents > 0 ? calculatedVatCents : submittedVatCents;
+      if (!firma.pdv_obveznik) nonDeductibleCents = inputVatCents;
 
       if (baseCents === 0 && inputVatCents === 0 && nonDeductibleCents === 0) {
         continue;
@@ -2925,20 +2980,42 @@ export async function updateKufEntry(formData: FormData) {
     grossCents = invoiceTotalCents;
   }
 
+  const costs = readKufCosts(formData, expenseAccountCode, grossCents - deductibleVatCents, isImport);
+  if (costs === false) return redirectKufEntry(kufBook.id, "kuf_razrada");
+
   const updatedEntry = await prisma.$transaction(async (tx) => {
     await lockEntryBook(tx, "KUF", kufBook.id, { agencija_id: user.agencija_id!, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id });
-    const expenseAccount = await resolveCompanyAccount(tx, firma.id, expenseAccountCode);
+    if (await existingImport(tx,{agencija_id:user.agencija_id!,firma_id:firma.id,poslovna_godina_id:poslovnaGodina.id},
+      isImport?nullableValue(formData,"customs_declaration_number"):null,
+      [{supplier:supplier.id,number:supplierInvoiceNumber,date:invoiceDate.toISOString().slice(0,10)}]))
+      redirectKufEntry(kufBook.id,"kuf_kalkulacije_duplikat");
+    const expenseAccount = await postingAccount(tx, firma.id, expenseAccountCode, kufBook.kuf_date);
 
     if (!expenseAccount) {
       return null;
     }
 
+    for (const cost of costs?.slice(1) ?? []) {
+      if (!await postingAccount(tx, firma.id, cost.sifra, kufBook.kuf_date, false)) return null;
+    }
+    const current = await tx.kufEntry.findFirst({
+      where: { id: existingEntry.id, kuf_book_id: kufBook.id, firma_id: firma.id, agencija_id: user.agencija_id!,
+        poslovna_godina_id: poslovnaGodina.id, is_deleted: false, posting_mode: "KUF_RULES", posting_status: "UNPOSTED", journal_id: null },
+      select: { carinska_obaveza: true, automatski_placen: true, payment_status: true, _count: { select: { bankStatementAllocations: true } } }
+    });
+    if (!current || current._count.bankStatementAllocations || (!current.automatski_placen && current.payment_status !== "UNPAID"))
+      redirectKufEntry(kufBook.id, "kuf_vezan");
+
+    const creditor = await importCreditor(tx, formData, isImport, supplier.id,
+      user.agencija_id!, firma.id, kufBook.kuf_date, current.carinska_obaveza);
+    if (!creditor) redirectKufEntry(kufBook.id, "kuf_carinska_obaveza");
     await saveSupplierKufDefaults(
       tx,
       firma.id,
       supplier.id,
       expenseAccount.sifra,
-      dominantVatRateCode
+      dominantVatRateCode,
+      !formData.has("izbor_pamcenja") || formData.has("zapamti_konto")
     );
 
     await tx.kufEntryTaxLine.deleteMany({
@@ -2965,6 +3042,7 @@ export async function updateKufEntry(formData: FormData) {
         due_date: dueDate,
         vat_transaction_type: vatTransactionType,
         is_import: isImport,
+        ...creditor,
         customs_declaration_number:
           isImport ? nullableValue(formData, "customs_declaration_number") : null,
         customs_declaration_date:
@@ -2974,12 +3052,15 @@ export async function updateKufEntry(formData: FormData) {
         customs_duty_amount: centsToDecimal(isImport ? customsDutyCents : 0),
         customs_vat_rate_percent: isImport ? customsVatRatePercent : null,
         customs_vat_amount: centsToDecimal(isImport ? customsVatCents : 0),
+        carinski_pdv_7:centsToDecimal(seven),carinski_pdv_15:centsToDecimal(fifteen),
         total_base: centsToDecimal(totalBaseCents),
         total_input_vat: centsToDecimal(totalInputVatCents),
         deductible_vat: centsToDecimal(deductibleVatCents),
         non_deductible_vat: centsToDecimal(nonDeductibleVatCents),
         total_gross: centsToDecimal(grossCents),
         expense_account_id: expenseAccount.id,
+        razrada_troskova: costs ?? Prisma.DbNull,
+        ...kufPayment(kufBook.racun_vrsta.sifra, isImport),
         note,
         updated_by: user.id,
         tax_lines: {
@@ -2993,6 +3074,8 @@ export async function updateKufEntry(formData: FormData) {
         internal_kuf_number: true,
         poslovna_jedinica_id: true,
         supplier_invoice_number: true,
+        automatski_placen: true, razrada_troskova: true, deductible_vat: true,
+        carinska_obaveza: true, spediter_id: true,
         total_gross: true
       }
     });
@@ -3351,6 +3434,7 @@ export async function createKifPazar(formData: FormData) {
     }),
     prisma.kifBook.findFirst({
       where: {
+        racun_vrsta: { NOT: [tapeBookType] },
         id: kifBookId,
         agencija_id: user.agencija_id!,
         firma_id: workContext.firmaId,
@@ -3364,7 +3448,7 @@ export async function createKifPazar(formData: FormData) {
         kif_date: true,
         racun_vrsta: {
           select: {
-            dokument_tip: true,
+            id:true, dokument_tip: true,
             kontiranjePravila: {
               where: {
                 aktivno: true
@@ -3426,7 +3510,7 @@ export async function createKifPazar(formData: FormData) {
 
   const fields = invoicePostingFields(kifBook.racun_vrsta.dokument_tip, activeRates);
   const ruleByField = new Map(
-    kifBook.racun_vrsta.kontiranjePravila.map((rule) => [rule.polje_sifra, rule])
+    ((await effectiveInvoiceType(prisma,firma.id,kifBook.racun_vrsta.id,kifBook.kif_date))?.kontiranjePravila??kifBook.racun_vrsta.kontiranjePravila).map((rule) => [rule.polje_sifra, rule])
   );
   const requiresRevenueAccount = fields
     .filter(
@@ -3512,7 +3596,7 @@ export async function createKifPazar(formData: FormData) {
 
     let revenueAccount: { id: string } | null = null;
     if (revenueAccountCode) {
-      revenueAccount = await resolveCompanyAccount(tx, firma.id, revenueAccountCode);
+      revenueAccount = await postingAccount(tx, firma.id, revenueAccountCode, kifBook.kif_date);
       if (!revenueAccount) {
         return { ok: false as const, reason: "kif_konto" };
       }
@@ -3561,6 +3645,7 @@ export async function createKifPazar(formData: FormData) {
         total_output_vat: centsToDecimal(taxData.vatTotalCents),
         total_gross: centsToDecimal(totalCents),
         revenue_account_id: revenueAccount?.id,
+        oslobodjeno: value(formData,"oslobodjeno")==="on",
         payment_status: "PAID",
         note,
         created_by: user.id,
@@ -3670,6 +3755,7 @@ export async function updateKifPazar(formData: FormData) {
       }),
       prisma.kifBook.findFirst({
         where: {
+          racun_vrsta: { NOT: [tapeBookType] },
           id: kifBookId,
           agencija_id: user.agencija_id!,
           firma_id: workContext.firmaId,
@@ -3683,7 +3769,7 @@ export async function updateKifPazar(formData: FormData) {
           kif_date: true,
           racun_vrsta: {
             select: {
-              dokument_tip: true,
+              id:true, dokument_tip: true,
               kontiranjePravila: {
                 where: {
                   aktivno: true
@@ -3776,7 +3862,7 @@ export async function updateKifPazar(formData: FormData) {
 
   const fields = invoicePostingFields(kifBook.racun_vrsta.dokument_tip, activeRates);
   const ruleByField = new Map(
-    kifBook.racun_vrsta.kontiranjePravila.map((rule) => [rule.polje_sifra, rule])
+    ((await effectiveInvoiceType(prisma,firma.id,kifBook.racun_vrsta.id,kifBook.kif_date))?.kontiranjePravila??kifBook.racun_vrsta.kontiranjePravila).map((rule) => [rule.polje_sifra, rule])
   );
   const requiresRevenueAccount = fields
     .filter(
@@ -3862,7 +3948,7 @@ export async function updateKifPazar(formData: FormData) {
 
     let revenueAccount: { id: string } | null = null;
     if (revenueAccountCode) {
-      revenueAccount = await resolveCompanyAccount(tx, firma.id, revenueAccountCode);
+      revenueAccount = await postingAccount(tx, firma.id, revenueAccountCode, kifBook.kif_date);
       if (!revenueAccount) {
         return { ok: false as const, reason: "kif_konto" };
       }
@@ -3899,6 +3985,7 @@ export async function updateKifPazar(formData: FormData) {
         total_output_vat: centsToDecimal(taxData.vatTotalCents),
         total_gross: centsToDecimal(totalCents),
         revenue_account_id: revenueAccount?.id,
+        oslobodjeno: value(formData,"oslobodjeno")==="on",
         note,
         updated_by: user.id,
         tax_lines: {
@@ -3982,6 +4069,7 @@ export async function importFiscalInvoicesToKif(formData: FormData) {
     }),
     prisma.kifBook.findFirst({
       where: {
+        racun_vrsta: { NOT: [tapeBookType] },
         id: kifBookId,
         agencija_id: user.agencija_id,
         firma_id: workContext.firmaId,
@@ -4016,7 +4104,7 @@ export async function importFiscalInvoicesToKif(formData: FormData) {
     });
     const currentBook = await tx.kifBook.findFirst({
       where: { ...scope, id: kifBook.id, mjesec: kifBook.mjesec, status: "OPEN", is_deleted: false,
-        racun_vrsta: { firma_id: firma.id, agencija_id: scope.agencija_id,
+        racun_vrsta: { NOT: [tapeBookType], firma_id: firma.id, agencija_id: scope.agencija_id,
         aktivna: true, dokument_tip: invoicePostingDocumentTypes.kif } }
     });
     const periods = await tx.$queryRaw<Array<{status:string}>>`SELECT status FROM pdv_periodi WHERE firma_id=${firma.id}::uuid AND poslovna_godina_id=${poslovnaGodina.id}::uuid AND mjesec=${kifBook.mjesec} FOR UPDATE`;
@@ -4243,12 +4331,12 @@ export async function createKifEntry(formData: FormData) {
       status: "OPEN",
       is_deleted: false
     },
-    select: {
+    select: { kif_date: true,
       id: true,
       racun_vrsta_id: true,
       racun_vrsta: {
         select: {
-          dokument_tip: true,
+          id:true, dokument_tip: true, sifra: true, sistemska: true,
           kontiranjePravila: {
             where: {
               aktivno: true
@@ -4268,6 +4356,8 @@ export async function createKifEntry(formData: FormData) {
     redirectKif("kif_knjiga");
   }
 
+  const tape = isTapeBook(kifBook.racun_vrsta);
+  if (tape && assetId) redirectKifEntry(kifBook.id, "kif_greska");
   const duplicateCustomerEntry = await prisma.kifEntry.findFirst({
     where: {
       firma_id: firma.id,
@@ -4285,7 +4375,7 @@ export async function createKifEntry(formData: FormData) {
     redirectKifEntry(kifBook.id, "kif_dupli_broj");
   }
 
-  const activeRates = await prisma.pdvStopa.findMany({
+  const activeRates = tape ? [] : await prisma.pdvStopa.findMany({
     where: {
       agencija_id: user.agencija_id,
       aktivna: true
@@ -4308,7 +4398,7 @@ export async function createKifEntry(formData: FormData) {
 
   const fields = invoicePostingFields(kifBook.racun_vrsta.dokument_tip, activeRates);
   const fieldRules = new Map(
-    kifBook.racun_vrsta.kontiranjePravila.map((rule) => [rule.polje_sifra, rule])
+    ((await effectiveInvoiceType(prisma,firma.id,kifBook.racun_vrsta.id,kifBook.kif_date))?.kontiranjePravila??kifBook.racun_vrsta.kontiranjePravila).map((rule) => [rule.polje_sifra, rule])
   );
   const baseFields = fields.filter(
     (field) => field.code.startsWith("OSNOVICA_") || field.code.startsWith("OSLOBODJENO_")
@@ -4323,7 +4413,7 @@ export async function createKifEntry(formData: FormData) {
     redirectKifEntry(kifBook.id, "kif_konto_obavezan");
   }
 
-  const taxLineRateIds = formData.getAll("vat_rate_id").map((entry) => String(entry));
+  const taxLineRateIds = tape ? [] : formData.getAll("vat_rate_id").map((entry) => String(entry));
   const taxLineBases = formData.getAll("tax_base").map((entry) => String(entry));
   const taxLineVatAmounts = formData.getAll("output_vat_amount").map((entry) => String(entry));
 
@@ -4359,15 +4449,15 @@ export async function createKifEntry(formData: FormData) {
     });
   }
 
-  if (taxLines.length === 0 || baseTotalCents + vatTotalCents <= 0) {
+  if (!tape && (taxLines.length === 0 || baseTotalCents + vatTotalCents <= 0)) {
     redirectKifEntry(kifBook.id, "kif_iznosi");
   }
 
-  if (baseTotalCents + vatTotalCents !== invoiceTotalCents) {
+  if (!tape && baseTotalCents + vatTotalCents !== invoiceTotalCents) {
     redirectKifEntry(kifBook.id, "kif_ukupno");
   }
 
-  if (vatTransactionType === vatTransactionTypes.export && vatTotalCents !== 0) {
+  if (vatTransactionType !== vatTransactionTypes.domestic && vatTotalCents !== 0) {
     redirectKifEntry(kifBook.id, "kif_export_pdv");
   }
 
@@ -4382,8 +4472,8 @@ export async function createKifEntry(formData: FormData) {
     }
     let revenueAccount: { id: string } | null = null;
 
-    if (revenueAccountCode) {
-      revenueAccount = await resolveCompanyAccount(tx, firma.id, revenueAccountCode);
+    if (!tape && revenueAccountCode) {
+      revenueAccount = await postingAccount(tx, firma.id, revenueAccountCode, kifBook.kif_date);
 
       if (!revenueAccount) {
         return null;
@@ -4419,20 +4509,21 @@ export async function createKifEntry(formData: FormData) {
         customer_invoice_number: customerInvoiceNumber,
         invoice_date: invoiceDate,
         due_date: dueDate,
-        vat_transaction_type: vatTransactionType,
-        is_export: vatTransactionType === "EXPORT",
+        vat_transaction_type: tape ? vatTransactionTypes.nonTaxable : vatTransactionType,
+        is_export: !tape && vatTransactionType === "EXPORT",
         export_declaration_number:
-          vatTransactionType === "EXPORT" ? nullableValue(formData, "export_declaration_number") : null,
+          !tape && vatTransactionType === "EXPORT" ? nullableValue(formData, "export_declaration_number") : null,
         export_declaration_date:
-          vatTransactionType === "EXPORT" ? parseDate(formData, "export_declaration_date") : null,
+          !tape && vatTransactionType === "EXPORT" ? parseDate(formData, "export_declaration_date") : null,
         total_base: centsToDecimal(baseTotalCents),
         total_output_vat: centsToDecimal(vatTotalCents),
         total_gross: centsToDecimal(invoiceTotalCents),
         revenue_account_id: revenueAccount?.id,
+        oslobodjeno: !tape && vatTransactionType === vatTransactionTypes.exempt,
         note,
         created_by: user.id,
         updated_by: user.id,
-        tax_lines: {
+        tax_lines: tape ? undefined : {
           createMany: {
             data: taxLines
           }
@@ -4623,12 +4714,12 @@ export async function updateKifEntry(formData: FormData) {
       status: "OPEN",
       is_deleted: false
     },
-    select: {
+    select: { kif_date: true,
       id: true,
       racun_vrsta_id: true,
       racun_vrsta: {
         select: {
-          dokument_tip: true,
+          id:true, dokument_tip: true, sifra: true, sistemska: true,
           kontiranjePravila: {
             where: {
               aktivno: true
@@ -4648,6 +4739,7 @@ export async function updateKifEntry(formData: FormData) {
     redirectKif("kif_knjiga");
   }
 
+  const tape = isTapeBook(kifBook.racun_vrsta);
   const duplicateCustomerEntry = await prisma.kifEntry.findFirst({
     where: {
       firma_id: firma.id,
@@ -4674,7 +4766,7 @@ export async function updateKifEntry(formData: FormData) {
     buyer.is_foreign
   );
 
-  const activeRates = await prisma.pdvStopa.findMany({
+  const activeRates = tape ? [] : await prisma.pdvStopa.findMany({
     where: {
       agencija_id: user.agencija_id,
       aktivna: true
@@ -4697,7 +4789,7 @@ export async function updateKifEntry(formData: FormData) {
 
   const fields = invoicePostingFields(kifBook.racun_vrsta.dokument_tip, activeRates);
   const fieldRules = new Map(
-    kifBook.racun_vrsta.kontiranjePravila.map((rule) => [rule.polje_sifra, rule])
+    ((await effectiveInvoiceType(prisma,firma.id,kifBook.racun_vrsta.id,kifBook.kif_date))?.kontiranjePravila??kifBook.racun_vrsta.kontiranjePravila).map((rule) => [rule.polje_sifra, rule])
   );
   const baseFields = fields.filter(
     (field) => field.code.startsWith("OSNOVICA_") || field.code.startsWith("OSLOBODJENO_")
@@ -4712,7 +4804,7 @@ export async function updateKifEntry(formData: FormData) {
     redirectKifEntry(kifBook.id, "kif_konto_obavezan");
   }
 
-  const taxLineRateIds = formData.getAll("vat_rate_id").map((entry) => String(entry));
+  const taxLineRateIds = tape ? [] : formData.getAll("vat_rate_id").map((entry) => String(entry));
   const taxLineBases = formData.getAll("tax_base").map((entry) => String(entry));
   const taxLineVatAmounts = formData.getAll("output_vat_amount").map((entry) => String(entry));
 
@@ -4748,15 +4840,15 @@ export async function updateKifEntry(formData: FormData) {
     });
   }
 
-  if (taxLines.length === 0 || baseTotalCents + vatTotalCents <= 0) {
+  if (!tape && (taxLines.length === 0 || baseTotalCents + vatTotalCents <= 0)) {
     redirectKifEntry(kifBook.id, "kif_iznosi");
   }
 
-  if (Math.abs(baseTotalCents + vatTotalCents - invoiceTotalCents) > 1) {
+  if (!tape && Math.abs(baseTotalCents + vatTotalCents - invoiceTotalCents) > 1) {
     redirectKifEntry(kifBook.id, "kif_ukupno");
   }
 
-  if (vatTransactionType === vatTransactionTypes.export && vatTotalCents !== 0) {
+  if (vatTransactionType !== vatTransactionTypes.domestic && vatTotalCents !== 0) {
     redirectKifEntry(kifBook.id, "kif_export_pdv");
   }
 
@@ -4764,8 +4856,8 @@ export async function updateKifEntry(formData: FormData) {
     await lockEntryBook(tx, "KIF", kifBook.id, { agencija_id: user.agencija_id!, firma_id: firma.id, poslovna_godina_id: poslovnaGodina.id });
     let revenueAccount: { id: string } | null = null;
 
-    if (revenueAccountCode) {
-      revenueAccount = await resolveCompanyAccount(tx, firma.id, revenueAccountCode);
+    if (!tape && revenueAccountCode) {
+      revenueAccount = await postingAccount(tx, firma.id, revenueAccountCode, kifBook.kif_date);
 
       if (!revenueAccount) {
         return null;
@@ -4788,19 +4880,20 @@ export async function updateKifEntry(formData: FormData) {
         customer_invoice_number: customerInvoiceNumber,
         invoice_date: invoiceDate,
         due_date: dueDate,
-        vat_transaction_type: vatTransactionType,
-        is_export: vatTransactionType === "EXPORT",
+        vat_transaction_type: tape ? vatTransactionTypes.nonTaxable : vatTransactionType,
+        is_export: !tape && vatTransactionType === "EXPORT",
         export_declaration_number:
-          vatTransactionType === "EXPORT" ? nullableValue(formData, "export_declaration_number") : null,
+          !tape && vatTransactionType === "EXPORT" ? nullableValue(formData, "export_declaration_number") : null,
         export_declaration_date:
-          vatTransactionType === "EXPORT" ? parseDate(formData, "export_declaration_date") : null,
+          !tape && vatTransactionType === "EXPORT" ? parseDate(formData, "export_declaration_date") : null,
         total_base: centsToDecimal(baseTotalCents),
         total_output_vat: centsToDecimal(vatTotalCents),
         total_gross: centsToDecimal(invoiceTotalCents),
         revenue_account_id: revenueAccount?.id,
+        oslobodjeno: !tape && vatTransactionType === vatTransactionTypes.exempt,
         note,
         updated_by: user.id,
-        tax_lines: {
+        tax_lines: tape ? undefined : {
           createMany: {
             data: taxLines
           }

@@ -1,3 +1,4 @@
+import { tapeBookType } from "@/lib/kif-pazar";
 import "server-only";
 import type { FiskalniIzlazniRacun, FiskalniIzlazniRacunPorez, Prisma } from "@prisma/client";
 import { auditLogInTransaction } from "./audit";
@@ -73,7 +74,7 @@ export async function completeFiscalAutomation(tx: Db, plan: Plan, user: Actor,
   if (!plan.typeId) return null;
   const { year, month, typeId } = plan;
   const type = await tx.racunVrsta.findFirst({ where: {
-    id: typeId, agencija_id, firma_id, dokument_tip: "KIF", aktivna: true
+    id: typeId, agencija_id, firma_id, dokument_tip: "KIF", aktivna: true, NOT: [tapeBookType]
   }, select: { id: true } });
   if (!type) throw new PostingError("auto_vrsta");
   const books = await tx.kifBook.findMany({ where: { ...scope, racun_vrsta_id: typeId, mjesec: month,

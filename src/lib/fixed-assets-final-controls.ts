@@ -49,7 +49,7 @@ export async function fixedAssetFinalControls(db: Prisma.TransactionClient, scop
     try {
       // Reuse the annual calculator, including residual value, dates, methods
       // and prior depreciation; no second approximation of asset eligibility.
-      const { snapshot } = await buildAssetBatch(db, scope, from, to);
+      const { snapshot } = await buildAssetBatch(db, scope, from, to, null, null, undefined, true);
       const expectedIds = new Set(snapshot.lines.filter(line => line.amountCents > 0).map(line => line.assetId));
       const missing = snapshot.coverage.filter(period => {
         if (!expectedIds.has(period.assetId)) return false;

@@ -32,6 +32,16 @@ const form=o=>{const f=new FormData();for(const [k,v]of Object.entries(o))f.set(
  await run('refresh');
  let declaration=await tx.pdvPrijava.findFirstOrThrow({where:scope});
  await assert.rejects(()=>run('lock',{potvrda:'DA'}),/Prvo proknjižite/);
+ // Simulate an older saved declaration that counted deductible import VAT twice.
+ await tx.$executeRawUnsafe('SAVEPOINT stale_import');
+ for(const [sifra,value] of [['20','43'],['25','43'],['27','86']])
+   await tx.pdvPrijavaStavka.updateMany({where:{pdv_prijava_id:declaration.id,sifra},data:{sistemska_vrijednost:value}});
+ const stalePage=await load('src/app/agencija/pdv/prijava/page.tsx').default({searchParams:Promise.resolve({mjesec:'6'})});
+ assert.match(require('react-dom/server').renderToStaticMarkup(stalePage),/Polje 27 ne odgovara/);
+ const staleXml=await load('src/app/api/pdv/xml/route.ts').GET({nextUrl:new URL('http://localhost/api/pdv/xml?mjesec=6')});
+ assert.equal(staleXml.status,409);
+ for(const op of ['post','lock'])await assert.rejects(()=>run(op,{potvrda:'DA'}),/Polje 27 ne odgovara/);
+ await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT stale_import');
  // Forged totals are recomputed on server; meaningful manual changes require reasons.
  let rows=await tx.pdvPrijavaStavka.findMany({where:{pdv_prijava_id:declaration.id}});
  const values=Object.fromEntries(rows.map(r=>[`vrijednost_${r.sifra}_${r.kolona}`,r.sistemska_vrijednost.toString()]));

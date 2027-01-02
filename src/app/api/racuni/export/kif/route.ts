@@ -9,7 +9,7 @@ import {
   workbookResponse
 } from "@/lib/invoice-book-export";
 import { normalizeFiscalInvoiceNumber } from "@/lib/invoice-number";
-import { kifEntryKinds } from "@/lib/kif-pazar";
+import { tapeBookType, kifEntryKinds } from "@/lib/kif-pazar";
 import { hasPermission } from "@/lib/permissions";
 import { getCurrentUser, isDirectFiscalTenantUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -92,6 +92,7 @@ export async function GET(request: NextRequest) {
         firma_id: workContext.firmaId,
         poslovna_godina_id: workContext.poslovnaGodinaId,
         is_deleted: false,
+        NOT: { racun_vrsta: tapeBookType },
         ...(dateFrom || dateTo
           ? {
               kif_date: {

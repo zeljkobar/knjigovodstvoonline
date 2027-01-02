@@ -1,10 +1,10 @@
-import { effectivePdvSettings } from "@/lib/posting-template";
-import { createHash } from "node:crypto";
+import { effectivePdvSettings, historicalAdvanceRules } from "@/lib/posting-template";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { auditLogInTransaction } from "./audit";
-import { calculatePdvReturn } from "./pdv-service";
-import { calculatePdvPostingAmounts, periodDateRange } from "./pdv";
+import { calculatePdvReturn, sourceHash } from "./pdv-service";
+import { closingAmounts, settlementField } from "./pdv-closing";
+import { periodDateRange, inconsistentImportDeduction, importDeductionWarning } from "./pdv";
 import { formatJournalCode } from "./journals";
 
 type Context = { agencijaId: string; user: {id: string; rola: string; korisnicko_ime: string}; firma: {id: string; pdv_obveznik: boolean}; poslovnaGodina: {id: string; godina: number} };
@@ -17,12 +17,6 @@ const cents = (v: unknown) => {
 };
 const amount = (n: number) => (n / 100).toFixed(2);
 const json = (v: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(v));
-function canonical(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(canonical).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([key])=>!["payment_status","updated_at","updated_by"].includes(key)).sort(([a],[b])=>a.localeCompare(b)).map(([k,x])=>[k,canonical(x)]));
-  return v;
-}
-function sourceHash(v: unknown) {return createHash("sha256").update(JSON.stringify(canonical(JSON.parse(JSON.stringify(v))))).digest("hex");}
 export type PdvOperation = "refresh" | "save" | "post" | "lock" | "reopen";
 
 export async function mutatePdv(context: Context, month: number, operation: PdvOperation, form: FormData) {
@@ -62,6 +56,7 @@ export async function mutatePdv(context: Context, month: number, operation: PdvO
     if (period.status==="LOCKED") fail("PDV period je zaključan.");
     if ((operation==="refresh"||operation==="save") && activeJournal) fail("Prijava je proknjižena. Prvo razriješite povezani PDV nalog.");
     const calculation=await calculatePdvReturn({agencijaId:scope.agencija_id,firmaId:scope.firma_id,poslovnaGodinaId:scope.poslovna_godina_id,godina:context.poslovnaGodina.godina,mjesec:month},tx);
+    if (calculation.advanceIssues?.length) fail(calculation.advanceIssues[0]);
     const hash=sourceHash({kif:calculation.kifBooks,kuf:calculation.kufBooks});
     if(operation==="refresh") {
       const totals={total_output_vat:calculation.totals.totalOutput,total_input_vat:calculation.totals.totalInput,deductible_vat:calculation.totals.deductible,non_deductible_vat:calculation.totals.nonDeductible,payable_vat:calculation.totals.payable,credit_vat:calculation.totals.credit};
@@ -91,9 +86,9 @@ export async function mutatePdv(context: Context, month: number, operation: PdvO
           ? cents(originalTax?.sistemska_vrijednost) : Math.round(get(`${grossCode}_OUTPUT`)*rate/(100+rate)));
       }
       if(![0,100].includes(get("9_CHECK")) || ![0,100].includes(get("30_CHECK"))) fail("Neispravna oznaka prijave.");
-      const output=get("16_OUTPUT")+get("17_OUTPUT")+get("18_OUTPUT")+get("21_OUTPUT");
+      const output=get("16_OUTPUT")+get("17_OUTPUT")+get("18_OUTPUT")+get("21_INPUT");
       const input=get("19_INPUT")+get("20_INPUT")+get("21_INPUT")+get("22_INPUT");
-      const non=get("26_INPUT"),deductible=Math.max(input-non,0),payable=Math.max(output-deductible,0),credit=Math.max(deductible-output,0);
+      const non=get("26_INPUT"),deductible=input-non,payable=Math.max(output-deductible,0),credit=Math.max(deductible-output,0);
       for(const [key,val] of Object.entries({"24_OUTPUT":output,"25_INPUT":input,"27_INPUT":deductible,"28_OUTPUT":payable,"29_INPUT":credit}))values.set(key,val);
       for(const row of prijava.stavke) {
         const n=get(`${row.sifra}_${row.kolona}`),changed=n!==cents(row.sistemska_vrijednost);
@@ -104,34 +99,58 @@ export async function mutatePdv(context: Context, month: number, operation: PdvO
       await audit("prijava_sacuvana",{values:Object.fromEntries(values),razlog:reason});
       return "PDV prijava je sačuvana.";
     }
+    if (inconsistentImportDeduction(prijava.stavke)) fail(importDeductionWarning);
     // Mandatory controls, repeated under the same lock as posting/closing.
     const orphanCount=(await tx.kifEntry.count({where:{...scope,kif_book_id:null,is_deleted:false,invoice_date:{gte:dates.dateFrom,lte:dates.dateTo}}}))+(await tx.kufEntry.count({where:{...scope,kuf_book_id:null,is_deleted:false,invoice_date:{gte:dates.dateFrom,lte:dates.dateTo}}}));
     if(orphanCount)fail("Postoje računi bez KIF/KUF knjige i pouzdanog PDV perioda.");
-    const entries=[...calculation.kifBooks.flatMap(b=>b.entries),...calculation.kufBooks.flatMap(b=>b.entries)];
+    const entries=[...calculation.kifBooks.flatMap(b=>b.entries.map(e=>({posting_status:e.posting_status,journal_id:e.journal_id}))),...calculation.kufBooks.flatMap(b=>b.entries)];
     if(entries.some(e=>e.posting_status!=="POSTED"||!e.journal_id)) fail("Postoje neproknjiženi KIF/KUF računi. Provjerite PDV kontrole.");
     const ids=entries.map(e=>e.journal_id!);
     if(ids.length && await tx.nalog.count({where:{id:{in:ids},...scope,status:"POSTED",is_deleted:false}})!==new Set(ids).size) fail("KIF/KUF ima neaktivan nalog.");
     if(calculation.kifBooks.some(b=>b.entries.some(e=>e.vat_transaction_type==="EXPORT"&&cents(e.total_output_vat)!==0))) fail("Izvoz ima izlazni PDV.");
     if(calculation.kufBooks.some(b=>b.entries.some(e=>e.vat_transaction_type==="IMPORT"&&!e.customs_declaration_number))) fail("Uvoznom računu nedostaje JCI broj.");
-    const postingAmounts=calculatePdvPostingAmounts(calculation.kifBooks,calculation.kufBooks);
-    const settings=await effectivePdvSettings(tx, context.firma.id, context.poslovnaGodina.id, true);
-    const value=(code:string,column:string)=>cents(prijava.stavke.find(r=>r.sifra===code&&r.kolona===column)?.rucna_vrijednost??prijava.stavke.find(r=>r.sifra===code&&r.kolona===column)?.sistemska_vrijednost);
-    postingAmounts.set("VAT_PAYABLE",value("28","OUTPUT")/100);postingAmounts.set("VAT_CREDIT",value("29","INPUT")/100);
+    const settings=await effectivePdvSettings(tx, context.firma.id, context.poslovnaGodina.id, true,dates.dateTo);
+    const postingAmounts = await closingAmounts(tx, scope, calculation, settings?.pravila ?? [], prijava.stavke);
+    if (postingAmounts.get("FOREIGN_OUTPUT")) {
+      const output = (key: string) => {
+        const row = prijava.stavke.find(r => r.sifra === key);
+        return cents(row?.rucna_vrijednost ?? row?.sistemska_vrijednost);
+      };
+      if (output("24") !== output("16") + output("17") + output("18") + output("21"))
+        fail("Provjerite PDV na ino usluge i ponovo sačuvajte prijavu prije knjiženja.");
+    }
+    const rules=[...(settings?.pravila ?? []), ...await historicalAdvanceRules(tx,scope.firma_id,dates.dateTo,postingAmounts,true)];
+    const settlements = new Set(rules.filter(r => settlementField(r.polje_sifra)).map(r => r.konto_id));
+    for (const rule of rules) {
+      if (rule.konto_id && !settlementField(rule.polje_sifra) && settlements.has(rule.konto_id))
+        fail("Konto za obavezu ili kredit ne može se istovremeno zatvarati kao PDV iz evidencije.");
+    }
     const nonzero=[...postingAmounts].filter(([,v])=>cents(v)!==0);
     // Zero declarations can be locked without manufacturing an empty journal.
     if(nonzero.length && !settings?.vrsta_naloga) fail("Podesite šemu knjiženja PDV-a.");
     const lines=nonzero.map(([code,n])=>{
-      const rule=settings?.pravila.find(r=>r.polje_sifra===code);
-      if(!rule?.konto || !rule.konto.aktivan || rule.konto.sifra.length<4 || rule.konto.tip_konta!=="analiticko" || rule.konto.analitika_obavezna) fail(`Neispravan konto za ${code}.`);
+      const rule=rules.find(r=>r.polje_sifra===code);
+      if(!rule?.konto || !rule.konto.aktivan || rule.konto.sifra.length<4 || rule.konto.tip_konta!=="analiticko" || rule.konto.analitika_obavezna || rule.konto.koristi_radnu_jedinicu) fail(`Provjerite konto za ${rule?.polje_naziv ?? code} u šemi PDV prijave.`);
       const v=cents(n);return {konto_id:rule!.konto_id!,duguje:rule!.smjer==="D"?v:0,potrazuje:rule!.smjer==="P"?v:0,opis:rule!.polje_naziv,code};
     });
     if(lines.reduce((n,l)=>n+l.duguje-l.potrazuje,0)!==0) fail("Šema/korekcije daju nebalansiran PDV nalog. Uskladite kontrole.");
     // Input/output balances must agree with the return. VAT_RETURN itself is excluded.
     const expected=new Map<string,number>();
-    for(const rule of settings?.pravila??[])if(rule.konto_id&&!["VAT_PAYABLE","VAT_CREDIT"].includes(rule.polje_sifra))expected.set(rule.konto_id,0);
-    for(const line of lines.filter(l=>!["VAT_PAYABLE","VAT_CREDIT"].includes(l.code)))expected.set(line.konto_id,(expected.get(line.konto_id)??0)+line.potrazuje-line.duguje);
-    const ledger=await tx.stavkaNaloga.findMany({where:{konto_id:{in:[...expected.keys()]},nalog:{...scope,status:"POSTED",is_deleted:false,datum:{gte:dates.dateFrom,lte:dates.dateTo},source_type:{not:"PDV_RETURN"}}}});
-    for(const [account,n] of expected)if(ledger.filter(l=>l.konto_id===account).reduce((sum,l)=>sum+cents(l.duguje)-cents(l.potrazuje),0)!==n)fail("PDV evidencija nije usklađena sa glavnom knjigom. Otvorite Kontrole.");
+    for(const rule of rules)if(rule.konto_id&&!settlementField(rule.polje_sifra))expected.set(rule.konto_id,0);
+    for(const line of lines.filter(l=>!settlementField(l.code)))expected.set(line.konto_id,(expected.get(line.konto_id)??0)+line.potrazuje-line.duguje);
+    const ledger = await tx.stavkaNaloga.groupBy({
+      by: ["konto_id"],
+      where: { konto_id: { in: [...expected.keys()] }, nalog: { ...scope, status: "POSTED", is_deleted: false,
+        datum: { gte: dates.dateFrom, lte: dates.dateTo }, source_type: { not: "PDV_RETURN" } } },
+      _sum: { duguje: true, potrazuje: true },
+    });
+    const balances = new Map(ledger.map(r => [r.konto_id, cents(r._sum.duguje) - cents(r._sum.potrazuje)]));
+    for (const [account, n] of expected) {
+      if ((balances.get(account) ?? 0) !== n) {
+        const code = rules.find(r => r.konto_id === account)?.konto?.sifra;
+        fail(`PDV evidencija nije usklađena sa glavnom knjigom na kontu ${code}. Otvorite Kontrole.`);
+      }
+    }
     if(operation==="post") {
       if(activeJournal)fail("Prijava je već proknjižena.");
       if(!lines.length)fail("Nema iznosa za knjiženje. Nultu prijavu možete zaključati bez naloga.");

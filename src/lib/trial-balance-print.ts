@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import { ledgerTotals } from "@/lib/ledger-totals";
 import { ledgerAmount } from "@/lib/report-format";
 import { htmlEscape as e } from "./fiscal-pdf";
@@ -126,7 +127,10 @@ export async function loadTrialBalancePrint(params: TrialBalanceFilters = {}) {
     prisma.firmaKonto.findMany({
       where: {
         firma_id: workContext.firmaId,
-        aktivan: true
+        AND: [{ OR: [
+          { plan_id: await workPlanId(prisma), aktivan: true },
+          { stavke_naloga: { some: { nalog: { poslovna_godina_id: workContext.poslovnaGodinaId, status: "POSTED", is_deleted: false } } } }
+        ] }]
       },
       orderBy: {
         sifra: "asc"

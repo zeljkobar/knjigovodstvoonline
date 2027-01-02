@@ -52,6 +52,9 @@ export function mergeStoredPayrollPaymentOrders(
 
     const merged = { ...initial } as PayrollPaymentOrderPrintRow;
     for (const field of EDITABLE_FIELDS) {
+      // A correction saved in a browser must not replace a recalculated amount.
+      if (initial.amountFromCalculation && (field === "amountCent" ||
+          (field === "recipientAccount" && initial.type === "TAX_AND_CONTRIBUTIONS"))) continue;
       const value = stored[field];
       if (field === "amountCent") {
         const amount = Number(value);

@@ -3,10 +3,11 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { prisma } from "./prisma";
 import { getIrmsCompany } from "./irms-context";
-import { requirePdvContext } from "./pdv-service";
+import { advanceExportIssue, requirePdvContext } from "./pdv-service";
 import { hasPermission } from "./permissions";
 import { decryptSepCredentials } from "./sep-secrets";
 import { auditLog, auditLogInTransaction } from "./audit";
+import { inconsistentImportDeduction } from "./pdv";
 import { buildPdvXml } from "./pdv-xml";
 import { inspectIrmsVat, transferIrmsVat, vatXmlValues, type VatPlan } from "./irms-vat-client";
 import { IrmsError } from "./irms-client";
@@ -19,6 +20,9 @@ async function access(input:VatTransferInput){
   if(pdv.firma.id!==input.firmId||pdv.poslovnaGodina.id!==input.yearId||pdv.poslovnaGodina.zakljucena||pdv.user.id!==irms.user.id||pdv.agencijaId!==irms.agencyId||!await hasPermission(pdv.user,{firmaId:input.firmId,modul:"pdv",akcija:"update"}))throw new IrmsError("ACCESS_CHANGED");
   const data=await prisma.pdvPrijava.findFirst({where:{id:input.returnId,agencija_id:irms.agencyId,firma_id:input.firmId,poslovna_godina_id:input.yearId,pdv_period:{mjesec:input.month}},include:{pdv_period:true,stavke:{orderBy:{redosljed:"asc"}}}});
   if(!data||data.pdv_period.status==="LOCKED")throw new IrmsError("VAT_LOCAL_LOCKED");
+  if (inconsistentImportDeduction(data.stavke)) throw new IrmsError("VAT_IMPORT_DEDUCTION");
+  if (await advanceExportIssue({agencijaId:irms.agencyId,firmaId:input.firmId,poslovnaGodinaId:input.yearId,
+    godina:pdv.poslovnaGodina.godina,mjesec:input.month},data.izvor_hash)) throw new IrmsError("VAT_ADVANCE");
   const cert=await prisma.agencijaSepSertifikat.findFirst({where:{agencija_id:irms.agencyId,korisnik_id:irms.user.id,is_deleted:false}});
   if(!cert?.sifrovani_podaci)throw new IrmsError("CERTIFICATE_MISSING");
   const xml=buildPdvXml(data.stavke);vatXmlValues(xml);

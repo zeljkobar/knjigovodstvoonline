@@ -4,7 +4,7 @@ import { PrintButton } from "@/components/PrintButton";
 import { requireAnyRole } from "@/lib/auth";
 import { hasAllPermissions } from "@/lib/permissions";
 import { normalizeFiscalInvoiceNumber } from "@/lib/invoice-number";
-import { kifEntryKinds } from "@/lib/kif-pazar";
+import { tapeBookType, kifEntryKinds } from "@/lib/kif-pazar";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 
@@ -143,6 +143,7 @@ export default async function KifPrintPage({ searchParams }: KifPrintPageProps) 
         firma_id: workContext.firmaId,
         poslovna_godina_id: workContext.poslovnaGodinaId,
         is_deleted: false,
+        NOT: { racun_vrsta: tapeBookType },
         ...(dateFrom || dateTo
           ? {
               kif_date: {

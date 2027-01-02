@@ -34,6 +34,8 @@ async function response(fn,data){try{await fn(form(data));throw new Error('Missi
  console.log('PASS concurrent journal posting: exactly one transition and audit');
  await require('../tests/helpers/journal-draft-races.cjs').checkDraftRaces({db,mocks,load,user,scope,partner,makeJournal});
  if(process.argv.includes('--draft-race')) return;
+ await require('../tests/helpers/closing-races.cjs').checkClosingRaces({db,mocks,agency,firm,type,user,response});
+ if(process.argv.includes('--closing-race')) return;
  // Hold the year lock in a second transaction, then close the year while posting waits.
  const stale=await makeJournal(2);
  let release,locked;

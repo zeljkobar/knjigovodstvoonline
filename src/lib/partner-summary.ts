@@ -81,7 +81,6 @@ export async function loadPartnerSummary(params: PartnerSummaryParams = {}, prin
     prisma.firmaKonto.findMany({
       where: {
         firma_id: workContext.firmaId,
-        aktivan: true,
         tip_konta: "analiticko",
         analitika_obavezna: true,
         stavke_naloga: {

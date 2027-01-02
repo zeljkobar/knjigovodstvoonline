@@ -1,5 +1,54 @@
 # Arhitektura sistema
 
+### Isknjiženja osnovnih sredstava
+
+Jedan zapis u `os_isknjizenja` povezuje nalog i više promjena na karticama, uz opcioni KIF, ugovor i vezu na storno. Djelimični jedinstveni indeksi štite aktivnu vezu fakture i isknjiženje kartice. Server provjerava pregled ponovo unutar transakcije. Polje `os_obracuni.obuhvat` razdvaja redovni obračun od obračuna prije pojedinačnih isknjiženja. Pokrića sprečavaju ponovni obračun.
+
+### Nasljeđivanje šema knjiženja
+
+`scheme-catalog.ts` definiše poslovne namjene i početne vrijednosti. `seme_knjizenja` čuva razlike po planu, agenciji, firmi i ključu. Globalna oznaka `@active` uključuje primjenu za plan nakon provjera. `posting-schemes.ts` razrješava prvo izuzetak firme, zatim agenciju, globalno podešavanje i početnu vrijednost. Konto se povezuje sa firmom po šifri i važećem planu. Nalog dobija konkretne veze na konta u trenutku knjiženja.
+
+Administratorska akcija zaključava red plana, ponavlja provjeru uloge i verzije i u istoj transakciji upisuje audit. Prenos iz druge firme u agenciji koristi samo označene razlike. Za PDV i plate učitavaju se posljednje dostupne šifre, a lokalni partneri, identifikatori, poslovni dokumenti i bankarska pravila se ne prenose. Aktivacija ostavlja ranija podešavanja dostupnim za stare periode, posebne knjige i povratak nakon pauziranja. Brisanje firme uklanja njene izuzetke, dok složeni strani ključ prati prenos firme između agencija.
+
+`posting-template.ts` bira aktivnu šemu na datum knjige, dokumenta, obračuna ili završetka perioda. Za prikaz bez datuma koristi se početak poslovne godine. Posebni računi banke, naučena pravila i parametri pojedinačnog sredstva ostaju lokalni. Poseban nalog fakture zadržava šemu faktura. Zajednički KIF provjerava osnovice po stopi prema izvoru i knjiži prema vrsti prometa i stopi, zajedno za robu, proizvode i usluge. Kod uvoza KUF koristi iznos PDV-a po 7% i 15%, a ostatak pripada stopi 21%.
+
+Na uvoznom računu `carinska_obaveza` određuje direktno plaćanje carini (CARINA) ili plaćanje špediteru (SPEDITER). Složeni strani ključ iz `kuf_entries` na `firma_komitent` povezuje firmu i špeditera. Unos i knjiženje provjeravaju dostupnost partnera. Pri brisanju firme računi se uklanjaju prije veza firme sa partnerima. Računi bez izbora koriste ranije pravilo za carinsku obavezu.
+
+KUF čuva opcionu razradu na računu u `razrada_troskova` kao šifre i iznose u centima. Prvi red odgovara glavnom kontu. Validacija zbira ponavlja se pri knjiženju, a nalozi koriste konkretna konta firme. Polje `automatski_placen` razlikuje plaćanje direktno iz knjige od raspodjele izvoda. Stari računi ostaju nepromijenjeni. Oba polja se uklanjaju sa računom bez dodatnih zavisnih tabela.
+
+### Otpis robe
+
+Dokument otpisa ima magacin i stavke ili zbirni unos iz finansija. Stavka pamti stanje prije i poslije otpisa, poresku stopu i tretman. Zbirni dokument pamti salda i obračun iz finansija. OTP, promet zaliha, KIF redovi po stopama i audit nastaju zajedno u serijskoj transakciji. Poništavanje provjerava zaključavanja i zavisnosti, vraća prethodni lager i čuva istoriju. Prilikom trajnog brisanja firme FK veze sa otpisa uklanjaju i stavke i poreske redove.
+
+### Popis robe
+
+Za popis po artiklima čuvaju se magacin, stavke i snimci lagera. Za zbirni popis u periodičnom režimu čuvaju se ulazne razlike, salda i obračun u polju `zbirni`. Knjiženje ponavlja obračun, provjerava zaključavanja i u jednoj transakciji čuva POP, eventualne promjene lagera, `kif_manjkovi` po stopama i audit. Bez razlika nema naloga. Poništavanje koristi snimke, provjerava zavisnosti i čuva istoriju. Trajno brisanje firme preko `popisi_robe` kaskadno uklanja podređene stavke i poreske redove.
+
+### Prenos robe
+
+Robni prenos ima oba magacina i obračun po artiklu. Zbirni prenos ima samo smjer, nabavnu vrijednost i bruto iznose po stopama u polju zbirni. Pristup zbirnom prenosu provjerava prava za završni račun i naloge. Potvrda u jednoj transakciji provjerava godinu, PDV period, naknadne promete i stanje, upisuje izlaz i ulaz kada postoje artikli i knjiži PRN kada se mijenjaju finansijske vrijednosti. Ako se cijena unese na stavci prenosa, cjenovnik se ne mijenja.
+
+Konta iz šeme na datum prenosa mogu se za robu zamijeniti kontom magacina iz polja konto_prenosa. Za poništenje se koristi sačuvani snimak, a zavisni promet ili zaključani period blokira promjenu. Poništavanje ostavlja negativne prometne stavke na istim stranama, vraća oba prethodna stanja i označava povezani nalog i prenos kao obrisane.
+
+### Nivelacija
+
+\`nivelacije_cijena.vrsta\` razlikuje RETAIL, WHOLESALE i FINANCIAL. Prve dvije vrste imaju magacin i stavke sa snimkom cjenovnika. Finansijska ima samo zbirne bruto promjene po stopama, bez magacina i artikala. Završni račun dozvoljava samo FINANCIAL uz prava za obračun zaliha i naloge. Nacrt i knjiženje zahtijevaju periodično razduženje. Pregled, korekcija i štampa koriste istu raspodjelu u centima.
+
+\`price-adjustment-service.ts\` provjerava snimke i čuva izmjene u transakciji akcije. Greška prekida cijelu transakciju. Za maloprodaju i zbirnu nivelaciju NIV je odmah proknjižen. Iznosi različitog predznaka ostaju odvojeni na istim stranama. Ne nastaju računi ni promjene prijave PDV-a. Poništenje vraća prethodne cijene, dodaje suprotan vrijednosni promet za RETAIL i označava povezani nalog i dokument obrisanim. Kasniji promet, izmijenjena cijena ili zavisni obračun štite postojeće stanje.
+
+### Kontni planovi po periodima
+`kontni_planovi` sadrži uključive datume. Prvi početak i posljednji kraj su otvoreni. Administratorska akcija serijalizuje promjene rasporeda, provjerava kontinuitet i odbija pomjeranje postojećih naloga sa stavkama u drugi plan. PostgreSQL dodatno provjerava preklapanje perioda, plan i firmu konta na stavci, promjenu datuma i knjiženje naloga.
+
+Globalna šifra je jedinstvena u planu. Ista šifra u agenciji ili firmi ima prednost nad naslijeđenom, uključujući deaktivaciju. Veze `BASE_LINK` nastaju pri prvoj upotrebi, a `AGENCY_LINK` samo za izmjene agencije. Okidači osvježavaju naslijeđena polja postojećih veza bez zamjene identifikatora i bez prepisivanja izmjena firme. Kreiranje firme preuzima aktuelne izmjene njene agencije. Kopiranje u drugi period kopira samo globalna konta.
+
+`src/lib/chart-period.ts` razrješava datum ili početak poslovne godine. Ručni nalog mijenja izbor sa datumom, a stavke se provjeravaju pri upisu. Istorijski izvještaji koriste veze knjiženih stavki. Pravila u `preslikavanja_konta` odnose se na uređeni par planova. Za konkretnu šifru prednost ima firma, zatim agencija, zatim globalno pravilo. Pretraga prvo uzima punu šifru, zatim sintetiku i grupu. Prazan skup ciljeva u izričitom pravilu blokira automatsku zamjenu.
+
+Dopuna `20270101150000_dopuna_analitike_cg2027` koristi pregledan spisak analitika i postojeće aktivne sintetike plana 2. Kolizije šifara ostaju netaknute. Izmjena četiri naziva PDV konta uslovljena je prvobitnim nazivom i odgovarajućim roditeljem. Kod više analitika u prelazu 1 → 2, tačno podudaranje aktivnih globalnih šifara ostaje predlog ako nema lokalne izmjene ni posebne podjele kursnih razlika. Izričita pravila i dalje imaju prednost.
+
+Primatech i Epsilon koriste potpisani pregled sa verzijom pravila. Prenos stanja ponovo izračunava saldo i verziju raspodjele u transakciji. Različiti ciljevi jedne stavke moraju pokriti izvorni iznos do centa. Prenos između planova zahtijeva ravnotežu i potvrdu. `prenosi_otvorenih_stavki.ciljno_konto_id` povezuje novi konto sa izvornom razradom partnera. Zatvaranje i dalje kontroliše ID i iznos prvobitne stavke.
+
+Pregled šema čita podešavanja i pokazuje gdje je potrebna provjera. `uporedne_raspodjele` čuvaju raspored za odredišnu godinu, par planova i izvornu šifru. Bilans uspjeha koristi promet bez zaključnog naloga, statistički aneks uključuje početno stanje, a bilans stanja uključuje i zaključni nalog. Izmjena iznosa ili relevantnog pravila zahtijeva ponovnu provjeru ručne raspodjele. Izvorna knjiženja ostaju sačuvana.
+
 ### Pregled izolacije po modulima
 
 Lokalna provjera od 23.12.2026. koristi dvije agencije i tri firme. Administrator prve agencije ima pravo na dvije firme, radnik i klijent na jednu. Administrator druge agencije ima treću firmu. Odvojeno su provjereni izbor godine i pravo na dokument. Zajednički šifarnici imaju svoja pravila. Partner jedne firme može biti vidljiv u više njenih godina.
@@ -1043,11 +1092,13 @@ DB regresija `npm run test:fixed-assets-db` koristi privremene podatke i rollbac
 Izlazna faktura → KIF → PDV prijava
 Ulazna faktura  → KUF → PDV prijava
 Kalkulacija robe → KUF + lager + nalog
-Uvozna kalkulacija → KUF + carinski PDV + lager + nalog (planirano)
-Domaći povrat dobavljaču → OUT lager + POSTED nalog + negativan KUF (SOURCE_DOCUMENT)
+Uvozna kalkulacija → lager + nacrt UK → KUF mjeseca JCI (SOURCE_DOCUMENT po ino fakturi)
+Domaći i ino povrat dobavljaču → OUT lager + POSTED nalog POV sa crvenim stornom + negativan KUF (SOURCE_DOCUMENT)
 Obračun plate/ugovora/zakupa → kategorijska D/P šema → PAYROLL nalog
 POSTED salda prethodne godine (klase 0–4) → DRAFT nalog početnog stanja
 ```
+
+Za IMPORT zapis kalkulacije polje uvoz čuva JCI, fakture, kurseve, raspodjelu i snimak partnera i artikala. Svaka faktura ima jedinstven source_id u KUF-u. Prva koristi ID kalkulacije, a sve dijele journal_id naloga UK. Poništavanje provjerava sve veze u istoj transakciji.
 
 Automatsko početno stanje radi u scope-u aktivne agencije, firme i ciljne
 poslovne godine. Salda se grupišu po kontu i partneru, klase 5/6 se ne prenose,
@@ -1355,7 +1406,12 @@ Godina naloga se određuje po datumu knjiženja od povratka nadalje; izvor zadr�
 svoju poslovnu godinu. Puna obaveza se knjiži bez oduzimanja akontacije. Knjiženje
 zahtijeva i `nalozi:post` i `putni_nalozi:post`. Povezani dokument/nalog je zaštićen
 od direktnih izmjena i vraćanja u nacrt. Purge uklanja putne naloge prije naloga
-za knjiženje. Nema KUF/PDV izvora niti evidencije gotovinske isplate u ovom obimu.
+za knjiženje. Putni nalog ne generiše KUF ni PDV. Aktivna šema knjiženja ima prednost nad lokalnim starim podešavanjima.
+Označeni troškovi KUF-a ostaju u snimku. Isti obračun ih izuzima u obrascu i na serveru, a prije knjiženja se iznosi ponovo provjeravaju.
+Tabela `putne_isplate` povezuje putni nalog sa stavkom obaveze u BLG ili izvodu.
+Dozvoljena je jedna aktivna veza za akontaciju i jedna za razliku. Negativna razlika je povrat.
+Firma i godina se zaključavaju prije promjene. Uklanjanje veze izvoda ostavlja knjiženje izvoda i audit ranije veze.
+Pri trajnom brisanju firme isplate se uklanjaju prije putnih naloga i stavki glavne knjige.
 
 
 ### Sačuvani MAPR podaci KUF batch importa

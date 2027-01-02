@@ -85,6 +85,7 @@ export async function purgeCompanyData(
 
   // Scoped bypass only for the explicitly authorised permanent company purge.
   await tx.$queryRaw(Prisma.sql`SELECT set_config('app.purge_company', ${firmaId}, true)`);
+  // periodicno_razduzenje and razduzenje_od are removed with their year and journal.
   // porez_dobit_podaci/porez_dobit_verzija belong to poslovne_godine and
   // disappear with the year below; no child tables/files.
   // Agencija.porez_dobit_konta is agency-wide configuration without company FKs;
@@ -115,6 +116,7 @@ export async function purgeCompanyData(
   await izvrsi("fiskalni_portali_firmi", Prisma.sql`DELETE FROM fiskalni_portali_firmi WHERE firma_id=${firmaId}::uuid`);
 
   // SEP run summaries/configuration have no children. Remove config before its KIF type;
+  await izvrsi("seme_knjizenja", Prisma.sql`DELETE FROM seme_knjizenja WHERE firma_id=${firmaId}::uuid`);
   // Removing a template company clears the agency selection; no child tables.
   await izvrsi("agencija_knjizenje_template", Prisma.sql`DELETE FROM agencija_knjizenje_template WHERE firma_id=${firmaId}::uuid`);
   // administrator certificates remain agency-owned. IKOF columns disappear with KIF rows.
@@ -129,12 +131,15 @@ export async function purgeCompanyData(
 
   // Kontrolna lista je dio reda zadatka; nema dodatnih zavisnih tabela.
   // Razrada i istorija zatvaranja referenciraju stavke iz više poslovnih godina.
+  await izvrsi("uporedne_raspodjele", Prisma.sql`DELETE FROM uporedne_raspodjele WHERE firma_id = ${firmaId}::uuid`);
+  await izvrsi("preslikavanja_konta", Prisma.sql`DELETE FROM preslikavanja_konta WHERE firma_id = ${firmaId}::uuid`);
   await izvrsi("prenosi_otvorenih_stavki", Prisma.sql`DELETE FROM prenosi_otvorenih_stavki WHERE firma_id = ${firmaId}::uuid`);
   await izvrsi("zatvaranja_stavki", Prisma.sql`DELETE FROM zatvaranja_stavki WHERE firma_id = ${firmaId}::uuid`);
 
   // Putni nalozi imaju FK nalog_id: uklanjaju se prije nalozi/stavke_naloga.
   // Relacije su zajedničke agenciji; stavke putnog naloga su u njegovom JSON-u.
-  // Country-qualified routes remain agency-wide; no new company child/FK tables.
+  // Isplate referenciraju putni nalog i stavku naloga iz blagajne ili izvoda.
+  await izvrsi("putne_isplate", Prisma.sql`DELETE FROM putne_isplate WHERE firma_id = ${firmaId}::uuid`);
   await izvrsi("putni_nalozi", Prisma.sql`DELETE FROM putni_nalozi WHERE firma_id = ${firmaId}::uuid`);
   await izvrsi("putni_podesavanja", Prisma.sql`DELETE FROM putni_podesavanja WHERE firma_id = ${firmaId}::uuid`);
   await izvrsi("firma_rok_zadaci", Prisma.sql`DELETE FROM firma_rok_zadaci WHERE firma_id = ${firmaId}::uuid`);
@@ -183,6 +188,7 @@ export async function purgeCompanyData(
     "firma_mail_podesavanja",
     Prisma.sql`DELETE FROM firma_mail_podesavanja WHERE firma_id = ${firmaId}::uuid`
   );
+  // Sve verzije podešavanja po planu ukloniti prije žiro računa i konta firme.
   await izvrsi(
     "bank_statement_account_settings",
     Prisma.sql`DELETE FROM bank_statement_account_settings WHERE firma_id = ${firmaId}::uuid`
@@ -201,7 +207,7 @@ export async function purgeCompanyData(
   // Robni promet i stanja moraju nestati prije dokumenata i šifarnika.
   // Povrat ima CASCADE stavke bez firma_id i RESTRICT veze prema kalkulaciji,
   // njenim stavkama, KUF knjizi/računima, artiklu i stopi. Briše se prije njih.
-  // KUF source_type=SUPPLIER_RETURN i unique indeks odobrenja nemaju nove potomke.
+  // Korekcija carine i snimak lagera su u povratu. Povrat se briše prije oba KUF zapisa i naloga.
   await izvrsi("povrati_dobavljacu", Prisma.sql`DELETE FROM povrati_dobavljacu WHERE firma_id = ${firmaId}::uuid`);
   // Kalkulacija je povezana sa KUF zapisom i nalogom, pa se briše prije njih.
   // POS zbirne obrade povezuju KIF, naloge i fiskalne racune. Clanstva i
@@ -232,18 +238,22 @@ export async function purgeCompanyData(
     "prometi_zaliha",
     Prisma.sql`DELETE FROM prometi_zaliha WHERE firma_id = ${firmaId}::uuid`
   );
+  // CASCADE removes stavke_popisa_robe and the KIF shortage register (kif_manjkovi).
   await izvrsi(
     "popisi_robe",
     Prisma.sql`DELETE FROM popisi_robe WHERE firma_id = ${firmaId}::uuid`
   );
+  // FK CASCADE uklanja stavke_otpisa_robe i kif_otpisi zajedno sa otpisom.
   await izvrsi(
     "otpisi_robe",
     Prisma.sql`DELETE FROM otpisi_robe WHERE firma_id = ${firmaId}::uuid`
   );
+  // Uključuje zbirne dokumente bez magacina. Stavke i snimci cijena se brišu preko CASCADE.
   await izvrsi(
     "nivelacije_cijena",
     Prisma.sql`DELETE FROM nivelacije_cijena WHERE firma_id = ${firmaId}::uuid`
   );
+  // I zbirni prenosi bez magacina. Stavke, obračuni i snimci se brišu sa dokumentom.
   await izvrsi(
     "prenosi_robe",
     Prisma.sql`DELETE FROM prenosi_robe WHERE firma_id = ${firmaId}::uuid`
@@ -252,6 +262,8 @@ export async function purgeCompanyData(
     "stanja_zaliha",
     Prisma.sql`DELETE FROM stanja_zaliha WHERE firma_id = ${firmaId}::uuid`
   );
+  // JCI and original invoice snapshots are in kalkulacije.uvoz. The existing
+  // CASCADE removes the item rows before the linked KUF and journal purge.
   await izvrsi(
     "kalkulacije",
     Prisma.sql`DELETE FROM kalkulacije WHERE firma_id = ${firmaId}::uuid`
@@ -380,9 +392,16 @@ export async function purgeCompanyData(
 
   // KIF/KUF poreske stavke se brišu kaskadno zajedno sa računima.
   await izvrsi(
+    "os_promjene",
+    Prisma.sql`DELETE FROM os_promjene WHERE firma_id = ${firmaId}::uuid`
+  );
+  await izvrsi("os_isknjizenja", Prisma.sql`DELETE FROM os_isknjizenja WHERE firma_id = ${firmaId}::uuid`);
+  await izvrsi(
     "kif_entries",
     Prisma.sql`DELETE FROM kif_entries WHERE firma_id = ${firmaId}::uuid`
   );
+  // Složeni FK (firma_id, spediter_id) zahtijeva brisanje KUF računa prije firma_komitent.
+  // Razrada troškova i oznaka automatskog plaćanja dio su samog računa.
   await izvrsi(
     "kuf_entries",
     Prisma.sql`DELETE FROM kuf_entries WHERE firma_id = ${firmaId}::uuid`
@@ -432,6 +451,7 @@ export async function purgeCompanyData(
     "plate_obracun_radnici",
     Prisma.sql`DELETE FROM plate_obracun_radnici WHERE firma_id = ${firmaId}::uuid`
   );
+  // Mjesečni doprinos i oznaka zbirnih virmana uklanjaju se zajedno sa njim.
   await izvrsi(
     "plate_obracuni",
     Prisma.sql`DELETE FROM plate_obracuni WHERE firma_id = ${firmaId}::uuid`
@@ -465,10 +485,6 @@ export async function purgeCompanyData(
   await izvrsi("os_obracuni", Prisma.sql`DELETE FROM os_obracuni WHERE firma_id = ${firmaId}::uuid`);
   await izvrsi("os_ucinci", Prisma.sql`DELETE FROM os_ucinci WHERE firma_id = ${firmaId}::uuid`);
   await izvrsi(
-    "os_promjene",
-    Prisma.sql`DELETE FROM os_promjene WHERE firma_id = ${firmaId}::uuid`
-  );
-  await izvrsi(
     "os_parametri",
     Prisma.sql`DELETE FROM os_parametri WHERE firma_id = ${firmaId}::uuid`
   );
@@ -500,6 +516,8 @@ export async function purgeCompanyData(
     "firma_podrazumijevana_konta",
     Prisma.sql`DELETE FROM firma_podrazumijevana_konta WHERE firma_id = ${firmaId}::uuid`
   );
+  // Uklanja i BASE_LINK / AGENCY_LINK ove firme. Izvorna konta i
+  // agencija_konta ostaju dostupna drugim firmama iste agencije.
   await izvrsi(
     "firma_konta",
     Prisma.sql`DELETE FROM firma_konta WHERE firma_id = ${firmaId}::uuid`

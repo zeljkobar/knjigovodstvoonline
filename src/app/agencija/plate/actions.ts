@@ -1,5 +1,9 @@
 "use server";
+import { payrollLiabilities, payrollJournalLines } from "@/lib/payroll-liabilities";
+import { activeScheme } from "@/lib/posting-schemes";
+import { requireLegacyScheme } from "@/lib/legacy-scheme";
 
+import { planIdFor, postingAccount, accountChoice } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { employeeSnapshot, payrollBlockingIssuesForLine } from "@/lib/payroll-calculation-input";
@@ -189,157 +193,9 @@ async function requirePlatePostContext(returnPath: string) {
   };
 }
 
-async function resolvePayrollCompanyAccountId(
-  tx: Prisma.TransactionClient,
-  firmaId: string,
-  selectedValue: string
-) {
-  const [source, id] = selectedValue.split(":");
 
-  if (!source || !id) {
-    return null;
-  }
 
-  if (source === "company") {
-    const account = await tx.firmaKonto.findFirst({
-      where: {
-        id,
-        firma_id: firmaId,
-        aktivan: true
-      },
-      select: {
-        id: true
-      }
-    });
 
-    return account?.id ?? null;
-  }
-
-  if (source !== "base") {
-    return null;
-  }
-
-  const baseAccount = await tx.konto.findFirst({
-    where: {
-      id,
-      aktivan: true
-    },
-    select: {
-      id: true,
-      sifra: true,
-      naziv: true,
-      tip_konta: true,
-      analitika_obavezna: true,
-      sinteticki_konto: true,
-      normalni_saldo: true,
-      koristi_radnu_jedinicu: true
-    }
-  });
-
-  if (!baseAccount) {
-    return null;
-  }
-
-  const existingCompanyAccount = await tx.firmaKonto.findFirst({
-    where: {
-      firma_id: firmaId,
-      OR: [
-        {
-          konto_id: baseAccount.id
-        },
-        {
-          sifra: baseAccount.sifra
-        }
-      ]
-    },
-    select: {
-      id: true,
-      aktivan: true,
-      override_type: true
-    }
-  });
-
-  if (existingCompanyAccount) {
-    if (
-      !existingCompanyAccount.aktivan ||
-      existingCompanyAccount.override_type === accountOverrideTypes.deactivated
-    ) {
-      return null;
-    }
-
-    return existingCompanyAccount.id;
-  }
-
-  const companyAccount = await tx.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: baseAccount.id,
-      sifra: baseAccount.sifra,
-      naziv: baseAccount.naziv,
-      tip_konta: baseAccount.tip_konta,
-      analitika_obavezna: baseAccount.analitika_obavezna,
-      sinteticki_konto: baseAccount.sinteticki_konto,
-      normalni_saldo: baseAccount.normalni_saldo,
-      koristi_radnu_jedinicu: baseAccount.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink
-    },
-    select: {
-      id: true
-    }
-  });
-
-  return companyAccount.id;
-}
-
-async function resolvePayrollCompanyAccountByCode(
-  tx: Prisma.TransactionClient,
-  firmaId: string,
-  accountCode: string | null
-) {
-  if (!accountCode) {
-    return null;
-  }
-
-  const companyAccount = await tx.firmaKonto.findUnique({
-    where: {
-      firma_id_sifra: {
-        firma_id: firmaId,
-        sifra: accountCode
-      }
-    },
-    select: {
-      id: true,
-      aktivan: true,
-      override_type: true
-    }
-  });
-
-  if (companyAccount) {
-    if (
-      !companyAccount.aktivan ||
-      companyAccount.override_type === accountOverrideTypes.deactivated
-    ) {
-      return null;
-    }
-
-    return companyAccount.id;
-  }
-
-  const baseAccount = await tx.konto.findUnique({
-    where: {
-      sifra: accountCode
-    },
-    select: {
-      id: true
-    }
-  });
-
-  if (!baseAccount) {
-    return null;
-  }
-
-  return resolvePayrollCompanyAccountId(tx, firmaId, `base:${baseAccount.id}`);
-}
 
 async function effectivePayrollPostingSettings(
   tx: Prisma.TransactionClient,
@@ -348,12 +204,14 @@ async function effectivePayrollPostingSettings(
     firmaId,
     poslovnaGodinaId,
     category,
+    date,
     userId
   }: {
     agencijaId: string;
     firmaId: string;
     poslovnaGodinaId: string;
     category: string;
+    date: Date;
     userId: string;
   }
 ) {
@@ -378,7 +236,7 @@ async function effectivePayrollPostingSettings(
       }
     }
   };
-  const inheritedSettings = await effectivePayrollSettings(tx, firmaId, poslovnaGodinaId, category, true);
+  const inheritedSettings = await effectivePayrollSettings(tx, firmaId, poslovnaGodinaId, category, true,date);
   if (inheritedSettings) return inheritedSettings;
   const existing = await tx.plateKontiranjePodesavanje.findUnique({
     where: {
@@ -426,18 +284,11 @@ async function effectivePayrollPostingSettings(
     }
   });
 
+  const plan = await planIdFor(tx, poslovnaGodinaId);
   for (const component of payrollPostingComponents) {
     const defaults = payrollPostingDefault(category, component.code);
-    const debitAccountId = await resolvePayrollCompanyAccountByCode(
-      tx,
-      firmaId,
-      defaults.debitCode
-    );
-    const creditAccountId = await resolvePayrollCompanyAccountByCode(
-      tx,
-      firmaId,
-      defaults.creditCode
-    );
+    const debitAccountId = (await postingAccount(tx, firmaId, defaults.debitCode, plan))?.id ?? null;
+    const creditAccountId = (await postingAccount(tx, firmaId, defaults.creditCode, plan))?.id ?? null;
 
     await tx.plateKontiranjePravilo.create({
       data: {
@@ -723,6 +574,7 @@ export async function savePayrollBasisRule(formData: FormData) {
 export async function savePayrollPostingSettings(formData: FormData) {
   await requireAccountingWrite("PLATE");
   await requireRole("admin_agencije");
+  await requireLegacyScheme();
   const returnPath = "/agencija/plate/podesavanja";
   const context = await requirePlateActionContext("manage", returnPath);
   const category = text(formData.get("kategorija"));
@@ -794,16 +646,17 @@ export async function savePayrollPostingSettings(formData: FormData) {
       }
     });
 
+    const plan = await planIdFor(tx, context.godina.id);
     for (const component of payrollPostingComponents) {
-      const debitAccountId = await resolvePayrollCompanyAccountId(
+      const debitAccountId = await accountChoice(
         tx,
         context.firma.id,
-        text(formData.get(`duguje_${component.code}`))
+        text(formData.get(`duguje_${component.code}`)), plan
       );
-      const creditAccountId = await resolvePayrollCompanyAccountId(
+      const creditAccountId = await accountChoice(
         tx,
         context.firma.id,
-        text(formData.get(`potrazuje_${component.code}`))
+        text(formData.get(`potrazuje_${component.code}`)), plan
       );
 
       await tx.plateKontiranjePravilo.upsert({
@@ -865,6 +718,55 @@ export async function savePayrollPostingSettings(formData: FormData) {
   redirect(
     `${returnPath}?sekcija=knjizenje&kategorija=${category}&poruka=kontiranje_sacuvano`
   );
+}
+
+export async function savePayrollDisabilityContribution(formData: FormData) {
+  await requireAccountingWrite("PLATE");
+  const path = "/agencija/plate/obracun";
+  const context = await requirePlateActionContext("update", path);
+  const id = text(formData.get("obracun_id"));
+  const journalId = text(formData.get("nalog_id")) || null;
+  if (!/^[0-9a-f-]{36}$/i.test(id) || (journalId && !/^[0-9a-f-]{36}$/i.test(journalId)))
+    redirect(path + "?poruka=obracun_ne_postoji");
+  const dest = path + "?obracun=" + id + "&poruka=";
+  const amount = text(formData.get("invalidi"));
+  if (!/^\d{1,8}([,.]\d{1,2})?$/.test(amount)) redirect(dest + "invalidi_iznos");
+  const [whole, fraction = ""] = amount.split(/[.,]/);
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  if (cents > 2147483647) redirect(dest + "invalidi_iznos");
+  const scope = { agencija_id: context.agencijaId, firma_id: context.firma.id, poslovna_godina_id: context.godina.id };
+  if (journalId) await requireAccountingWrite("NALOZI");
+  try {
+    await prisma.$transaction(async tx => {
+      if (journalId) await assertPayrollJournalAccess(tx, { userId: context.user.id, agencyId: scope.agencija_id }, scope.firma_id);
+      if (!await hasPermission(context.user, { firmaId: scope.firma_id, modul: "plate", akcija: "update" }, tx))
+        throw new PayrollJournalError("prava");
+      const { calculation, journal } = await lockPayrollDraft(tx, scope, id, journalId, text(formData.get("verzija_obracuna")));
+      if (calculation.kategorija !== payrollCategories.regularWork ||
+          !await activeScheme(tx, scope.firma_id, calculation.datum_obracuna)) throw new PayrollJournalError("invalidi_sema");
+      if (cents && await tx.plateObracun.findFirst({ where: {
+        agencija_id: scope.agencija_id, firma_id: scope.firma_id, godina: calculation.godina, mjesec: calculation.mjesec,
+        is_deleted: false, id: { not: id }, invalidi_cent: { gt: 0 }
+      }, select: { id: true } })) throw new PayrollJournalError("invalidi_duplo");
+      if (calculation.invalidi_cent === cents) return;
+      await tx.plateObracun.update({ where: { id }, data: { invalidi_cent: cents, updated_by: context.user.id } });
+      if (journal) await tx.nalog.update({ where: { id: journal.id }, data: {
+        source_sync_status: "PAYROLL_REVIEW", updated_by: context.user.id
+      } });
+      await auditLogInTransaction(tx, {
+        korisnikId: context.user.id, agencijaId: scope.agencija_id, firmaId: scope.firma_id, modul: "plate",
+        akcija: "save_disability_contribution", tipEntiteta: "PlateObracun", entitetId: id,
+        staraVrijednost: { invalidi_cent: calculation.invalidi_cent }, novaVrijednost: { invalidi_cent: cents }
+      });
+    });
+  } catch (error) {
+    if (error instanceof PayrollJournalError) redirect(dest + error.message);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") redirect(dest + "invalidi_duplo");
+    throw error;
+  }
+  revalidatePath(path, "layout");
+  if (journalId) revalidatePath("/agencija/nalozi/" + journalId);
+  redirect(dest + "invalidi_sacuvano");
 }
 
 export async function postPayrollCalculation(formData: FormData) {
@@ -936,6 +838,7 @@ export async function postPayrollCalculation(formData: FormData) {
         },
         include: {
           stavke: true,
+          radnici: { select: { radnik_id: true } },
           nalog: {
             select: {
               id: true, is_deleted: true, status: true, source_sync_status: true, agencija_id: true, firma_id: true,
@@ -969,7 +872,7 @@ export async function postPayrollCalculation(formData: FormData) {
       }
 
       const reusableJournal = calculation.nalog && !calculation.nalog.is_deleted ? calculation.nalog : null;
-      if (reusableJournal?.source_sync_status === "PAYROLL_REVIEW" &&
+      if ((reusableJournal?.source_sync_status === "PAYROLL_REVIEW" || formData.has("verzija_obracuna")) &&
           text(formData.get("verzija_obracuna")) !== calculation.updated_at.toISOString()) {
         throw new Error("obracun_pregled");
       }
@@ -1007,8 +910,11 @@ export async function postPayrollCalculation(formData: FormData) {
         firmaId: context.firma.id,
         poslovnaGodinaId: context.godina.id,
         category: calculation.kategorija,
+        date: calculation.datum_obracuna,
         userId: context.user.id
       });
+      const managed = "managed" in settings && settings.managed === true;
+      if (!managed && (calculation.invalidi_cent || calculation.zbirni_virmani)) throw new Error("knjizenje_virmani");
       const journalType = settings.vrsta_naloga;
       const journalTypeAllowed =
         journalType?.aktivan &&
@@ -1030,7 +936,7 @@ export async function postPayrollCalculation(formData: FormData) {
       const amountByComponent = new Map(
         activeRules.map((rule) => [
           rule.komponenta,
-          payrollPostingAmountCents(rule.komponenta, calculation.stavke)
+          payrollPostingAmountCents(rule.komponenta, calculation.stavke, calculation.invalidi_cent)
         ])
       );
       const activeComponentCodes = new Set(activeRules.map((rule) => rule.komponenta));
@@ -1043,7 +949,8 @@ export async function postPayrollCalculation(formData: FormData) {
         throw new Error("knjizenje_duple_komponente");
       }
 
-      const postingLines: Array<{
+      const grouped: Parameters<typeof payrollJournalLines>[0] = [];
+      let postingLines: Array<{
         kontoId: string;
         direction: "D" | "P";
         amountCents: number;
@@ -1078,6 +985,12 @@ export async function postPayrollCalculation(formData: FormData) {
           throw new Error("knjizenje_konta");
         }
 
+        if (managed) {
+          if (!debitAccount.sifra.startsWith("5") || !creditAccount.sifra.startsWith("4") ||
+              debitAccount.koristi_radnu_jedinicu || creditAccount.koristi_radnu_jedinicu) throw new Error("knjizenje_konta");
+          grouped.push({ component: rule.komponenta, amount: amountCents, debit: debitAccount.id, credit: creditAccount.id, label: rule.naziv });
+          continue;
+        }
         postingLines.push(
           {
             kontoId: debitAccount.id,
@@ -1094,6 +1007,12 @@ export async function postPayrollCalculation(formData: FormData) {
         );
       }
 
+      if (managed) {
+        const workers = new Set(calculation.radnici.map(r => r.radnik_id));
+        if (workers.size !== calculation.radnici.length || calculation.stavke.some(l => !workers.has(l.radnik_id)))
+          throw new Error("knjizenje_virmani");
+        postingLines = payrollJournalLines(grouped, payrollLiabilities(calculation.stavke, calculation.invalidi_cent));
+      }
       const debitTotalCents = postingLines.reduce(
         (total, line) =>
           total + (line.direction === "D" ? line.amountCents : 0),
@@ -1208,6 +1127,7 @@ export async function postPayrollCalculation(formData: FormData) {
         data: {
           status: payrollStatuses.posted,
           nalog_id: journal.id,
+          zbirni_virmani: managed,
           posted_at: postedAt,
           posted_by: context.user.id,
           updated_by: context.user.id
@@ -1256,7 +1176,7 @@ export async function postPayrollCalculation(formData: FormData) {
       "knjizenje_pravila",
       "knjizenje_duple_komponente",
       "knjizenje_konta",
-      "knjizenje_nebalansirano"
+      "knjizenje_nebalansirano", "knjizenje_virmani"
     ]);
     const message =
       error instanceof Error && knownMessages.has(error.message)

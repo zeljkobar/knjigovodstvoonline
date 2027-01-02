@@ -90,10 +90,9 @@ async function main() {
     const tipKonta = row.sifra.length < 4 || hasChildren(row.sifra, allCodes) ? "sinteticko" : "analiticko";
 
     await prisma.konto.upsert({
-      where: {
-        sifra: row.sifra
-      },
+      where: { plan_id_sifra: { plan_id: 1, sifra: row.sifra } },
       create: {
+        plan_id: 1,
         sifra: row.sifra,
         naziv: row.naziv,
         klasa: row.sifra.slice(0, 1),
@@ -122,6 +121,7 @@ async function main() {
   const importedCodes = rows.map((row) => row.sifra);
   const deactivated = await prisma.konto.updateMany({
     where: {
+      plan_id: 1,
       sifra: {
         notIn: importedCodes
       }

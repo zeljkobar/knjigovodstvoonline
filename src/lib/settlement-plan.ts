@@ -1,5 +1,5 @@
 export type SettlementItem = {
-  id: string; accountId: string; partnerId: string; document: string;
+  id: string; sourceAccountId?: string; accountId: string; partnerId: string; document: string;
   date: string; signedCents: number; remainingCents: number;
 };
 export type SettlementPair = { debitId: string; creditId: string; cents: number };

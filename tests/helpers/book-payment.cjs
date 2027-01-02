@@ -12,7 +12,7 @@ module.exports = async function bookPayment(tx, load, scope, user, entry, number
     s.broj_dokumenta === (entry.customer_invoice_number ?? entry.supplier_invoice_number));
   assert.ok(item);
   const {agencija_id,firma_id} = scope;
-  const bank = await tx.firmaKonto.upsert({where:{firma_id_sifra:{firma_id,sifra:'2410'}},update:{},
+  const bank = await tx.firmaKonto.upsert({where:{firma_id_plan_id_sifra:{plan_id:1,firma_id,sifra:'2410'}},update:{},
     create:{firma_id,sifra:'2410',naziv:'Banka',tip_konta:'analiticko'}});
   const account = await tx.firmaBankovniRacun.create({data:{firma_id,agencija_id,naziv_banke:'QA',broj_racuna:'530-'+number+'-11'}});
   const date = invoice.datum;

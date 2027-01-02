@@ -11,7 +11,7 @@ import {
 
 type TextField = Exclude<
   keyof PayrollPaymentOrderPrintRow,
-  "amountCent" | "errors" | "id" | "type" | "typeLabel"
+  "amountFromCalculation" | "amountCent" | "errors" | "id" | "type" | "typeLabel"
 >;
 
 function textValue(value: string | null) {
@@ -115,7 +115,7 @@ export function PayrollPaymentOrdersEditor({
       </div>
 
       <p className="compact-note payroll-payment-orders-editor-note">
-        Polja možete korigovati prije štampe. Izmjene važe samo za virmane i ne
+        {orders.some(o => o.amountFromCalculation) && "Iznosi i zbirni račun preuzimaju se iz obračuna. "}Ostala polja možete korigovati prije štampe. Izmjene važe samo za virmane i ne
         mijenjaju obračun plata niti podatke u bazi.
       </p>
 
@@ -173,7 +173,7 @@ export function PayrollPaymentOrdersEditor({
 
                 <div className="payroll-payment-order-form-row payroll-payment-order-form-amount">
                   <label>
-                    <input disabled={!canEdit} inputMode="decimal" onChange={(event) => updateAmount(order.id, event.target.value)} step="0.01" type="number" value={(order.amountCent / 100).toFixed(2)} />
+                    <input readOnly={order.amountFromCalculation} disabled={!canEdit} inputMode="decimal" onChange={(event) => updateAmount(order.id, event.target.value)} step="0.01" type="number" value={(order.amountCent / 100).toFixed(2)} />
                     <span>Iznos (EUR)</span>
                   </label>
                   <label>
@@ -194,7 +194,7 @@ export function PayrollPaymentOrdersEditor({
                 </div>
 
                 <label className="payroll-payment-order-form-recipient-account">
-                  <input disabled={!canEdit} onChange={(event) => updateText(order.id, "recipientAccount", event.target.value)} value={textValue(order.recipientAccount)} />
+                  <input readOnly={order.amountFromCalculation && order.type === "TAX_AND_CONTRIBUTIONS"} disabled={!canEdit} onChange={(event) => updateText(order.id, "recipientAccount", event.target.value)} value={textValue(order.recipientAccount)} />
                   <span>Broj računa primaoca</span>
                 </label>
 

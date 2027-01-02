@@ -1,5 +1,7 @@
 "use server";
 
+import { activeScheme } from "@/lib/posting-schemes";
+import { planIdFor } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 import { Prisma } from "@prisma/client";
@@ -35,7 +37,7 @@ async function run(form:FormData,mode:"activate"|"sale") {
         if(!journal)throw new Error("Nije pronađen proknjiženi izvorni nalog ove firme.");
         await tx.$queryRaw(Prisma.sql`SELECT id FROM nalozi WHERE id=${journal.id}::uuid FOR UPDATE`);
         if((await tx.nalog.findUniqueOrThrow({where:{id:journal.id}})).status!=="POSTED")throw new Error("Izvorni nalog je izmijenjen.");
-        const account=await tx.firmaKonto.findFirst({where:{firma_id:scope.firma_id,sifra:v(form,"konto_sredstva"),aktivan:true,tip_konta:"analiticko"}});
+        const account=await tx.firmaKonto.findFirst({where:{plan_id:await planIdFor(tx,journal.datum),firma_id:scope.firma_id,sifra:v(form,"konto_sredstva"),aktivan:true,tip_konta:"analiticko"}});
         if(!account)throw new Error("Izaberite ispravan konto nabavne vrijednosti.");
         const available=journal.stavke.filter(s=>s.konto_id===account.id).reduce((n,s)=>n+cents(s.duguje)!-cents(s.potrazuje)!,0);
         const allocations=await tx.osPromjena.findMany({where:{agencija_id:scope.agencija_id,firma_id:scope.firma_id,izvorni_nalog_id:journal.id,status:"CONFIRMED",is_deleted:false,vrsta:"ACQUISITION"}});
@@ -48,6 +50,7 @@ async function run(form:FormData,mode:"activate"|"sale") {
         await auditLogInTransaction(tx,{korisnikId:user.id,agencijaId:scope.agencija_id,firmaId:scope.firma_id,modul:"osnovna_sredstva",akcija:"activate",tipEntiteta:"OsnovnoSredstvo",entitetId:id,staraVrijednost:asset,novaVrijednost:{status:"ACTIVE",source_journal_id:journal.id,change_id:change.id}});
         return;
       }
+      if(await activeScheme(tx,scope.firma_id,date))throw Error("Koristite pregled isknjiženja u novoj šemi.");
       if(asset.status==="DISPOSED")return;
       if(asset.status!=="ACTIVE"||!asset.datum_raspolozivosti||date<=asset.datum_raspolozivosti)throw new Error("Prodaja zahtijeva aktivno sredstvo i ispravan datum.");
       const entry=await tx.kifEntry.findFirst({where:{id:v(form,"kif_entry_id"),...scope,source_type:"FIXED_ASSET_SALE",source_id:id,is_deleted:false}});
@@ -68,7 +71,7 @@ async function run(form:FormData,mode:"activate"|"sale") {
       const accumulated=confirmed.reduce((n,p)=>n+cents(p.delta_ispravka_vrijednosti)!,0)+posted.reduce((n,p)=>n+cents(p.iznos)!,0);
       if(gross<0||accumulated<0||accumulated>gross)throw new Error("Vrijednosti kartice nijesu usklađene.");
       const codes=[v(form,"konto_sredstva"),v(form,"konto_ispravke"),v(form,"konto_rashoda")];
-      const accounts=await tx.firmaKonto.findMany({where:{firma_id:scope.firma_id,sifra:{in:codes},aktivan:true,tip_konta:"analiticko",override_type:{not:"DEACTIVATED"}}});
+      const accounts=await tx.firmaKonto.findMany({where:{plan_id:await planIdFor(tx,date),firma_id:scope.firma_id,sifra:{in:codes},aktivan:true,tip_konta:"analiticko",override_type:{not:"DEACTIVATED"}}});
       const [cost,correction,loss]=codes.map(code=>accounts.find(a=>a.sifra===code));
       if(!cost||accumulated>0&&!correction||gross>accumulated&&!loss||new Set([cost?.id,accumulated?correction?.id:null,gross>accumulated?loss?.id:null].filter(Boolean)).size!==1+Number(accumulated>0)+Number(gross>accumulated))throw new Error("Unesite različita analitička konta sredstva, ispravke i rashoda neotpisane vrijednosti.");
       if(accounts.some(a=>a.analitika_obavezna||a.koristi_radnu_jedinicu))throw new Error("Izabrana konta zahtijevaju dodatne analitičke dimenzije; ovaj tok podržava konta bez obaveznih dimenzija.");

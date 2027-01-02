@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import { decimalToScaled } from "@/lib/inventory-calculation";
 import { ledgerAmount, ledgerDate as formatDate } from "@/lib/report-format";
 import { AccountSearchSelect } from "@/components/AccountSearchSelect";
@@ -137,7 +138,10 @@ export default async function AnalitickeKarticePage({
     prisma.firmaKonto.findMany({
       where: {
         firma_id: workContext.firmaId,
-        aktivan: true,
+        AND: [{ OR: [
+          { plan_id: await workPlanId(prisma), aktivan: true },
+          { stavke_naloga: { some: { nalog: { poslovna_godina_id: workContext.poslovnaGodinaId, status: "POSTED", is_deleted: false } } } }
+        ] }],
         ...(variant === "account" ? {} : { tip_konta: "analiticko" as const }),
         ...(variant === "account" && showAllAccounts
           ? {}

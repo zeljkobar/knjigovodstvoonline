@@ -1,10 +1,9 @@
+import { podgoricaBusinessDate } from "@/lib/direct-portal-policy";
 import { JournalShortcuts } from "../JournalShortcuts";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createJournal } from "../actions";
-import { JournalEntryForm } from "@/components/JournalEntryForm";
-import { JournalLinesEditor } from "@/components/JournalLinesEditor";
+import { DatedJournalForm } from "./DatedJournalForm";
 import { mergeCompanyAccountPlan } from "@/lib/account-plan";
 import { requireAnyRole } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
@@ -19,6 +18,8 @@ type NoviNalogPageProps = {
 };
 
 const poruke: Record<string, string> = {
+  datum_godine: "Datum naloga mora pripadati izabranoj poslovnoj godini.",
+  plan_promijenjen: "Period plana je promijenjen. Provjerite datum i ponovo izaberite konta.",
   nalog_obavezno: "Izaberite firmu, godinu, vrstu naloga i datum.",
   godina_zakljucena: "Poslovna godina je zaključena.",
   pocetno_postoji: "Za izabranu firmu i godinu već postoji nalog početnog stanja.",
@@ -33,9 +34,7 @@ const poruke: Record<string, string> = {
   prava: "Nemate pravo za kreiranje naloga ove firme."
 };
 
-function todayInputValue() {
-  return new Date().toISOString().slice(0, 10);
-}
+const iso = (date: Date) => date.toISOString().slice(0, 10);
 
 export default async function NoviNalogPage({ searchParams }: NoviNalogPageProps) {
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
@@ -103,81 +102,43 @@ export default async function NoviNalogPage({ searchParams }: NoviNalogPageProps
           select: {
             id: true,
             godina: true,
+            datum_od: true,
+            datum_do: true,
             zakljucena: true
           }
         })
       : null;
 
-  const [journalTypes, baseAccounts, companyOverrides] =
-    activeCompany && activeYear
-      ? await Promise.all([
-          prisma.vrstaNaloga.findMany({
-            where: {
-              aktivan: true,
-              ...journalTypeScope(user.agencija_id, activeCompany.id)
-            },
-            orderBy: {
-              naziv: "asc"
-            },
-            select: {
-              id: true,
-              sifra: true,
-              naziv: true,
-              prefiks: true
-            }
-          }),
-          prisma.konto.findMany({
-            where: {
-              aktivan: true,
-              tip_konta: "analiticko"
-            },
-            orderBy: {
-              sifra: "asc"
-            },
-            select: {
-              id: true,
-              sifra: true,
-              naziv: true,
-              klasa: true,
-              tip_konta: true,
-              analitika_obavezna: true,
-              sinteticki_konto: true,
-              normalni_saldo: true,
-              koristi_radnu_jedinicu: true,
-              aktivan: true
-            }
-          }),
-          prisma.firmaKonto.findMany({
-            where: {
-              firma_id: activeCompany.id
-            },
-            orderBy: {
-              sifra: "asc"
-            },
-            select: {
-              id: true,
-              konto_id: true,
-              sifra: true,
-              naziv: true,
-              tip_konta: true,
-              analitika_obavezna: true,
-              sinteticki_konto: true,
-              normalni_saldo: true,
-              koristi_radnu_jedinicu: true,
-              override_type: true,
-              napomena: true,
-              aktivan: true
-            }
-          })
-        ])
-      : [[], [], []];
-
-  const accounts = mergeCompanyAccountPlan(baseAccounts, companyOverrides).filter(
-    (account) => account.aktivan && account.tip_konta === "analiticko"
-  );
-  const requiredAnalyticsAccounts = accounts
-    .filter((account) => account.analitika_obavezna)
-    .map((account) => account.sifra);
+  const today = podgoricaBusinessDate();
+  const initialDate = iso(activeYear && (today < activeYear.datum_od || today > activeYear.datum_do)
+    ? activeYear.datum_od : today);
+  const plans = activeYear ? await prisma.kontniPlan.findMany({
+    where: { AND: [
+      { OR: [{ datum_od: null }, { datum_od: { lte: activeYear.datum_do } }] },
+      { OR: [{ datum_do: null }, { datum_do: { gte: activeYear.datum_od } }] }
+    ] }
+  }) : [];
+  const plan_id = { in: plans.map(p => p.id) };
+  const [journalTypes, base, local] = activeCompany && activeYear ? await Promise.all([
+    prisma.vrstaNaloga.findMany({
+      where: { aktivan: true, ...journalTypeScope(user.agencija_id, activeCompany.id),
+        ...(plans.every(plan => plan.id !== 1) ? { sifra: { not: "FINAL_ACCOUNT" } } : {}) },
+      orderBy: { naziv: "asc" },
+      select: { id: true, sifra: true, naziv: true, prefiks: true }
+    }),
+    prisma.konto.findMany({ where: { plan_id, aktivan: true, tip_konta: "analiticko" } }),
+    prisma.firmaKonto.findMany({ where: { plan_id, firma_id: activeCompany.id } })
+  ]) : [[], [], []];
+  const editions = plans.map(plan => ({
+    id: plan.id,
+    name: plan.naziv,
+    from: iso(plan.datum_od ?? activeYear!.datum_od),
+    to: iso(plan.datum_do ?? activeYear!.datum_do),
+    accounts: mergeCompanyAccountPlan(
+      base.filter(a => a.plan_id === plan.id), local.filter(a => a.plan_id === plan.id)
+    ).filter(a => a.aktivan && a.tip_konta === "analiticko")
+      .map(({ sifra, naziv, analitika_obavezna }) => ({ sifra, naziv, analitika_obavezna }))
+  }));
   const businessUnits = activeCompany
     ? await prisma.poslovnaJedinica.findMany({
         where: {
@@ -219,11 +180,7 @@ export default async function NoviNalogPage({ searchParams }: NoviNalogPageProps
           </p>
         </section>
       ) : (
-        <JournalEntryForm
-          action={createJournal}
-          className="journal-form"
-          requiredAnalyticsAccounts={requiredAnalyticsAccounts}
-        >
+        <DatedJournalForm editions={editions} initialDate={initialDate}>
           <input name="firma_id" type="hidden" value={activeCompany.id} />
           <input name="poslovna_godina_id" type="hidden" value={activeYear.id} />
 
@@ -245,7 +202,7 @@ export default async function NoviNalogPage({ searchParams }: NoviNalogPageProps
               </label>
               <label>
                 <span>Datum naloga</span>
-                <input defaultValue={todayInputValue()} name="datum" required type="date" />
+                <input defaultValue={initialDate} min={iso(activeYear.datum_od)} max={iso(activeYear.datum_do)} name="datum" required type="date" />
               </label>
               {businessUnits.length > 0 ? (
                 <label>
@@ -265,22 +222,7 @@ export default async function NoviNalogPage({ searchParams }: NoviNalogPageProps
             </div>
           </section>
 
-          <section className="admin-panel">
-            <div className="panel-header">
-              <h3>Stavke</h3>
-              <span>Nacrt možete sačuvati i kad postoji razlika.</span>
-            </div>
-
-            <JournalLinesEditor
-              accounts={accounts}
-              datalistId="konto-options"
-            />
-
-            <div className="journal-actions">
-              <button type="submit">Sačuvaj nacrt</button>
-            </div>
-          </section>
-        </JournalEntryForm>
+        </DatedJournalForm>
       )}
     </div>
   );

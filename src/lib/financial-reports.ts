@@ -1,3 +1,4 @@
+import { comparativeTotals } from "./chart-comparison";
 import { decimalToScaled } from "./inventory-calculation";
 import { ledgerTotals } from "./ledger-totals";
 import { prisma } from "./prisma";
@@ -66,16 +67,19 @@ export type StatisticalAnnexRow = ReportPosition & {
 
 export type IncomeStatementResult = {
   rows: IncomeStatementRow[];
+  pending?: string[];
   templateSource: "agency" | "system";
 };
 
 export type BalanceSheetResult = {
   rows: BalanceSheetRow[];
+  pending?: string[];
   templateSource: "agency" | "system";
 };
 
 export type StatisticalAnnexResult = {
   rows: StatisticalAnnexRow[];
+  pending?: string[];
   templateSource: "agency" | "system";
 };
 
@@ -397,9 +401,9 @@ export async function calculateIncomeStatement({
     : null;
 
   const scope = { agency: agencijaId, company: firmaId, excludeFinal: true };
-  const [current, previous, corrections] = await Promise.all([
+  const [current, comparative, corrections] = await Promise.all([
     ledgerTotals({ ...scope, year: poslovnaGodinaId }),
-    previousYear ? ledgerTotals({ ...scope, year: previousYear.id }) : Promise.resolve([]),
+    previousYear ? comparativeTotals(prisma,{ ...scope, year: previousYear.id },poslovnaGodinaId) : {pending:[],totals:[]},
     loadFinancialReportCorrections({
       agencijaId,
       firmaId,
@@ -407,6 +411,7 @@ export async function calculateIncomeStatement({
       tipSifra: financialReportTypes.incomeStatement
     })
   ]);
+  const previous = comparative.totals;
   const currentLines = financialLines(current, "turnover");
   const previousLines = financialLines(previous, "turnover");
   const positions = template.pozicije;
@@ -414,6 +419,7 @@ export async function calculateIncomeStatement({
   const previousValues = calculateColumn(positions, previousLines, corrections, "prethodna_godina");
 
   return {
+    pending: comparative.pending,
     rows: positions.map((position, index) => ({
       ...position,
       tekucaGodina: currentValues[index] ?? 0,
@@ -466,9 +472,9 @@ export async function calculateBalanceSheet({
     : null;
 
   const scope = { agency: agencijaId, company: firmaId, excludeFinal: false };
-  const [current, previous, corrections] = await Promise.all([
+  const [current, comparative, corrections] = await Promise.all([
     ledgerTotals({ ...scope, year: poslovnaGodinaId }),
-    previousYear ? ledgerTotals({ ...scope, year: previousYear.id }) : Promise.resolve([]),
+    previousYear ? comparativeTotals(prisma,{ ...scope, year: previousYear.id },poslovnaGodinaId) : {pending:[],totals:[]},
     loadFinancialReportCorrections({
       agencijaId,
       firmaId,
@@ -476,6 +482,7 @@ export async function calculateBalanceSheet({
       tipSifra: financialReportTypes.balanceSheet
     })
   ]);
+  const previous = comparative.totals;
   const currentLines = financialLines(current);
   const previousEndLines = financialLines(previous);
   const previousOpeningLines = financialLines(previous, "opening");
@@ -485,6 +492,7 @@ export async function calculateBalanceSheet({
   const previousOpeningValues = calculateColumn(positions, previousOpeningLines, corrections, "prethodna_godina_pocetak");
 
   return {
+    pending: comparative.pending,
     rows: positions.map((position, index) => ({
       ...position,
       tekucaGodina: currentValues[index] ?? 0,
@@ -539,9 +547,9 @@ export async function calculateStatisticalAnnex({
     : null;
 
   const scope = { agency: agencijaId, company: firmaId, excludeFinal: true };
-  const [current, previous, corrections] = await Promise.all([
+  const [current, comparative, corrections] = await Promise.all([
     ledgerTotals({ ...scope, year: poslovnaGodinaId }),
-    previousYear ? ledgerTotals({ ...scope, year: previousYear.id }) : Promise.resolve([]),
+    previousYear ? comparativeTotals(prisma,{ ...scope, year: previousYear.id },poslovnaGodinaId) : {pending:[],totals:[]},
     loadFinancialReportCorrections({
       agencijaId,
       firmaId,
@@ -549,6 +557,7 @@ export async function calculateStatisticalAnnex({
       tipSifra: financialReportTypes.statisticalAnnex
     })
   ]);
+  const previous = comparative.totals;
   const currentLines = financialLines(current, "all");
   const previousLines = financialLines(previous, "all");
   const positions = template.pozicije;
@@ -556,6 +565,7 @@ export async function calculateStatisticalAnnex({
   const previousValues = calculateColumn(positions, previousLines, corrections, "prethodna_godina");
 
   return {
+    pending: comparative.pending,
     rows: positions.map((position, index) => ({
       ...position,
       tekucaGodina: currentValues[index] ?? 0,

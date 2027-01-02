@@ -19,6 +19,7 @@ type AccountOption = {
 };
 
 type BankStatementImportFormProps = {
+  managed: boolean;
   accountOptions: AccountOption[];
   bankAccounts: BankAccountOption[];
   defaultBankAccountId: string;
@@ -26,6 +27,7 @@ type BankStatementImportFormProps = {
 };
 
 export function BankStatementImportForm({
+  managed,
   accountOptions,
   bankAccounts,
   defaultBankAccountId,
@@ -84,7 +86,10 @@ export function BankStatementImportForm({
       </label>
       <label>
         <span>Konto banke za nalog</span>
-        <AccountSearchSelect
+        {managed ? (
+          <input readOnly name="bank_account_konto_code" value={selectedAccountCode}
+            placeholder="Izaberite konto u podešavanjima izvoda" />
+        ) : <AccountSearchSelect
           name="bank_account_konto_code"
           onChange={(event) => setSelectedAccountCode(event.target.value)}
           required
@@ -96,7 +101,7 @@ export function BankStatementImportForm({
               {account.label}
             </option>
           ))}
-        </AccountSearchSelect>
+        </AccountSearchSelect>}
       </label>
       <label>
         <span>Broj izvoda</span>

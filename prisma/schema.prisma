@@ -34,6 +34,11 @@ enum KomitentScope {
 }
 
 model Agencija {
+  putneIsplate PutnaIsplata[]
+  os_isknjizenja OsIsknjizenje[]
+  semeKnjizenja SemaKnjizenja[]
+  preslikavanja PreslikavanjeKonta[]
+  uporedne UporednaRaspodjela[]
   drugiFaktori DrugiFaktor[]
   pojedinacnePonude          PretplataPaket[]
   irmsPrijave IrmsPrijava[]
@@ -324,6 +329,11 @@ model AgencijaBankovniRacun {
 }
 
 model Firma {
+  putneIsplate PutnaIsplata[]
+  os_isknjizenja OsIsknjizenje[]
+  semeKnjizenja SemaKnjizenja[]
+  preslikavanja PreslikavanjeKonta[]
+  uporedne UporednaRaspodjela[]
   automatsko_zatvaranje_izvoda Boolean @default(true)
   stavkePretplate AgencijaPretplataStavka[]
   officeLicence   FirmaOfficeLicenca[]
@@ -916,6 +926,10 @@ model AktivnostDogadjaj {
 }
 
 model PoslovnaGodina {
+  putneIsplate PutnaIsplata[]
+  os_isknjizenja OsIsknjizenje[]
+  periodicno_razduzenje Boolean @default(false)
+  uporedne UporednaRaspodjela[]
   mailDokumenti MailDokumentPrijem[]
   arhive_izvoda BankStatementArchiveFolder[]
   primljeniDokumenti PrimljeniDokument[]
@@ -1026,6 +1040,7 @@ model Komitent {
 }
 
 model FirmaKomitent {
+  uvoziSpeditera KufEntry[] @relation("KufSpediter")
   id                          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   firma_id                    String       @db.Uuid
   firma                       Firma        @relation(fields: [firma_id], references: [id])
@@ -1095,9 +1110,31 @@ model KomitentKontakt {
 }
 
 /// DB CHECK: analiticko requires a code of at least four characters. Same for agency/company accounts.
+model KontniPlan {
+  bankSettings BankStatementAccountSetting[]
+  semeKnjizenja SemaKnjizenja[]
+  mapIz PreslikavanjeKonta[] @relation("MapIz")
+  mapU PreslikavanjeKonta[] @relation("MapU")
+  porediIz UporednaRaspodjela[] @relation("PorediIz")
+  porediU UporednaRaspodjela[] @relation("PorediU")
+  id         Int             @id @default(autoincrement())
+  naziv      String          @unique
+  datum_od   DateTime?       @db.Date
+  datum_do   DateTime?       @db.Date
+  created_at DateTime        @default(now())
+  updated_at DateTime        @updatedAt
+  konta      Konto[]
+  agencije   AgencijaKonto[]
+  firme      FirmaKonto[]
+
+  @@map("kontni_planovi")
+}
+
 model Konto {
+  plan_id                Int             @default(1)
+  plan                   KontniPlan      @relation(fields: [plan_id], references: [id])
   id                     String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  sifra                  String          @unique
+  sifra                  String
   naziv                  String
   klasa                  String?
   tip_konta              TipKonta
@@ -1111,10 +1148,14 @@ model Konto {
   agencijaKonta          AgencijaKonto[]
   firme                  FirmaKonto[]
 
+  @@unique([plan_id, sifra])
   @@map("konta")
 }
 
 model AgencijaKonto {
+  plan_id                Int             @default(1)
+  plan                   KontniPlan      @relation(fields: [plan_id], references: [id])
+  naslijedi_globalno     Boolean      @default(false)
   id                     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id            String       @db.Uuid
   agencija               Agencija     @relation(fields: [agencija_id], references: [id])
@@ -1132,11 +1173,14 @@ model AgencijaKonto {
   updated_at             DateTime     @updatedAt
   firme                  FirmaKonto[]
 
-  @@unique([agencija_id, sifra])
+  @@unique([agencija_id, plan_id, sifra])
   @@map("agencija_konta")
 }
 
 model FirmaKonto {
+  prenosiKonta PrenosOtvorenihStavki[]
+  plan_id                Int             @default(1)
+  plan                   KontniPlan      @relation(fields: [plan_id], references: [id])
   id                        String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   firma_id                  String                        @db.Uuid
   firma                     Firma                         @relation(fields: [firma_id], references: [id])
@@ -1180,8 +1224,9 @@ model FirmaKonto {
   osParametarIspravka       OsParametar[]                  @relation("OsParametarKontoIspravke")
   osParametarTrosak         OsParametar[]                  @relation("OsParametarKontoTroska")
 
-  @@unique([firma_id, sifra])
+  @@unique([firma_id, plan_id, sifra])
   @@unique([id, firma_id])
+  @@index([konto_id, override_type])
   @@map("firma_konta")
 }
 
@@ -1375,6 +1420,7 @@ model PoslovnaJedinica {
 }
 
 model Magacin {
+  konto_prenosa String?
   povratiDobavljacu PovratDobavljacu[]
   id                      String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id             String                 @db.Uuid
@@ -1418,6 +1464,8 @@ model Magacin {
 }
 
 model Artikal {
+  oslobodjeno Boolean @default(false)
+  proizvod Boolean @default(false)
   stavkePovrataDobavljacu StavkaPovrataDobavljacu[]
   id                        String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id               String                   @db.Uuid
@@ -1506,6 +1554,7 @@ model CijenaArtikla {
 }
 
 model Kalkulacija {
+  uvoz Json?
   povratiDobavljacu PovratDobavljacu[]
   id                                 String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id                        String                     @db.Uuid
@@ -1725,6 +1774,8 @@ model PrometZaliha {
 }
 
 model PrenosRobe {
+  zbirni Json?
+  snimak Json?
   id                             String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id                    String              @db.Uuid
   agencija                       Agencija            @relation(fields: [agencija_id], references: [id])
@@ -1732,10 +1783,10 @@ model PrenosRobe {
   firma                          Firma               @relation(fields: [firma_id], references: [id])
   poslovna_godina_id             String              @db.Uuid
   poslovna_godina                PoslovnaGodina      @relation(fields: [poslovna_godina_id], references: [id])
-  izvorni_magacin_id             String              @db.Uuid
-  izvorni_magacin                Magacin             @relation("PrenosIzMagacina", fields: [izvorni_magacin_id], references: [id])
-  odredisni_magacin_id           String              @db.Uuid
-  odredisni_magacin              Magacin             @relation("PrenosUMagacin", fields: [odredisni_magacin_id], references: [id])
+  izvorni_magacin_id             String?              @db.Uuid
+  izvorni_magacin                Magacin?             @relation("PrenosIzMagacina", fields: [izvorni_magacin_id], references: [id], onDelete: Restrict)
+  odredisni_magacin_id           String?              @db.Uuid
+  odredisni_magacin              Magacin?             @relation("PrenosUMagacin", fields: [odredisni_magacin_id], references: [id], onDelete: Restrict)
   izvorna_poslovna_jedinica_id   String?             @db.Uuid
   izvorna_poslovna_jedinica      PoslovnaJedinica?   @relation("PrenosIzPoslovneJedinice", fields: [izvorna_poslovna_jedinica_id], references: [id])
   odredisna_poslovna_jedinica_id String?             @db.Uuid
@@ -1770,6 +1821,7 @@ model PrenosRobe {
 }
 
 model StavkaPrenosaRobe {
+  obracun Json?
   id                       String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   prenos_robe_id           String     @db.Uuid
   prenos_robe              PrenosRobe @relation(fields: [prenos_robe_id], references: [id], onDelete: Cascade)
@@ -1802,8 +1854,8 @@ model PopisRobe {
   firma                    Firma              @relation(fields: [firma_id], references: [id])
   poslovna_godina_id       String             @db.Uuid
   poslovna_godina          PoslovnaGodina     @relation(fields: [poslovna_godina_id], references: [id])
-  magacin_id               String             @db.Uuid
-  magacin                  Magacin            @relation(fields: [magacin_id], references: [id])
+  magacin_id               String?             @db.Uuid
+  magacin                  Magacin?           @relation(fields: [magacin_id], references: [id], onDelete: Restrict)
   poslovna_jedinica_id     String?            @db.Uuid
   poslovna_jedinica        PoslovnaJedinica?  @relation(fields: [poslovna_jedinica_id], references: [id])
   nalog_id                 String?            @unique @db.Uuid
@@ -1826,6 +1878,10 @@ model PopisRobe {
   updated_at               DateTime           @updatedAt
   updated_by               String?            @db.Uuid
   stavke                   StavkaPopisaRobe[]
+  zbirni                   Json?
+  snimak                   Json?
+  bez_pdv_razlog           String?
+  kif_manjak               KifManjak[]
 
   @@unique([firma_id, poslovna_godina_id, broj])
   @@unique([firma_id, poslovna_godina_id, interni_broj])
@@ -1835,7 +1891,20 @@ model PopisRobe {
   @@map("popisi_robe")
 }
 
+model KifManjak {
+  popis_id String @db.Uuid
+  popis PopisRobe @relation(fields: [popis_id], references: [id], onDelete: Cascade)
+  stopa Int
+  osnovica Decimal @db.Decimal(14, 2)
+  pdv Decimal @db.Decimal(14, 2)
+  konto String
+  @@id([popis_id, stopa])
+  @@map("kif_manjkovi")
+}
+
 model StavkaPopisaRobe {
+  mp_cijena Decimal? @db.Decimal(14, 4)
+  snimak Json?
   id                                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   popis_robe_id                            String    @db.Uuid
   popis_robe                               PopisRobe @relation(fields: [popis_robe_id], references: [id], onDelete: Cascade)
@@ -1866,7 +1935,25 @@ model StavkaPopisaRobe {
   @@map("stavke_popisa_robe")
 }
 
+model KifOtpis {
+  otpis_id String @db.Uuid
+  otpis OtpisRobe @relation(fields: [otpis_id], references: [id], onDelete: Cascade)
+  stopa Int
+  osnovica Decimal @db.Decimal(14,2)
+  pdv Decimal @db.Decimal(14,2)
+  konto String
+  @@id([otpis_id,stopa])
+  @@map("kif_otpisi")
+}
+
 model OtpisRobe {
+  zbirni Json?
+  snimak Json?
+  broj_zapisnika String?
+  komisija String[] @default([])
+  pdv_tretman String?
+  osnov_izuzeca String?
+  kif_otpis KifOtpis[]
   id                             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id                    String             @db.Uuid
   agencija                       Agencija           @relation(fields: [agencija_id], references: [id])
@@ -1874,8 +1961,8 @@ model OtpisRobe {
   firma                          Firma              @relation(fields: [firma_id], references: [id])
   poslovna_godina_id             String             @db.Uuid
   poslovna_godina                PoslovnaGodina     @relation(fields: [poslovna_godina_id], references: [id])
-  magacin_id                     String             @db.Uuid
-  magacin                        Magacin            @relation(fields: [magacin_id], references: [id])
+  magacin_id                     String?             @db.Uuid
+  magacin                        Magacin?            @relation(fields: [magacin_id], references: [id], onDelete: Restrict)
   poslovna_jedinica_id           String?            @db.Uuid
   poslovna_jedinica              PoslovnaJedinica?  @relation(fields: [poslovna_jedinica_id], references: [id])
   nalog_id                       String?            @unique @db.Uuid
@@ -1912,6 +1999,8 @@ model OtpisRobe {
 }
 
 model StavkaOtpisaRobe {
+  snimak Json?
+  oporeziva_kolicina Decimal? @db.Decimal(18,3)
   id                          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   otpis_robe_id               String    @db.Uuid
   otpis_robe                  OtpisRobe @relation(fields: [otpis_robe_id], references: [id], onDelete: Cascade)
@@ -1961,6 +2050,8 @@ model PovratDobavljacu {
   kuf_entry_id                    String?                    @unique @db.Uuid
   kuf_entry                       KufEntry?                  @relation("ReturnCreatedKuf", fields: [kuf_entry_id], references: [id], onDelete: Restrict)
   broj_odobrenja                  String
+  korekcija_carine                Json?
+  snimak_lagera                   Json?
   ukupna_osnovica                 Decimal                    @default(0) @db.Decimal(14,2)
   ukupni_ulazni_pdv               Decimal                    @default(0) @db.Decimal(14,2)
   ukupno_odobrenje                Decimal                    @default(0) @db.Decimal(14,2)
@@ -2041,8 +2132,10 @@ model NivelacijaCijena {
   firma                                    Firma                    @relation(fields: [firma_id], references: [id])
   poslovna_godina_id                       String                   @db.Uuid
   poslovna_godina                          PoslovnaGodina           @relation(fields: [poslovna_godina_id], references: [id])
-  magacin_id                               String                   @db.Uuid
-  magacin                                  Magacin                  @relation(fields: [magacin_id], references: [id])
+  vrsta String @default("RETAIL")
+  zbirna Json?
+  magacin_id String? @db.Uuid
+  magacin Magacin? @relation(fields: [magacin_id], references: [id], onDelete: Restrict)
   poslovna_jedinica_id                     String?                  @db.Uuid
   poslovna_jedinica                        PoslovnaJedinica?        @relation(fields: [poslovna_jedinica_id], references: [id])
   nalog_id                                 String?                  @unique @db.Uuid
@@ -2076,6 +2169,8 @@ model NivelacijaCijena {
 }
 
 model StavkaNivelacijeCijena {
+  snimak_cijena Json?
+  samo_cjenovnik Boolean @default(false)
   id                                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   nivelacija_cijena_id              String           @db.Uuid
   nivelacija_cijena                 NivelacijaCijena @relation(fields: [nivelacija_cijena_id], references: [id], onDelete: Cascade)
@@ -2108,6 +2203,13 @@ model StavkaNivelacijeCijena {
 }
 
 model KufEntry {
+  carinska_obaveza String?
+  spediter_id String? @db.Uuid
+  spediter FirmaKomitent? @relation("KufSpediter", fields: [firma_id, spediter_id], references: [firma_id, komitent_id], onDelete: Restrict, onUpdate: Restrict)
+  automatski_placen Boolean @default(false)
+  razrada_troskova Json?
+  carinski_pdv_7 Decimal @default(0) @db.Decimal(14,2)
+  carinski_pdv_15 Decimal @default(0) @db.Decimal(14,2)
   primljeniDokumenti PrimljeniDokument[]
   izvorniPovrati PovratDobavljacu[] @relation("ReturnOriginalKuf")
   kreiraniPovrat PovratDobavljacu? @relation("ReturnCreatedKuf")
@@ -2183,6 +2285,7 @@ model KufEntry {
   @@index([firma_id, poslovna_godina_id, posting_mode, posting_status])
   @@index([poslovna_jedinica_id, invoice_date])
   @@unique([id, firma_id])
+  @@index([firma_id, spediter_id])
   @@map("kuf_entries")
 }
 
@@ -2244,6 +2347,8 @@ model KufEntryTaxLine {
 }
 
 model KifEntry {
+  os_isknjizenja OsIsknjizenje[]
+  oslobodjeno Boolean @default(false)
   id                        String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   kif_book_id               String?                       @db.Uuid
   kif_book                  KifBook?                      @relation(fields: [kif_book_id], references: [id])
@@ -2631,6 +2736,8 @@ model FiscalizationAttempt {
 }
 
 model StavkaIzlazneFakture {
+  oslobodjeno Boolean @default(false)
+  proizvod Boolean @default(false)
   id                       String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   izlazna_faktura_id       String               @db.Uuid
   izlazna_faktura          FiskalniIzlazniRacun @relation(fields: [izlazna_faktura_id], references: [id], onDelete: Cascade)
@@ -2777,6 +2884,10 @@ model VrstaNaloga {
 }
 
 model Nalog {
+  putneIsplate PutnaIsplata[]
+  os_isknjizenja OsIsknjizenje[] @relation("OsIsknjizenjeNalog")
+  os_ponistenja OsIsknjizenje[] @relation("OsIsknjizenjeStorno")
+  razduzenje_od DateTime? @db.Date
   razradaPocetnogStanja PrenosOtvorenihStavki[]
   povratDobavljacu PovratDobavljacu?
   putniNalog PutniNalog?
@@ -2958,7 +3069,36 @@ model OsParametar {
   @@map("os_parametri")
 }
 
+model OsIsknjizenje {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id String @db.Uuid
+  agencija Agencija @relation(fields:[agencija_id],references:[id])
+  firma_id String @db.Uuid
+  firma Firma @relation(fields:[firma_id],references:[id])
+  poslovna_godina_id String @db.Uuid
+  poslovna_godina PoslovnaGodina @relation(fields:[poslovna_godina_id],references:[id])
+  kif_entry_id String? @db.Uuid
+  kif_entry KifEntry? @relation(fields:[kif_entry_id],references:[id],onDelete:Restrict)
+  nalog_id String @db.Uuid
+  nalog Nalog @relation("OsIsknjizenjeNalog",fields:[nalog_id],references:[id])
+  datum DateTime @db.Date
+  direktno Boolean @default(false)
+  snapshot Json
+  prilog Bytes?
+  created_at DateTime @default(now())
+  created_by String @db.Uuid
+  ponisteno_at DateTime?
+  ponistio String? @db.Uuid
+  storno_id String? @db.Uuid
+  storno Nalog? @relation("OsIsknjizenjeStorno",fields:[storno_id],references:[id],onDelete:Restrict)
+  promjene OsPromjena[]
+  @@index([firma_id,poslovna_godina_id],map:"os_isknjizenja_firma_idx")
+  @@map("os_isknjizenja")
+}
+
 model OsPromjena {
+  isknjizenje_id String? @db.Uuid
+  isknjizenje OsIsknjizenje? @relation(fields:[isknjizenje_id],references:[id],onDelete:Restrict)
   id                              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id                     String           @db.Uuid
   agencija                        Agencija         @relation(fields: [agencija_id], references: [id])
@@ -3102,6 +3242,8 @@ model BankStatementArchiveFolder {
 }
 
 model BankStatementAccountSetting {
+  plan_id                 Int                @default(1)
+  plan                    KontniPlan         @relation(fields: [plan_id], references: [id])
   id                      String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id             String             @db.Uuid
   firma_id                String             @db.Uuid
@@ -3118,7 +3260,7 @@ model BankStatementAccountSetting {
   updated_at              DateTime           @updatedAt
   updated_by              String?            @db.Uuid
 
-  @@unique([firma_id, company_bank_account_id])
+  @@unique([firma_id, plan_id, company_bank_account_id], map: "bank_settings_firm_plan_bank_key")
   @@index([agencija_id, firma_id])
   @@map("bank_statement_account_settings")
 }
@@ -3886,6 +4028,9 @@ model PlateKontiranjePravilo {
 }
 
 model PlateObracun {
+  zbirni_virmani       Boolean              @default(false)
+  // Partial unique index plate_jedan_doprinos_invalidi for positive amounts on live payrolls.
+  invalidi_cent        Int                  @default(0)
   id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id          String               @db.Uuid
   firma_id             String               @db.Uuid
@@ -4021,6 +4166,7 @@ model PlateObracunStavka {
 
 /// DB triggers reject short account codes on new/changed lines and when posting existing drafts.
 model StavkaNaloga {
+  putnaIsplata PutnaIsplata?
   zatvaranjaDuguje ZatvaranjeStavki[] @relation("ZatvaranjeDuguje")
   zatvaranjaPotrazuje ZatvaranjeStavki[] @relation("ZatvaranjePotrazuje")
   prenosiOtvorenihStavki PrenosOtvorenihStavki[]
@@ -4207,7 +4353,8 @@ model OsObracun {
   proknjizen_by String? @db.Uuid
   stavke OsObracunStavka[]
   pokrica OsObracunPokrice[]
-  @@unique([firma_id, poslovna_godina_id, period_od, period_do])
+  obuhvat String @default("")
+  @@unique([firma_id, poslovna_godina_id, period_od, period_do, obuhvat],map:"os_obracun_period_obuhvat")
   @@index([agencija_id, firma_id, poslovna_godina_id])
   @@unique([id, firma_id])
   @@map("os_obracuni")
@@ -4397,6 +4544,7 @@ model OtkazORadu {
 
 
 model PutniNalog {
+  isplate PutnaIsplata[]
   nalog_id String? @unique @db.Uuid
   nalog Nalog? @relation(fields:[nalog_id],references:[id],onDelete:Restrict)
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4419,6 +4567,35 @@ model PutniNalog {
   @@unique([firma_id,poslovna_godina_id,broj])
   @@index([agencija_id,firma_id,poslovna_godina_id])
   @@map("putni_nalozi")
+}
+
+model PutnaIsplata {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id String @db.Uuid
+  agencija Agencija @relation(fields:[agencija_id],references:[id],onDelete:Restrict)
+  firma_id String @db.Uuid
+  firma Firma @relation(fields:[firma_id],references:[id],onDelete:Restrict)
+  poslovna_godina_id String @db.Uuid
+  poslovna_godina PoslovnaGodina @relation(fields:[poslovna_godina_id],references:[id],onDelete:Restrict)
+  putni_nalog_id String @db.Uuid
+  putni_nalog PutniNalog @relation(fields:[putni_nalog_id],references:[id],onDelete:Restrict)
+  nalog_id String? @db.Uuid
+  nalog Nalog? @relation(fields:[nalog_id],references:[id],onDelete:Restrict)
+  stavka_id String? @unique @db.Uuid
+  stavka StavkaNaloga? @relation(fields:[stavka_id],references:[id],onDelete:Restrict)
+  vrsta String
+  blagajna Boolean
+  datum DateTime @db.Date
+  iznos Decimal @db.Decimal(14,2)
+  created_at DateTime @default(now())
+  created_by String @db.Uuid
+  is_deleted Boolean @default(false)
+  deleted_at DateTime?
+  deleted_by String? @db.Uuid
+  // Only one active payment per kind and travel order (partial unique index).
+  @@index([firma_id,poslovna_godina_id],map:"putne_isplate_firma_idx")
+  @@index([nalog_id],map:"putne_isplate_nalog_idx")
+  @@map("putne_isplate")
 }
 
 model PutnaRelacija {
@@ -4574,6 +4751,9 @@ model ZatvaranjeStavki {
 }
 
 model PrenosOtvorenihStavki {
+  ciljno_konto_id String? @db.Uuid
+  ciljno_konto FirmaKonto? @relation(fields:[ciljno_konto_id],references:[id],onDelete:Restrict)
+  @@index([ciljno_konto_id])
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   agencija_id String @db.Uuid
   agencija Agencija @relation(fields: [agencija_id], references: [id])
@@ -4762,4 +4942,65 @@ model MailDokumentPrijem {
   @@unique([firma_id,poruka_kljuc])
   @@index([agencija_id,firma_id,status,updated_at])
   @@map("mail_dokument_prijemi")
+}
+
+model PreslikavanjeKonta {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  iz_plan_id Int
+  iz_plan KontniPlan @relation("MapIz",fields:[iz_plan_id],references:[id])
+  u_plan_id Int
+  u_plan KontniPlan @relation("MapU",fields:[u_plan_id],references:[id])
+  agencija_id String? @db.Uuid
+  agencija Agencija? @relation(fields:[agencija_id],references:[id],onDelete:Restrict)
+  firma_id String? @db.Uuid
+  firma Firma? @relation(fields:[firma_id],references:[id],onDelete:Restrict)
+  sifra String
+  naziv String @default("")
+  ciljevi String[]
+  vrsta String
+  opis String
+  automatski Boolean @default(false)
+  stranica Int?
+  aktivno Boolean @default(true)
+  updated_at DateTime @default(now()) @updatedAt
+  // Unique scope including NULL is enforced by preslikavanje_opseg.
+  @@index([firma_id])
+  @@map("preslikavanja_konta")
+}
+
+model UporednaRaspodjela {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agencija_id String @db.Uuid
+  agencija Agencija @relation(fields:[agencija_id],references:[id])
+  firma_id String @db.Uuid
+  firma Firma @relation(fields:[firma_id],references:[id])
+  poslovna_godina_id String @db.Uuid
+  poslovna_godina PoslovnaGodina @relation(fields:[poslovna_godina_id],references:[id],onDelete:Cascade)
+  iz_plan_id Int
+  iz_plan KontniPlan @relation("PorediIz",fields:[iz_plan_id],references:[id])
+  u_plan_id Int
+  u_plan KontniPlan @relation("PorediU",fields:[u_plan_id],references:[id])
+  sifra String
+  verzija String
+  raspodjela Json
+  updated_at DateTime @default(now()) @updatedAt
+  @@unique([poslovna_godina_id,iz_plan_id,u_plan_id,sifra],map:"uporedne_po_godini")
+  @@index([firma_id])
+  @@map("uporedne_raspodjele")
+}
+
+model SemaKnjizenja {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_id Int
+  plan KontniPlan @relation(fields: [plan_id], references: [id])
+  agencija_id String? @db.Uuid
+  agencija Agencija? @relation(fields: [agencija_id], references: [id], onDelete: Restrict)
+  firma_id String? @db.Uuid
+  firma Firma? @relation(fields: [agencija_id, firma_id], references: [agencija_id, id], onDelete: Restrict)
+  kljuc String
+  vrijednost String
+  updated_at DateTime @updatedAt
+  // Unique expression index seme_knjizenja_opseg includes global and agency scopes.
+  @@index([firma_id])
+  @@map("seme_knjizenja")
 }

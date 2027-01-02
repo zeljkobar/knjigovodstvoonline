@@ -64,7 +64,7 @@ async function prepare(ctx: OfficeStornoContext, originalId: string, reason: str
       } });
       await tx.stavkaIzlazneFakture.createMany({ data: original.stavke.map((line) => ({
         izlazna_faktura_id: correction.id, redni_broj: line.redni_broj, artikal_id: line.artikal_id, sifra_artikla: line.sifra_artikla, naziv_artikla: line.naziv_artikla, jedinica_mjere: line.jedinica_mjere,
-        usluga: line.usluga, kolicina: line.kolicina.negated(), jedinicna_cijena_bez_pdv: line.jedinicna_cijena_bez_pdv, jedinicna_cijena_sa_pdv: line.jedinicna_cijena_sa_pdv,
+        usluga: line.usluga, proizvod: line.proizvod, oslobodjeno: line.oslobodjeno, kolicina: line.kolicina.negated(), jedinicna_cijena_bez_pdv: line.jedinicna_cijena_bez_pdv, jedinicna_cijena_sa_pdv: line.jedinicna_cijena_sa_pdv,
         rabat_procenat: line.rabat_procenat, rabat_iznos: line.rabat_iznos.negated(), osnovica: line.osnovica.negated(), pdv_iznos: line.pdv_iznos.negated(), ukupno_sa_pdv: line.ukupno_sa_pdv.negated(),
         pdv_stopa_id: line.pdv_stopa_id, pdv_stopa_sifra: line.pdv_stopa_sifra, pdv_stopa_naziv: line.pdv_stopa_naziv, pdv_stopa_procenat: line.pdv_stopa_procenat,
         jedinicna_nabavna_cijena: line.jedinicna_nabavna_cijena, nabavna_vrijednost: line.nabavna_vrijednost?.negated(), created_by: ctx.userId, updated_by: ctx.userId
@@ -107,9 +107,10 @@ export async function finishOfficeStornoAccounting(ctx: OfficeStornoContext, cor
     const balance = journal.stavke.reduce((sum, line) => sum + decimalToScaled(line.duguje, 2) - decimalToScaled(line.potrazuje, 2), BigInt(0));
     if (balance !== BigInt(0) || journal.stavke.some((line) => line.firma_konto.firma_id !== ctx.firmaId || (line.firma_konto.analitika_obavezna && !line.komitent_id))) fail("storno_nalog");
     const movements = await tx.prometZaliha.findMany({ where: { ...scope(ctx), dokument_id: original.id, tip_dokumenta: "OUTGOING_INVOICE", smjer: "OUT" } });
-    for (const line of correction.stavke.filter((line) => !line.usluga)) {
-      const originalLine = await tx.stavkaIzlazneFakture.findFirst({ where: { izlazna_faktura_id: original.id, redni_broj: line.redni_broj } });
+    for (const line of correction.stavke.filter((line) => !year.periodicno_razduzenje && !line.usluga)) {
+      const originalLine = await tx.stavkaIzlazneFakture.findFirst({ where: { izlazna_faktura_id: original.id, redni_broj: line.redni_broj }, include:{artikal:{select:{prati_zalihe:true}}} });
       const movement = movements.find((item) => item.stavka_dokumenta_id === originalLine?.id);
+      if (!movement && originalLine && !originalLine.artikal.prati_zalihe && originalLine.nabavna_vrijednost === null) continue;
       if (!movement || !original.magacin_id || decimalToScaled(movement.kolicina, 3) !== -decimalToScaled(line.kolicina, 3)) fail("storno_lager");
       const warehouseId = original.magacin_id!;
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ctx.firmaId}:${ctx.yearId}:${warehouseId}:${line.artikal_id}`}))`;
@@ -120,9 +121,16 @@ export async function finishOfficeStornoAccounting(ctx: OfficeStornoContext, cor
       const newQuantity = decimalToScaled(state?.kolicina ?? 0, 3) + quantity;
       const newValue = decimalToScaled(state?.nabavna_vrijednost ?? 0, 2) + cost;
       const average = newQuantity > BigInt(0) ? roundDivision(newValue * BigInt(100000), newQuantity) : decimalToScaled(state?.prosjecna_nabavna_cijena ?? movement!.jedinicna_nabavna_cijena, 4);
-      const base = -decimalToScaled(line.osnovica, 2), difference = base > cost ? base - cost : BigInt(0);
-      await tx.stanjeZaliha.upsert({ where: { firma_id_poslovna_godina_id_magacin_id_artikal_id: key }, create: { ...key, agencija_id: ctx.agencijaId, kolicina: scaledToDecimal(newQuantity, 3), nabavna_vrijednost: scaledToDecimal(newValue, 2), prosjecna_nabavna_cijena: scaledToDecimal(average, 4), maloprodajna_vrijednost: line.ukupno_sa_pdv.negated(), razlika_u_cijeni: scaledToDecimal(difference, 2), ukalkulisani_pdv: line.pdv_iznos.negated() }, update: { kolicina: scaledToDecimal(newQuantity, 3), nabavna_vrijednost: scaledToDecimal(newValue, 2), prosjecna_nabavna_cijena: scaledToDecimal(average, 4), maloprodajna_vrijednost: { decrement: line.ukupno_sa_pdv }, razlika_u_cijeni: { increment: scaledToDecimal(difference, 2) }, ukalkulisani_pdv: { decrement: line.pdv_iznos } } });
-      await tx.prometZaliha.create({ data: { ...scope(ctx), ...key, dokument_id: correction.id, stavka_dokumenta_id: line.id, tip_dokumenta: "OUTGOING_INVOICE_STORNO", datum_prometa: correction.datum_prometa, smjer: "IN", kolicina: movement!.kolicina, jedinicna_nabavna_cijena: movement!.jedinicna_nabavna_cijena, nabavna_vrijednost: movement!.nabavna_vrijednost, prodajna_cijena_sa_pdv: line.jedinicna_cijena_sa_pdv, prodajna_vrijednost: line.ukupno_sa_pdv.negated(), razlika_u_cijeni: scaledToDecimal(difference, 2), ukalkulisani_pdv: line.pdv_iznos.negated(), prosjecna_cijena_nakon: scaledToDecimal(average, 4), kolicina_nakon: scaledToDecimal(newQuantity, 3), created_by: ctx.userId } });
+      // Older OFFICE movements recorded the invoice gross but no margin/VAT snapshot.
+      const gross = movement!.prodajna_vrijednost;
+      const savedMargin = decimalToScaled(movement!.razlika_u_cijeni, 2);
+      const legacy = !savedMargin && movement!.ukalkulisani_pdv.isZero() &&
+        !gross.isZero() && decimalToScaled(gross, 2) !== cost;
+      const base = -decimalToScaled(line.osnovica, 2);
+      const difference = legacy && base > cost ? base - cost : savedMargin;
+      const vat = legacy ? line.pdv_iznos.negated() : movement!.ukalkulisani_pdv;
+      await tx.stanjeZaliha.upsert({ where: { firma_id_poslovna_godina_id_magacin_id_artikal_id: key }, create: { ...key, agencija_id: ctx.agencijaId, kolicina: scaledToDecimal(newQuantity, 3), nabavna_vrijednost: scaledToDecimal(newValue, 2), prosjecna_nabavna_cijena: scaledToDecimal(average, 4), maloprodajna_vrijednost: gross, razlika_u_cijeni: scaledToDecimal(difference, 2), ukalkulisani_pdv: vat }, update: { kolicina: scaledToDecimal(newQuantity, 3), nabavna_vrijednost: scaledToDecimal(newValue, 2), prosjecna_nabavna_cijena: scaledToDecimal(average, 4), maloprodajna_vrijednost: { increment: gross }, razlika_u_cijeni: { increment: scaledToDecimal(difference, 2) }, ukalkulisani_pdv: { increment: vat } } });
+      await tx.prometZaliha.create({ data: { ...scope(ctx), ...key, dokument_id: correction.id, stavka_dokumenta_id: line.id, tip_dokumenta: "OUTGOING_INVOICE_STORNO", datum_prometa: correction.datum_prometa, smjer: "IN", kolicina: movement!.kolicina, jedinicna_nabavna_cijena: movement!.jedinicna_nabavna_cijena, nabavna_vrijednost: movement!.nabavna_vrijednost, prodajna_cijena_sa_pdv: line.jedinicna_cijena_sa_pdv, prodajna_vrijednost: gross, razlika_u_cijeni: scaledToDecimal(difference, 2), ukalkulisani_pdv: vat, prosjecna_cijena_nakon: scaledToDecimal(average, 4), kolicina_nakon: scaledToDecimal(newQuantity, 3), created_by: ctx.userId } });
       await tx.stavkaIzlazneFakture.update({ where: { id: line.id }, data: { jedinicna_nabavna_cijena: movement!.jedinicna_nabavna_cijena, nabavna_vrijednost: movement!.nabavna_vrijednost.negated() } });
     }
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ctx.firmaId}:${ctx.yearId}:${journal.vrsta_naloga_id}:journal-number`}))`;

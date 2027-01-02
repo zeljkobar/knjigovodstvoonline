@@ -25,6 +25,26 @@ test('PDV: samo odbitni domaći PDV i zaseban carinski PDV umanjuju obavezu', ()
   assert.deepEqual(buildPdvReturnRows(kif,kuf).totals, {totalOutput:210,totalInput:105,deductible:84,nonDeductible:21,payable:126,credit:0});
   assert.deepEqual(Object.fromEntries(calculatePdvPostingAmounts(kif,kuf)), {OUTPUT_VAT_R21:210,INPUT_VAT_R21:21,IMPORT_VAT:63});
 });
+test('PDV na uvoz se odbija jednom po svim stopama, uključujući iznose iz stvarnog KUF unosa', () => {
+  for (const [standard, reduced, middle] of [[21,0,0],[0,7,0],[0,0,15],[21,7,15],[2100,700,1500]]) {
+    const total = standard + reduced + middle;
+    const imported = {...purchase(total,total,'IMPORT',total), carinski_pdv_7:d(reduced), carinski_pdv_15:d(middle)};
+    const kuf = [{ entries: [imported] }];
+    const result = buildPdvReturnRows([],kuf);
+    const row = Object.fromEntries(result.rows.map(r => [r.sifra,r.value]));
+    assert.deepEqual([row[20],row[25],row[26],row[27],row[28],row[29]], [total,total,0,total,0,total]);
+    const amounts = calculatePdvPostingAmounts([],kuf);
+    assert.deepEqual(['IMPORT_VAT','IMPORT_VAT_7','IMPORT_VAT_15'].map(k=>amounts.get(k) ?? 0),
+      [standard,reduced,middle]);
+  }
+});
+test('PDV na uvoz sa domaćim prometom, neodbitnim dijelom i ranijim zapisom bez razrade', () => {
+  const kuf = [{entries:[purchase(43,43,'IMPORT',43),purchase(42,21),purchase(0,0,'IMPORT',1.12)]}];
+  assert.deepEqual(buildPdvReturnRows([{entries:[sale(21,1000,210)]}],kuf).totals,
+    {totalOutput:210,totalInput:86.12,nonDeductible:21,deductible:65.12,credit:0,payable:144.88});
+  const noDeduction = {...purchase(43,0,'IMPORT',43), non_deductible_vat:d(43)};
+  assert.equal(buildPdvReturnRows([],[{entries:[noDeduction]}]).totals.deductible,0);
+});
 test('PDV: puni i djelimični negativni račun smanjuju osnovicu i izlazni PDV', () => {
   assert.equal(buildPdvReturnRows([{entries:[sale(21,100,21),sale(21,-100,-21)]}],[]).totals.payable,0);
   const result = buildPdvReturnRows([{entries:[sale(21,100,21),sale(21,-40,-8.4)]}],[{entries:[purchase(21,21)]}]);
@@ -45,4 +65,30 @@ test('Početno stanje: zasebni partneri, djelimična uplata, preplata i zatvoren
   const balances=buildOpeningBalanceLines([line('201','A','121','0'),line('201','A','0','40'),line('201','B','50','0'),line('201','B','0','70'),line('201','C','0.30','0'),line('201','C','0','0.30'),line('430','D','0','61')]);
   assert.deepEqual(balances.map(b=>[b.partnerId,b.debitCents,b.creditCents]),[['A',8100,0],['B',0,2000],['D',0,6100]]);
   assert.deepEqual(openingBalanceTotals(balances),{debitCents:8100,creditCents:8100});
+});
+
+test('PDV na dati avans i storno koriste sopstveno konto samo za povezanu stopu', () => {
+  const invoice = { ...purchase(21, 21), id: 'invoice' };
+  const advance = { ...purchase(21, 21), id: 'advance' };
+  const refund = { ...purchase(-5.17, -5.17), id: 'settlement' };
+  const books = [{entries: [invoice, advance, refund]}];
+  const paid = new Map([['invoice', new Set([15])], ['advance', new Set([21])], ['settlement', new Set([21])]]);
+  const amounts = calculatePdvPostingAmounts([], books, [], paid);
+  assert.deepEqual(Object.fromEntries(amounts), {INPUT_VAT_R21:21, PAID_ADVANCE_21:15.83});
+  assert.equal(buildPdvReturnRows([], books).totals.credit, 36.83);
+});
+
+test('PDV na primljeni avans sa promijenjenom šemom zatvara se na prvobitnom kontu', () => {
+  const storno = {...sale(21, -100, -21), advanceVat: {R21: '4720'}};
+  const kif = [{entries: [storno, sale(21,100,21)]}];
+  const amounts = calculatePdvPostingAmounts(kif, [], [{polje_sifra:'ADVANCE_VAT_R21',konto:{sifra:'4725'}}]);
+  assert.deepEqual(Object.fromEntries(amounts), {SAVED_ADVANCE_VAT_4720:-21, OUTPUT_VAT_R21:21});
+  assert.equal(buildPdvReturnRows(kif, []).totals.payable, 0);
+});
+
+test('PDV kredit i obaveza ostaju međusobno isključivi i za razliku od centa', () => {
+  for (const [input, payable, credit] of [[20.99,0.01,0],[21,0,0],[21.01,0,0.01]]) {
+    const {totals} = buildPdvReturnRows([{entries:[sale(21,100,21)]}],[{entries:[purchase(input,input)]}]);
+    assert.deepEqual([totals.payable,totals.credit],[payable,credit]);
+  }
 });

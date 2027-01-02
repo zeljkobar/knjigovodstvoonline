@@ -15,6 +15,7 @@ function run(args) {
 if(!dbOnly) {
   run(['--test', 'tests/workspace-performance.test.cjs', 'tests/subscription-notices.test.cjs']);
   run(['--test', 'tests/access-security.test.cjs', 'tests/owner-security.test.cjs']);
+  run(['tests/helpers/opening-result.cjs']);
   run(['scripts/check-outgoing-invoice-delete.cjs']);
   run(['--test', 'tests/fiscal-buyer.test.cjs', 'tests/fiscal-item-name.test.cjs']);
   run(['--test','tests/irms-server.test.cjs','tests/irms-vat.test.cjs','tests/irms-ioppd.test.cjs','tests/payroll-irms-comparison.test.cjs','tests/payroll-irms-import.test.cjs','tests/employment-contract-readiness.test.cjs']);
@@ -35,7 +36,11 @@ if(dbOnly||all) {
   if(!/_test(?:_|$)/i.test(url.pathname)) throw new Error('Naziv testne baze mora sadržati _test.');
   process.env.DATABASE_URL=process.env.TEST_DATABASE_URL;
   process.env.SESSION_SECRET=randomBytes(32).toString('hex');
+  run(['scripts/check-chart-periods.cjs']);
+  run(['scripts/check-posting-schemes.cjs']);
+  run(['scripts/check-scheme-inheritance.cjs']);
   run(['scripts/check-company-lifecycle.cjs']);
+  run(['scripts/check-final-closing.cjs']);
   run(['scripts/check-fiscal-licenses.cjs','--office-retry']);
   run(['scripts/check-fiscal-licenses.cjs','--office-kif']);
   run(['scripts/check-fiscal-licenses.cjs','--office-auto']);

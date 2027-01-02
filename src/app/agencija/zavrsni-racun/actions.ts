@@ -1,13 +1,18 @@
 "use server";
 
+import { comparison, keys, validateComparison } from "@/lib/chart-comparison";
+import { requireAccountingAgency } from "@/lib/accounting-restriction";
+import { checkClosingPeriod } from "@/lib/closing-guards";
+import { closingMode, closingErrors, saveClosing } from "@/lib/final-closing";
+import { parseClosingTax } from "@/lib/closing-calculation";
+import { postingAccount } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@prisma/client";
-import { auditLog, auditLogInTransaction } from "@/lib/audit";
-import { accountOverrideTypes } from "@/lib/account-plan";
+import { auditLog, auditLogInTransaction, auditRequestMetadata } from "@/lib/audit";
 import { requireAnyRole, requireRole } from "@/lib/auth";
 import {
   calculateBalanceSheet,
@@ -132,7 +137,7 @@ async function requireFinalAccountManageContextWithYear(redirectPath: string) {
     },
     select: {
       id: true,
-      zakljucena: true
+      zakljucena: true, datum_do: true
     }
   });
 
@@ -146,7 +151,7 @@ async function requireFinalAccountManageContextWithYear(redirectPath: string) {
 
   return {
     ...context,
-    poslovnaGodinaId: poslovnaGodina.id
+    poslovnaGodinaId: poslovnaGodina.id, end: poslovnaGodina.datum_do
   };
 }
 
@@ -178,86 +183,7 @@ function isValidReportColumn(tipSifra: string, column: string): column is Report
   return validReportColumnsByType[tipSifra]?.includes(column as ReportCorrectionColumn) ?? false;
 }
 
-async function resolveCompanyAccountForFinalClosing(
-  tx: Prisma.TransactionClient,
-  firmaId: string,
-  accountCode: string
-) {
-  const companyAccount = await tx.firmaKonto.findUnique({
-    where: {
-      firma_id_sifra: {
-        firma_id: firmaId,
-        sifra: accountCode
-      }
-    },
-    select: {
-      id: true,
-      konto_id: true,
-      sifra: true,
-      naziv: true,
-      analitika_obavezna: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
 
-  if (companyAccount) {
-    if (
-      !companyAccount.aktivan ||
-      companyAccount.override_type === accountOverrideTypes.deactivated
-    ) {
-      return null;
-    }
-
-    return companyAccount;
-  }
-
-  const baseAccount = await tx.konto.findUnique({
-    where: {
-      sifra: accountCode
-    },
-    select: {
-      id: true,
-      sifra: true,
-      naziv: true,
-      tip_konta: true,
-      analitika_obavezna: true,
-      sinteticki_konto: true,
-      normalni_saldo: true,
-      koristi_radnu_jedinicu: true,
-      aktivan: true
-    }
-  });
-
-  if (!baseAccount?.aktivan) {
-    return null;
-  }
-
-  return tx.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: baseAccount.id,
-      sifra: baseAccount.sifra,
-      naziv: baseAccount.naziv,
-      tip_konta: baseAccount.tip_konta,
-      analitika_obavezna: baseAccount.analitika_obavezna,
-      sinteticki_konto: baseAccount.sinteticki_konto,
-      normalni_saldo: baseAccount.normalni_saldo,
-      koristi_radnu_jedinicu: baseAccount.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink,
-      aktivan: true
-    },
-    select: {
-      id: true,
-      konto_id: true,
-      sifra: true,
-      naziv: true,
-      analitika_obavezna: true,
-      override_type: true,
-      aktivan: true
-    }
-  });
-}
 
 async function saveFinancialReportSettings({
   formData,
@@ -616,6 +542,8 @@ export async function saveFinalAccountArchive() {
     redirect(reportFormsPath("kontekst"));
   }
 
+  if ([incomeResult,balanceResult,annexResult].some(r=>r.pending?.length))
+    redirect("/agencija/zavrsni-racun/uporedna-konta");
   const snapshot = JSON.parse(
     JSON.stringify({
       version: 1,
@@ -686,6 +614,37 @@ export async function createFinalClosingJournal(formData: FormData) {
   const context = await requireFinalAccountManageContextWithYear(
     "/agencija/zavrsni-racun/zakljucna-knjizenja"
   );
+  const scope = { agencyId: context.agencijaId, companyId: context.firmaId, yearId: context.poslovnaGodinaId };
+  if ((await closingMode(prisma, context.firmaId, context.end)).enabled) {
+    if (formData.get("firma_id") !== scope.companyId || formData.get("godina_id") !== scope.yearId)
+      redirectFinalClosing("zr_kontekst");
+    const tax = parseClosingTax(text(formData.get("porez")));
+    if (tax === null) redirectFinalClosing("zr_porez");
+    const metadata = await auditRequestMetadata();
+    const draft = text(formData.get("nalog_id"));
+    const saved = await prisma.$transaction(async tx => {
+      await requireAccountingAgency(tx, scope.agencyId, scope.companyId, "ZAVRSNI_RACUN", "NALOZI");
+      if (!await hasPermission(context.user, { firmaId: scope.companyId, modul: "zavrsni_racun", akcija: "manage" }, tx)
+          || !await hasPermission(context.user, { firmaId: scope.companyId, modul: "nalozi", akcija: draft ? "update" : "create" }, tx))
+        throw Error("prava");
+      const { journal, calculation, previousTax } = await saveClosing(tx, scope, context.user.id, tax,
+        text(formData.get("verzija")), draft);
+      await auditLogInTransaction(tx, {
+        korisnikId: context.user.id, agencijaId: scope.agencyId, firmaId: scope.companyId,
+        modul: "zavrsni_racun", akcija: draft ? "update_final_closing_journal" : "create_final_closing_journal",
+        tipEntiteta: "Nalog", entitetId: journal.id,
+        staraVrijednost: draft ? { tax: previousTax, revision: text(formData.get("verzija")) } : null,
+        novaVrijednost: { journal, tax, beforeTax: calculation.beforeTax, net: calculation.net, total: calculation.total },
+      }, metadata);
+      return journal;
+    }, { timeout: 30000 }).catch(error => {
+      const code = error instanceof Error ? error.message : "";
+      redirectFinalClosing(Object.hasOwn(closingErrors, code) || code === "prava" ? code : "nalog_greska");
+    });
+    revalidatePath("/agencija/zavrsni-racun", "layout");
+    revalidatePath("/agencija/nalozi", "layout");
+    redirect("/agencija/nalozi/" + saved.id + "?poruka=nalog_kreiran");
+  }
   const datum = parseFinalClosingDate(formData.get("datum"));
   const opis = text(formData.get("opis")) || "Zaključno knjiženje klasa 5 i 6";
 
@@ -745,6 +704,11 @@ export async function createFinalClosingJournal(formData: FormData) {
 
   const finalAccountTypeCode = standardJournalTypes[8][0];
   const journal = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${scope.yearId}::uuid AND firma_id=${scope.companyId}::uuid FOR UPDATE`;
+    if ((await closingMode(tx, scope.companyId, context.end)).enabled) throw Error("zr_promjena");
+    if (await tx.nalog.findFirst({ where: { firma_id: scope.companyId, poslovna_godina_id: scope.yearId,
+      is_deleted: false, vrsta_naloga: { sifra: finalAccountTypeCode } } })) throw Error("zr_postoji");
+    await checkClosingPeriod(tx, scope.companyId, datum);
     const [firma, poslovnaGodina, journalType] = await Promise.all([
       tx.firma.findFirst({
         where: {
@@ -827,11 +791,7 @@ export async function createFinalClosingJournal(formData: FormData) {
     });
 
     for (const line of lines) {
-      const account = await resolveCompanyAccountForFinalClosing(
-        tx,
-        firma.id,
-        line.accountCode
-      );
+      const account = await postingAccount(tx, firma.id, line.accountCode, datum);
 
       if (!account) {
         throw new Error("konto_nevalidno");
@@ -879,4 +839,43 @@ export async function createFinalClosingJournal(formData: FormData) {
   revalidatePath("/agencija/zavrsni-racun/zakljucna-knjizenja");
   revalidatePath("/agencija/nalozi");
   redirect(`/agencija/nalozi/${journal.id}?poruka=nalog_kreiran`);
+}
+
+export async function saveComparison(form:FormData) {
+  await requireAccountingWrite("ZAVRSNI_RACUN");
+  const path="/agencija/zavrsni-racun/uporedna-konta";
+  const {user,agencijaId:agency,firmaId:company,poslovnaGodinaId:target}=await requireFinalAccountManageContextWithYear(path);
+  if(target!==form.get("godina")||company!==form.get("firma")) redirect(path+"?poruka=kontekst");
+  const metadata=await auditRequestMetadata();
+  const ok=await prisma.$transaction(async tx=>{
+    await requireAccountingAgency(tx,agency,company,"ZAVRSNI_RACUN");
+    await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${target}::uuid AND firma_id=${company}::uuid FOR UPDATE`;
+    const current=await tx.poslovnaGodina.findFirst({where:{id:target,firma_id:company,zakljucena:false,
+      firma:{agencija_id:agency,is_deleted:false,aktivan:true}}});
+    if(!current) return false;
+    const previous=await tx.poslovnaGodina.findFirst({where:{firma_id:company,godina:current.godina-1}});
+    if(!previous) return false;
+    const {entries}=await comparison(tx,{agency,company,year:previous.id},target);
+    const item=entries.find(e=>e.token===form.get("token"));
+    if(!item) return false;
+    const parts:Record<string,unknown>={};
+    try {
+      for(const k of keys) if(item.source[k]) parts[k]=JSON.parse(text(form.get(k)));
+    } catch { return false; }
+    const raspodjela=validateComparison(item.source,item.map,parts);
+    if(!raspodjela) return false;
+    const where={agencija_id:agency,firma_id:company,poslovna_godina_id:target,
+      iz_plan_id:item.source.plan,u_plan_id:item.map.to,sifra:item.source.sifra};
+    const old=await tx.uporednaRaspodjela.findFirst({where});
+    const data={raspodjela,verzija:item.version};
+    const saved=old?await tx.uporednaRaspodjela.update({where:{id:old.id},data})
+      :await tx.uporednaRaspodjela.create({data:{...where,...data}});
+    await auditLogInTransaction(tx,{korisnikId:user.id,agencijaId:agency,firmaId:company,modul:"zavrsni_racun",
+      akcija:"rasporedi_uporedna_konta",tipEntiteta:"UporednaRaspodjela",entitetId:saved.id,
+      staraVrijednost:old,novaVrijednost:saved},metadata);
+    return true;
+  },{isolationLevel:"Serializable",timeout:15000});
+  revalidatePath(path);
+  revalidatePath("/agencija/zavrsni-racun/obrasci");
+  redirect(path+"?poruka="+(ok?"ok":"provjera"));
 }

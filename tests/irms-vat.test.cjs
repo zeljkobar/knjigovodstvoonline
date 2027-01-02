@@ -57,9 +57,26 @@ test('service rejects stale local XML and certificate changes before any externa
  const data={id:'return',pdv_period_id:'period',pdv_period:{status:'OPEN'},stavke:[]},cert={id:'cert',sifrovani_podaci:'encrypted',updated_at:new Date('2026-01-01')};
  let allow=true,changed=false,transfers=0;const credentials={pfx:'secret',password:'secret',jmbg:'secret'};
  const irms={agencyId:'agency',user:{id:'user'},firm:{id:'firm',pib:'00000020'},scope:'scope'};
- const load=sourceLoader({'./prisma':{prisma:{pdvPrijava:{findFirst:async()=>data},agencijaSepSertifikat:{findFirst:async()=>({...cert,updated_at:changed?new Date('2026-02-01'):cert.updated_at})},$transaction:async fn=>fn({$queryRaw:async()=>[{locked:true}],poslovnaGodina:{findFirst:async()=>({})},pdvPeriod:{findFirst:async()=>({})}})}},'./pdv-service':{requirePdvContext:async()=>({agencijaId:'agency',user:{id:'user'},firma:{id:'firm'},poslovnaGodina:{id:'year',godina:2026,zakljucena:false}})},'./irms-context':{getIrmsCompany:async()=>irms},'./permissions':{hasPermission:async()=>allow},'./sep-secrets':{decryptSepCredentials:()=>{Object.assign(credentials,{pfx:'secret',password:'secret',jmbg:'secret'});return credentials;}},'./audit':{auditLog:async()=>{},auditLogInTransaction:async()=>{}},'./irms-vat-client':{vatXmlValues:()=>({}),inspectIrmsVat:async()=>({id:null,revision:'a'.repeat(64),periodCode:'2611'}),transferIrmsVat:async(_credentials,_pib,_xml,_plan,beforeWrite)=>{changed=true;await beforeWrite();transfers++;return{};}}});
- const service=load('src/lib/irms-vat.ts'),input={firmId:'firm',yearId:'year',returnId:'return',month:11};const prepared=await service.prepareIrmsVat(input);assert.equal(credentials.pfx,'');
+ const load=sourceLoader({'./prisma':{prisma:{pdvPrijava:{findFirst:async()=>data},agencijaSepSertifikat:{findFirst:async()=>({...cert,updated_at:changed?new Date('2026-02-01'):cert.updated_at})},$transaction:async fn=>fn({$queryRaw:async()=>[{locked:true}],poslovnaGodina:{findFirst:async()=>({})},pdvPeriod:{findFirst:async()=>({})}})}},'./pdv-service':{advanceExportIssue:async()=>data.issue,requirePdvContext:async()=>({agencijaId:'agency',user:{id:'user'},firma:{id:'firm'},poslovnaGodina:{id:'year',godina:2026,zakljucena:false}})},'./irms-context':{getIrmsCompany:async()=>irms},'./permissions':{hasPermission:async()=>allow},'./sep-secrets':{decryptSepCredentials:()=>{Object.assign(credentials,{pfx:'secret',password:'secret',jmbg:'secret'});return credentials;}},'./audit':{auditLog:async()=>{},auditLogInTransaction:async()=>{}},'./irms-vat-client':{vatXmlValues:()=>({}),inspectIrmsVat:async()=>({id:null,revision:'a'.repeat(64),periodCode:'2611'}),transferIrmsVat:async(_credentials,_pib,_xml,_plan,beforeWrite)=>{changed=true;await beforeWrite();transfers++;return{};}}});
+ const service=load('src/lib/irms-vat.ts'),input={firmId:'firm',yearId:'year',returnId:'return',month:11};
+ data.stavke=[['20','43'],['25','43'],['26','0'],['27','86']].map(([sifra,sistemska_vrijednost])=>({sifra,sistemska_vrijednost,rucna_vrijednost:null}));
+ await assert.rejects(service.prepareIrmsVat(input),/VAT_IMPORT_DEDUCTION/);
+ assert.equal(transfers,0);
+ data.stavke=[];
+ data.issue="Nedostaje umanjenje";
+ await assert.rejects(service.prepareIrmsVat(input),/VAT_ADVANCE/);
+ assert.equal(transfers,0);
+ data.issue=null;
+ const prepared=await service.prepareIrmsVat(input);assert.equal(credentials.pfx,'');
  await assert.rejects(service.saveIrmsVat(input,prepared.plan,'bad'),/VAT_CHANGED/);assert.equal(transfers,0);
  await assert.rejects(service.saveIrmsVat(input,prepared.plan,prepared.localHash),/ACCESS_CHANGED/);assert.equal(transfers,0);assert.equal(credentials.password,'');
  allow=false;await assert.rejects(service.prepareIrmsVat(input),/ACCESS_CHANGED/);
+});
+
+test('field 21 in both totals exports both amounts, archived single-sided XML stays unchanged', () => {
+  const {buildPdvXml} = sourceLoader()('src/lib/pdv-xml.ts');
+  const xmlFor = output => buildPdvXml([['16','21.01'],['21','3.22'],['24',output]].map(([sifra,sistemska_vrijednost]) =>
+    ({sifra,sistemska_vrijednost,rucna_vrijednost:null})));
+  assert.match(xmlFor('24.23'), /<Iznos21B>3.2200/);
+  assert.match(xmlFor('21.01'), /<Iznos21B>0.0000/);
 });

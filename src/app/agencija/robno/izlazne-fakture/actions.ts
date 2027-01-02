@@ -1,5 +1,6 @@
 "use server";
 
+import { postingAccount } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { currentRestriction, requireAccountingWrite } from "@/lib/accounting-write";
 import { recoveryBlock, deferredAccounting } from "@/lib/fiscal-sale-subscription";
@@ -12,12 +13,11 @@ import { effectiveDefaultAccounts } from "@/lib/posting-template";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { accountOverrideTypes } from "@/lib/account-plan";
 import { auditLogInTransaction } from "@/lib/audit";
 import { AccountingReadOnly } from "@/lib/accounting-restriction";
 import { prepareFiscalAutomation, completeFiscalAutomation, PostingError } from "@/lib/fiscal-invoice-automation";
 import { inventoryModule } from "@/lib/inventory";
-import { decimalToScaled, scaledToDecimal } from "@/lib/inventory-calculation";
+import { decimalToScaled, scaledToDecimal, saleStockValues } from "@/lib/inventory-calculation";
 import {
   formatJournalCode,
   journalStatuses,
@@ -175,41 +175,7 @@ export async function fiscalizeOutgoingInvoice(formData: FormData) {
   return finalizeOutgoingInvoice(formData);
 }
 
-async function resolveAccount(
-  tx: Prisma.TransactionClient,
-  firmaId: string,
-  code: string
-) {
-  const existing = await tx.firmaKonto.findUnique({
-    where: { firma_id_sifra: { firma_id: firmaId, sifra: code } }
-  });
-  if (existing) {
-    return existing.aktivan &&
-      existing.override_type !== accountOverrideTypes.deactivated &&
-      (existing.tip_konta === "analiticko" && existing.sifra.trim().length >= 4)
-      ? existing
-      : null;
-  }
-  const base = await tx.konto.findFirst({
-    where: { sifra: code, aktivan: true, tip_konta: "analiticko" }
-  });
-  if (!base) return null;
-  return tx.firmaKonto.create({
-    data: {
-      firma_id: firmaId,
-      konto_id: base.id,
-      sifra: base.sifra,
-      naziv: base.naziv,
-      tip_konta: base.tip_konta,
-      analitika_obavezna: base.analitika_obavezna,
-      sinteticki_konto: base.sinteticki_konto,
-      normalni_saldo: base.normalni_saldo,
-      koristi_radnu_jedinicu: base.koristi_radnu_jedinicu,
-      override_type: accountOverrideTypes.baseLink,
-      aktivan: true
-    }
-  });
-}
+
 
 export async function finalizeOutgoingInvoice(formData: FormData) {
   const id = text(formData.get("faktura_id"));
@@ -249,7 +215,8 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
         ],
         is_deleted: false
       },
-      include: { stavke: true, magacin: true, pos_kif_membership: true,
+      include: { stavke: {include:{artikal:{select:{prati_zalihe:true}}}}, magacin: true, pos_kif_membership: true,
+        poslovna_godina:{select:{periodicno_razduzenje:true}}, kupac:{select:{is_foreign:true}},
         firma: { select: { fiscalCompanyLink: { select: { fiscal_api_company_id: true } } } }
       }
     });
@@ -276,7 +243,9 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
       return { ok: false as const, reason: "stavke" };
     }
     const plan = await prepareFiscalAutomation(tx, invoice, ctx.user);
-    const goods = invoice.stavke.filter((line) => !line.usluga);
+    const goods = invoice.poslovna_godina.periodicno_razduzenje ? [] :
+      invoice.stavke.filter((line) => !line.usluga && line.artikal.prati_zalihe);
+    const retail = invoice.magacin?.tip_prodaje === "RETAIL";
     if (goods.length && invoice.status !== "FINALIZED" &&
         (!invoice.magacin || invoice.magacin.agencija_id !== ctx.user.agencija_id ||
          invoice.magacin.firma_id !== firmaId || invoice.magacin.is_deleted || !invoice.magacin.aktivan)) {
@@ -289,7 +258,7 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
           dokument_tip: outgoingInvoicePostingScope.documentType,
           podvrsta: outgoingInvoicePostingScope.subtype
         }
-      }),
+      }, invoice.datum_racuna),
       tx.vrstaNaloga.findFirst({
         where: {
           sifra: standardJournalTypes[2][0],
@@ -337,14 +306,12 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
       if (unitCost <= BigInt(0)) {
         throw new PostingError(`nabavna:${line.naziv_artikla}`);
       }
-      const lineCost =
-        (quantity * unitCost + BigInt(50000)) / BigInt(100000);
+      const {cost:lineCost, gross, vat, margin:priceDifference} =
+        saleStockValues(state, available, quantity, unitCost, retail);
       cogs += lineCost;
       const newQuantity = available - quantity;
       const oldValue = decimalToScaled(state?.nabavna_vrijednost ?? 0, 2);
       const newValue = oldValue - lineCost;
-      const lineBase = decimalToScaled(line.osnovica, 2);
-      const priceDifference = lineBase > lineCost ? lineBase - lineCost : BigInt(0);
 
       if (state) {
         await tx.stanjeZaliha.update({
@@ -352,11 +319,11 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
           data: {
             kolicina: scaledToDecimal(newQuantity, 3),
             nabavna_vrijednost: scaledToDecimal(newValue, 2),
-            maloprodajna_vrijednost: { decrement: line.ukupno_sa_pdv },
+            maloprodajna_vrijednost: { decrement: scaledToDecimal(gross, 2) },
             razlika_u_cijeni: {
               decrement: scaledToDecimal(priceDifference, 2)
             },
-            ukalkulisani_pdv: { decrement: line.pdv_iznos }
+            ukalkulisani_pdv: { decrement: scaledToDecimal(vat, 2) }
           }
         });
       } else {
@@ -397,7 +364,9 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
           jedinicna_nabavna_cijena: scaledToDecimal(unitCost, 4),
           nabavna_vrijednost: scaledToDecimal(lineCost, 2),
           prodajna_cijena_sa_pdv: line.jedinicna_cijena_sa_pdv,
-          prodajna_vrijednost: line.ukupno_sa_pdv,
+          prodajna_vrijednost: scaledToDecimal(gross, 2),
+          razlika_u_cijeni: scaledToDecimal(priceDifference, 2),
+          ukalkulisani_pdv: scaledToDecimal(vat, 2),
           prosjecna_cijena_nakon: scaledToDecimal(unitCost, 4),
           kolicina_nakon: scaledToDecimal(newQuantity, 3),
           created_by: ctx.user.id
@@ -405,7 +374,15 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
       });
     }
 
+    const release = retail && goods.length ? await tx.prometZaliha.aggregate({
+      where: { agencija_id: ctx.user.agencija_id!, firma_id: firmaId, poslovna_godina_id: ctx.year.id,
+        dokument_id: invoice.id, tip_dokumenta: "OUTGOING_INVOICE", smjer: "OUT" },
+      _sum: { razlika_u_cijeni: true, ukalkulisani_pdv: true }
+    }) : null;
     const postingLines = buildOutgoingInvoicePostingLines({settings, lines: invoice.stavke,
+      foreign: invoice.kupac.is_foreign, treatment: invoice.vat_transaction_type,
+      retail: release ? {margin: decimalToScaled(release._sum.razlika_u_cijeni ?? 0, 2),
+        vat: decimalToScaled(release._sum.ukalkulisani_pdv ?? 0, 2)} : undefined,
       gross: decimalToScaled(invoice.ukupno_sa_pdv, 2), cogs});
     if (!postingLines) throw new PostingError("podesavanja");
     const debit = postingLines
@@ -448,7 +425,7 @@ export async function finalizeOutgoingInvoice(formData: FormData) {
     });
     let order = 1;
     for (const line of postingLines) {
-      const account = await resolveAccount(tx, firmaId, line.code);
+      const account = await postingAccount(tx, firmaId, line.code, invoice.datum_racuna);
       if (!account) throw new PostingError("konto");
       await tx.stavkaNaloga.create({
         data: {

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { KifBookForm } from "@/components/KifBookForm";
 import { invoicePostingDocumentTypes } from "@/lib/account-plan";
 import { requireAnyRole } from "@/lib/auth";
@@ -120,6 +121,7 @@ export default async function KifPage({ searchParams }: KifPageProps) {
       <header className="admin-header">
         <div>
           <h2>KIF</h2>
+          <Link className="secondary-link" href="/agencija/racuni/kif/manjkovi">KIF · PDV na manjkove i otpise</Link>
           <p>Otvaranje nove knjige izlaznih faktura za aktivnu firmu i godinu.</p>
         </div>
       </header>

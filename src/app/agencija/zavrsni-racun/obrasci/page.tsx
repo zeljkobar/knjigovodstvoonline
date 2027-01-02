@@ -225,6 +225,11 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
   });
   const editMode = canManage && params?.edit === "1";
   const [incomeResult, balanceResult, annexResult] = result;
+  if(result.some(r=>r.pending?.length)) return <section className="admin-panel">
+    <h2>Uporedni podaci nijesu raspoređeni</h2>
+    <p>Prije prikaza obrazaca provjerite konta iz prethodne godine.</p>
+    <Link href="/agencija/zavrsni-racun/uporedna-konta">Pregled raspodjele</Link>
+  </section>;
 
   return (
     <div className="admin-stack">
@@ -236,6 +241,7 @@ export default async function ZavrsniRacunObrasciPage({ searchParams }: PageProp
           </p>
         </div>
         <div className="header-actions">
+          <Link href="/agencija/zavrsni-racun/uporedna-konta">Uporedna konta</Link>
           {await hasPermission(user, { firmaId: workContext.firmaId, modul: "zavrsni_racun", akcija: "export" }) && (
             <Link className="primary-button" href="/agencija/zavrsni-racun/xml">XML izvoz</Link>
           )}

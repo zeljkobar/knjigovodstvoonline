@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import Link from "next/link";
 import { driveChildren, driveItemPath, graph, oneDriveAccess, type DriveItem } from "@/lib/dokumentacija-onedrive";
@@ -34,6 +35,7 @@ const messages: Record<string, string> = {
   godina_zakljucena: "Poslovna godina je zaključena.",
   zatvaranje_sacuvano: "Podešavanje zatvaranja stavki je sačuvano.",
   zatvaranje_promijenjeno: "Podešavanje ili firma su se promijenili. Provjerite trenutno stanje.",
+  banka_konto: "Za svaku banku izaberite poseban konto i vrstu naloga. Konta za prenos, pazar i POS moraju ostati odvojena.",
   podesavanja_greska: "Podešavanja nije moguće sačuvati.",
   podesavanja_sacuvana: "Podešavanja izvoda su sačuvana."
 };
@@ -81,6 +83,7 @@ export default async function PodesavanjaIzvodaPage({
       }),
       prisma.bankStatementAccountSetting.findMany({
         where: {
+          plan_id: await workPlanId(prisma),
           agencija_id: user.agencija_id,
           firma_id: firma.id
         },
@@ -98,7 +101,7 @@ export default async function PodesavanjaIzvodaPage({
         }
       }),
       prisma.konto.findMany({
-        where: {
+        where: { plan_id: await workPlanId(prisma),
           aktivan: true,
           tip_konta: "analiticko"
         },
@@ -119,7 +122,7 @@ export default async function PodesavanjaIzvodaPage({
         }
       }),
       prisma.firmaKonto.findMany({
-        where: {
+        where: { plan_id: await workPlanId(prisma),
           firma_id: firma.id
         },
         orderBy: {
@@ -156,9 +159,17 @@ export default async function PodesavanjaIzvodaPage({
         }
       })
     ]);
+  let managed = false;
+  const defaultsByBank = new Map<string, { account: string; kind: string }>();
   for (const bank of bankAccounts) {
     const effective = await effectiveBankSetting(prisma, firma.id, bank.id);
     if (effective) {
+      if ("managed" in effective) {
+        managed = true;
+        // Keep the two local selections separate from their live defaults.
+        if (effective.schemeDefaults) defaultsByBank.set(bank.id, effective.schemeDefaults);
+        continue;
+      }
       const existingIndex = settings.findIndex(row => row.company_bank_account_id === bank.id);
       if (existingIndex >= 0) settings[existingIndex] = effective;
       else settings.push(effective);
@@ -206,7 +217,7 @@ export default async function PodesavanjaIzvodaPage({
       <header className="admin-header">
         <div>
           <h2>Podešavanja izvoda</h2>
-          <p>Uparivanje bankovnog računa firme sa kontom banke i vrstom naloga.</p>
+          <p>Za svaki račun izaberite zaseban konto banke i vrstu naloga. Izbor važi za tekući kontni plan.</p>
         </div>
       </header>
 
@@ -233,6 +244,10 @@ export default async function PodesavanjaIzvodaPage({
           <p className="empty-state">Firma nema aktivnih bankovnih računa.</p>
         ) : (
           <form action={saveBankStatementAccountSettings}>
+            <input type="hidden" name="firma_id" value={firma.id} />
+            <input type="hidden" name="godina_id" value={godina.id} />
+            <input type="hidden" name="bank_mode" value={managed ? "scheme" : "legacy"} />
+            {managed && <p>Prva četiri računa po datumu dodavanja nasljeđuju šemu. Za vraćanje na šemu izaberite „Naslijedi“ kod konta ili vrste naloga. Za dodatne račune odaberite obje vrijednosti. POS priliv se knjiži u punom iznosu sa izvoda.</p>}
             <div>
               <table className={styles.table}>
                 <colgroup><col className={styles.bankColumn} /><col className={styles.accountColumn} /><col className={styles.typeColumn} /></colgroup>
@@ -246,9 +261,14 @@ export default async function PodesavanjaIzvodaPage({
                 <tbody>
                   {bankAccounts.map((bankAccount) => {
                     const setting = settingByBankAccount.get(bankAccount.id);
+                    const defaults = defaultsByBank.get(bankAccount.id);
+                    const kind = journalTypes.find(t => t.sifra === defaults?.kind);
+                    const fallback = defaults ? "@scheme" : "";
+                    const code = setting?.bank_account_konto?.sifra;
+                    const typeId = setting?.journal_type?.id;
 
                     return (
-                      <tr key={bankAccount.id}>
+                      <tr key={[bankAccount.id, setting?.updated_at.toISOString(), defaults?.account, defaults?.kind].join("/")}>
                         <td data-label="Bankovni račun">
                           <strong>{bankAccount.naziv_banke}</strong>
                           <small>
@@ -260,10 +280,12 @@ export default async function PodesavanjaIzvodaPage({
                         <td data-label="Konto banke">
                           <AccountSearchSelect
                             aria-label={`Konto banke za ${bankAccount.broj_racuna}`}
-                            defaultValue={setting?.bank_account_konto?.sifra ?? ""}
+                            defaultValue={code ?? fallback}
                             name="bank_account_konto_code"
                           >
-                            <option value="">Izaberite konto</option>
+                            <option value={fallback}>{defaults ? "Naslijedi · " + defaults.account : "Izaberite konto"}</option>
+                            {managed && code && !accountOptions.some(a => a.sifra === code) &&
+                              <option value={code}>Nedostupno konto · {code}</option>}
                             {accountOptions.map((account) => (
                               <option key={`${account.sifra}-${account.id}`} value={account.sifra}>
                                 {account.sifra} - {account.naziv}
@@ -272,8 +294,10 @@ export default async function PodesavanjaIzvodaPage({
                           </AccountSearchSelect>
                         </td>
                         <td data-label="Vrsta naloga">
-                          <select aria-label={`Vrsta naloga za ${bankAccount.broj_racuna}`} defaultValue={setting?.journal_type?.id ?? ""} name="journal_type_id">
-                            <option value="">Podrazumijevano: Izvodi</option>
+                          <select aria-label={`Vrsta naloga za ${bankAccount.broj_racuna}`} defaultValue={typeId ?? fallback} name="journal_type_id">
+                            <option value={fallback}>{defaults ? "Naslijedi · " + (kind?.prefiks || kind?.naziv || defaults.kind) : managed ? "Izaberite vrstu naloga" : "Podrazumijevano: Izvodi"}</option>
+                            {managed && typeId && !journalTypes.some(t => t.id === typeId) &&
+                              <option value={typeId}>Nedostupna vrsta naloga</option>}
                             {journalTypes.map((journalType) => (
                               <option key={journalType.id} value={journalType.id}>
                                 {journalType.naziv} {journalType.prefiks ? `(${journalType.prefiks})` : ""}

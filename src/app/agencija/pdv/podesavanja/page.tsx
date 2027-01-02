@@ -1,3 +1,5 @@
+import { activeScheme } from "@/lib/posting-schemes";
+import { workPlanId } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { effectivePdvSettings } from "@/lib/posting-template";
 import { PostingTemplateNotice } from "@/components/PostingTemplateNotice";
@@ -24,6 +26,7 @@ export default async function PdvPodesavanjaPage({ searchParams }: PageProps) {
   await requireRole("admin_agencije");
   const params = await searchParams;
   const context = await requirePdvContext("manage");
+  if(await activeScheme(prisma,context.firma.id))return <div className="admin-stack"><h1>Šema knjiženja PDV prijave</h1><PostingTemplateNotice companyId={context.firma.id}/></div>;
   const [settings, journalTypes, baseAccounts, companyAccounts, vatRates] = await Promise.all([
     effectivePdvSettings(prisma, context.firma.id, context.poslovnaGodina.id),
     prisma.vrstaNaloga.findMany({
@@ -36,7 +39,7 @@ export default async function PdvPodesavanjaPage({ searchParams }: PageProps) {
       }
     }),
     prisma.konto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         aktivan: true
       },
       orderBy: {
@@ -56,7 +59,7 @@ export default async function PdvPodesavanjaPage({ searchParams }: PageProps) {
       }
     }),
     prisma.firmaKonto.findMany({
-      where: {
+      where: { plan_id: await workPlanId(prisma),
         firma_id: context.firma.id
       },
       orderBy: {

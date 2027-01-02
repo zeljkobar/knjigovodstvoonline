@@ -4,6 +4,18 @@
 > i [`zadaci/06_KIF_KUF...`](../../zadaci/06_KIF_KUF_Knjige_Ulaznih_Izlaznih_Faktura.md).
 > Vezano: [`kif.md`](kif.md), [`kuf.md`](kuf.md).
 
+## PDV na otpis
+
+Knjigovođa bira PDV tretman i obrazlaže izuzeće. Kod djelimičnog otpisa u robnom se upisuje oporeziva količina po artiklu. U zbirnom unosu upisuju se ukupna i oporeziva vrijednost po stopi u istim jedinicama (nabavna u VP, maloprodajna u MP). Program primjenjuje udio na nabavnu vrijednost stavke i zaokružuje osnovicu na cent. Porez računa jednom na zbir osnovica po stopi i dokumentu. Ukalkulisani PDV iz MP razdužuje se na 1344 odvojeno od izlaznog PDV-a.
+
+Od 500 € nabavne vrijednosti, kod 100 € oporezivog dijela po stopi 21%, trošak je 521 €, KIF osnovica 100 € i PDV 21 €. Za preostalih 400 € nema dodatnog prometa u prijavi. OTP i POP mogu zatvarati isti konto po stopi. Nedozvoljen je izvoz zastarjele prijave.
+
+## PDV na manjak robe
+
+Oporezivi manjak na teret firme koristi zbir nabavnih vrijednosti po stopi kao osnovicu. Stope 21%, 15% i 7% imaju zasebna konta 4740, 4751 i 4750. POP evidentira trošak uvećan za izlazni PDV. U MP se ukalkulisani PDV razdužuje na 1344. Zbirna MP računa RUC na neto vrijednost razlike primjenom omjera salda 1349 i razlike salda 1340 i 1344.
+
+KIF evidencija manjka puni redove 10–12 sa PDV-om i 16–18 za sam porez. Zatvaranje koristi konta stvarnog naloga POP. Nakon promjene izvora osvježiti prijavu prije izvoza. Neobveznik, višak i dokumentovano izuzeće ne stvaraju izlazni PDV.
+
 ## Princip
 
 Direktni IRMS prenos šalje isti XML kao izvoz posljednje sačuvane prijave.
@@ -16,6 +28,10 @@ PDV prijava se **ne formira iz pojedinačnih dokumenata**, nego iz evidencija:
 - dodatne PDV evidencije ako budu potrebne
 
 KIF i KUF su zato poseban modul i osnova PDV-a, a ne dio PDV modula.
+
+## Kontrola uvoznog PDV-a
+
+Polje 20 preuzima ukupan carinski PDV iz KUF-a. Polje 25 ga već sadrži, a polje 27 se obračunava kao razlika 25 i 26 u centima. Za prijave sa uvozom koje imaju različite iznose u polju 27 i razlici 25 i 26 prikazuje se upozorenje. Knjiženje, zaključavanje, izvoz tekućeg XML-a i prenos u IRMS zahtijevaju usaglašavanje. Ranije arhivirane verzije ostaju neizmijenjene.
 
 ## PDV stope
 - Definišu se **dinamički** u podešavanjima (nisu hardkodovane).
@@ -127,6 +143,26 @@ i u arhivi već napravljenih prijava. Export generiše XML format
 `BezTransakcija`, `Iznos10`-`Iznos29` i `ZahtjevamPovracaj`.
 
 ## Knjiženje PDV prijave
+
+### Šema CG 2027
+
+Vrsta naloga PDV na posljednji dan mjeseca zatvara promet evidentiran za taj mjesec. Obaveza iz polja 28 knjiži se na 4790 potražno, a kredit iz polja 29 na 4790 dugovno. Raniji saldo i uplate preko izvoda ne mijenjaju iznos prijave. Isti konto može se izabrati za obavezu i kredit. Ta konta se ne mogu koristiti za PDV iz evidencija.
+
+| Izvor | 21% | 15% | 7% | Zatvaranje |
+|---|---|---|---|---|
+| KIF i pazar | 4700 | 4711 | 4710 | D |
+| Primljeni avansi | 4720 | 4731 | 4730 | D |
+| Oporezivi manjak i otpis | 4740 | 4751 | 4750 | D |
+| KUF dobavljači | 2700 | 2711 | 2710 | P |
+| Dati avansi | 2720 | 2731 | 2730 | P |
+| Uvoz | 2740 | 2751 | 2750 | P |
+
+Za dati avans u posebnoj vrsti KUF-a treba podesiti odgovarajuća PDV konta po stopama. Veza stavke proknjiženog naloga sa računom određuje na koje konto ide odbitni dio iz KUF-a. Iznos se u polje 19 uključuje jednom. Ako je za 86 € ulaznog PDV-a neodbitni dio 1 €, uz nulti izlazni PDV zatvara se 85 € i knjiži 85 € dugovno na 4790.
+
+Polja 21 i 22 se dopunjavaju ručno. Za polje 21 isti se iznos prikazuje na obje strane i sabira u poljima 24 i 25. Prije knjiženja potrebna su podešena konta i odgovarajući proknjiženi iznosi. Bez prometa ta podešavanja nijesu obavezna. Izostavljen ili neusklađen iznos prijavljuje se kroz PDV → Kontrole.
+
+### Tok knjiženja
+
 Svaka PDV prijava se nakon pripreme izvozi u XML i knjiži u nalog. Cilj
 knjiženja je da kartice tekućih PDV konta na kraju mjeseca dođu na nulu
 prebacivanjem salda na obavezu ili potraživanje/kredit PDV-a.
@@ -184,3 +220,17 @@ korekcije. Zbirni redovi se ponovo računaju iz efektivnih vrijednosti obrasca.
 
 ## Ne raditi u prvoj verziji
 Automatsku predaju portalu, elektronsko potpisivanje, kompleksan XML, fiskalizaciju.
+
+## Primljeni avansi i konačni račun
+
+KIF je izvor iznosa prijave. Program koristi povezana dokumenta za provjeru
+kupca, iznosa i veze sa avansom te za izbor konta pri zatvaranju PDV-a.
+Konačni račun i pripadajuće umanjenje moraju biti u KIF-u istog perioda.
+Izvorni avans može biti u istom periodu ili ranije. Ako nedostaje dokument,
+otvoriti PDV → Kontrole, provjeriti KIF i osvježiti prijavu prije izvoza.
+
+Za januarski avans od 242 € prijava prikazuje 42 € izlaznog PDV-a.
+U februaru konačna faktura od 363 € nosi 63 € PDV-a, a umanjenje od −242 €
+nosi −42 €. U polju 16 ostaje 21 €. Nalog februarske prijave zatvara
+63 € na 4700 i −42 € na izvornom kontu 4720. Za djelimično korišćenje
+uzima se potvrđena poreska razrada iskorišćenog dijela.

@@ -10,6 +10,7 @@ type VatRate = {
 };
 
 type KufTaxLinesFormProps = {
+  vatPayer?: boolean;
   disabled?: boolean;
   initialInvoiceTotal?: string;
   initialLines?: {
@@ -61,6 +62,7 @@ function baseFromGross(gross: number, percent: number) {
 
 export function KufTaxLinesForm({
   disabled = false,
+  vatPayer = true,
   initialInvoiceTotal = "",
   initialLines = [],
   rates
@@ -199,7 +201,7 @@ export function KufTaxLinesForm({
     () =>
       calculatedLines.reduce(
         (sum, line) => {
-          const nonDeductibleVat = parseAmount(nonDeductible[line.id] ?? "");
+          const nonDeductibleVat = vatPayer ? parseAmount(nonDeductible[line.id] ?? "") : line.vat;
 
           return {
             base: sum.base + line.base,
@@ -215,11 +217,12 @@ export function KufTaxLinesForm({
           total: 0
         }
       ),
-    [calculatedLines, nonDeductible]
+    [calculatedLines, nonDeductible, vatPayer]
   );
 
   return (
     <div className="form-wide kuf-tax-section">
+      {!vatPayer && <p>Firma nije PDV obveznik. Cijeli iznos računa ide na trošak bez izdvajanja PDV-a.</p>}
       <label>
         <span>Ukupno račun</span>
         <input
@@ -292,7 +295,8 @@ export function KufTaxLinesForm({
                       name="non_deductible_vat_amount"
                       inputMode="decimal"
                       placeholder="0,00"
-                      value={nonDeductible[rate.id] ?? ""}
+                      value={vatPayer ? nonDeductible[rate.id] ?? "" : inputMoney(rate.vat)}
+                      readOnly={!vatPayer}
                       disabled={disabled}
                       onChange={(event) =>
                         setNonDeductible((current) => ({
@@ -314,6 +318,7 @@ export function KufTaxLinesForm({
         <span>Kontrola PDV {money(totals.vat)}</span>
         <span>Neodbitni PDV {money(totals.nonDeductibleVat)}</span>
         <span>Kontrola ukupno {money(totals.total)}</span>
+        <strong>Za trošak {money(parseAmount(invoiceTotal) - totals.vat + totals.nonDeductibleVat)}</strong>
       </div>
     </div>
   );

@@ -246,7 +246,7 @@ const checks = [];
       assert.match(detail,/48,39/);assert.match(detail,/Ponovo obračunaj nacrt/);assert.match(detail,new RegExp(globalDebitCode));
       const recalc=()=>batchForm({obracun_id:newBatchId,revizija:String(batch.revizija),konto_troska_sifra:globalDebitCode,konto_ispravke_sifra:credit.sifra});
       await redirected(()=>batchActions.calculateDepreciation(recalc()),new RegExp(newBatchId+'$'));
-      const linkedDebit=await tx.firmaKonto.findUniqueOrThrow({where:{firma_id_sifra:{firma_id:other.id,sifra:globalDebitCode}}});
+      const linkedDebit=await tx.firmaKonto.findUniqueOrThrow({where:{firma_id_plan_id_sifra:{plan_id:1,firma_id:other.id,sifra:globalDebitCode}}});
       assert.equal(linkedDebit.konto_id,globalDebit.id);assert.equal(linkedDebit.override_type,'BASE_LINK');
       batch=await tx.osObracun.findUniqueOrThrow({where:{id:newBatchId}});
       const postForm=()=>batchForm({obracun_id:newBatchId,revizija:String(batch.revizija)});

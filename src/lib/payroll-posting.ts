@@ -156,6 +156,27 @@ export const payrollPostingComponents: PayrollPostingComponent[] = [
   }
 ];
 
+// Managed schemes share liabilities across categories. Historical settings retain
+// the previous component defaults below for plans without an active scheme.
+export const managedPayrollComponents = (category: string) => payrollPostingComponents.filter(c =>
+  !c.aggregate && c.code !== "FOND_REKREACIJA" && (c.code !== "INVALIDI" || category === "REDOVAN_RAD"));
+
+export const managedPayrollAccounts: Record<string, { expense: string; net: string }> = {
+  REDOVAN_RAD: { expense: "5200", net: "4500" },
+  UGOVOR_O_DJELU: { expense: "5220", net: "4651" },
+  ZAKUP: { expense: "5330", net: "4655" },
+  OSTALI_UGOVORI: { expense: "5250", net: "4654" }
+};
+const regularExpenses: Record<string, string> = {
+  POREZ: "5207", PRIREZ: "5212", ZAPOSLENI_PIO: "5202",
+  ZAPOSLENI_ZDRAVSTVO: "5203", ZAPOSLENI_NEZAPOSLENOST: "5203",
+  POSLODAVAC_PIO: "5211", POSLODAVAC_ZDRAVSTVO: "5211", POSLODAVAC_NEZAPOSLENOST: "5211",
+  FOND_RADA: "5563", INVALIDI: "5564", SINDIKAT: "5562", PRIVREDNA_KOMORA: "5540"
+};
+export function managedPayrollExpense(category: string, component: string) {
+  return (category === "REDOVAN_RAD" ? regularExpenses[component] : null) ?? managedPayrollAccounts[category].expense;
+}
+
 type PostingDefault = {
   active: boolean;
   debitCode: string | null;
@@ -247,8 +268,10 @@ export type PayrollPostingAmountLine = {
 
 export function payrollPostingAmountCents(
   componentCode: string,
-  lines: PayrollPostingAmountLine[]
+  lines: PayrollPostingAmountLine[],
+  disability = 0
 ) {
+  if (componentCode === "INVALIDI") return disability;
   return lines.reduce((total, line) => {
     if (componentCode === "NETO_ZA_ISPLATU") {
       return total + line.neto_za_isplatu_cent;
@@ -314,8 +337,7 @@ export function payrollPostingAmountCents(
       return total + line.ukupni_trosak_cent;
     }
 
-    // INVALIDI i FOND_REKREACIJA su već podesivi, ali kalkulator još nema
-    // zasebna obračunska polja za njih. Do tada ne stvaraju stavku naloga.
+    // Fond rekreacije nema zasebno obračunsko polje.
     return total;
   }, 0);
 }

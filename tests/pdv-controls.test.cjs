@@ -19,6 +19,7 @@ async function renderControls(ledgerAmount) {
       loadPdvBooks: async () => ({kifBooks:[],kufBooks:[],dateFrom:new Date('2026-10-01'),dateTo:new Date('2026-10-31')})
     },
     '@/lib/prisma': {prisma: {
+      semaKnjizenja:{findFirst:async()=>null},
       firma:{findFirst:async()=>null},
       pdvPodesavanja:{findUnique:async()=>({vrsta_naloga_id:'type',pravila:rules})},
       pdvPrijava:{findFirst:async()=>null},

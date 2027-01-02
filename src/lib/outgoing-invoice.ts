@@ -33,8 +33,11 @@ export type InvoicePostingRule = { namjena: string; pdv_stopa_sifra: string; sif
 /** Specific rate overrides GENERAL; GENERAL covers only rates without an explicit row. */
 export function buildOutgoingInvoicePostingLines(input: {
   settings: InvoicePostingRule[];
-  lines: Array<{pdv_stopa_sifra: string; osnovica: {toString(): string}; pdv_iznos: {toString(): string}}>;
+  lines: Array<{usluga?:boolean;proizvod?:boolean;oslobodjeno?:boolean;pdv_stopa_sifra: string; osnovica: {toString(): string}; pdv_iznos: {toString(): string}}>;
   gross: bigint; cogs: bigint; correction?: boolean;
+  foreign?: boolean;
+  treatment?: string;
+  retail?: { margin: bigint; vat: bigint };
 }) {
   const amounts = new Map<InvoicePostingRule, bigint>();
   const add = (purpose: string, rate: string, amount: bigint) => {
@@ -45,9 +48,20 @@ export function buildOutgoingInvoicePostingLines(input: {
     amounts.set(rule,(amounts.get(rule)??BigInt(0))+amount);
     return true;
   };
-  if (!add("INVOICE_CUSTOMER","GENERAL",input.gross) || !add("INVOICE_COGS","GENERAL",input.cogs) || !add("INVOICE_INVENTORY","GENERAL",input.cogs)) return null;
+  const has = (purpose: string) => input.settings.some(row => row.namjena === purpose);
+  const customer = input.foreign && has("INVOICE_FOREIGN_CUSTOMER") ? "INVOICE_FOREIGN_CUSTOMER" : "INVOICE_CUSTOMER";
+  if (!add(customer, "GENERAL", input.gross) || !add("INVOICE_COGS", "GENERAL", input.cogs)) return null;
+  if (input.retail && has("INVOICE_RETAIL")) {
+    const {margin, vat} = input.retail;
+    if (!add("INVOICE_RETAIL","GENERAL",input.cogs + margin + vat) ||
+        !add("INVOICE_MARGIN","GENERAL",margin) || !add("INVOICE_INCLUDED_VAT","GENERAL",vat)) return null;
+  } else if (!add("INVOICE_INVENTORY","GENERAL",input.cogs)) return null;
+  const special = ["EXPORT","NON_TAXABLE"].includes(input.treatment ?? "") ? "INVOICE_" + input.treatment : "";
+  const split=input.settings.some(r=>r.namjena.startsWith("INVOICE_REVENUE_"));
   for (const line of input.lines) {
-    if (!add("INVOICE_REVENUE",line.pdv_stopa_sifra,decimalToScaled(line.osnovica.toString(),2)) ||
+    const type=line.usluga?"SERVICE":line.proizvod?"PRODUCT":"GOODS";
+    const exempt=line.oslobodjeno&&input.settings.some(r=>r.namjena==="INVOICE_REVENUE_"+type+"_EXEMPT"&&r.pdv_stopa_sifra===line.pdv_stopa_sifra);
+    if (!add(special && has(special) ? special : split?"INVOICE_REVENUE_"+type+(exempt?"_EXEMPT":""):"INVOICE_REVENUE",line.pdv_stopa_sifra,decimalToScaled(line.osnovica.toString(),2)) ||
         !add("INVOICE_OUTPUT_VAT",line.pdv_stopa_sifra,decimalToScaled(line.pdv_iznos.toString(),2))) return null;
   }
   return [...amounts].filter(([,amount])=>amount!==BigInt(0)).map(([rule,amount])=>({

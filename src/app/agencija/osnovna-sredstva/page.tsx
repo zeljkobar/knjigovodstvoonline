@@ -94,7 +94,7 @@ export default async function OsnovnaSredstvaPage({ searchParams }: RegisterPage
     <div className="admin-stack">
       <header className="admin-header">
         <div><p className="eyebrow">Osnovna sredstva</p><h2>Registar osnovnih sredstava</h2><p className="muted-text">Firma: {company.naziv}</p></div>
-        {canCreate ? <Link className="primary-link" href="/agencija/osnovna-sredstva/novo">Novo sredstvo</Link> : null}
+        {canCreate ? <div className="asset-actions"><Link className="secondary-button" href="/agencija/osnovna-sredstva/uvoz">Uvoz iz Excela</Link><Link className="primary-link" href="/agencija/osnovna-sredstva/novo">Novo sredstvo</Link></div> : null}
       </header>
 
       <section className="metric-grid">

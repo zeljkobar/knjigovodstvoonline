@@ -7,6 +7,10 @@ export function buildPdvXml(rows:XmlRow[]){
   const value = (row: string) => valueByRow.get(row) ?? 0;
   const amountTag = (name: string, row: string, fallback = 0) =>
     `  <${name}>${amountText(valueByRow.has(row) ? value(row) : fallback)}</${name}>`;
+  // Historic returns only recorded field 21 on the input side. Preserve
+  // their export if the stored output total excludes that field.
+  const legacy21 = value("21") !== 0 && valueByRow.has("24") &&
+    Math.round(value("24") * 100) === [16,17,18].reduce((n,k) => n + Math.round(value(String(k)) * 100), 0);
   const xml = `<?xml version="1.0"?>
 <PR_PDV_2025 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <BezTransakcija>${booleanText(value("9"))}</BezTransakcija>
@@ -22,7 +26,7 @@ ${amountTag("Iznos18", "18")}
 ${amountTag("Iznos19", "19")}
 ${amountTag("Iznos20", "20")}
 ${amountTag("Iznos21A", "21")}
-  <Iznos21B>0.0000</Iznos21B>
+${legacy21 ? "  <Iznos21B>0.0000</Iznos21B>" : amountTag("Iznos21B", "21")}
 ${amountTag("Iznos22", "22")}
 ${amountTag("Iznos23A", "23")}
   <Iznos23B>0.0000</Iznos23B>

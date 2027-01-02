@@ -1,3 +1,6 @@
+import { activeScheme } from "@/lib/posting-schemes";
+import { books } from "@/lib/scheme-catalog";
+import { workPlanId } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { PostingTemplateNotice } from "@/components/PostingTemplateNotice";
 import { effectiveDefaultAccounts, effectiveInvoiceType } from "@/lib/posting-template";
@@ -22,7 +25,7 @@ import {
 } from "@/lib/account-plan";
 import { requireRole } from "@/lib/auth";
 import { ensureDefaultInvoiceBookTypes } from "@/lib/invoice-books";
-import { pazarPostingSchemeFields, pazarPostingSubtype } from "@/lib/kif-pazar";
+import { isTapeBook, tapeRules, pazarPostingSchemeFields, pazarPostingSubtype } from "@/lib/kif-pazar";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 
@@ -108,10 +111,13 @@ export default async function RacuniPodesavanjaPage({
     await ensureDefaultInvoiceBookTypes(activeCompany.id, user.agencija_id, user.id);
   }
 
+  const periodic = activeCompany && workContext.poslovnaGodinaId && await prisma.poslovnaGodina.findFirst({
+    where:{id:workContext.poslovnaGodinaId,firma_id:activeCompany.id,periodicno_razduzenje:true}, select:{id:true}
+  });
   const [baseAccounts, companyOverrides, vatRates, ownInvoiceTypes, journalTypes, sourceCompanies] = activeCompany
     ? await Promise.all([
         prisma.konto.findMany({
-          where: {
+          where: { plan_id: await workPlanId(prisma),
             aktivan: true
           },
           orderBy: {
@@ -131,7 +137,7 @@ export default async function RacuniPodesavanjaPage({
           }
         }),
         prisma.firmaKonto.findMany({
-          where: {
+          where: { plan_id: await workPlanId(prisma),
             firma_id: activeCompany.id
           },
           orderBy: {
@@ -263,7 +269,8 @@ export default async function RacuniPodesavanjaPage({
       ])
     : [[], [], [], [], [], []];
 
-  const kifTypes = ownInvoiceTypes.filter(type => type.dokument_tip === "KIF");
+  const kifTypes = ownInvoiceTypes.filter(type => type.dokument_tip === "KIF" && !isTapeBook(type));
+  const managed=activeCompany&&await activeScheme(prisma,activeCompany.id);
   const invoiceTypes = await Promise.all(ownInvoiceTypes.map(async type => await effectiveInvoiceType(prisma, activeCompany!.id, type.id) ?? type));
   const accounts = mergeCompanyAccountPlan(baseAccounts, companyOverrides).filter(
     (account) => account.aktivan
@@ -430,7 +437,12 @@ export default async function RacuniPodesavanjaPage({
             </form>
           </section>
 
-          <section className="admin-panel">
+          {periodic && <section className="admin-panel">
+            <h3>Konta naplate pazara (KIF)</h3>
+            <p>Uključen je periodični obračun zaliha. Cijeli pazar duguje na 2419 za sve načine naplate.
+              Računi u traci potražuju na 2419. Režim se bira u Završnom računu pod Obračun zaliha.</p>
+          </section>}
+          {!managed&&<>{!periodic && <section className="admin-panel">
             <div className="panel-header">
               <div>
                 <h3>Konta naplate pazara (KIF)</h3>
@@ -478,7 +490,7 @@ export default async function RacuniPodesavanjaPage({
                 <button type="submit">Sačuvaj konta pazara</button>
               </div>
             </form>
-          </section>
+          </section>}
 
           <section className="admin-panel">
             <div className="panel-header">
@@ -505,7 +517,7 @@ export default async function RacuniPodesavanjaPage({
               </label>
               <button type="submit">Uvezi podešavanja</button>
             </form>
-          </section>
+          </section></>}
 
           <section className="admin-panel">
             <div className="panel-header">
@@ -552,7 +564,19 @@ export default async function RacuniPodesavanjaPage({
             </div>
           </section>
 
-          {selectedType ? (
+          {selectedType && isTapeBook(selectedType) ? (
+            <section className="admin-panel">
+              <h3>{selectedType.naziv}</h3>
+              <p className="admin-hint">Knjiži se ukupan iznos računa. Prihod i PDV su već u pazaru.</p>
+              <table className="admin-table">
+                <thead><tr><th>Stavka</th><th>Smjer</th><th>Konto</th></tr></thead>
+                <tbody>{tapeRules.map(rule => (
+                  <tr key={rule.polje_sifra}><td>{rule.polje_naziv}</td>
+                    <td>{rule.smjer === "D" ? "Duguje" : "Potražuje"}</td><td>{rule.sifra_konta}</td></tr>
+                ))}</tbody>
+              </table>
+            </section>
+          ) : selectedType && !(managed&&(selectedType.dokument_tip==="KIF"?selectedType.sifra==="KIF":books.includes(selectedType.sifra))) ? (
             <section className="admin-panel">
               <div className="panel-header">
                 <div>
@@ -632,6 +656,7 @@ export default async function RacuniPodesavanjaPage({
             </div>
 
             <form action={saveImportPostingScheme}>
+              {managed&&<><input type="hidden" name="verzija_seme" value={managed.revision}/><p>Na svakom novom uvozu birate Upravu carina ({managed.get("IMPORT.IMPORT_DIRECT_CUSTOMS_ACCOUNT")}) ili špeditera ({managed.get("IMPORT.IMPORT_CUSTOMS_PAYABLE_ACCOUNT")}). Za ino dobavljača i carinsku obavezu partneri iz tabele važe samo za ranije unose bez tog izbora.</p></>}
               <div className="table-wrap">
                 <table className="import-scheme-table">
                   <thead>
@@ -645,10 +670,10 @@ export default async function RacuniPodesavanjaPage({
                   <tbody>
                     {importPostingSchemeFields.map(([purpose, label, direction]) => (
                       <tr key={purpose}>
-                        <td data-label="Stavka">{label}</td>
+                        <td data-label="Stavka">{managed && purpose === "IMPORT_CUSTOMS_PAYABLE_ACCOUNT" ? "Obaveza prema špediteru" : label}</td>
                         <td data-label="D/P">
                           <select
-                            name={`uvoz_smjer_${purpose}`}
+                            disabled={!!managed} name={`uvoz_smjer_${purpose}`}
                             defaultValue={importDirectionByPurpose.get(purpose) ?? direction}
                           >
                             <option value="D">Duguje</option>
@@ -657,7 +682,7 @@ export default async function RacuniPodesavanjaPage({
                         </td>
                         <td data-label="Konto">
                           <AccountSearchSelect
-                            name={`uvoz_konto_${purpose}`}
+                            disabled={!!managed} name={`uvoz_konto_${purpose}`}
                             defaultValue={importSchemeByPurpose.get(purpose) ?? ""}
                           >
                             <option value="">— bez konta —</option>

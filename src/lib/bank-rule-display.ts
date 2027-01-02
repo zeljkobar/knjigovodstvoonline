@@ -16,7 +16,7 @@ export function promptLine(line: DisplayLine) {
     initialAccount: (line.direction === "INFLOW" ? line.credit_account : line.debit_account)?.sifra ?? "" };
 }
 
-export async function ruleReasons(agency: string, company: string, lines: DisplayLine[]) {
+export async function ruleReasons(agency: string, company: string, lines: DisplayLine[], date: Date | string) {
   const result = new Map<string, string>();
   if (!lines.length) return result;
   const ids = [...new Set(lines.map(l => l.bank_statement_id))];
@@ -24,7 +24,7 @@ export async function ruleReasons(agency: string, company: string, lines: Displa
     prisma.auditLog.findMany({ where: { agencija_id: agency, firma_id: company, entitet_id: { in: ids },
       modul: "agencija.izvodi", tip_entiteta: "BankStatement", akcija: { in: ["import", "update_lines", "reapply_posting_rules"] } },
       orderBy: { created_at: "desc" }, select: { entitet_id: true, nova_vrijednost: true } }),
-    effectiveBankRules(prisma, agency, company)
+    effectiveBankRules(prisma, agency, company, date)
   ]);
   const history = new Map<string, string>();
   for (const entry of audit) {

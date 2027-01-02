@@ -1,3 +1,4 @@
+import { isTapeBook } from "@/lib/kif-pazar";
 import { invoiceBookPostingLabel, invoiceEntryPostingLabel } from "@/lib/invoice-posting-status";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -473,6 +474,7 @@ export default async function NeproknjizenoPage({ searchParams }: NeproknjizenoP
         kif_date: true,
         racun_vrsta: {
           select: {
+            sifra: true, sistemska: true,
             naziv: true,
             dokument_tip: true,
             vrsta_naloga_id: true,
@@ -609,7 +611,7 @@ export default async function NeproknjizenoPage({ searchParams }: NeproknjizenoP
       const postedEntries = book.entries.filter((entry) => invoiceEntryPostingLabel(entry, journalStatusesById) === "Knjiženo").length;
       const unpostedEntries = book.entries.filter((entry) => entry.posting_status === "UNPOSTED").length;
       const statusLabel = book.entries.length ? invoiceBookPostingLabel(book.entries, journalStatusesById) : "Prazno";
-      const controlIssues = validateBookForPosting({
+      const controlIssues = isTapeBook(book.racun_vrsta) ? [] : validateBookForPosting({
         documentType: invoicePostingDocumentTypes.kif,
         fields: kifFields,
         rules: book.racun_vrsta.kontiranjePravila,

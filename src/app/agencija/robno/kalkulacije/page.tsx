@@ -84,7 +84,7 @@ export default async function CalculationsPage({ searchParams }: PageProps) {
     }),
     prisma.kalkulacija.findMany({
       where: {
-        ...scope,
+        ...scope,tip:"DOMESTIC",
         ...(status ? { status } : {})
       },
       include: {

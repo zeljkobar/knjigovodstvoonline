@@ -119,6 +119,11 @@ async function run(tx) {
     assert.equal(await tx.nalog.count({ where: { id: nalog_id } }), 0);
     assert.equal(await tx.stavkaNaloga.count({ where: { nalog_id } }), 0);
   };
+  const manualEntry = { ...scope, vrsta_naloga_id: manual.id, datum: "2026-12-31",
+    konto_sifra: ["2410","3000"], duguje: ["1",""], potrazuje: ["","1"] };
+  await expectAction(journals.createJournal, { ...manualEntry, datum:"2027-01-01" }, "datum_godine");
+  await expectAction(journals.createJournal, { ...manualEntry, plan_id:"2" }, "plan_promijenjen");
+  assert.equal(await tx.nalog.count({ where: scope }), 0);
   const invoice = await draft("F1", ["2010", "6000"], "1234,56", [buyer.id, ""]);
   await post(invoice);
   await expectAction(journals.deleteJournal, { nalog_id: invoice }, "nalog_greska");
@@ -145,12 +150,24 @@ async function run(tx) {
   assert.equal(await tx.nalog.count({ where: carry }), 0);
   actor = user;
   async function generate() {
-    await expectAction(generateOpeningBalance, carry, "nalog_kreiran");
+    await expectAction(generateOpeningBalance, carry, "drugi_plan");
+    const sourceLines=await tx.stavkaNaloga.findMany({where:{nalog:{...scope,status:"POSTED",is_deleted:false},firma_konto:{sifra:{lt:"5"}}},include:{firma_konto:true,komitent:true}});
+    const opening=load("src/lib/opening-balance.ts").buildOpeningBalanceLines(sourceLines);
+    const mapping=await load("src/lib/chart-mapping.ts").transferMap(tx,agencija_id,firma_id,2,sourceLines,opening);
+    const mapped={...carry,potvrda_plana:"2",verzija:mapping.revision};
+    for(const {key,line} of mapping.rows) mapped[key]=JSON.stringify([{code:line.accountCode==="2010"?"2011":line.accountCode,amount:((line.debitCents||line.creditCents)/100).toFixed(2)}]);
+    await expectAction(generateOpeningBalance,{...mapped,verzija:"stara"},"drugi_plan");
+    await expectAction(generateOpeningBalance,{...mapped,[mapping.rows[0].key]:"[]"},"drugi_plan");
+    const receivable=mapping.rows.find(r=>r.line.accountCode==="2010");
+    assert.ok(receivable.single);
+    await expectAction(generateOpeningBalance,{...mapped,[receivable.key]:JSON.stringify([{code:"2010",amount:"500"},{code:"2011",amount:"500.01"}])},"drugi_plan");
+    await expectAction(generateOpeningBalance,mapped,"nalog_kreiran");
     const n = await tx.nalog.findFirstOrThrow({ where: carry, include: { stavke: { include: { firma_konto: true } } } });
     assert.equal(n.status, "DRAFT");
+    assert.ok(n.stavke.every(s => s.firma_konto.plan_id === 2));
     assert.equal(n.datum.toISOString().slice(0,10), "2027-01-01");
     assert.deepEqual(n.stavke.map(s => [s.firma_konto.sifra, s.komitent_id, s.duguje.toFixed(2), s.potrazuje.toFixed(2)]).sort(),
-      [["2010", buyer.id, "1000.01", "0.00"], ["2410", null, "234.55", "0.00"], ["3000", null, "0.00", "1234.56"]]);
+      [["2011", buyer.id, "1000.01", "0.00"], ["2410", null, "234.55", "0.00"], ["3000", null, "0.00", "1234.56"]]);
     return n.id;
   }
   const opening = await generate();
@@ -159,6 +176,12 @@ async function run(tx) {
   assert.equal((await ledger()).items.length, 0);
   await post(opening);
   assert.deepEqual((await ledger()).items.filter(i => i.remainingCents).map(i => [i.document, i.remainingCents]), [["F1", 100001]]);
+  const carried=(await ledger()).items.find(i=>i.document==="F1");
+  assert.equal(carried.accountCode,"2011");
+  assert.notEqual(carried.accountId,carried.sourceAccountId);
+  const findByAccount=id=>settlements.loadSettlementLedger(tx,{...ledgerScope,yearId:target.id},"2027-01-01",id,buyer.id);
+  assert.equal((await findByAccount(carried.accountId)).items.find(i=>i.document==="F1").remainingCents,100001);
+  assert.equal((await findByAccount(carried.sourceAccountId)).items.length,0);
   await reopen(opening, "nalog_nacrt");
   await remove(opening);
   assert.equal(await tx.prenosOtvorenihStavki.count({ where: carry }), 0);
@@ -170,6 +193,9 @@ async function run(tx) {
   console.log("PASS posting, closing, partial payment, carry to the cent, duplicate guard, reopen, delete and regenerate");
 
   await inventory({ tx, load, scope, buyer, user, addAccount });
+  const link={agencija_id,firma_id,iz_plan_id:1,u_plan_id:2,sifra:"2010"};
+  await tx.preslikavanjeKonta.create({data:{...link,ciljevi:["2011"],vrsta:"QA",opis:"QA"}});
+  await tx.uporednaRaspodjela.create({data:{...link,poslovna_godina_id:target.id,verzija:"QA",raspodjela:{}}});
   const purge = { firma_id, potvrda_naziva: naziv };
   await expectAction(companies.purgeCompany, { ...purge, potvrda_naziva: "Wrong" }, "firma_brisanje_naziv");
   assert.ok(await tx.nalog.count({ where: scope }));
@@ -189,6 +215,8 @@ async function run(tx) {
   };
   const before = await counts();
   assert.equal(before.poslovne_godine, 2);
+  assert.equal(before.uporedne_raspodjele,1);
+  assert.equal(before.preslikavanja_konta,1);
   assert.equal(before.prenosi_otvorenih_stavki, 2);
   const { purgeCompanyData } = load("src/lib/company-purge.ts");
   await assert.rejects(transactionProxy(tx).$transaction(async inner => {

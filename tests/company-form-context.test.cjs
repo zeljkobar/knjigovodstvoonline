@@ -14,7 +14,8 @@ async function render(route, firmaId, firma) {
     "@/lib/work-context": { readWorkContext: async () => ({ firmaId }) },
     "@/lib/prisma": { prisma: {
       firma: { findMany: async () => firms },
-      korisnik: empty, korisnikFirma: empty, firmaKonto: empty, konto: empty
+      korisnik: empty, korisnikFirma: empty, firmaKonto: empty, konto: empty, agencijaKonto: empty,
+      kontniPlan: { findFirst: async () => ({ id: 1 }), findMany: async () => [{ id: 1, naziv: "Plan" }] }
     } },
     "@/app/agencija/actions": {},
     "@/components/AutoSubmitFilterForm": { AutoSubmitFilterForm: ({ children }) => children },

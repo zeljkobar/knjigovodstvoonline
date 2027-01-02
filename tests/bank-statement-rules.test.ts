@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  bankStatementLineBlockers,
+  bankSuggestion, bankStatementLineBlockers,
   bankStatementAmountBlockers,
   bankStatementAmountsReady,
   bestBankStatementRuleForLine,
@@ -205,4 +205,19 @@ test("smjer sužava pravilo pri istom prioritetu, a oba smjera se preklapaju sa 
   assert.equal(bestBankStatementRuleForLine([broad, debit], "OUTFLOW", line, "firma-1")?.id, debit.id);
   assert.equal(bestBankStatementRuleForLine([broad, debit], "INFLOW", line, "firma-1")?.id, broad.id);
   assert.equal(bankStatementRuleMatchesLine(broad, "INVALID", line), false);
+});
+
+test("izvod razlikuje POS priliv, naknade, pazar, biznis karticu i gotovinu", () => {
+  for (const text of ["POS terminal", "POS uplata pazara", "priliv po karticama", "promet karticama"])
+    assert.equal(bankSuggestion("INFLOW", text), "pos");
+  assert.equal(bankSuggestion("INFLOW", "Uplata dnevnog pazara"), "pazar");
+  assert.equal(bankSuggestion("INFLOW", "Polaganje gotovine"), "cash");
+  assert.equal(bankSuggestion("INFLOW", "Poslovni partner"), null);
+  assert.equal(bankSuggestion("OUTFLOW", "Biznis kartica"), "card");
+  assert.equal(bankSuggestion("OUTFLOW", "Podizanje gotovine ATM"), "cash");
+  assert.equal(bankSuggestion("OUTFLOW", "Isplata gotovine"), "cash");
+  for (const text of ["POS provizija", "Bankarska naknada", "Naknada za POS", "ATM provizija"])
+    assert.equal(bankSuggestion("OUTFLOW", text), "fee");
+  assert.equal(bankSuggestion("OUTFLOW", "Administrativna taksa"), "tax");
+  assert.equal(bankSuggestion("OUTFLOW", "POS"), null);
 });

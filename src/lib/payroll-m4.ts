@@ -263,6 +263,7 @@ export function buildM4Report({
     let m4BrutoCent = 0;
 
     for (const calculation of monthCalculations) {
+      calculated.invalidiCent += calculation.invalidi_cent ?? 0;
       for (const line of calculation.stavke) {
         addLine(calculated, line);
 

@@ -61,6 +61,43 @@ const date=s=>new Date(s+'T00:00:00Z');
   };
   const load=sourceLoader(mocks),automation=load('src/lib/sep-automation.ts');
   await tx.$executeRawUnsafe('SAVEPOINT sep_group');
+  {
+    await load('src/lib/invoice-books.ts').ensureDefaultInvoiceBookTypes(firm.id,agency.id,user.id);
+    const tape=await tx.racunVrsta.findFirstOrThrow({where:{firma_id:firm.id,sifra:'KIF_TRAKA',sistemska:true}});
+    const scope={agencija_id:agency.id,firma_id:firm.id,poslovna_godina_id:year.id};
+    const regular=await tx.kifBook.create({data:{...scope,racun_vrsta_id:type.id,mjesec:6,redni_broj:1,
+      internal_kif_number:'TAPE',kif_date:date('2026-06-30')}});
+    const buyer=await tx.komitent.create({data:{scope:'AGENCY',agencija_id:agency.id,naziv:'Pazar'}});
+    await tx.kifEntry.create({data:{...scope,kif_book_id:regular.id,kupac_id:buyer.id,entry_kind:'PAZAR',redni_broj:1,
+      pazar_period_type:'DAILY',pazar_period_from:date('2026-06-12'),pazar_period_to:date('2026-06-12'),
+      internal_kif_number:'PAZAR',customer_invoice_number:'TAPE',invoice_date:date('2026-06-12'),
+      total_gross:'242',total_base:'200',total_output_vat:'42',payment_status:'PAID',
+      tax_lines:{create:{vat_rate_code:'R21',vat_rate_name:'21%',vat_rate_percent:21,tax_base:200,output_vat_amount:42,total_with_vat:242}}}});
+    const cfg=await tx.sepAutomatikaPodesavanje.update({where:{id:config.id},data:{racun_vrsta_id:tape.id}});
+    const calculate=()=>load('src/lib/pdv-service.ts').calculatePdvReturn({
+      agencijaId:agency.id,firmaId:firm.id,poslovnaGodinaId:year.id,godina:2026,mjesec:6},tx);
+    const before=await calculate();
+    assert.equal(Number(before.totals.totalOutput),42);
+    postingFailure=false;
+    const imported=await automation.processSepAutomationCompany(cfg,'2026-06-13');
+    assert.deepEqual(imported.greske,[]);
+    assert.deepEqual([imported.uvezeno,imported.proknjizeno],[2,2]);
+    const again=await automation.processSepAutomationCompany(cfg,'2026-06-14');
+    assert.deepEqual([again.duplikati,again.uvezeno,again.proknjizeno],[2,0,0]);
+    const entries=await tx.kifEntry.findMany({where:{...scope,kif_book:{racun_vrsta_id:tape.id}},include:{tax_lines:true}});
+    assert.equal(entries.length,2);
+    for(const e of entries){
+      assert.deepEqual([e.payment_status,e.posting_status,Number(e.total_gross),Number(e.total_base),Number(e.total_output_vat),e.tax_lines.length],
+        ['UNPAID','POSTED',121,0,0,0]);
+      const lines=await tx.stavkaNaloga.findMany({where:{kif_entry_id:e.id},include:{firma_konto:true},orderBy:{redni_broj:'asc'}});
+      assert.deepEqual(lines.map(l=>[l.firma_konto.sifra,Number(l.duguje),Number(l.potrazuje),l.komitent_id]),
+        [['2020',121,0,e.kupac_id],['2419',0,121,null]]);
+    }
+    assert.deepEqual((await calculate()).rows,before.rows);
+    console.log('PASS KIF_TRAKA: SEP with pazar, 2020/2419, no VAT or revenue, replay safe');
+  }
+  await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT sep_group');
+  postingFailure=true;maprCalls=0;
   count=4;interruptOnCall=2;
   const interrupted=await automation.processSepAutomationCompany(config,'2026-06-13');
   assert(interrupted.greske.length);

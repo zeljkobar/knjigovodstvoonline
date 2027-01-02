@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import { localAmount, localDate } from "@/lib/report-format";
 import { accountingPdfHref } from "@/lib/accounting-pdf-link";
 import { decimalToScaled } from "@/lib/inventory-calculation";
@@ -143,7 +144,10 @@ export default async function KarticaKontaPrintPage({
       where: {
         id: selectedAccount,
         firma_id: firmaId,
-        aktivan: true
+        OR: [
+          { aktivan: true, plan_id: await workPlanId(prisma) },
+          { stavke_naloga: { some: { nalog: { poslovna_godina_id: poslovnaGodinaId, status: "POSTED", is_deleted: false } } } }
+        ]
       },
       select: {
         id: true,

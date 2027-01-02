@@ -57,7 +57,8 @@ export async function writeRule(tx: Db, actor: Actor, data: Data, account: Accou
   const agencija_id = actor.agencyId;
   // Serialise competing "remember" requests, including the first insert for this key.
   await tx.$queryRaw`SELECT id FROM agencije WHERE id=${agencija_id}::uuid FOR NO KEY UPDATE`;
-  const candidates = await tx.bankPostingRule.findMany({ where: { agencija_id, firma_id: data.firma_id,
+  const { plan_id } = await tx.firmaKonto.findFirstOrThrow({ where: { id: account.id, firma_id: actor.companyId }, select: { plan_id: true } });
+  const candidates = await tx.bankPostingRule.findMany({ where: { agencija_id, firma_id: data.firma_id, account: { plan_id },
     OR: [{ direction: data.direction, counterparty_account_number_normalized: data.counterparty_account_number_normalized },
       ...(editId ? [{ id: editId }] : [])] }, orderBy: [{ active: "desc" }, { id: "asc" }] });
   const duplicate = candidates.find(r => ruleKey(r) === ruleKey(data) && r.id !== editId);

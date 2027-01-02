@@ -40,7 +40,7 @@ export async function deleteKifEntryInTransaction(tx: Prisma.TransactionClient, 
       ["OUTGOING_INVOICE", "POS_KIF_BATCH"].includes(entry.source_type)) {
     fail("Račun je povezan sa izvornim dokumentom i ne može se zasebno brisati iz KIF-a.");
   }
-  if (entry.source_type === "FIXED_ASSET_SALE" && entry.journal_id) {
+  if (await tx.osIsknjizenje.count({where:{...scope,kif_entry_id:id}}) || entry.source_type === "FIXED_ASSET_SALE" && entry.journal_id) {
     fail("Račun je povezan sa prodajom osnovnog sredstva. Provjerite prodaju u modulu Osnovna sredstva.");
   }
   if (!(entry.posting_status === "UNPOSTED" && !entry.journal_id ||
@@ -79,7 +79,7 @@ export async function deleteKifEntryInTransaction(tx: Prisma.TransactionClient, 
     select: { id: true }
   })) fail("Račun ima stavke izvan svog KIF naloga. Brisanje je zaustavljeno.");
   if (journal) {
-    if (await tx.osPromjena.count({ where: { izvorni_nalog_id: journal.id, is_deleted: false } })) {
+    if (await tx.osPromjena.count({ where: { ...scope, izvorni_nalog_id: journal.id, is_deleted: false, isknjizenje_id: null } })) {
       fail("Nalog je povezan sa promjenom osnovnog sredstva. Prvo provjerite tu vezu.");
     }
     const all = await tx.stavkaNaloga.findMany({ where: { nalog_id: journal.id } });
@@ -128,6 +128,14 @@ export async function deleteKifEntryInTransaction(tx: Prisma.TransactionClient, 
       is_deleted: true, deleted_at: new Date(), deleted_by: userId, delete_reason: reason, updated_by: userId
     } });
   } else {
+    if (entry.source_type === "FIXED_ASSET_SALE" && entry.source_id) {
+      // A new sale can be prepared after the originating KIF draft is removed.
+      await tx.osPromjena.updateMany({
+        where: { ...scope, sredstvo_id: entry.source_id, vrsta: "SALE", status: "DRAFT",
+          is_deleted: false, isknjizenje_id: null, snapshot: { path: ["kif_entry_id"], equals: id } },
+        data: { status: "REVERSED", updated_by: userId, razlog: reason }
+      });
+    }
     await tx.kifEntry.delete({ where: { id } });
   }
 }

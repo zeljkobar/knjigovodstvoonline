@@ -142,7 +142,7 @@ test('zero special contribution does not require guessing a descriptive basis',a
 test('period settings show validity dates and deny queries without payroll view permission',async()=>{
  const {renderToStaticMarkup}=require('react-dom/server');let allowed=true,queries=0;
  const p={platePorezRazred:{findMany:async()=>{queries++;return[{id:'tax',naziv:'Euro model 2027',bruto_od:70000,bruto_do:null,stopa:.09,valid_from:new Date('2027-01-01'),valid_to:null}];}},plateDoprinosStopa:{findMany:async()=>[{id:'pio',naziv:'PIO 2027',stopa:0,valid_from:new Date('2027-01-01'),valid_to:null}]}};
- const load=sourceLoader({'@/lib/prisma':{prisma:p},'@/lib/auth':{requireRole:async()=>{}},'@/app/agencija/plate/_shared':{getPlateContext:async()=>({firma:{id:'f'},godina:{id:'y'},user:{agencija_id:'a'},allowed}),MissingPlateContext:()=>null},'@/app/agencija/plate/actions':{},'@/lib/account-plan':{mergeCompanyAccountPlan:()=>[]},'@/components/PostingTemplateNotice':{PostingTemplateNotice:()=>null}});
+ const load=sourceLoader({'@/lib/prisma':{prisma:p},'@/lib/auth':{requireRole:async()=>{}},'@/app/agencija/plate/_shared':{getPlateContext:async()=>({firma:{id:'f'},godina:{id:'y'},user:{agencija_id:'a'},allowed}),MissingPlateContext:()=>null},'@/app/agencija/plate/actions':{},'@/lib/posting-schemes':{activeScheme:async()=>null},'@/components/PostingTemplateNotice':{PostingTemplateNotice:()=>null}});
  const page=load('src/app/agencija/plate/podesavanja/page.tsx').default;
  const html=renderToStaticMarkup(await page({searchParams:Promise.resolve({sekcija:'pravila'})}));
  assert.match(html,/Pravila po periodima/);assert.match(html,/2027-01-01/);assert.match(html,/9.00%/);assert.match(html,/0.00%/);assert.match(html,/predlogu/);
@@ -228,4 +228,48 @@ test('simulation reports every blocking field and clears errors independently',(
  assert.deepEqual(fields({mode:'coefficient',value:'-1'}),['value']);
  assert.deepEqual(fields({}),[]);
  assert.deepEqual(simulationIssues(models,scenario,'both','').map(i=>i.field),['newValue']);
+});
+
+test("Shared tax order includes health and monthly contribution once, with cash and two municipalities", async () => {
+  const load = sourceLoader({
+    "@/lib/prisma": { prisma: {} },
+    "@/lib/municipalities": {
+      findMunicipalitySurtax: async name => ({ opstina: name, prirez_ziro_racun: name + "-account", djp_sifra: "001" }),
+      savedMunicipality: details => details.surtaxMunicipality
+    }
+  });
+  const { buildPayrollPaymentOrders } = load("src/lib/payroll-documents.ts");
+  const line = {
+    neto_za_isplatu_cent: 1000, porez_cent: 100, zaposleni_pio_cent: 50, poslodavac_pio_cent: 15,
+    zaposleni_nezaposleni_cent: 5, poslodavac_nezaposleni_cent: 5, fond_rada_cent: 2,
+    zaposleni_zdravstvo_cent: 10, poslodavac_zdravstvo_cent: 7, sindikat_cent: 0, privredna_komora_cent: 0,
+    prirez_cent: 13, ukupni_trosak_cent: 1207
+  };
+  const data = {
+    grouped: true, firma: { naziv: "Firma", pib: "12345678", opstina: "A", bankovni_racuni: [{ broj_racuna: "111" }] },
+    obracun: { mjesec: 1, godina: 2027, datum_obracuna: new Date("2027-01-31"), invalidi_cent: 3, stavke: [line, line, line] },
+    totals: { privrednaKomoraCent: 0, sindikatCent: 0 },
+    workers: ["A","B","A"].map((name, i) => ({
+      name, employee: { id: String(i), tekuciRacun: "222", isplataGotovina: i === 1 },
+      lines: [{ detalji: { surtaxMunicipality: name } }], totals: { netoZaIsplatuCent: 1000, prirezCent: 13 }
+    }))
+  };
+  const result = await buildPayrollPaymentOrders(data);
+  assert.deepEqual(result.invalidOrders, []);
+  assert.equal(result.cashCent, 1000);
+  assert.deepEqual(result.readyOrders.map(o => [o.recipientAccount, o.amountCent]), [
+    ["820-30000-74", 585], ["A-account", 26], ["B-account", 13], ["222", 1000], ["222", 1000]
+  ]);
+  data.workers[0].totals.prirezCent++;
+  assert.equal((await buildPayrollPaymentOrders(data)).readyOrders.length, 0);
+});
+
+test("Payroll journal rejects one cent moved to surtax even if balanced, and reused credit accounts", () => {
+  const { payrollJournalLines } = sourceLoader()("src/lib/payroll-liabilities.ts");
+  const expected = { amounts: { NET: 0, TAX: 100, SURTAX: 13, CHAMBER: 0, UNION: 0 }, cost: 113 };
+  const tax = { component: "POREZ", label: "Porez", debit: "5220", credit: "4519", amount: 100 };
+  const surtax = { component: "PRIREZ", label: "Prirez", debit: "5220", credit: "4534", amount: 13 };
+  assert.equal(payrollJournalLines([tax, surtax], expected).length, 3);
+  assert.throws(() => payrollJournalLines([{...tax, amount: 99}, {...surtax, amount: 14}], expected), /knjizenje_virmani/);
+  assert.throws(() => payrollJournalLines([tax, {...surtax, credit: tax.credit}], expected), /knjizenje_konta/);
 });

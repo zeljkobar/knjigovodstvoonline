@@ -25,6 +25,7 @@ type WarehousesPageProps = {
 };
 
 const messages: Record<string, string> = {
+  konto_prenosa:"Izaberite aktivno analitičko konto robe iz grupe 13 bez obaveznog partnera.",
   magacin_kreiran: "Magacin je kreiran.",
   magacin_sacuvan: "Izmjene magacina su sačuvane.",
   magacin_aktiviran: "Magacin je aktiviran.",
@@ -211,6 +212,7 @@ export default async function WarehousesPage({ searchParams }: WarehousesPagePro
                 <option value="WHOLESALE">Veleprodajni — cijene bez PDV-a</option>
               </select>
             </label>
+            {canManage&&context.user.rola==="admin_agencije"&&<label><span>Konto zaliha za prenos (opciono)</span><input name="konto_prenosa" defaultValue={editedWarehouse?.konto_prenosa??""} placeholder="Iz šeme prenosa"/><small>Ostavite prazno za podrazumijevano konto VP ili MP.</small></label>}
             {businessUnits.length > 0 ? (
               <label>
                 <span>Poslovna jedinica</span>

@@ -1,3 +1,4 @@
+import { isTapeBook } from "@/lib/kif-pazar";
 import { pendingKifInvoices } from "@/lib/office-kif";
 import { bookSummaries } from "@/lib/invoice-book-page";
 import { localDate, bookAmount } from "@/lib/report-format";
@@ -175,7 +176,7 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
             internal_kif_number: true,
             racun_vrsta: {
               select: {
-                naziv: true
+                naziv: true, sifra: true, sistemska: true, dokument_tip: true
               }
             },
             mjesec: true,
@@ -211,7 +212,7 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
   const canDelete = activeCompany && activeYear && !activeYear.zakljucena && books.length > 0 &&
     await hasPermission(user, { firmaId: activeCompany.id, modul: "izlazni_racuni", akcija: "delete" });
 
-  const totals = kifBooks.reduce((sum, { summary }) => ({
+  const totals = kifBooks.filter(book => !isTapeBook(book.racun_vrsta)).reduce((sum, { summary }) => ({
     base: sum.base.plus(summary.totals.base),
     vat: sum.vat.plus(summary.totals.vat),
     gross: sum.gross.plus(summary.totals.gross),
@@ -252,7 +253,7 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
             <div className="metric">
               <span>KIF knjiga</span>
               <strong>{kifBooks.length}</strong>
-              <small>{totals.entries} računa ukupno</small>
+              <small>{totals.entries} računa u prometu</small>
             </div>
             <div className="metric">
               <span>Ukupno KIF</span>
@@ -339,7 +340,7 @@ export default async function PregledKifPage({ searchParams }: PregledKifPagePro
                               <Link className="table-button" href={`/agencija/racuni/pregled-kif/${book.id}`}>
                                 Otvori
                               </Link>
-                              {open && pending > 0 && (
+                              {open && !isTapeBook(book.racun_vrsta) && pending > 0 && (
                                 <Link className="table-button" href={`/agencija/racuni/kif/${book.id}#preuzmi-fakture`}>
                                   Preuzmi fakture ({pending})
                                 </Link>

@@ -49,7 +49,7 @@ const day=s=>new Date(s+'T00:00:00Z');
  currentUser=worker;await assert.rejects(()=>s.openingImportOptions(),/pristup/);currentUser=user;
  await tx.korisnikFirma.create({data:{korisnik_id:worker.id,firma_id:company.id}});
  currentUser=worker;await assert.rejects(()=>s.openingImportOptions(),/prava/);currentUser=user;
- const localAccount=await tx.firmaKonto.findUnique({where:{firma_id_sifra:{firma_id:company.id,sifra:'0231'}}});
+ const localAccount=await tx.firmaKonto.findUnique({where:{firma_id_plan_id_sifra:{plan_id:1,firma_id:company.id,sifra:'0231'}}});
  await tx.firmaKonto.update({where:{id:localAccount.id},data:{aktivan:false}});
  await assert.rejects(()=>s.commitOpeningImport(token,choices),/Povežite konto/);
  await tx.firmaKonto.update({where:{id:localAccount.id},data:{aktivan:true,koristi_radnu_jedinicu:true}});
@@ -81,7 +81,53 @@ const day=s=>new Date(s+'T00:00:00Z');
  // Epsilon uses the same authorization, signed preview and transactional writer.
  const next=await tx.poslovnaGodina.create({data:{firma_id:company.id,godina:2027,datum_od:day('2027-01-01'),datum_do:day('2027-12-31')}});
  currentYear=next.id;
- for(const code of ['2020','3010'])await tx.firmaKonto.create({data:{firma_id:company.id,sifra:code,naziv:code==='2020'?'Kupci':'Kapital',tip_konta:'analiticko',analitika_obavezna:code==='2020',override_type:'CUSTOM'}});
+ const primeRows=structuredClone(rows);
+ primeRows[2][13]='01.01.2027';
+ primeRows[5][3]='2430';primeRows[5][7]=46388;
+ primeRows[6][3]='4300';primeRows[6][7]=46388;
+ const prime=new FormData();
+ prime.set('companyId',company.id);prime.set('yearId',next.id);prime.set('sourcePlan','1');
+ prime.set('opening',file(primeRows));prime.set('suppliers',form.get('suppliers'));
+ const unbalanced=await s.previewOpeningImport(prime);
+ assert(unbalanced.changing);
+ await assert.rejects(()=>s.commitOpeningImport(unbalanced.token,choices),/usaglasite/);
+ primeRows[6][12]='100.01';
+ prime.set('opening',file(primeRows));
+ const pp=await s.previewOpeningImport(prime);
+ assert.deepEqual(pp.hints['4300'].choices,['4300','4307','4309','4350']);
+ const pair=[{code:'4300',amount:'40,00'},{code:'4350',amount:'60.01'}];
+ const split=parts=>({...choices,accounts:{'2430':'2430'},splits:{[pp.data.lines[1].row]:parts}});
+ for(const bad of [[pair[0]], [pair[0],{code:'4300',amount:'60.01'}], [pair[0],{code:'4351',amount:'60.01'}]])
+   await assert.rejects(()=>s.commitOpeningImport(pp.token,split(bad)),/raspodjelu|Povežite/);
+ await tx.$executeRawUnsafe('SAVEPOINT primatech_2027');
+ const imported=await s.commitOpeningImport(pp.token,split(pair));
+ const draft=await tx.nalog.findUniqueOrThrow({where:{id:imported.id},include:{stavke:{include:{firma_konto:true},orderBy:{redni_broj:'asc'}}}});
+ assert.equal(draft.status,'DRAFT');
+ assert.deepEqual(draft.stavke.map(l=>[l.firma_konto.sifra,l.duguje.toFixed(2),l.potrazuje.toFixed(2),l.komitent_id]),
+   [['2430','100.01','0.00',null],['4300','0.00','40.00',partner.id],['4350','0.00','60.01',partner.id]]);
+ await assert.rejects(()=>s.commitOpeningImport(pp.token,split(pair)),/već postoji/);
+ await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT primatech_2027');
+ for(const code of ['6112','6113']){
+   primeRows[6][3]=code;
+   primeRows[6][6]='Prihodi';
+   primeRows[6][8]='Početno stanje';
+   prime.set('opening',file(primeRows));
+   const sale=await s.previewOpeningImport(prime);
+   assert.equal(sale.hints[code].code,'');
+   const request={...choices,accounts:{'2430':'2430'}};
+   await assert.rejects(()=>s.commitOpeningImport(sale.token,request),/Povežite konto/);
+   await assert.rejects(()=>s.commitOpeningImport(sale.token,split(pair)),/Povežite konto|raspodjelu/);
+   const parts=[{code:'60283',amount:'40,00'},{code:'61294',amount:'60.01'}];
+   const result=await s.commitOpeningImport(sale.token,{...request,splits:{[sale.data.lines[1].row]:parts}});
+   const journal=await tx.nalog.findUniqueOrThrow({where:{id:result.id},include:{stavke:{include:{firma_konto:true},orderBy:{redni_broj:'asc'}}}});
+   assert.equal(journal.status,'DRAFT');
+   assert.deepEqual(journal.stavke.map(l=>[l.firma_konto.sifra,l.duguje.toFixed(2),l.potrazuje.toFixed(2)]),
+     [['2430','100.01','0.00'],['60283','0.00','40.00'],['61294','0.00','60.01']]);
+   await tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT primatech_2027');
+ }
+ console.log('PASS Primatech 2027, opening preview, balanced split with same partner, wrong cent, forbidden code and duplicate');
+
+ for(const code of ['2020','3010'])await tx.firmaKonto.create({data:{plan_id:2,firma_id:company.id,sifra:code,naziv:code==='2020'?'Kupci':'Kapital',tip_konta:'analiticko',analitika_obavezna:code==='2020',override_type:'CUSTOM'}});
  const secondPartner=await tx.komitent.create({data:{scope:'AGENCY',agencija_id:agency.id,naziv:'Other epsilon partner'}});
  const headings=partners=>[[null,null,'POČETNO STANJE',null,'TEKUĆI PROMET',null,'UKUPAN PROMET',null,'S A L D O'],[partners?'I.D.':'KONTO',partners?'NAZIV-GRAD':'NAZIV KONTA','-duguje-','-potražuje-','-duguje-','-potražuje-','-duguje-','-potražuje-','-duguje-','-potražuje-','SALDO','D/P']];
  const balance=(code,name,d,c)=>[code,name,d,c,0,0,d,c,Math.max(d-c,0),Math.max(c-d,0),Math.abs(d-c),d>c?'D':c>d?'P':''];
@@ -96,9 +142,10 @@ const day=s=>new Date(s+'T00:00:00Z');
  epsilonForm.delete('sourceConfirmed');await assert.rejects(()=>s.previewOpeningImport(epsilonForm),/Potvrdite firmu/);epsilonForm.set('sourceConfirmed','on');
  const epsilonPreview=await s.previewOpeningImport(epsilonForm);assert.deepEqual(epsilonPreview.data.epsilon.blocked,[]);
  assert(epsilonPreview.partnerSuggestions.every(p=>p.pib===null&&p.partner===null));
- const epsilonChoices={accounts:{'0231':'0231','2020':'2020','4330':'4330','3010':'3010'},partners:{'0001 · Supplier A - BAR':partner.id,'0002 · Supplier B - BAR':secondPartner.id,'0003 · Customer A - BAR':partner.id},unitId:'',confirmed:true};
+ const epsilonChoices={accounts:{'0231':'0230','2020':'2020','4330':'4330','3010':'3010'},partners:{'0001 · Supplier A - BAR':partner.id,'0002 · Supplier B - BAR':secondPartner.id,'0003 · Customer A - BAR':partner.id},unitId:'',confirmed:true};
  const epsilonJournal=await s.commitOpeningImport(epsilonPreview.token,epsilonChoices);
  const epsilonSaved=await tx.nalog.findUnique({where:{id:epsilonJournal.id},include:{stavke:{include:{firma_konto:true}}}});
+ assert(epsilonSaved.stavke.every(l=>l.firma_konto.plan_id===2));assert(epsilonSaved.stavke.some(l=>l.firma_konto.sifra==='0230'));
  assert.equal(epsilonSaved.status,'DRAFT');assert.match(epsilonSaved.opis,/Epsilon/);assert.equal(epsilonSaved.stavke.length,5);
  assert.equal(epsilonSaved.stavke.filter(l=>l.firma_konto.sifra==='4330').length,2);
  assert.equal(epsilonSaved.stavke.filter(l=>l.firma_konto.sifra==='4330').reduce((n,l)=>n+Math.round(Number(l.duguje)*100)-Math.round(Number(l.potrazuje)*100),0),-10000);

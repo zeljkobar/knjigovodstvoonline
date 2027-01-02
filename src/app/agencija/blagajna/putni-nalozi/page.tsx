@@ -1,10 +1,12 @@
+import { TravelPayments } from "./TravelPayments";
+import { TravelEditor } from "./TravelEditor";
 import { effectiveTravelSettings } from "@/lib/posting-template";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/permissions";
 import { jobPositions } from "@/lib/job-positions";
 import { travelRoutes } from "@/lib/travel-route-store";
-import { travelAmount, travelDefaults, type TravelData, type TravelSettings } from "@/lib/travel-orders";
+import { travelCosts, travelAmount, travelDefaults, type TravelData, type TravelSettings } from "@/lib/travel-orders";
 import { travelContext, travelPath } from "./context";
 import TravelForm from "./TravelForm";
 import PostTravelButton from "./PostTravelButton";
@@ -39,6 +41,7 @@ export default async function TravelPage({
   const [rows, count, create, update, remove] = await Promise.all([
     prisma.putniNalog.findMany({
       where,
+      include:{isplate:{where:{is_deleted:false},select:{id:true}}},
       orderBy: [{ datum: "desc" }, { created_at: "desc" }],
       take: 30,
       skip: (page - 1) * 30,
@@ -65,6 +68,7 @@ export default async function TravelPage({
             : "00000000-0000-0000-0000-000000000000",
           ...scope,
         },
+        include:{isplate:{where:{is_deleted:false},include:{nalog:{select:{sifra:true}}},orderBy:{datum:"asc"}}},
       })
     : null;
   const [workers, routes, settings, jobs] = editing
@@ -75,10 +79,16 @@ export default async function TravelPage({
           orderBy: [{ prezime: "asc" }, { ime: "asc" }],
         }),
         travelRoutes(c.agencyId),
-        effectiveTravelSettings(prisma, c.firma.id),
+        effectiveTravelSettings(prisma, c.firma.id,c.godina.id),
         jobPositions(c.agencyId),
       ])
     : [[], [], null, []];
+  const scheme=(settings?.podaci as unknown as TravelSettings|undefined)?.knjizenje;
+  const data=selected?.podaci as unknown as TravelData|undefined;
+  const onlyKuf=!!data && !data.ukupno && travelCosts(data.troskovi).kuf>0;
+  const canPay=canPost&&!c.godina.zakljucena;
+  const payments=selected?await TravelPayments({row:selected,canPost:canPay,liability:scheme?.blagajna?scheme.obaveza:undefined,
+    canBank:canPay&&await hasPermission(c.user,{firmaId:c.firma.id,modul:"izvodi",akcija:"view"})}):null;
   return (
     <div className="admin-stack">
       <header className="admin-header">
@@ -124,49 +134,20 @@ export default async function TravelPage({
       {editing ? (
         <section className="admin-panel">
           <h2>{selected ? `Nalog ${selected.broj}` : "Novi putni nalog"}</h2>
-          {p.id && !selected ? (
-            <p>Nalog nije pronađen u izabranom kontekstu.</p>
-          ) : (
-            <TravelForm
-              key={selected?.updated_at.toISOString() ?? "new"}
-              firmaId={c.firma.id}
-              godinaId={c.godina.id}
-              year={c.godina.godina}
-              workers={workers.map((w) => ({
-                ...w,
-                pozicija: jobs.find((j) => j.id === w.radno_mjesto_id)?.naziv ?? w.radno_mjesto ?? "",
-              }))}
-              routes={routes}
-              settings={settings ? (settings.podaci as unknown as TravelSettings) : travelDefaults}
-              canSave={!selected?.nalog_id && !c.godina.zakljucena && (selected ? update : create)}
-              record={
-                selected
-                  ? {
-                      id: selected.id,
-                      broj: selected.broj,
-                      datum: selected.datum.toISOString().slice(0, 10),
-                      status: selected.status,
-                      verzija: selected.updated_at.toISOString(),
-                      data: selected.podaci as unknown as TravelData,
-                    }
-                  : undefined
-              }
-            />
-          )}
+          <TravelEditor key={selected?.updated_at.toISOString()??"new"} actions={<>
           {selected?.nalog_id ? (
             <p role="status">
               Proknjižen putni nalog —{" "}
               <Link href={`/agencija/nalozi/${selected.nalog_id}`}>Otvori nalog za knjiženje</Link>. Izmjene i
               brisanje su zaključani.
             </p>
-          ) : selected?.status === "COMPLETED" && canPost && !c.godina.zakljucena ? (
+          ) : onlyKuf && selected?.status==="COMPLETED" ? <p className="admin-note">Svi troškovi su već u KUF-u. Nema obaveze ni naloga PN.</p> : selected?.status === "COMPLETED" && canPost && !c.godina.zakljucena ? (
             <TravelInputForm action={postTravel} className="admin-form travel-post">
               <h3 className="form-wide">Knjiženje obračuna</h3>
               <p className="form-wide">
                 Troškovi i obaveza prema zaposlenom iznose{" "}
                 {travelAmount((selected.podaci as unknown as TravelData).ukupno)} EUR. Akontacija i isplata knjiže
-                se zasebno. Knjiži se posljednji sačuvani obračun. Prvo sačuvajte eventualne izmjene. Partner je
-                obavezan ako ga konto zahtijeva.
+                se zasebno. Knjiži se posljednji sačuvani obračun. Prvo sačuvajte eventualne izmjene.
               </p>
               <input type="hidden" name="id" value={selected.id} />
               <input type="hidden" name="firma_id" value={c.firma.id} />
@@ -181,7 +162,7 @@ export default async function TravelPage({
                   defaultValue={(selected.podaci as unknown as TravelData).povratak.slice(0, 10)}
                 />
               </label>
-              <PartnerSearchInput name="komitent_id" label="Zaposleni kao partner" />
+              {!scheme?.ino && <PartnerSearchInput name="komitent_id" label="Zaposleni kao partner" />}
               {units.length ? (
                 <label>
                   Poslovna jedinica
@@ -198,6 +179,39 @@ export default async function TravelPage({
               <PostTravelButton />
             </TravelInputForm>
           ) : null}
+          {payments}
+          </>}>
+          {p.id && !selected ? (
+            <p>Nalog nije pronađen u izabranom kontekstu.</p>
+          ) : (
+            <TravelForm
+              key={selected?.updated_at.toISOString() ?? "new"}
+              firmaId={c.firma.id}
+              godinaId={c.godina.id}
+              year={c.godina.godina}
+              workers={workers.map((w) => ({
+                ...w,
+                pozicija: jobs.find((j) => j.id === w.radno_mjesto_id)?.naziv ?? w.radno_mjesto ?? "",
+              }))}
+              routes={routes}
+              settings={settings ? (settings.podaci as unknown as TravelSettings) : travelDefaults}
+              paidAdvance={!!selected?.isplate.length}
+              canSave={!selected?.nalog_id && !selected?.isplate.some(p=>p.vrsta==="RAZLIKA") && !c.godina.zakljucena && (selected ? update : create)}
+              record={
+                selected
+                  ? {
+                      id: selected.id,
+                      broj: selected.broj,
+                      datum: selected.datum.toISOString().slice(0, 10),
+                      status: selected.status,
+                      verzija: selected.updated_at.toISOString(),
+                      data: selected.podaci as unknown as TravelData,
+                    }
+                  : undefined
+              }
+            />
+          )}
+          </TravelEditor>
           {selected ? (
             <div className="table-actions">
               <Link className="table-button" target="_blank" href={`/stampa/putni-nalozi/${selected.id}`}>
@@ -268,7 +282,7 @@ export default async function TravelPage({
                         <Link className="table-button" target="_blank" href={`/stampa/putni-nalozi/${r.id}`}>
                           Štampa
                         </Link>
-                        {remove && !r.nalog_id && !c.godina.zakljucena ? (
+                        {remove && !r.nalog_id && !r.isplate.length && !c.godina.zakljucena ? (
                           <form action={saveTravel}>
                             <input type="hidden" name="firma_id" value={c.firma.id} />
                             <input type="hidden" name="godina_id" value={c.godina.id} />

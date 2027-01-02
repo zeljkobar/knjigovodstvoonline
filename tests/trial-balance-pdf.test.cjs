@@ -9,7 +9,7 @@ function fixture(allowed=true){
  '@/lib/auth':{requireAnyRole:async()=>({id:'u',agencija_id:'a',rola:'admin_agencije'})},
  '@/lib/work-context':{readWorkContext:async()=>({firmaId:'f',poslovnaGodinaId:'y'})},
  '@/lib/permissions':{hasAnyPermissionSet:async()=>allowed},
- '@/lib/prisma':{prisma:{firma:{findFirst:async()=>({naziv:'Firma <script>',pib:'001'})},poslovnaGodina:{findFirst:async()=>({godina:2026})},firmaKonto:{findMany:async()=>[]},$queryRaw:async (strings,...args)=>{
+ '@/lib/prisma':{prisma:{firma:{findFirst:async()=>({naziv:'Firma <script>',pib:'001'})},kontniPlan:{findFirst:async()=>({id:1})},poslovnaGodina:{findUniqueOrThrow:async()=>({datum_od:new Date('2026-01-01')}),findFirst:async()=>({godina:2026})},firmaKonto:{findMany:async()=>[]},$queryRaw:async (strings,...args)=>{
    query=require('@prisma/client').Prisma.sql(strings,...args);
    return [{sifra:'2020',naziv:'Kupci & ostali',pocetno_duguje:0n,pocetno_potrazuje:0n,duguje:30n,potrazuje:0n}];
  }}}

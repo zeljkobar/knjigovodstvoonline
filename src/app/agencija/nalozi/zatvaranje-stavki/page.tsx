@@ -1,3 +1,4 @@
+import { workPlanId } from "@/lib/chart-period";
 import Link from "next/link";
 import { requireAnyRole } from "@/lib/auth";
 import { readWorkContext } from "@/lib/work-context";
@@ -29,7 +30,7 @@ export default async function SettlementPage({searchParams}:{searchParams?:Promi
  const [partners, selectedPartner, accounts] = await Promise.all([
    prisma.komitent.findMany({where:{id:{in:partnerLines.map(l=>l.komitent_id!)},OR:[{scope:"GLOBAL",agencija_id:null},{agencija_id:scope.agencyId,scope:"AGENCY"},{agencija_id:scope.agencyId,firma_id:scope.companyId,scope:"COMPANY"}]},select:{id:true,naziv:true,pib:true},orderBy:{naziv:"asc"}}),
    params.partner && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.partner) ? prisma.komitent.findFirst({where:{id:params.partner,OR:[{scope:"GLOBAL",agencija_id:null},{agencija_id:scope.agencyId,scope:"AGENCY"},{agencija_id:scope.agencyId,firma_id:scope.companyId,scope:"COMPANY"}]},select:{id:true,naziv:true,pib:true}}) : null,
-   prisma.firmaKonto.findMany({where:{firma_id:scope.companyId,analitika_obavezna:true,OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]},select:{id:true,sifra:true,naziv:true},orderBy:{sifra:"asc"}}),
+   prisma.firmaKonto.findMany({where:{ plan_id: await workPlanId(prisma),firma_id:scope.companyId,analitika_obavezna:true,OR:[{sifra:{startsWith:"2"}},{sifra:{startsWith:"4"}}]},select:{id:true,sifra:true,naziv:true},orderBy:{sifra:"asc"}}),
  ]);
  let data;try{data=selectedPartner ? await loadSettlementLedger(prisma,scope,date,params.konto||undefined,selectedPartner.id) : null;}catch(e){return <p className="admin-message">{e instanceof Error?e.message:"Pregled nije dostupan."}</p>;}
 

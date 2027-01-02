@@ -1,4 +1,5 @@
 import "server-only";
+import {financialRows,money} from "./inventory-price-adjustment";
 import { notFound } from "next/navigation";
 import { prisma } from "./prisma";
 import { requireClientContext, clientScope } from "./client-portal";
@@ -46,22 +47,22 @@ export async function loadClientInventory(tip: string, options: { id?: string; p
  ]);
  count = totalCount;
  documents = rows.map((doc) => ({ id: doc.id, number: doc.interni_broj, date: doc.datum, status: doc.status,
-  description: doc.magacin.naziv, total: decimal(doc.ukupna_promjena_maloprodajne_vrijednosti), totalLabel: "Promjena MP vrijednosti", note: doc.napomena,
-  columns: ["Količina", "Stara cijena", "Nova cijena", "Promjena vrijednosti"],
-  lines: doc.stavke.map((line) => ({ id: line.id, item: `${line.artikal.sifra} · ${line.artikal.naziv}`,
+  description: doc.magacin?.naziv??"Zbirna finansijska nivelacija", total: decimal(doc.ukupna_promjena_maloprodajne_vrijednosti), totalLabel: "Promjena MP vrijednosti", note: doc.napomena,
+  columns: doc.zbirna?["Promjena MP","RUC","Ukalkulisani PDV"]:["Količina", "Stara cijena", "Nova cijena", "Promjena vrijednosti"],
+  lines: doc.zbirna?financialRows(doc.zbirna).map((r,i)=>({id:String(i),item:r.rate+" %",values:[r.retail,r.margin,r.vat].map(n=>decimal(money(n)))})):doc.stavke.map((line) => ({ id: line.id, item: `${line.artikal.sifra} · ${line.artikal.naziv}`,
     values: [decimal(line.knjigovodstvena_kolicina), decimal(line.stara_prodajna_cijena_sa_pdv), decimal(line.nova_prodajna_cijena_sa_pdv), decimal(line.promjena_maloprodajne_vrijednosti)] }))
  }));
  }
  if (tip === "prenos") {
  const [rows, totalCount] = await Promise.all([
-  prisma.prenosRobe.findMany({ where, skip: options.id ? 0 : (page - 1) * 50, take: options.id ? 1 : 50,
+  prisma.prenosRobe.findMany({ where:{...where,izvorni_magacin_id:{not:null}}, skip: options.id ? 0 : (page - 1) * 50, take: options.id ? 1 : 50,
    orderBy: [{ datum: "desc" }, { id: "desc" }],
    include: { izvorni_magacin: { select: { naziv: true } }, odredisni_magacin: { select: { naziv: true } }, stavke: { take: options.id ? undefined : 0, orderBy: { redni_broj: "asc" }, include: { artikal: { select: { sifra: true, naziv: true } } } } } }),
-  prisma.prenosRobe.count({ where })
+  prisma.prenosRobe.count({ where:{...where,izvorni_magacin_id:{not:null}} })
  ]);
  count = totalCount;
  documents = rows.map((doc) => ({ id: doc.id, number: doc.interni_broj, date: doc.datum, status: doc.status,
-  description: `${doc.izvorni_magacin.naziv} → ${doc.odredisni_magacin.naziv}`, total: decimal(doc.ukupna_nabavna_vrijednost), totalLabel: "Nabavna vrijednost", note: doc.napomena,
+  description: `${doc.izvorni_magacin?.naziv} → ${doc.odredisni_magacin?.naziv}`, total: decimal(doc.ukupna_nabavna_vrijednost), totalLabel: "Nabavna vrijednost", note: doc.napomena,
   columns: ["Količina", "Nabavna cijena", "Nabavna vrijednost", "Prodajna vrijednost"],
   lines: doc.stavke.map((line) => ({ id: line.id, item: `${line.artikal.sifra} · ${line.artikal.naziv}`,
     values: [decimal(line.kolicina), decimal(line.jedinicna_nabavna_cijena), decimal(line.nabavna_vrijednost), decimal(line.prodajna_vrijednost)] }))
@@ -69,14 +70,14 @@ export async function loadClientInventory(tip: string, options: { id?: string; p
  }
  if (tip === "popis") {
  const [rows, totalCount] = await Promise.all([
-  prisma.popisRobe.findMany({ where, skip: options.id ? 0 : (page - 1) * 50, take: options.id ? 1 : 50,
+  prisma.popisRobe.findMany({ where:{...where,magacin_id:{not:null}}, skip: options.id ? 0 : (page - 1) * 50, take: options.id ? 1 : 50,
    orderBy: [{ datum: "desc" }, { id: "desc" }],
    include: { magacin: { select: { naziv: true } }, stavke: { take: options.id ? undefined : 0, orderBy: { redni_broj: "asc" }, include: { artikal: { select: { sifra: true, naziv: true } } } } } }),
-  prisma.popisRobe.count({ where })
+  prisma.popisRobe.count({ where:{...where,magacin_id:{not:null}} })
  ]);
  count = totalCount;
  documents = rows.map((doc) => ({ id: doc.id, number: doc.interni_broj, date: doc.datum, status: doc.status,
-  description: doc.magacin.naziv, total: `${decimal(doc.ukupna_vrijednost_viska)} / ${decimal(doc.ukupna_vrijednost_manjka)}`, totalLabel: "Višak / manjak", note: doc.napomena,
+  description: doc.magacin?.naziv??"", total: `${decimal(doc.ukupna_vrijednost_viska)} / ${decimal(doc.ukupna_vrijednost_manjka)}`, totalLabel: "Višak / manjak", note: doc.napomena,
   columns: ["Knjigovodstvena količina", "Popisana količina", "Razlika količine", "Vrijednost razlike"],
   lines: doc.stavke.map((line) => ({ id: line.id, item: `${line.artikal.sifra} · ${line.artikal.naziv}`,
     values: [decimal(line.knjigovodstvena_kolicina), decimal(line.stvarna_kolicina), decimal(line.razlika_kolicina), decimal(line.nabavna_vrijednost_razlike)] }))
@@ -84,14 +85,14 @@ export async function loadClientInventory(tip: string, options: { id?: string; p
  }
  if (tip === "otpis") {
  const [rows, totalCount] = await Promise.all([
-  prisma.otpisRobe.findMany({ where, skip: options.id ? 0 : (page - 1) * 50, take: options.id ? 1 : 50,
+  prisma.otpisRobe.findMany({ where:{...where,magacin_id:{not:null}}, skip: options.id ? 0 : (page - 1) * 50, take: options.id ? 1 : 50,
    orderBy: [{ datum: "desc" }, { id: "desc" }],
    include: { magacin: { select: { naziv: true } }, stavke: { take: options.id ? undefined : 0, orderBy: { redni_broj: "asc" }, include: { artikal: { select: { sifra: true, naziv: true } } } } } }),
-  prisma.otpisRobe.count({ where })
+  prisma.otpisRobe.count({ where:{...where,magacin_id:{not:null}} })
  ]);
  count = totalCount;
  documents = rows.map((doc) => ({ id: doc.id, number: doc.interni_broj, date: doc.datum, status: doc.status,
-  description: `${doc.magacin.naziv} · ${doc.opis_razloga ?? doc.razlog}`, total: decimal(doc.ukupna_nabavna_vrijednost), totalLabel: "Nabavna vrijednost", note: doc.napomena,
+  description: `${doc.magacin?.naziv} · ${doc.opis_razloga ?? doc.razlog}`, total: decimal(doc.ukupna_nabavna_vrijednost), totalLabel: "Nabavna vrijednost", note: doc.napomena,
   columns: ["Količina", "Nabavna cijena", "Nabavna vrijednost", "Maloprodajna vrijednost"],
   lines: doc.stavke.map((line) => ({ id: line.id, item: `${line.artikal.sifra} · ${line.artikal.naziv}`,
     values: [decimal(line.kolicina), decimal(line.jedinicna_nabavna_cijena), decimal(line.nabavna_vrijednost), decimal(line.maloprodajna_vrijednost)] }))

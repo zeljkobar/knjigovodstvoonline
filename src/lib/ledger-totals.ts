@@ -34,6 +34,7 @@ function cents(value: bigint) {
 }
 
 type AccountTotal = {
+  plan_id?: number; closing?: boolean;
   sifra: string; naziv: string;
   pocetno_duguje: bigint; pocetno_potrazuje: bigint; duguje: bigint; potrazuje: bigint;
 };
@@ -42,27 +43,29 @@ export async function ledgerTotals(scope: Scope & {
   unit?: string;
   prefix?: string;
   excludeFinal?: boolean;
-}) {
+  splitPlans?: boolean;
+}, db: Prisma.TransactionClient = prisma) {
   const { unit, prefix } = scope;
   const [opening, closing] = [standardJournalTypes[0][0], standardJournalTypes[8][0]];
-  const totals = await prisma.$queryRaw<AccountTotal[]>`
-    SELECT sifra, naziv,
+  const totals = await db.$queryRaw<AccountTotal[]>`
+    SELECT sifra, naziv, ${scope.splitPlans ? Prisma.sql`plan_id, closing,` : Prisma.empty}
       (sum(CASE WHEN initial THEN duguje ELSE 0 END) * 100)::bigint AS pocetno_duguje,
       (sum(CASE WHEN initial THEN potrazuje ELSE 0 END) * 100)::bigint AS pocetno_potrazuje,
       (sum(CASE WHEN initial THEN 0 ELSE duguje END) * 100)::bigint AS duguje,
       (sum(CASE WHEN initial THEN 0 ELSE potrazuje END) * 100)::bigint AS potrazuje
     FROM (
-      SELECT k.sifra, k.naziv, s.duguje, s.potrazuje, n.vrsta_naloga_id
+      SELECT k.sifra, k.naziv, k.plan_id, s.duguje, s.potrazuje, n.vrsta_naloga_id
       ${postedLines(scope)}
       ${unit === "NONE" ? Prisma.sql`AND s.poslovna_jedinica_id IS NULL` :
         unit && unit !== "ALL" ? Prisma.sql`AND s.poslovna_jedinica_id = ${unit}::uuid` : Prisma.empty}
       ${prefix && prefix !== "ALL" ? Prisma.sql`AND k.sifra LIKE ${prefix + "%"}` : Prisma.empty}
     ) lines
-    JOIN (SELECT id, sifra = ${opening} AS initial FROM vrste_naloga
+    JOIN (SELECT id, sifra = ${opening} AS initial ${scope.splitPlans ? Prisma.sql`, sifra = ${closing} AS closing` : Prisma.empty} FROM vrste_naloga
       ${scope.excludeFinal ? Prisma.sql`WHERE sifra <> ${closing}` : Prisma.empty}
     ) types ON types.id = lines.vrsta_naloga_id
-    GROUP BY sifra, naziv`;
+    GROUP BY sifra, naziv ${scope.splitPlans ? Prisma.sql`, plan_id, closing` : Prisma.empty}`;
   return totals.map(row => ({
+    ...(scope.splitPlans ? { plan_id: row.plan_id, closing: row.closing } : {}),
     sifra: row.sifra, naziv: row.naziv,
     pocetnoDuguje: cents(row.pocetno_duguje), pocetnoPotrazuje: cents(row.pocetno_potrazuje),
     duguje: cents(row.duguje), potrazuje: cents(row.potrazuje)

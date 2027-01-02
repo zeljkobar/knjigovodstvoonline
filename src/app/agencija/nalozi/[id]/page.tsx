@@ -1,3 +1,4 @@
+import { planIdFor } from "@/lib/chart-period";
 import { bankSettlementProposals } from "@/lib/bank-settlements";
 import { journalSettlementLinks } from "@/lib/journal-reopen";
 import { settlementCents, settlementDate, settlementMethodLabel, settlementTime } from "@/lib/settlements";
@@ -54,6 +55,9 @@ const poruke: Record<string, string> = {
   nalog_datum: "Datum naloga je van poslovne godine.",
   poslovna_jedinica_obavezna: "Provjerite poslovnu jedinicu na stavkama naloga.",
   nalog_promijenjen: "Nalog je u međuvremenu promijenjen. Ponovo pregledajte stavke.",
+  ps_promjena: "Provjerite zaključna knjiženja prethodne godine i datum početnog stanja prije knjiženja.",
+  zr_promjena: "Promijenjena su salda ili šema. Obnovite nacrt kroz Zaključna knjiženja.",
+  zr_ps: "Već postoji početno stanje naredne godine. Prvo provjerite prenos.",
   nalog_greska: "Akcija nije dozvoljena.",
   nalog_kalkulacija: "Nalog kalkulacije se ne briše odvojeno od robnog dokumenta.",
   stavke_obavezne: "Nalog mora imati bar jednu stavku.",
@@ -72,6 +76,7 @@ const poruke: Record<string, string> = {
   knjizenje_pravila: "Nijesu podešena aktivna pravila kontiranja plata.",
   knjizenje_konta: "Provjerite analitička konta u šemi kontiranja plata.",
   knjizenje_duple_komponente: "Šema kontiranja sadrži i zbirne i pojedinačne komponente.",
+  knjizenje_virmani: "Provjerite slaganje obračuna plata, obaveza i virmana.",
   knjizenje_nebalansirano: "Kontiranje plata nije izbalansirano.",
   knjizenje_nema_iznosa: "Obračun nema iznose za knjiženje.",
   knjizenje_greska: "Obračun nije proknjižen. Provjerite šemu kontiranja plata.",
@@ -251,7 +256,8 @@ export default async function NalogDetailPage({
     ? `/agencija/kontekst?${new URLSearchParams({ firma_id: nalog.firma_id, poslovna_godina_id: nalog.poslovna_godina_id, returnTo: `/agencija/plate/obracun?obracun=${nalog.izvorni_dokument_id}` })}` : null;
   const canReopenBank = !isBankJournal || await hasPermission(user, { firmaId: nalog.firma_id, modul: "izvodi", akcija: "post" }) && await hasPermission(user, { firmaId: nalog.firma_id, modul: "izvodi", akcija: "update" });
   const isTravelJournal = nalog.source_module === "PUTNI_NALOZI";
-  const isProtectedSourceJournal = ["OSNOVNA_SREDSTVA", "SUPPLIER_RETURN"].includes(nalog.source_module ?? "") || isTravelJournal;
+  const isStock = nalog.source_module === "STOCK_SETTLEMENT";
+  const isProtectedSourceJournal = isStock || nalog.source_type==="WRITE_OFF" || nalog.source_type==="STOCK_COUNT" || nalog.source_type==="WAREHOUSE_TRANSFER" || nalog.source_type === "PRICE_ADJUSTMENT" || ["OSNOVNA_SREDSTVA", "SUPPLIER_RETURN"].includes(nalog.source_module ?? "") || isTravelJournal;
   const scope = { agencyId: user.agencija_id, companyId: nalog.firma_id, yearId: nalog.poslovna_godina_id, userId: user.id };
   const { links, revision } = nalog.status === journalStatuses.posted && !isBankJournal && !isPayrollJournal && !isProtectedSourceJournal
     ? await journalSettlementLinks(prisma, scope, nalog.id) : { links: [], revision: "" };
@@ -264,12 +270,13 @@ export default async function NalogDetailPage({
   const code =
     nalog.sifra ||
     formatJournalCode(nalog.vrsta_naloga.prefiks, nalog.poslovna_godina.godina, nalog.broj);
-  const canEditLines = canUpdate && nalog.status === journalStatuses.draft &&
+  const autoClosing = nalog.source_type === "FINAL_ACCOUNT" && nalog.source_sync_status === "ZR_AUTO";
+  const canEditLines = !autoClosing && canUpdate && nalog.status === journalStatuses.draft &&
     !nalog.poslovna_godina.zakljucena && !isProtectedSourceJournal && !isAdvanceJournal && !isPayrollJournal && !isBankJournal;
   const [baseAccounts, companyOverrides] = canEditLines
       ? await Promise.all([
           prisma.konto.findMany({
-            where: {
+            where: { plan_id: await planIdFor(prisma, nalog.datum),
               aktivan: true,
               tip_konta: "analiticko"
             },
@@ -290,7 +297,7 @@ export default async function NalogDetailPage({
             }
           }),
           prisma.firmaKonto.findMany({
-            where: {
+            where: { plan_id: await planIdFor(prisma, nalog.datum),
               firma_id: nalog.firma_id
             },
             orderBy: {
@@ -533,7 +540,7 @@ export default async function NalogDetailPage({
             <h3>Akcije</h3>
             <span>
               {isProtectedSourceJournal
-                ? isTravelJournal ? "Nalog kontroliše modul putnih naloga" : "Nalog kontroliše modul osnovnih sredstava"
+                ? isStock ? "Obračun zaliha" : isTravelJournal ? "Nalog kontroliše modul putnih naloga" : "Nalog kontroliše modul osnovnih sredstava"
                 : "Izmjene su dostupne dok je godina otvorena"}
             </span>
           </div>
@@ -541,8 +548,9 @@ export default async function NalogDetailPage({
             {isProtectedSourceJournal ? (
               <>
                 <p className="admin-hint">
-                  {isTravelJournal ? "Nalog je vezan za proknjiženi putni nalog i zaštićen je od direktnih izmjena." : "Nalog amortizacije se ne vraća direktno u nacrt jer je vezan za proknjiženi obračun i pokriće perioda."}
+                  {nalog.source_type==="WRITE_OFF"?"Nalog se poništava kroz otpis robe.":nalog.source_type==="STOCK_COUNT"?"Nalog se poništava kroz popis robe.":nalog.source_type==="WAREHOUSE_TRANSFER"?"Nalog se poništava kroz prenos robe.":nalog.source_type==="PRICE_ADJUSTMENT"?"Nalog se poništava kroz nivelaciju.":isStock ? "Poništavanje se radi kroz obračun zaliha." : isTravelJournal ? "Nalog je vezan za proknjiženi putni nalog i zaštićen je od direktnih izmjena." : "Nalog amortizacije se ne vraća direktno u nacrt jer je vezan za proknjiženi obračun i pokriće perioda."}
                 </p>
+                {isStock && <Link className="secondary-button" href="/agencija/zavrsni-racun/obracun-zaliha">Otvori obračun</Link>}
                 {isTravelJournal && nalog.izvorni_dokument_id ? <Link className="secondary-button" href={`/agencija/blagajna/putni-nalozi?id=${nalog.izvorni_dokument_id}`}>Otvori putni nalog</Link> : null}
                 {depreciationBatchHref ? (
                   <Link className="secondary-button" href={depreciationBatchHref}>
@@ -551,7 +559,10 @@ export default async function NalogDetailPage({
                 ) : null}
               </>
             ) : null}
-            {canPost && !payrollReview && (!isPayrollJournal || canPostPayroll) && nalog.status === journalStatuses.draft && !isProtectedSourceJournal && (!isBankJournal || canPostBank) ? (
+            {autoClosing && nalog.status === "DRAFT" && (
+              <Link className="secondary-button" href="/agencija/zavrsni-racun/zakljucna-knjizenja">Obnovi obračun ZR</Link>
+            )}
+            {canPost && !payrollReview && (!isPayrollJournal || canPostPayroll) && nalog.status === journalStatuses.draft && (!isProtectedSourceJournal || nalog.source_type==="WRITE_OFF" || nalog.source_type==="PRICE_ADJUSTMENT" || nalog.source_type==="WAREHOUSE_TRANSFER" || nalog.source_type==="STOCK_COUNT") && (!isBankJournal || canPostBank) ? (
               <form action={postJournal} data-journal-post-form="true">
                 <input name="nalog_id" type="hidden" value={nalog.id} />
                 {!isBankJournal && !isPayrollJournal && <input name="verzija_naloga" type="hidden" value={nalog.updated_at.toISOString()} />}

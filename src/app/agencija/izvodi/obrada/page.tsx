@@ -79,7 +79,7 @@ export default async function ObradaIzvodaPage() {
     }
   });
 
-  const reasons = await ruleReasons(user.agencija_id, firma.id, lines);
+  const reasons = await ruleReasons(user.agencija_id, firma.id, lines, godina.id);
   return (
     <div className="admin-stack">
       <header className="admin-header">

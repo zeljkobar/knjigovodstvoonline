@@ -1,5 +1,6 @@
 "use server";
 
+import { postingAccount } from "@/lib/chart-period";
 import { journalTypeScope } from "@/lib/journal-type-scope";
 import { requireAccountingWrite } from "@/lib/accounting-write";
 
@@ -8,17 +9,19 @@ import { carrySettlementDetails } from "@/lib/settlements";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { auditLog } from "@/lib/audit";
+import { permittedTarget } from "@/lib/chart-mapping";
+import { allocation, decimal as centsToDecimal } from "@/lib/chart-allocation";
+import { auditLogInTransaction, auditRequestMetadata } from "@/lib/audit";
 import { requireAnyRole } from "@/lib/auth";
 import { formatJournalCode, journalStatuses } from "@/lib/journals";
 import {
-  accountClassFilter,
-  buildOpeningBalanceLines,
   openingBalanceJournalType,
   openingBalanceSourceModule,
   openingBalanceSourceType,
   openingBalanceTotals
 } from "@/lib/opening-balance";
+import { combineResultLines, openingSource } from "@/lib/opening-result";
+import { readWorkContext } from "@/lib/work-context";
 import { hasPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 
@@ -26,22 +29,21 @@ function value(formData: FormData, key: string) {
   return String(formData.get(key) ?? "").trim();
 }
 
-function centsToDecimal(cents: number) {
-  return (cents / 100).toFixed(2);
-}
-
 function redirectOpeningBalance(message: string): never {
   redirect(`/agencija/nalozi/pocetno-stanje?poruka=${encodeURIComponent(message)}`);
 }
 
 const openingBalanceErrors = new Set([
-  "godina_zakljucena",
+  "godina_zakljucena", "pdv_zakljucan",
   "kontekst",
   "nema_salda",
   "pocetno_postoji",
   "prethodna_godina",
   "prava",
   "saldo_nebalansiran",
+  "zakljucenje_nepotpuno",
+  "rezultat_konto",
+  "drugi_plan",
   "vrsta_naloga"
 ]);
 
@@ -51,7 +53,9 @@ export async function generateOpeningBalance(formData: FormData) {
   const poslovnaGodinaId = value(formData, "poslovna_godina_id");
   const user = await requireAnyRole(["admin_agencije", "korisnik_agencije"]);
 
-  if (!user.agencija_id || !firmaId || !poslovnaGodinaId) {
+  const context = await readWorkContext();
+  if (!user.agencija_id || !firmaId || !poslovnaGodinaId ||
+      context.firmaId !== firmaId || context.poslovnaGodinaId !== poslovnaGodinaId) {
     redirectOpeningBalance("kontekst");
   }
 
@@ -77,6 +81,7 @@ export async function generateOpeningBalance(formData: FormData) {
           }
         };
 
+  const metadata=await auditRequestMetadata();
   let result: {
     journal: {
       id: string;
@@ -91,7 +96,8 @@ export async function generateOpeningBalance(formData: FormData) {
 
   try {
     result = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM firme WHERE id=${firmaId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM firme WHERE id=${firmaId}::uuid AND agencija_id=${user.agencija_id}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${poslovnaGodinaId}::uuid AND firma_id=${firmaId}::uuid FOR UPDATE`;
       const targetYear = await tx.poslovnaGodina.findFirst({
         where: {
           id: poslovnaGodinaId,
@@ -142,7 +148,8 @@ export async function generateOpeningBalance(formData: FormData) {
           },
           select: {
             id: true,
-            godina: true
+            godina: true,
+            datum_do: true
           }
         }),
         tx.vrstaNaloga.findFirst({
@@ -175,6 +182,9 @@ export async function generateOpeningBalance(formData: FormData) {
         throw new Error("prethodna_godina");
       }
 
+      await tx.$queryRaw`SELECT id FROM poslovne_godine WHERE id=${sourceYear.id}::uuid AND firma_id=${firmaId}::uuid FOR UPDATE`;
+      const periods=await tx.$queryRaw<{status:string}[]>`SELECT status FROM pdv_periodi WHERE firma_id=${firmaId}::uuid AND datum_od<=${targetYear.datum_od.toISOString().slice(0,10)}::date AND datum_do>=${targetYear.datum_od.toISOString().slice(0,10)}::date FOR UPDATE`;
+      if(periods.some(p=>p.status==="LOCKED")) throw Error("pdv_zakljucan");
       if (!journalType) {
         throw new Error("vrsta_naloga");
       }
@@ -183,46 +193,48 @@ export async function generateOpeningBalance(formData: FormData) {
         throw new Error("pocetno_postoji");
       }
 
-      const sourceLines = await tx.stavkaNaloga.findMany({
-        where: {
-          nalog: {
-            firma_id: firmaId,
-            poslovna_godina_id: sourceYear.id,
-            status: journalStatuses.posted,
-            is_deleted: false
-          },
-          firma_konto: {
-            firma_id: firmaId
-          },
-          OR: accountClassFilter(["0", "1", "2", "3", "4"])
-        },
-        select: {
-          duguje: true,
-          potrazuje: true,
-          komitent_id: true,
-          komitent: {
-            select: {
-              naziv: true
-            }
-          },
-          firma_konto: {
-            select: {
-              id: true,
-              sifra: true,
-              naziv: true
-            }
+      await tx.$queryRaw`SELECT id FROM kontni_planovi ORDER BY id FOR SHARE`;
+      const resultSource = await openingSource(tx, targetYear.firma.agencija_id, firmaId, sourceYear, targetYear.datum_od, true);
+      const { enabled, targetPlan, mapping, routes, priorCodes, transfers, unclosed, to } = resultSource;
+      if (resultSource.invalid) throw Error("rezultat_konto");
+      let lines = resultSource.lines;
+      let totals = openingBalanceTotals(lines);
+      if (totals.debitCents !== totals.creditCents) throw Error("saldo_nebalansiran");
+      if (enabled && unclosed.length) throw Error("zakljucenje_nepotpuno");
+      if (!lines.length || !totals.debitCents) throw Error("nema_salda");
+
+      const destinations=new Map<string,string>();
+      const distribution:{source:string;partner:string|null;target:string;cents:number}[]=[];
+      if (mapping) {
+        if (value(formData,"potvrda_plana")!==String(targetPlan) || value(formData,"verzija")!==mapping.revision)
+          throw Error("drugi_plan");
+        const output:typeof lines=[];
+        const cache=new Map<string,NonNullable<Awaited<ReturnType<typeof postingAccount>>>>();
+        for(const {line,key,single,map} of mapping.rows) {
+          let input:unknown;
+          try {input=JSON.parse(value(formData,key));} catch {throw Error("drugi_plan");}
+          const parts=allocation(input,line.debitCents||line.creditCents);
+          const route = routes.get(line.accountCode);
+          if(!parts || ((single || route) && parts.length!==1)) throw Error("drugi_plan");
+          for(const {code: mapped, cents} of parts) {
+            if(!permittedTarget(map,line.accountCode,mapped)) throw Error("drugi_plan");
+            if (route && mapped !== route.current && mapped !== route.prior) throw Error("rezultat_konto");
+            const code = route?.prior ?? mapped;
+            if (enabled && (!/^[0-4]/.test(code) || code === to.profit || code === to.loss)) throw Error("drugi_plan");
+            const account=cache.get(code)??await postingAccount(tx,firmaId,code,targetPlan);
+            if(!account || account.koristi_radnu_jedinicu || (account.analitika_obavezna && !line.partnerId) ||
+               (single && (!account.analitika_obavezna || !/^[24]/.test(code)))) throw Error("drugi_plan");
+            cache.set(code,account);
+            if(single) destinations.set(key,account.id);
+            output.push({...line,accountId:account.id,accountCode:code,accountName:account.naziv,
+              debitCents:line.debitCents?cents:0,creditCents:line.creditCents?cents:0});
+            distribution.push({source:line.accountCode,partner:line.partnerId,target:code,cents});
           }
         }
-      });
-      const lines = buildOpeningBalanceLines(sourceLines);
-      const totals = openingBalanceTotals(lines);
-
-      if (lines.length === 0 || totals.debitCents === 0) {
-        throw new Error("nema_salda");
-      }
-
-      if (totals.debitCents !== totals.creditCents) {
-        throw new Error("saldo_nebalansiran");
+        lines = enabled ? combineResultLines(output, priorCodes) : output;
+        totals = openingBalanceTotals(lines);
+        if (totals.debitCents !== totals.creditCents) throw Error("saldo_nebalansiran");
+        if (!lines.length || !totals.debitCents) throw Error("nema_salda");
       }
 
       const lastJournal = await tx.nalog.findFirst({
@@ -251,6 +263,7 @@ export async function generateOpeningBalance(formData: FormData) {
           opis: `Početno stanje preneseno iz ${sourceYear.godina}. godine`,
           status: journalStatuses.draft,
           source_type: openingBalanceSourceType,
+          izvorni_dokument_id: enabled ? sourceYear.id : null,
           source_module: openingBalanceSourceModule,
           kreirao_korisnik_id: user.id,
           created_by: user.id,
@@ -277,7 +290,11 @@ export async function generateOpeningBalance(formData: FormData) {
         }
       });
 
-      await carrySettlementDetails(tx, {agencyId: targetYear.firma.agencija_id, companyId: firmaId, yearId: targetYear.id, userId: user.id}, sourceYear.id, journal.id);
+      await carrySettlementDetails(tx, {agencyId: targetYear.firma.agencija_id, companyId: firmaId, yearId: targetYear.id, userId: user.id}, sourceYear.id, journal.id,destinations);
+      await auditLogInTransaction(tx,{korisnikId:user.id,agencijaId:targetYear.firma.agencija_id,firmaId,
+        modul:"agencija.nalozi",akcija:"generate_opening_balance",tipEntiteta:"Nalog",entitetId:journal.id,
+        novaVrijednost:{journal,sourceYear:sourceYear.godina,targetYear:targetYear.godina,
+          lineCount:lines.length,totalCents:totals.debitCents,targetPlan,distribution,transfers}},metadata);
       return {
         journal,
         sourceYear: sourceYear.godina,
@@ -285,7 +302,7 @@ export async function generateOpeningBalance(formData: FormData) {
         lineCount: lines.length,
         totalCents: totals.debitCents
       };
-    });
+    },{timeout:30000});
   } catch (error) {
     const message =
       error instanceof Error && openingBalanceErrors.has(error.message)
@@ -294,17 +311,6 @@ export async function generateOpeningBalance(formData: FormData) {
 
     redirectOpeningBalance(message);
   }
-
-  await auditLog({
-    korisnikId: user.id,
-    agencijaId: user.agencija_id,
-    firmaId,
-    modul: "agencija.nalozi",
-    akcija: "generate_opening_balance",
-    tipEntiteta: "Nalog",
-    entitetId: result.journal.id,
-    novaVrijednost: result
-  });
 
   revalidatePath("/agencija/nalozi");
   revalidatePath("/agencija/nalozi/pocetno-stanje");

@@ -1,3 +1,5 @@
+import {assetPurchase} from "@/lib/fixed-assets-acquisition";
+import {fixedAssetCentsToDecimal as decimal} from "@/lib/fixed-assets";
 import Link from "next/link";
 import { effectiveAssetCategories } from "@/lib/posting-template";
 import { NewAssetForm } from "@/components/fixed-assets/NewAssetForm";
@@ -6,9 +8,10 @@ import { hasPermission, requirePermissionForUser } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { readWorkContext } from "@/lib/work-context";
 
-type NewAssetPageProps = { searchParams?: Promise<{ poruka?: string }> };
+type NewAssetPageProps = { searchParams?: Promise<{ poruka?: string; kuf?:string }> };
 
 const messages: Record<string, string> = {
+  raspodjela:"Provjerite vrstu i kategoriju sredstva, konto i neraspoređeni iznos sa KUF računa.",
   poreska_grupa_neispravna: "Izaberite poresku grupu ili tretman koji odgovara vrsti imovine.",
   ucinak_pocetni: "Dosadašnji učinak i akumulirana amortizacija ne odgovaraju izabranoj stopi. Provjerite početne podatke.",
   kontekst_promijenjen: "Firma ili godina je promijenjena u drugom tabu. Ponovo otvorite formu za izabrani kontekst.",
@@ -46,13 +49,21 @@ export default async function NewFixedAssetPage({ searchParams }: NewAssetPagePr
   ]);
 
   const canConfirmOpening = await hasPermission(user, { firmaId: company.id, modul: "osnovna_sredstva", akcija: "post" });
+  if(params?.kuf){
+    await requirePermissionForUser(user,{firmaId:company.id,modul:"ulazni_racuni",akcija:"view"});
+    if(!canConfirmOpening)return <p>Nemate pravo potvrde nabavke.</p>;
+  }
+  const purchase=params?.kuf?await assetPurchase(prisma,{agencija_id:user.agencija_id,firma_id:company.id,poslovna_godina_id:context.poslovnaGodinaId},params.kuf):null;
+  if(params?.kuf&&!purchase?.rows.length)return <p>Na proknjiženom nalogu ovog računa nema raspoloživog iznosa na kontu osnovnih sredstava.</p>;
+  const source=purchase?{id:purchase.entry.id,date:purchase.entry.invoice_date.toISOString().slice(0,10),number:purchase.entry.supplier_invoice_number,
+    supplier:purchase.entry.dobavljac.naziv,rows:purchase.rows.map(r=>({code:r.code,amount:decimal(r.remaining)}))}:undefined;
   const cutoff = year ? new Date(year.datum_od.getTime() - 86_400_000).toISOString().slice(0, 10) : "";
   return (
     <div className="admin-stack">
       <header className="admin-header"><div><p className="eyebrow">Osnovna sredstva</p><h2>Novo sredstvo</h2><p className="muted-text">{company.naziv} · {year?.godina}</p></div><Link className="secondary-button" href="/agencija/osnovna-sredstva">Registar</Link></header>
       {params?.poruka && messages[params.poruka] ? <p className="admin-note">{messages[params.poruka]}</p> : null}
       {year?.zakljucena ? <p className="admin-note">Poslovna godina je zaključana; unos nije dozvoljen.</p> : null}
-      {year ? <NewAssetForm companyId={company.id} yearId={context.poslovnaGodinaId} cutoff={cutoff} yearStart={year.datum_od.toISOString().slice(0,10)} yearEnd={year.datum_do.toISOString().slice(0,10)} locked={year.zakljucena} canOpening={canConfirmOpening} categories={categories.map(c=>({id:c.id,sifra:c.sifra,naziv:c.naziv}))} units={units}/> : null}
+      {year ? <NewAssetForm source={source} companyId={company.id} yearId={context.poslovnaGodinaId} cutoff={cutoff} yearStart={year.datum_od.toISOString().slice(0,10)} yearEnd={year.datum_do.toISOString().slice(0,10)} locked={year.zakljucena} canOpening={canConfirmOpening} categories={categories.map(c=>({id:c.id,sifra:c.sifra,naziv:c.naziv,code:c.konto_sredstva?.sifra}))} units={units}/> : null}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { planIdFor, postingAccount } from "@/lib/chart-period";
 import { memoryChoices, rememberLine } from "./bank-rule-write";
 import { journalTypeScope } from "./journal-type-scope";
 import { postBankSettlements } from "./bank-settlements";
@@ -54,21 +55,7 @@ async function checkDate(tx: Prisma.TransactionClient, actor: ManualBankActor, d
   if (periods.some(p => p.status === "LOCKED")) fail("pdv_period_zakljucan");
 }
 
-async function account(tx: Prisma.TransactionClient, actor: ManualBankActor, code: string) {
-  const local = await tx.firmaKonto.findUnique({ where: { firma_id_sifra: { firma_id: actor.companyId, sifra: code } } });
-  if (local) {
-    if (!local.aktivan || local.override_type === "DEACTIVATED" || local.tip_konta !== "analiticko" || local.sifra.length < 4) fail("konto_nevalidno");
-    return local;
-  }
-  const base = await tx.konto.findUnique({ where: { sifra: code } });
-  if (!base || !base.aktivan || base.tip_konta !== "analiticko" || base.sifra.length < 4) fail("konto_nevalidno");
-  return tx.firmaKonto.create({ data: {
-    firma_id: actor.companyId, konto_id: base.id, sifra: base.sifra, naziv: base.naziv,
-    tip_konta: base.tip_konta, analitika_obavezna: base.analitika_obavezna,
-    sinteticki_konto: base.sinteticki_konto, normalni_saldo: base.normalni_saldo,
-    koristi_radnu_jedinicu: base.koristi_radnu_jedinicu, aktivan: true, override_type: "BASE_LINK"
-  } });
-}
+
 
 type LedgerLine = { konto_id: string; komitent_id: string | null; duguje: { toString(): string }; potrazuje: { toString(): string } };
 
@@ -113,9 +100,10 @@ export async function loadManualBankEditor(actor: ManualBankActor, id: string) {
     if (statement.journal_id) await assertBankJournalOwnership(tx, statement);
     if (statement.poslovna_godina.zakljucena) fail("godina_zakljucena");
     if (statement.status === "POSTED" && statement.journal?.status !== "DRAFT" || statement.journal && (statement.journal.is_deleted || statement.journal.status !== "DRAFT")) fail("izvod_greska");
+    const plan_id = await planIdFor(tx, statement.statement_date);
     const [base, overrides, units] = await Promise.all([
-      tx.konto.findMany({ where: { aktivan: true, tip_konta: "analiticko" }, orderBy: { sifra: "asc" } }),
-      tx.firmaKonto.findMany({ where: { firma_id: actor.companyId }, orderBy: { sifra: "asc" } }),
+      tx.konto.findMany({ where: { plan_id, aktivan: true, tip_konta: "analiticko" }, orderBy: { sifra: "asc" } }),
+      tx.firmaKonto.findMany({ where: { plan_id, firma_id: actor.companyId }, orderBy: { sifra: "asc" } }),
       tx.poslovnaJedinica.findMany({ where: { firma_id: actor.companyId, agencija_id: actor.agencyId, aktivna: true, is_deleted: false }, orderBy: { sifra: "asc" }, select: { id: true, sifra: true, naziv: true } })
     ]);
     return { statement, accounts: mergeCompanyAccountPlan(base, overrides).filter(a => a.aktivan && a.tip_konta === "analiticko"), units };
@@ -143,7 +131,8 @@ export async function saveManualBankJournal(actor: ManualBankActor, form: FormDa
       bank_statement_id: current.statement.id, posting_status: { not: "IGNORED" }
     } }) : [];
     for (const line of input) {
-      const acct = await account(tx, actor, line.accountCode);
+      const acct = await postingAccount(tx, actor.companyId, line.accountCode, date);
+      if (!acct) fail("konto_nevalidno");
       if (acct.koristi_radnu_jedinicu && !unitId) fail("poslovna_jedinica_obavezna");
       if (acct.analitika_obavezna && !line.partnerId) fail("partner_obavezan");
       if (line.partnerId && (!uuid.test(line.partnerId) || !await tx.komitent.findFirst({ where: { id: line.partnerId, aktivan: true, OR: [
@@ -174,7 +163,9 @@ export async function saveManualBankJournal(actor: ManualBankActor, form: FormDa
     const now = new Date(Math.max(Date.now(), current.statement.updated_at.getTime() + 1, (current.journal?.updated_at.getTime() ?? 0) + 1));
     let journalId = current.journal?.id;
     if (!journalId) {
-      const setting = await effectiveBankSetting(tx, actor.companyId, current.statement.company_bank_account_id, true);
+      const setting = await effectiveBankSetting(tx, actor.companyId, current.statement.company_bank_account_id, true, current.statement.statement_date);
+      if (setting && "managed" in setting && (!setting.journal_type || setting.bank_account_konto_id !== current.statement.bank_account_konto_id))
+        fail("izvod_banka_podesavanja");
       const type = setting?.journal_type ?? await tx.vrstaNaloga.findFirst({ where: {...journalTypeScope(actor.agencyId, actor.companyId),  sifra: "BANK_STATEMENT", aktivan: true } });
       if (!type || !type.aktivan) fail("izvod_greska");
       if (type.agencija_id && type.agencija_id !== actor.agencyId || type.firma_id && type.firma_id !== actor.companyId) fail("izvod_greska");

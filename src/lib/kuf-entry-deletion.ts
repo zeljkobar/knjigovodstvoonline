@@ -29,7 +29,7 @@ export async function deleteKufEntryInTransaction(tx: Prisma.TransactionClient, 
   const dates = [entry.kuf_book.kuf_date, entry.invoice_date, entry.receipt_date, ...(journal ? [journal.datum] : [])];
   const periods = await tx.pdvPeriod.findMany({where:{firma_id:firmaId,status:"LOCKED"}});
   if (periods.some(p=>dates.some(d=>d>=p.datum_od && d<=p.datum_do))) fail("PDV mjesec je zaključan. Administrator agencije prvo mora otključati odgovarajući PDV period uz razlog.");
-  if (entry.payment_status !== "UNPAID" || await tx.bankStatementLineAllocation.count({where:{kuf_entry_id:id}})) fail("Račun ima evidentirano plaćanje. Prvo razriješite plaćanje i raspodjelu na izvodu.");
+  if ((entry.payment_status !== "UNPAID" && !entry.automatski_placen) || await tx.bankStatementLineAllocation.count({where:{kuf_entry_id:id}})) fail("Račun ima evidentirano plaćanje. Prvo razriješite plaćanje i raspodjelu na izvodu.");
   const linked = await tx.stavkaNaloga.findMany({where:{kuf_entry_id:id}});
   let removedLines: typeof linked = [];
   let journalDeleted = false;

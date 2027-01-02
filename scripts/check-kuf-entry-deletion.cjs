@@ -209,7 +209,15 @@ async function response(action,data) {
   await require('../tests/helpers/invoice-book-deletion.cjs')({
     tx,scope,load,makeBook,makeEntry,admin,worker,setUser:next=>{user=next;},form,response,period
   });
+  const forwarder=await tx.komitent.create({data:{scope:'AGENCY',agencija_id:agency.id,naziv:'Špediter za brisanje'}});
+  await tx.firmaKomitent.create({data:{firma_id:firm.id,komitent_id:forwarder.id,tip_komitenta:'dobavljac'}});
+  const withForwarder=await makeEntry('KUF',await makeBook('KUF',11),100,21,{
+    is_import:true,vat_transaction_type:'IMPORT',carinska_obaveza:'SPEDITER',spediter_id:forwarder.id,
+    goods_value:'100',customs_vat_amount:'21'
+  });
   await load('src/lib/company-purge.ts').purgeCompanyData(tx,{agencijaId:agency.id,firmaId:firm.id,potvrdaNaziva:firm.naziv,korisnikId:admin.id});
+  assert.equal(await tx.kufEntry.count({where:{id:withForwarder.id}}),0);
+  assert.equal(await tx.komitent.count({where:{id:forwarder.id}}),1);
   assert.equal(await tx.firma.count({where:{id:firm.id}}),0);
   assert.equal(await tx.firma.count({where:{id:other.id}}),1);
   console.log('PASS KUF deletion + company purge: actual posting IDs, duplicate text, permissions/scope, locks, paid/legacy/unbalanced guards, audit rollback, retained siblings, last journal, draft and source document');

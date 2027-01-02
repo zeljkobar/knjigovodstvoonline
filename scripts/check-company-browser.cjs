@@ -25,7 +25,7 @@ let server, browser;
 const port = 3500 + Math.floor(Math.random() * 1000);
 const origin = "http://localhost:" + port;
 
-async function start() {
+async function start(ownerId) {
   // Copy only application sources. Never start with the developer's .env or Next cache.
   for (const file of ["src", "public", "package.json", "tsconfig.json", "next.config.ts"]) {
     fs.cpSync(file, path.join(dir, file), { recursive: true });
@@ -40,7 +40,7 @@ async function start() {
   server = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "dev", "-H", "127.0.0.1", "-p", String(port)], {
     cwd: dir, env: {
       PUPPETEER_EXECUTABLE_PATH: chrome, PATH: process.env.PATH, HOME: dir, TMPDIR: dir, DATABASE_URL: url.href, APP_URL: origin,
-      SESSION_SECRET: randomUUID(), TOTP_ENCRYPTION_KEY: testFactorKey, NEXT_TELEMETRY_DISABLED: "1", PORTAL_BACKGROUND_DISABLED: "true",
+      PLATFORM_ADMIN_ID: ownerId, ADMIN_SECURITY_EMAIL_MODE: "preview", SESSION_SECRET: randomUUID(), TOTP_ENCRYPTION_KEY: testFactorKey, NEXT_TELEMETRY_DISABLED: "1", PORTAL_BACKGROUND_DISABLED: "true",
       SEP_IN_PORTAL: "false", SUBSCRIPTION_ACCOUNTING_ENFORCEMENT: "false"
     }, stdio: ["ignore", "pipe", "pipe"]
   });
@@ -55,7 +55,7 @@ async function start() {
   browser = await puppeteer.launch({ headless: true, executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined });
 }
 
-async function login(person) {
+async function login(person, token) {
   const context = await browser.createBrowserContext();
   const page = await context.newPage();
   page.setDefaultTimeout(90000);
@@ -66,6 +66,12 @@ async function login(person) {
   await page.type('[name="lozinka"]', password);
   await page.click('button[type="submit"]');
   await page.waitForFunction(() => location.pathname !== "/");
+  if (token) {
+    await page.waitForSelector('input[autocomplete="one-time-code"]');
+    await page.type('input[autocomplete="one-time-code"]', token());
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => location.pathname.startsWith("/admin"), { timeout: 30000 });
+  }
   await page.waitForSelector("main, .admin-stack, .agency-shell");
   return page;
 }
@@ -150,6 +156,157 @@ async function checkDraftPages(page, own, manager) {
   await other.browserContext().close();
 }
 
+async function checkChartBrowser(user, manager, firm) {
+  const owner = await user(null, "admin");
+  const otp = require("otplib");
+  const secret = otp.generateSecret();
+  process.env.TOTP_ENCRYPTION_KEY = testFactorKey;
+  const { sealSecret, newRecoveryCodes } = require("../tests/helpers/source-loader.cjs").sourceLoader()("src/lib/two-factor.ts");
+  await db.drugiFaktor.create({ data: { korisnik_id: owner.id, tajna_sifrovana: sealSecret(owner.id, secret),
+    aktivirano_at: new Date(), zadnji_korak: 0, rezervni_kodovi: newRecoveryCodes(owner.id).hashes } });
+  await start(owner.id);
+  const admin = await login(owner, () => otp.generateSync({ secret }));
+  const base = "/admin/kontni-plan";
+  const edit = async (page, path, before, after) => {
+    const res = await page.goto(origin + path, { waitUntil: "networkidle2" });
+    console.log("Chart", new URL(page.url()).pathname, res.status());
+    assert.equal(res.status(), 200);
+    const selector = 'tr[data-code="2430"]';
+    assert.ok(await page.$eval(selector, (row, value) => row.textContent.includes(value), before));
+    await page.click(selector + ' button[aria-haspopup="dialog"]');
+    await page.waitForSelector("dialog[open]");
+    await page.$eval('dialog input[name="naziv"]', input => { input.value = ""; });
+    await page.type('dialog input[name="naziv"]', after);
+    await page.click('dialog button[value="izmjena"]');
+    await page.waitForFunction(value => document.querySelector('tr[data-code="2430"]')?.innerText.includes(value)
+      && location.search.includes("poruka=sacuvano"), { timeout: 30000 }, after);
+  };
+  await admin.goto(origin+"/admin/mapiranje-konta?iz=1&u=2&q=430",{waitUntil:"networkidle2"});
+  const row='tr[data-code="430"]';
+  assert.match(await admin.$eval(row,r=>r.innerText),/4350/);
+  await admin.click(row+' button[aria-haspopup="dialog"]');
+  await admin.waitForSelector("dialog[open]");
+  await admin.type('dialog textarea[name="opis"]'," QA");
+  await admin.click('dialog button[value="snimi"]');
+  await admin.waitForFunction(()=>location.search.includes("poruka=ok")&&document.querySelector('tr[data-code="430"]')?.innerText.includes("QA"),{timeout:30000});
+  await edit(admin, base + "?plan=2&q=243", "Blagajna", "Globalna blagajna");
+  assert.ok(await admin.$('a[href="/admin/kontni-plan"]'));
+  await admin.click(".plan-schedule details:nth-child(2) summary");
+  await admin.type('.plan-schedule [name="naziv"]', "Drugi period");
+  await admin.$eval('.plan-schedule [name="od"]', input => { input.value = "2027-07-01"; });
+  await admin.click('button[value="kopija"]');
+  await admin.waitForFunction(() => document.querySelector('select[name="plan"]')?.selectedOptions[0]?.textContent.includes("Drugi period"), {timeout:30000});
+  const page = await login(manager);
+  await edit(page, "/agencija/podesavanja/kontni-plan?plan=2&q=2430", "Globalna blagajna", "Agencijska blagajna");
+  await edit(page, "/agencija/firme/kontni-plan?plan=2&q=2430&firma=" + firm.id, "Agencijska blagajna", "Lokalna blagajna");
+  const year = await db.poslovnaGodina.create({ data: {
+    firma_id: firm.id, godina: 2027, datum_od: new Date("2027-01-01"), datum_do: new Date("2027-12-31")
+  } });
+  await choose(page, { scope: { firma_id: firm.id, poslovna_godina_id: year.id } });
+  await admin.goto(origin+"/admin/seme-knjizenja?plan=2",{waitUntil:"networkidle2"});
+  assert.equal(await admin.$$eval("[data-group]",rows=>rows.length),20);
+  await admin.click("[name=potvrda]");
+  await admin.click("button[value=activate]");
+  await admin.waitForFunction(()=>location.search.includes("poruka=ok"),{timeout:30000});
+  const selector='tr[data-key="KIF.21"]';
+  for(const [tab,route,code,level] of [
+    [admin,"/admin/seme-knjizenja","61283","Globalno"],
+    [page,"/agencija/podesavanja/seme-knjizenja?nivo=agency","61293","Agencija"],
+    [page,"/agencija/podesavanja/seme-knjizenja?nivo=company","60283","Firma"]
+  ]){
+    await tab.goto(origin+route+(route.includes("?")?"&":"?")+"plan=2&modul=KIF",{waitUntil:"networkidle2"});
+    await tab.$eval(selector+" [name=vrijednost]",(input,c)=>{input.value=c;},code);
+    await tab.click(selector+" button[value=save]");
+    await tab.waitForFunction((q,v,l)=>location.search.includes("poruka=ok")&&document.querySelector(q+" strong")?.textContent===v&&document.querySelector(q)?.innerText.includes(l),{timeout:30000},selector,code,level);
+  }
+  await page.click(selector+" button[value=reset]");
+  await page.waitForFunction(q=>document.querySelector(q+" strong")?.textContent==="61293"&&document.querySelector(q)?.innerText.includes("Agencija"),{timeout:30000},selector);
+  await page.goto(origin+"/agencija/podesavanja/seme-knjizenja?plan=2&nivo=company",{waitUntil:"networkidle2"});
+  const links=await page.$$eval("[data-group]",rows=>rows.map(row=>row.href));
+  assert.equal(links.length,20);
+  let checked=0;
+  for(const link of links){
+    const response=await page.goto(link,{waitUntil:"domcontentloaded",timeout:45000});
+    assert.equal(response.status(),200,link);
+    const count=await page.$$eval("tr[data-key]",rows=>rows.length);
+    assert(count>0,link);
+    checked+=count;
+  }
+  assert.equal(checked, 301);
+  console.log("PASS all 20 modules, fields",checked);
+  const costScope = { agencija_id: firm.agencija_id, firma_id: firm.id };
+  const cardType = await db.racunVrsta.findFirst({where:{...costScope, dokument_tip:"KUF", sifra:"KARTICA"}})
+    ?? await db.racunVrsta.create({data:{...costScope, dokument_tip:"KUF", sifra:"KARTICA", naziv:"Kartica"}});
+  const cardBook = await db.kufBook.create({data:{...costScope, poslovna_godina_id:year.id, racun_vrsta_id:cardType.id,
+    redni_broj:1, mjesec:5, internal_kuf_number:"TEST-KARTICA", kuf_date:new Date("2027-05-31")}});
+  await page.goto(origin+"/agencija/racuni/kuf/"+cardBook.id,{waitUntil:"networkidle2",timeout:60000});
+  const split = "#kuf-entry-form button[aria-expanded]";
+  const toggle = () => page.$$eval(split, buttons => buttons.find(b => /Razrada troškova|Vrati na jedan konto/.test(b.innerText)).click());
+  assert.equal(await page.$eval("[name=zapamti_konto]",el=>el.checked),true);
+  await toggle();
+  await page.waitForSelector("[name=razrada_iznos]");
+  assert.equal((await page.$$("[name=razrada_iznos]")).length,2);
+  await page.type("[name=razrada_iznos]","25,10");
+  assert.match(await page.$eval("#kuf-entry-form",el=>el.innerText),/Raspoređeno 25,10/);
+  await toggle();
+  await page.waitForSelector("[name=razrada_iznos]",{hidden:true});
+  console.log("PASS optional cost breakdown and account memory control");
+  const forwarder = await db.komitent.create({data:{...costScope,scope:"COMPANY",naziv:"SpediterPrimjer"}});
+  await db.firmaKomitent.create({data:{firma_id:firm.id,komitent_id:forwarder.id,tip_komitenta:"dobavljac"}});
+  await page.select("#kuf-entry-form select[name=vat_transaction_type]", "IMPORT");
+  const creditor = "#kuf-entry-form [name=carinska_obaveza]";
+  await page.waitForSelector(creditor);
+  assert.match(await page.$eval(creditor,el=>el.innerText),/4823[\s\S]+4330/);
+  await page.select(creditor,"SPEDITER");
+  const partnerInput = "#kuf-entry-form .partner-search-field:has([name=spediter_id])";
+  await page.waitForSelector(partnerInput);
+  await page.type(partnerInput+" input[placeholder]",forwarder.naziv);
+  const option = partnerInput+" .partner-search-results button:not(.partner-search-create-option)";
+  await page.waitForFunction((q, name) => document.querySelector(q+" strong")?.innerText === name, {}, option, forwarder.naziv);
+  await page.click(option);
+  await page.waitForFunction(id=>document.querySelector("[name=spediter_id]")?.value===id, {}, forwarder.id);
+  assert.equal(await page.$eval("[name=vat_transaction_type]",el=>el.value),"IMPORT");
+  assert.equal(await page.$eval("[name=dobavljac_id]",el=>el.value),"");
+  await page.select(creditor,"CARINA");
+  await page.waitForSelector("[name=spediter_id]",{hidden:true});
+  assert.equal(await page.$eval("#kuf-entry-form",el=>new FormData(el).has("spediter_id")),false);
+  console.log("PASS customs or forwarder per import, isolated partner search and cleanup");
+  for(const path of ["robno/podesavanja","racuni/podesavanja","plate/podesavanja?sekcija=knjizenje"]){
+    await page.goto(origin+"/agencija/"+path,{waitUntil:"networkidle2",timeout:60000});
+    assert.match(await page.$eval("body",e=>e.innerText),/Aktivne su šeme kontnog plana/,path);
+  }
+  console.log("PASS browser global scheme activation, agency, firm and reset");
+  await page.goto(origin+"/agencija/podesavanja/mapiranje-konta?nivo=company&iz=1&u=2&q=430",{waitUntil:"networkidle2"});
+  assert.match(await page.$eval(row,r=>r.innerText),/QA/);
+  assert.match(await page.$eval("body",r=>r.innerText),/Provjera šema/);
+  await page.goto(origin+"/agencija/zavrsni-racun/uporedna-konta",{waitUntil:"networkidle2"});
+  assert.match(await page.$eval("body",r=>r.innerText),/Uporedna konta/);
+  await page.goto(origin + "/agencija/nalozi/novi", {waitUntil:"networkidle2"});
+  for (const [date, name] of [["2027-06-30","Lokalna blagajna"], ["2027-07-01","Globalna blagajna"]]) {
+    await page.$eval('input[name="datum"]', (input, day) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      setter.call(input, day);
+      input.dispatchEvent(new Event("input", {bubbles:true}));
+    }, date);
+    await page.waitForFunction(expected => document.querySelector('#konto-options option[value="2430"]')?.label.includes(expected),
+      {timeout:10000}, name);
+    assert.equal(await page.$('#konto-options option[value="243"]'), null);
+    for (const [code,rate] of [["2700",21],["2710",7],["2711",15],["2740",21],["2750",7],["2751",15],["4700",21],["4710",7],["4711",15]]) {
+      const label=await page.$eval('#konto-options option[value="'+code+'"]',option=>option.label);
+      assert.ok(label.includes(rate+"%"),code);
+    }
+    for (const [code,name] of [["6128","van PDV-a"],["2421","Biznis kartica"],["5557","sudskih"],["60283","robe"],["61284","15%"],["61295","7%"],["6126","0%"],["61297","oslobođeni"]]) {
+      const label=await page.$eval('#konto-options option[value="'+code+'"]',option=>option.label);
+      assert.ok(label.includes(name),code);
+    }
+    assert.equal(await page.$('#konto-options option[value="6112"]'),null);
+  }
+  console.log("PASS journal account list changes at the mid-year boundary");
+  await page.goto(origin + base, { waitUntil: "domcontentloaded" });
+  assert.notEqual(new URL(page.url()).pathname, base);
+  console.log("PASS chart browser: admin menu, global edit, clone, agency, company and route permissions");
+}
+
 async function run() {
   assert.equal(await db.agencija.count(), 0, "Use an empty migrated test database");
   const [a, b] = await Promise.all(["North", "South"].map(naziv => db.agencija.create({ data: { naziv } })));
@@ -172,6 +329,7 @@ async function run() {
     } });
     rows.push({ ...row, account, firm });
   }
+  if (process.argv.includes("--chart-only")) return checkChartBrowser(user, manager, rows[0].firm);
   const [own, sibling, foreign] = rows;
   const firma_id = own.scope.firma_id;
   for (const person of [worker, client]) {

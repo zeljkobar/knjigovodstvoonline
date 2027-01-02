@@ -15,8 +15,8 @@ db.$on('query',()=>queryCount++);
  await require('../tests/helpers/accounting-subscription.cjs').accountingSubscription(tx,agency,admin);
  const worker=await tx.korisnik.create({data:{agencija_id:agency.id,korisnicko_ime:randomUUID(),lozinka_hash:'disabled',rola:'korisnik_agencije'}});
  const partner=await tx.komitent.create({data:{agencija_id:agency.id,scope:'AGENCY',naziv:'Settlement partner'}});
- const account=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'2020',naziv:'Kupci',tip_konta:'analiticko',analitika_obavezna:true,override_type:'CUSTOM'}});
- const bank=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'2410',naziv:'Banka',tip_konta:'analiticko',override_type:'CUSTOM'}});
+ let account=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'2020',naziv:'Kupci',tip_konta:'analiticko',analitika_obavezna:true,override_type:'CUSTOM'}});
+ let bank=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'2410',naziv:'Banka',tip_konta:'analiticko',override_type:'CUSTOM'}});
  const type=await tx.vrstaNaloga.findFirst()||await tx.vrstaNaloga.create({data:{sistemska: true, sifra:'QA',naziv:'QA',prefiks:'QA'}});
  let num=800000;async function journal(amount,doc,yearId=year.id,day='2026-03-01',source_type='MANUAL'){return tx.nalog.create({data:{agencija_id:agency.id,firma_id:company.id,poslovna_godina_id:yearId,vrsta_naloga_id:type.id,broj:++num,datum:date(day),status:'POSTED',source_type,kreirao_korisnik_id:admin.id,stavke:{create:[{konto_id:account.id,komitent_id:partner.id,duguje:amount>0?String(amount):'0',potrazuje:amount<0?String(-amount):'0',broj_dokumenta:doc,redni_broj:1},{konto_id:bank.id,duguje:amount<0?String(-amount):'0',potrazuje:amount>0?String(amount):'0',redni_broj:2}]}},include:{stavke:true}});}
  const inv=await journal(100,'A'),inv2=await journal(200,'B'),pay=await journal(-250,'PAY');
@@ -58,6 +58,9 @@ db.$on('query',()=>queryCount++);
  await assert.rejects(()=>s.settleInTransaction(tx,scope,{date:'2026-12-31',partnerIds:[partner.id],mode:'MANUAL',pairs:[{debitId:a.id,creditId:p.id,cents:1}]}),/prelazi/);
  // A future settlement is excluded from a historical cut-off.
  assert.equal((await s.loadSettlementLedger(tx,scope,'2026-06-01')).items.find(i=>i.id===a.id).remainingCents,10000);
+ const oldAccount=account;
+ account=await tx.firmaKonto.create({data:{firma_id:company.id,plan_id:2,sifra:'2020',naziv:'Kupci 2027',tip_konta:'analiticko',analitika_obavezna:true}});
+ bank=await tx.firmaKonto.create({data:{firma_id:company.id,plan_id:2,sifra:'2410',naziv:'Banka 2027',tip_konta:'analiticko'}});
  const opening=await journal(50,null,next.id,'2027-01-01','OPENING_BALANCE');
  await s.carrySettlementDetails(tx,{...scope,yearId:next.id},year.id,opening.id);
 
@@ -73,10 +76,10 @@ db.$on('query',()=>queryCount++);
  const payment2=await journal(-50,'PAY2',next.id,'2027-02-01');assert(payment2);
  assert.equal(await s.settleInTransaction(tx,{...scope,yearId:next.id},{date:'2027-12-31',partnerIds:[partner.id],mode:'EXACT'}),1);
  assert((await s.loadSettlementLedger(tx,{...scope,yearId:next.id},'2027-12-31')).items.every(i=>i.remainingCents===0));
- const html=renderToStaticMarkup(await load('src/app/agencija/nalozi/zatvaranje-stavki/page.tsx').default({searchParams:Promise.resolve({konto:account.id,partner:partner.id,datum:'2026-12-31'})}));assert.match(html,/Zatvori po tačnom iznosu/);assert.match(html,/Poništi sva prikazana/);
+ const html=renderToStaticMarkup(await load('src/app/agencija/nalozi/zatvaranje-stavki/page.tsx').default({searchParams:Promise.resolve({konto:oldAccount.id,partner:partner.id,datum:'2026-12-31'})}));assert.match(html,/Zatvori po tačnom iznosu/);assert.match(html,/Poništi sva prikazana/);
  assert.doesNotMatch(html,/Partneri i automatsko zatvaranje|Prikaži cijelu karticu/);
  const noSelection=sourceLoader({...base,'@/lib/settlements':{...s,loadSettlementLedger:async()=>{throw Error('Must not load all partners');}}})('src/app/agencija/nalozi/zatvaranje-stavki/page.tsx').default;
- const emptyHtml=renderToStaticMarkup(await noSelection({searchParams:Promise.resolve({konto:account.id,datum:'2026-12-31'})}));
+ const emptyHtml=renderToStaticMarkup(await noSelection({searchParams:Promise.resolve({konto:oldAccount.id,datum:'2026-12-31'})}));
  assert.match(emptyHtml,/Izaberite kupca ili dobavljača/);assert.doesNotMatch(emptyHtml,/<table|Zatvori po tačnom iznosu/);assert.match(emptyHtml,/<select[^>]*name="partner"/);assert.match(emptyHtml,/Settlement partner/);
 
  assert.equal(plan.exactSettlementPlan([{id:'1',accountId:'a',partnerId:'p',document:'1',date:'2026-01-01',signedCents:10,remainingCents:10},{id:'2',accountId:'a',partnerId:'p',document:'2',date:'2026-01-01',signedCents:10,remainingCents:10},{id:'3',accountId:'a',partnerId:'p',document:'3',date:'2026-01-01',signedCents:-10,remainingCents:-10}]).length,0);
@@ -267,7 +270,7 @@ db.$on('query',()=>queryCount++);
  const postedAgain=await tx.nalog.findUnique({where:{id:monthly.id}});
  assert.equal(await run({journalId:monthly.id,version:postedAgain.updated_at.toISOString(),revision:'',confirmed:false}),'nalog_nacrt');
  console.log('PASS 36-line journal, four AUTO_BANK receipts, concurrent manual split, changed preview, VAT lock, scoped reversal and repost.');
- const supplierAccount=await tx.firmaKonto.create({data:{firma_id:company.id,sifra:'4330',naziv:'Dobavljači',
+ const supplierAccount=await tx.firmaKonto.create({data:{firma_id:company.id,plan_id:2,sifra:'4330',naziv:'Dobavljači',
    tip_konta:'analiticko',analitika_obavezna:true,override_type:'CUSTOM'}});
  const supplierBill=await journal(-123,'SUP-123',next.id,'2027-11-01');
  const supplierPayment=await journal(123,'SUP-123',next.id,'2027-11-02');
